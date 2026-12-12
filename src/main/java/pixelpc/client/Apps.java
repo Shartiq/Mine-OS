@@ -15,11 +15,16 @@ import pixelpc.Control;
 
 final class Apps {
     private static final int WHITE=0xffffffff, BLUE=0xff293150, INK=0xff183659, VIOLET=0xff5865ed;
-    private enum App { CHAT, NOTES, CALC }
+    private enum App {
+        CHAT(1), NOTES(2), CALC(3), MINE(5); // View 4 is the boot screen.
+        final String preview;
+        App(int id) { preview=Integer.toString(id); }
+    }
     private final Minecraft mc;
     private final Font font;
     final MinecordPanel panel;
     private final Calculator calc=new Calculator();
+    private final MinePanel mine;
     private final Notes notes=new Notes();
     private App current;
     private int ticks, noteScroll, saveDelay;
@@ -27,6 +32,7 @@ final class Apps {
     Apps(Minecraft mc, BlockPos pos) {
         this.mc=mc;
         font=mc.font;
+        mine=new MinePanel(mc);
         panel=new MinecordPanel(mc,Minecord.station(pos));
     }
 
@@ -37,29 +43,34 @@ final class Apps {
     void tick() {
         ticks++;
         panel.tick();
+        if (current==App.MINE) mine.tick();
         if (saveDelay>0 && --saveDelay==0) notes.save();
     }
 
     void removed() {
         panel.open(false);
         notes.save();
+        if (current==App.MINE) mine.save();
         if (mc.getConnection()!=null && ClientPlayNetworking.canSend(Minecord.Request.TYPE))
             ClientPlayNetworking.send(new Minecord.Request(true,""));
     }
 
     private void open(App app) {
         notes.save();
+        if (current==App.MINE) mine.save();
         current=app;
+        if (app==App.MINE) mine.open();
         if (app==App.NOTES) notes.load();
         panel.open(app==App.CHAT);
         if (ClientPlayNetworking.canSend(Control.TYPE))
-            ClientPlayNetworking.send(new Control("view",app==null?"0":Integer.toString(app.ordinal()+1),""));
+            ClientPlayNetworking.send(new Control("view",app==null?"0":app.preview,""));
     }
 
     private String title(App app) {
         return switch(app) {
             case CHAT -> "Minecord";
             case NOTES -> tr("notes");
+            case MINE -> tr("mine.title");
             case CALC -> tr("calc");
         };
     }
@@ -92,6 +103,7 @@ final class Apps {
         switch(current) {
 
             case NOTES -> paper(g);
+            case MINE -> mine.render(g,mx,my);
             case CALC -> keypad(g,mx,my);
         }
     }
@@ -111,6 +123,7 @@ final class Apps {
                 g.fill(22,y,40,y+4,0xffed9d32);
                 for (int h=7;h<19;h+=4) g.fill(25,y+h,37,y+h+1,0xffa49364);
             }
+            case MINE -> MinePanel.icon(g,20,y);
             case CALC -> {
                 g.fill(21,y,41,y+21,INK);
                 g.fill(23,y+2,39,y+7,0xffa5f2be);
@@ -172,7 +185,8 @@ final class Apps {
     void click(double x,double y) {
         if (x>=295 && x<310 && y>=10 && y<23) open(null);
         else if (current==App.CHAT) panel.click(x,y);
-        else if (x>=1 && x<62 && y>=10 && y<148 && (y-10)%46<40) open(App.values()[(int)(y-10)/46]);
+        else if (x>=1 && x<62 && y>=10 && y<10+App.values().length*46 && (y-10)%46<40) open(App.values()[(int)(y-10)/46]);
+        else if (current==App.MINE) mine.click(x,y);
         else if (current==App.CALC && x>=72 && x<304 && y>=66 && y<206) {
             String keys=Calculator.KEYS[(int)(y-66)/28];
             int w=232/keys.length();
@@ -190,6 +204,7 @@ final class Apps {
 
     boolean type(String input) {
         if (current==null) return false;
+        if (current==App.MINE) return false;
         if (current==App.CALC) {
             if (input.length()==1) calc.press(input.replace('*','×').replace('/','÷').replace(',','.').charAt(0));
             return true;
@@ -222,6 +237,7 @@ final class Apps {
         if (current==null) return false;
         int k=e.key();
         if (k==256) { if (current!=App.CHAT || !panel.cancel()) open(null); return true; }
+        if (current==App.MINE) return false;
         if (k==257 || k==335) {
             if (current==App.CHAT) panel.send();
             else if (current==App.CALC) calc.press('=');

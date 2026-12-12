@@ -12,7 +12,7 @@ class DisplayTextures {
     }
     public static void main(String[] args) throws Exception {
         var wall=ImageIO.read(new File(root,"gui/bliss.png"));
-        for (int view=0;view<=4;view++) {
+        for (int view=0;view<=5;view++) {
             var img=new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
             var g=img.createGraphics();
             g.scale(0.8,256.0/240);
@@ -23,9 +23,9 @@ class DisplayTextures {
             box(g,0x252d46,274,220,46,20);
             g.setColor(Color.WHITE);
             g.drawString("Start",12,234);
-            for (int i=0;i<3;i++) {
+            for (int i=0;i<4;i++) {
                 int y=13+46*i;
-                box(g,new int[]{0x5865ed,0xffed9c,0x183659}[i],20,y,22,21);
+                box(g,new int[]{0x5865ed,0xffed9c,0x183659,0x318a82}[i],20,y,22,21);
                 box(g,i==1?0xff9530:0xffffff,23,y+4,16,7);
                 box(g,0xffffff,11,y+26,40,3);
             }
@@ -47,6 +47,22 @@ class DisplayTextures {
                     box(g,0xb2d5b5,71,32,233,28);
                     for (int i=0;i<20;i++) box(g,i==15?0x191e32:0xced6df,72+i%4*58,66+i/4*28,54,24);
                 }
+            } else if (view==5) {
+                box(g,0x111726,62,7,251,206);
+                g.setColor(Color.WHITE);
+                g.drawString("Deep Dig",69,21);
+                box(g,0x202c43,69,29,238,16);
+                box(g,0x25304a,69,49,109,129);
+                box(g,0x996044,70,51,107,7);
+                box(g,0x536480,99,85,48,48);
+                for(int i=0;i<7;i++) box(g,0x54edef,104+i*17%33,91+i*11%31,6,5);
+                box(g,0x287675,69,157,109,21);
+                for(int i=0;i<4;i++) {
+                    box(g,0x324361,182,49+i*32,125,29);
+                    box(g,0x62f4ca,182,49+i*32,4,29);
+                    box(g,0xffce60,270,66+i*32,28,5);
+                }
+                box(g,0x8871ff,69,201,155,5);
             } else if (view==4) {
                 box(g,0x030913,0,0,320,240);
                 box(g,0xbd7751,144,76,32,32);

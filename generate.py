@@ -183,7 +183,7 @@ for on in (False,True):
 display_options={'gui':{'rotation':[25,210,0],'translation':[0,0,0],'scale':[0.74]*3}}
 for kind in ('tower','monitor','keyboard'):
     variants={}
-    for view in range(-1,5 if kind=='monitor' else 1 if kind=='tower' else 0):
+    for view in range(-1,6 if kind=='monitor' else 1 if kind=='tower' else 0):
         suffix='' if view<0 else '_on'+str(view)
         if kind=='tower':
             frame='_on' if suffix else ''

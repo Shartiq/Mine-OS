@@ -34,7 +34,7 @@ import static pixelpc.ComputerBlock.LIT;
 
 public final class Hardware extends HorizontalDirectionalBlock {
     enum Kind { TOWER, MONITOR, KEYBOARD }
-    static final IntegerProperty VIEW = IntegerProperty.create("view",0,4);
+    static final IntegerProperty VIEW = IntegerProperty.create("view",0,5);
     private static final BooleanProperty DOCKED=BooleanProperty.create("keyboard");
     private static final Map<Direction,VoxelShape> MAT=Shapes.rotateHorizontal(box(0,0,0,16,1.5,5.8));
     private final Kind kind;

@@ -25,5 +25,22 @@
   "gui.pixelpc.talking": "Mic active",
   "gui.pixelpc.audioError": "Audio unavailable",
   "block.pixelpc.desk": "Modular desk",
-  "block.pixelpc.chair": "Gaming chair"
+  "block.pixelpc.chair": "Gaming chair",
+  "gui.pixelpc.mine.title": "Deep Dig",
+  "gui.pixelpc.mine.iron": "Iron",
+  "gui.pixelpc.mine.copper": "Copper",
+  "gui.pixelpc.mine.gold": "Gold",
+  "gui.pixelpc.mine.diamond": "Diamond",
+  "gui.pixelpc.mine.amethyst": "Amethyst",
+  "gui.pixelpc.mine.pick": "Pickaxe",
+  "gui.pixelpc.mine.cart": "Minecart",
+  "gui.pixelpc.mine.drill": "Drill",
+  "gui.pixelpc.mine.rig": "Harvester",
+  "gui.pixelpc.mine.dig": "Mine",
+  "gui.pixelpc.mine.shaft": "Shaft",
+  "gui.pixelpc.mine.max": "All shafts unlocked!",
+  "gui.pixelpc.mine.confirm": "Reset coins and gear? Click again",
+  "gui.pixelpc.mine.next": "Next shaft • base x2",
+  "gui.pixelpc.mine.offline": "While away",
+  "gui.pixelpc.mine.error": "Save error"
 }

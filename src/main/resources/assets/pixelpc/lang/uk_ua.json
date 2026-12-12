@@ -25,5 +25,22 @@
   "gui.pixelpc.talking": "Мікрофон увімкнено",
   "gui.pixelpc.audioError": "Звук недоступний",
   "block.pixelpc.desk": "Секція столу",
-  "block.pixelpc.chair": "Ігрове крісло"
+  "block.pixelpc.chair": "Ігрове крісло",
+  "gui.pixelpc.mine.title": "Шахта",
+  "gui.pixelpc.mine.iron": "Залізо",
+  "gui.pixelpc.mine.copper": "Мідь",
+  "gui.pixelpc.mine.gold": "Золото",
+  "gui.pixelpc.mine.diamond": "Алмаз",
+  "gui.pixelpc.mine.amethyst": "Аметист",
+  "gui.pixelpc.mine.pick": "Кайло",
+  "gui.pixelpc.mine.cart": "Вагонетка",
+  "gui.pixelpc.mine.drill": "Бур",
+  "gui.pixelpc.mine.rig": "Комбайн",
+  "gui.pixelpc.mine.dig": "Копати",
+  "gui.pixelpc.mine.shaft": "Шахта",
+  "gui.pixelpc.mine.max": "Усі шахти відкрито!",
+  "gui.pixelpc.mine.confirm": "Скинути монети й техніку? Ще клік",
+  "gui.pixelpc.mine.next": "Нова шахта • база x2",
+  "gui.pixelpc.mine.offline": "За час відсутності",
+  "gui.pixelpc.mine.error": "Помилка збереження"
 }
