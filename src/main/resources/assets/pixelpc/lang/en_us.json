@@ -3,5 +3,13 @@
   "gui.pixelpc.start": "Start",
   "gui.pixelpc.about": "About",
   "gui.pixelpc.exit": "Leave",
-  "gui.pixelpc.power": "Shift + right-click PC to turn off"
+  "gui.pixelpc.power": "Shift + right-click PC to turn off",
+  "gui.pixelpc.notes": "Notepad",
+  "gui.pixelpc.calc": "Calc",
+  "gui.pixelpc.general": "general",
+  "gui.pixelpc.empty": "Send the first message!",
+  "gui.pixelpc.offline": "Chat unavailable. Check settings.",
+  "gui.pixelpc.local": "Saved on this device",
+  "gui.pixelpc.saving": "Saving...",
+  "gui.pixelpc.error": "File error"
 }

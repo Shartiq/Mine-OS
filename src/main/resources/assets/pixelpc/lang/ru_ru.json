@@ -3,5 +3,13 @@
   "gui.pixelpc.start": "Пуск",
   "gui.pixelpc.about": "О системе",
   "gui.pixelpc.exit": "Выйти",
-  "gui.pixelpc.power": "Shift + ПКМ по ПК для выключения"
+  "gui.pixelpc.power": "Shift + ПКМ по ПК для выключения",
+  "gui.pixelpc.notes": "Блокнот",
+  "gui.pixelpc.calc": "Кальк.",
+  "gui.pixelpc.general": "общий",
+  "gui.pixelpc.empty": "Напиши первое сообщение!",
+  "gui.pixelpc.offline": "Чат недоступен. Проверь настройки.",
+  "gui.pixelpc.local": "Сохранено на устройстве",
+  "gui.pixelpc.saving": "Сохранение…",
+  "gui.pixelpc.error": "Ошибка файла"
 }

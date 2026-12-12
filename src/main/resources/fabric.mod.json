@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "pixelpc",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": "Pixel PC",
-  "description": "A compact desktop computer with a switchable CRT display.",
+  "description": "A desktop computer running Mine-OS with Minecord, Notepad and Calculator.",
   "environment": "*",
   "entrypoints": { "main": ["pixelpc.PixelPC"], "client": ["pixelpc.client.MineOSClient"] },
   "depends": {

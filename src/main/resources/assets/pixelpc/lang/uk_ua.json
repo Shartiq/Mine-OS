@@ -3,5 +3,13 @@
   "gui.pixelpc.start": "Пуск",
   "gui.pixelpc.about": "Про систему",
   "gui.pixelpc.exit": "Вийти",
-  "gui.pixelpc.power": "Shift + ПКМ по ПК для вимкнення"
+  "gui.pixelpc.power": "Shift + ПКМ по ПК для вимкнення",
+  "gui.pixelpc.notes": "Нотатки",
+  "gui.pixelpc.calc": "Кальк.",
+  "gui.pixelpc.general": "загальний",
+  "gui.pixelpc.empty": "Напиши перше повідомлення!",
+  "gui.pixelpc.offline": "Чат недоступний. Перевір налаштування.",
+  "gui.pixelpc.local": "Збережено на пристрої",
+  "gui.pixelpc.saving": "Збереження…",
+  "gui.pixelpc.error": "Помилка файлу"
 }

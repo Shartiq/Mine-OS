@@ -5,6 +5,8 @@ import java.time.format.DateTimeFormatter;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
@@ -20,12 +22,14 @@ final class DesktopScreen extends Screen {
     private static final int WHITE = 0xffffffff, INK = 0xff123669, MINT = 0xff78ffd1;
     private static final int READY = 88;
     private final BlockPos pos;
+    final Apps apps;
     private int age;
     private boolean menu, about;
 
     DesktopScreen(BlockPos pos, boolean coldBoot) {
         super(Component.literal("Mine-OS"));
         this.pos = pos;
+        apps = new Apps(minecraft,pos);
         age = coldBoot ? 0 : READY;
     }
 
@@ -44,6 +48,7 @@ final class DesktopScreen extends Screen {
             onClose();
             return;
         }
+        apps.tick();
         if (age < READY) {
             age++;
             float pitch = switch (age) {
@@ -138,13 +143,14 @@ final class DesktopScreen extends Screen {
         g.text(font,label("start"),21,226,WHITE);
         g.fill(274,BAR,W,H,0xff0b94df);
         g.text(font,LocalTime.now().format(CLOCK),282,226,WHITE,false);
+        apps.render(g,mx,my);
         if (about) {
             g.fill(62,82,258,152,0xff2052c8);
             g.fill(64,98,256,150,0xfff4f2e7);
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.2",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.3",108,INK);
             centered(g,label("power"),129,INK);
         }
         if (menu) {
@@ -170,7 +176,35 @@ final class DesktopScreen extends Screen {
                 if (y<198) about=true;
                 else onClose();
             }
-        } else if (x>=242 && x<255 && y>=84 && y<96) about=false;
+        } else if (about) {
+            if (x>=242 && x<255 && y>=84 && y<96) about=false;
+        } else apps.click(x,y);
         return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (event.key()==256 && (menu || about)) {
+            menu=about=false;
+            return true;
+        }
+        if (age>=READY && !menu && !about && apps.key(event)) return true;
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        return age>=READY && !menu && !about && apps.type(event.codepointAsString());
+    }
+
+    @Override
+    public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
+        return !menu && !about && apps.scroll(vertical);
+    }
+
+    @Override
+    public void removed() {
+        apps.removed();
+        super.removed();
     }
 }

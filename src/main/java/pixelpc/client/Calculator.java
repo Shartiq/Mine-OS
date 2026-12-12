@@ -54,7 +54,7 @@ final class Calculator {
         }
         display=value.stripTrailingZeros().toString();
         if (display.contains("E") && value.scale() < 20 && value.precision()-value.scale()<=13)
-            display=value.toPlainString();
+            display=value.stripTrailingZeros().toPlainString();
         replace=true;
         left=key=='=' ? null : value;
         op=key=='=' ? 0 : key;
