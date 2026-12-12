@@ -22,8 +22,9 @@ import net.minecraft.world.phys.Vec3;
 public final class Seat extends Entity {
     private static final ResourceKey<EntityType<?>> KEY=ResourceKey.create(Registries.ENTITY_TYPE,
         Identifier.fromNamespaceAndPath("pixelpc","seat"));
+    // Minecraft requires serializable mounts. tick() removes empty seats.
     public static final EntityType<Seat> TYPE=EntityType.Builder.<Seat>of(Seat::new,MobCategory.MISC)
-        .sized(0.1F,0.1F).passengerAttachments(0F).noSave().noSummon().noLootTable().clientTrackingRange(8).build(KEY);
+        .sized(0.1F,0.1F).passengerAttachments(0F).noSummon().noLootTable().clientTrackingRange(8).build(KEY);
 
     static void register() { Registry.register(BuiltInRegistries.ENTITY_TYPE,KEY,TYPE); }
 
