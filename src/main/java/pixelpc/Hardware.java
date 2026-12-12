@@ -12,6 +12,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -31,16 +35,18 @@ import static pixelpc.ComputerBlock.LIT;
 public final class Hardware extends HorizontalDirectionalBlock {
     enum Kind { TOWER, MONITOR, KEYBOARD }
     static final IntegerProperty VIEW = IntegerProperty.create("view",0,4);
+    private static final BooleanProperty DOCKED=BooleanProperty.create("keyboard");
+    private static final Map<Direction,VoxelShape> MAT=Shapes.rotateHorizontal(box(0,0,0,16,1.5,5.8));
     private final Kind kind;
     private final Map<Direction,VoxelShape> shapes;
 
     Hardware(Properties properties, Kind kind) {
         super(properties);
         this.kind=kind;
-        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,false).setValue(VIEW,0));
+        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,false).setValue(VIEW,0).setValue(DOCKED,false));
         shapes=Shapes.rotateHorizontal(switch(kind) {
             case TOWER -> box(4,0,1,12,16,15);
-            case MONITOR -> Shapes.or(box(3,0,5,13,0.5,11),box(7,0.5,7,9,7,9),
+            case MONITOR -> Shapes.or(box(3,0,6,13,0.5,12),box(7,0.5,7,9,7,9),
                 box(0,3,6.4,16,15,7.5),box(4,5,7.5,12,12,8.5));
             case KEYBOARD -> box(0,0,4,16,1.5,12);
         });
@@ -48,10 +54,12 @@ public final class Hardware extends HorizontalDirectionalBlock {
 
     @Override protected MapCodec<Hardware> codec() { return simpleCodec(p -> new Hardware(p,kind)); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
-        b.add(FACING,LIT,VIEW);
+        b.add(FACING,LIT,VIEW,DOCKED);
     }
     @Override protected VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c) {
-        return shapes.get(s.getValue(FACING));
+        var facing=s.getValue(FACING);
+        var shape=shapes.get(facing);
+        return kind==Kind.MONITOR && s.getValue(DOCKED) ? Shapes.or(shape,MAT.get(facing)) : shape;
     }
 
     static boolean monitor(BlockState s) {
@@ -88,6 +96,19 @@ public final class Hardware extends HorizontalDirectionalBlock {
         if (state.getValue(VIEW)==4) level.setBlock(pos,state.setValue(VIEW,0),UPDATE_CLIENTS);
     }
 
+    @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
+                                                    Player player,InteractionHand hand,BlockHitResult hit) {
+        if (kind==Kind.MONITOR && !state.getValue(DOCKED) && stack.getItem() instanceof BlockItem item
+                && item.getBlock() instanceof Hardware h && h.kind==Kind.KEYBOARD && player.mayBuild()) {
+            if (!level.isClientSide() && level.setBlockAndUpdate(pos,state.setValue(DOCKED,true))) {
+                stack.consume(1,player);
+                level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.45F,1.4F);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        return super.useItemOn(stack,state,level,pos,player,hand,hit);
+    }
+
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
                                                          Player player,BlockHitResult hit) {
         if (kind==Kind.KEYBOARD) return InteractionResult.PASS;
@@ -95,6 +116,11 @@ public final class Hardware extends HorizontalDirectionalBlock {
             if (kind==Kind.TOWER) {
                 level.setBlockAndUpdate(pos,state.cycle(LIT));
                 level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,state.getValue(LIT)?0.6F:1.2F);
+            } else if (state.getValue(DOCKED) && user.isShiftKeyDown()) {
+                if (level.setBlockAndUpdate(pos,state.setValue(DOCKED,false)) && !user.hasInfiniteMaterials()) {
+                    var keyboard=new ItemStack(PixelPC.keyboard);
+                    if (!user.addItem(keyboard)) user.drop(keyboard,false);
+                }
             } else if (!state.getValue(LIT)) {
                 user.sendSystemMessage(Component.translatable("gui.pixelpc.connect"),true);
             } else if (ServerPlayNetworking.canSend(user,OpenComputer.TYPE)) {

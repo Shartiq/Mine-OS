@@ -11,9 +11,12 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class PixelPC implements ModInitializer {
+    static Block keyboard;
+
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
@@ -23,11 +26,12 @@ public final class PixelPC implements ModInitializer {
         register("computer",ComputerBlock::new);
         register("desk",DeskBlock::new);
         for (var kind : Hardware.Kind.values()) {
-            register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> new Hardware(p,kind));
+            var hardware=register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> new Hardware(p,kind));
+            if (kind==Hardware.Kind.KEYBOARD) keyboard=hardware;
         }
     }
 
-    private void register(String name,java.util.function.Function<BlockBehaviour.Properties,net.minecraft.world.level.block.Block> factory) {
+    private Block register(String name,java.util.function.Function<BlockBehaviour.Properties,Block> factory) {
         var id = Identifier.fromNamespaceAndPath("pixelpc", name);
         var blockKey = ResourceKey.create(Registries.BLOCK, id);
         var itemKey = ResourceKey.create(Registries.ITEM, id);
@@ -39,5 +43,6 @@ public final class PixelPC implements ModInitializer {
             new BlockItem(computer, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
         var tab = ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("functional_blocks"));
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> output.accept(item));
+        return computer;
     }
 }

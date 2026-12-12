@@ -195,7 +195,7 @@ for kind in ('tower','monitor','keyboard'):
                    part([1,0.25,6.5],[3.5,1.5,10],'metal',up='rgbmouse')]
             for obj in parts[:2]: obj['faces']['up']['rotation']=180
         else:
-            parts=[part([3,0,5],[13,0.5,11],'metal'),part([7.1,0.5,7.5],[8.9,7,8.5],'silver'),
+            parts=[part([3,0,6],[13,0.5,12],'metal'),part([7.1,0.5,7.5],[8.9,7,8.5],'silver'),
                    part([4,5,7.5],[12,12,8.25],'metal'),
                    part([0,3,6.5],[16,15,7.5],'metal',north='glass'),
                    part([0,3,6.45],[16,3.55,6.5],'silver')]
@@ -350,4 +350,23 @@ path=data/'loot_table/blocks/chair.json'
 loot=json.loads(path.read_text())
 loot['pools'][0]['conditions'].append({'condition':'minecraft:block_state_property',
       'block':'pixelpc:chair','properties':{'half':'lower'}})
+write(path,loot)
+
+# Preserve the same key and mouse orientation when fitted below the monitor.
+docked=json.loads((assets/'models/block/keyboard.json').read_text())['elements']
+for elem in docked:
+    for end in ('from','to'):
+        elem[end][2]=round((elem[end][2]-4)*0.725,3)
+furniture('keyboard_docked',docked)
+path=assets/'blockstates/monitor.json'
+layers=[{'when':dict(pair.split('=') for pair in key.split(',')),'apply':model}
+        for key,model in json.loads(path.read_text())['variants'].items()]
+for i,d in enumerate(directions):
+    layers.append({'when':{'facing':d,'keyboard':'true'},'apply':{'model':'pixelpc:block/keyboard_docked','y':90*i}})
+write(path,{'multipart':layers})
+path=data/'loot_table/blocks/monitor.json'
+loot=json.loads(path.read_text())
+loot['pools'].append({'rolls':1,'entries':[{'type':'minecraft:item','name':'pixelpc:keyboard'}],
+        'conditions':[{'condition':'minecraft:survives_explosion'},
+            {'condition':'minecraft:block_state_property','block':'pixelpc:monitor','properties':{'keyboard':'true'}}]})
 write(path,loot)
