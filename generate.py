@@ -370,3 +370,96 @@ loot['pools'].append({'rolls':1,'entries':[{'type':'minecraft:item','name':'pixe
         'conditions':[{'condition':'minecraft:survives_explosion'},
             {'condition':'minecraft:block_state_property','block':'pixelpc:monitor','properties':{'keyboard':'true'}}]})
 write(path,loot)
+
+# Desktop accessories
+for name,color in [('porcelain','edf1ff'),('ice','bdcced'),('indigo','526dfb'),
+                   ('signal','ff586d'),('graphite','383f55')]:
+    rect(0,0,64,64,color)
+    save(name)
+rect(0,0,64,64,'121723')
+for y in range(0,64,4):
+    for x in range((y//4)%2*2,62,4):
+        rect(x,y,2,2,'4b5268' if y<24 else '393f54')
+save('mesh')
+mic=[part([4,0,4],[12,0.55,12],'rubber'),part([4.4,0.55,4.4],[11.6,0.9,11.6],'graphite'),
+     part([5,0.9,5],[11,1.15,11],'metal'),part([7.1,1,7.1],[8.9,4.7,8.9],'metal'),
+     part([7,2,7],[9,2.35,9],'aqua'),part([6.7,3.7,6.7],[9.3,4.9,9.3],'graphite'),
+     part([4.5,4.9,7.35],[11.5,5.5,8.65],'metal'),
+     part([6,6,6],[10,9.9,10],'metal'),part([6,9.9,6],[10,10.3,10],'aqua'),
+     part([5.85,10.3,5.85],[10.15,13.5,10.15],'mesh'),part([6.25,13.5,6.25],[9.75,14,9.75],'mesh'),
+     part([7.35,7.3,5.65],[8.65,8.6,6],'silver'),part([7.9,8,5.6],[8.1,8.6,5.65],'rubber'),
+     part([7.7,9,5.9],[8.3,9.35,6],'signal')]
+for x in (4.5,10.9):
+    mic.append(part([x,5.5,7.35],[x+0.6,9.5,8.65],'graphite'))
+for x in (4.25,10):
+    mic.append(part([x,8.2,7.15],[x+1.75,9.1,8.85],'silver'))
+
+console=[part([8,0,2],[15,0.65,15],'rubber'),part([9,0.65,3],[14,1.2,14],'graphite'),
+         part([10,1,2.7],[13,15.25,14.4],'rubber',up='mesh'),
+         part([10.2,1.6,2.55],[10.45,14.9,2.7],'indigo'),
+         part([12.55,1.6,2.55],[12.8,14.9,2.7],'indigo'),
+         part([10.95,2.1,2.5],[12.05,2.35,2.7],'aqua'),
+         part([10.85,3.1,2.5],[12.15,3.45,2.7],'graphite'),
+         part([11.7,4.3,2.5],[12.05,8.8,2.7],'metal')]
+for x,step in ((9.25,-1),(13,1)):
+    for y,top,inset in ((1,2,0.4),(2,8,0.15),(8,13,0),(13,15,0.2),(15,16,0.5)):
+        edge=x+step*inset
+        console.append(part([min(x,edge),y,2-inset],[max(x,edge)+0.75,top,14.7+inset],
+                            'porcelain',down='ice'))
+console.extend([part([8.5,1.5,3],[9.15,7.7,12],'ice'),
+                part([8.63,2,2.8],[8.88,6.9,3],'rubber'),
+                part([1,0.55,3],[7,1.65,6.7],'porcelain'),
+                part([2.5,0.4,3],[5.5,1.7,5.8],'rubber'),
+                part([3,1.65,5],[5,1.85,6.45],'graphite'),
+                part([5.5,1.66,4.83],[6.8,1.89,5.16],'rubber'),
+                part([6,1.66,4.4],[6.32,1.9,5.65],'rubber')])
+for x in (0.6,5.9):
+    console.append(part([x,0,2],[x+1.5,1.5,5.7],'porcelain'))
+for x in (2.55,4.65):
+    console.append(part([x,1.7,3.55],[x+0.8,2.15,4.35],'graphite'))
+for x,z,col in [(1.6,4.45,'aqua'),(1.15,4.9,'violet'),(2.05,4.9,'signal'),(1.6,5.35,'indigo')]:
+    console.append(part([x,1.66,z],[x+0.33,1.91,z+0.33],col))
+
+for name,parts in [('microphone',mic),('console',console)]:
+    furniture(name,parts)
+    write(assets/f'blockstates/{name}.json',{'variants':{
+        'facing='+d:{'model':'pixelpc:block/'+name,'y':90*i} for i,d in enumerate(directions)}})
+furnish_item('microphone',['Studio microphone','Студийный микрофон','Студійний мікрофон'],
+             [' W ','IRI',' I '],{'W':'black_wool','R':'redstone','I':'iron_nugget'})
+furnish_item('console',['Game console','Игровая приставка','Ігрова приставка'],
+             ['QBQ','QRQ',' I '],{'Q':'quartz','B':'black_concrete','R':'redstone','I':'iron_ingot'})
+
+# One jewel case per layer. The spines and disc labels vary with the stack height.
+cases=[]
+variants={}
+for index,(accent,ink) in enumerate([('aqua','51ebd6'),('violet','ac8aff'),('signal','ff6484'),('indigo','668dff')]):
+    bevel(0,0,64,64,'181f34','53627e','070c17')
+    for y in range(64):
+        for x in range(64):
+            r=(x-32)**2+(y-32)**2
+            if 12<r<=26**2:
+                col=ink if r<11**2 else ('eef8fc' if r>24**2 or r<13**2 else 'b8cbe6')
+                if r>13**2 and abs((x-32)-(y-32))<7: col=ink
+                if r>13**2 and abs((x-32)+(y-32))<5: col='f0f9ff'
+                rect(x,y,1,1,col)
+    rect(3,3,2,58,ink)
+    save('disc_'+str(index+1))
+    y=index*1.25
+    x=[3,3.4,2.9,3.2][index]
+    z=[3,2.6,3.2,3][index]
+    cases.extend([part([x,y,z],[x+10,y+0.25,z+10],'rubber'),
+                  part([x,y+0.25,z],[x+10,y+1.05,z+10],accent),
+                  part([x,y+1.05,z],[x+10,y+1.25,z+10],'graphite',up='disc_'+str(index+1)),
+                  part([x+1,y+0.45,z-0.03],[x+4,y+0.85,z],'rubber')])
+    name='disc' if not index else 'disc_'+str(index+1)
+    furniture(name,cases,{'gui':{'rotation':[55,210,0],'translation':[0,3,0],'scale':[1.05]*3}})
+    for i,d in enumerate(directions):
+        variants[f'facing={d},discs={index+1}']={'model':'pixelpc:block/'+name,'y':i*90}
+write(assets/'blockstates/disc.json',{'variants':variants})
+furnish_item('disc',['Game disc','Игровой диск','Ігровий диск'],[' P ','PIP',' P '],
+             {'P':'paper','I':'iron_nugget'},4)
+write(data/'loot_table/blocks/disc.json',{'type':'minecraft:block','pools':[
+    {'rolls':1,'entries':[{'type':'minecraft:item','name':'pixelpc:disc',
+        'functions':[{'function':'minecraft:set_count','count':n}]}],
+     'conditions':[{'condition':'minecraft:block_state_property','block':'pixelpc:disc','properties':{'discs':str(n)}},
+                   {'condition':'minecraft:survives_explosion'}]} for n in range(1,5)]})

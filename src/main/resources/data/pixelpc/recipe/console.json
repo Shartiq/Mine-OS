@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QBQ",
+    "QRQ",
+    " I "
+  ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "B": "minecraft:black_concrete",
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "pixelpc:console",
+    "count": 1
+  }
+}

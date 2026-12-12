@@ -42,5 +42,8 @@
   "gui.pixelpc.mine.confirm": "Reset coins and gear? Click again",
   "gui.pixelpc.mine.next": "Next shaft • base x2",
   "gui.pixelpc.mine.offline": "While away",
-  "gui.pixelpc.mine.error": "Save error"
+  "gui.pixelpc.mine.error": "Save error",
+  "block.pixelpc.microphone": "Studio microphone",
+  "block.pixelpc.console": "Game console",
+  "block.pixelpc.disc": "Game disc"
 }

@@ -42,5 +42,8 @@
   "gui.pixelpc.mine.confirm": "Сбросить монеты и технику? Ещё клик",
   "gui.pixelpc.mine.next": "Новая шахта • база x2",
   "gui.pixelpc.mine.offline": "Пока тебя не было",
-  "gui.pixelpc.mine.error": "Ошибка сохранения"
+  "gui.pixelpc.mine.error": "Ошибка сохранения",
+  "block.pixelpc.microphone": "Студийный микрофон",
+  "block.pixelpc.console": "Игровая приставка",
+  "block.pixelpc.disc": "Игровой диск"
 }

@@ -6,6 +6,9 @@
     "pixelpc:monitor",
     "pixelpc:keyboard",
     "pixelpc:desk",
-    "pixelpc:chair"
+    "pixelpc:chair",
+    "pixelpc:microphone",
+    "pixelpc:console",
+    "pixelpc:disc"
   ]
 }

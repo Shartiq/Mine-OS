@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "IRI",
+    " I "
+  ],
+  "key": {
+    "W": "minecraft:black_wool",
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "pixelpc:microphone",
+    "count": 1
+  }
+}
