@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "pixelpc:block/shell",
-    "base": "pixelpc:block/base",
-    "keys": "pixelpc:block/keys",
+    "particle": "pixelpc:block/metal",
     "mat": "pixelpc:block/mat",
-    "mouse": "pixelpc:block/mouse"
+    "metal": "pixelpc:block/metal",
+    "rgbkeys": "pixelpc:block/rgbkeys",
+    "rgbmouse": "pixelpc:block/rgbmouse"
   },
   "display": {
     "gui": {
@@ -115,7 +115,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         },
         "south": {
           "uv": [
@@ -124,7 +124,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         },
         "east": {
           "uv": [
@@ -133,7 +133,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         },
         "west": {
           "uv": [
@@ -142,7 +142,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         },
         "up": {
           "uv": [
@@ -151,7 +151,7 @@
             16,
             16
           ],
-          "texture": "#keys",
+          "texture": "#rgbkeys",
           "rotation": 180
         },
         "down": {
@@ -161,7 +161,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         }
       }
     },
@@ -184,7 +184,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         },
         "south": {
           "uv": [
@@ -193,7 +193,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         },
         "east": {
           "uv": [
@@ -202,7 +202,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         },
         "west": {
           "uv": [
@@ -211,7 +211,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         },
         "up": {
           "uv": [
@@ -220,7 +220,7 @@
             16,
             16
           ],
-          "texture": "#mouse",
+          "texture": "#rgbmouse",
           "rotation": 180
         },
         "down": {
@@ -230,7 +230,7 @@
             16,
             16
           ],
-          "texture": "#base"
+          "texture": "#metal"
         }
       }
     }

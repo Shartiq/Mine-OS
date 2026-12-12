@@ -40,8 +40,8 @@ public final class Hardware extends HorizontalDirectionalBlock {
         registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,false).setValue(VIEW,0));
         shapes=Shapes.rotateHorizontal(switch(kind) {
             case TOWER -> box(4,0,1,12,16,15);
-            case MONITOR -> Shapes.or(box(2,0,3,14,2,13),box(6,2,6,10,5,10),
-                box(0,4,2,16,16,9),box(2,5,9,14,15,14));
+            case MONITOR -> Shapes.or(box(3,0,5,13,0.5,11),box(7,0.5,7,9,7,9),
+                box(0,3,6.4,16,15,7.5),box(4,5,7.5,12,12,8.5));
             case KEYBOARD -> box(0,0,4,16,1.5,12);
         });
     }

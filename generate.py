@@ -124,37 +124,84 @@ write(data/'loot_table/blocks/computer.json',{'type':'minecraft:block','pools':[
     'entries':[{'type':'minecraft:item','name':item}],'conditions':[{'condition':'minecraft:survives_explosion'}]}]})
 write(root/'data/minecraft/tags/block/mineable/pickaxe.json',{'replace':False,'values':[item]})
 
-bevel(0,0,64,64,'24283a','7894bf','19202e')
-rect(3,59,58,1,'65dabb')
+# Graphite workstation: brushed edges, inset I/O and two-tone LED fan rings.
+bevel(0,0,64,64,'232734','444b5c','10131f')
+save('metal')
+bevel(0,0,64,64,'424b5b','737f91','171d2a')
+save('silver')
+bevel(0,0,64,64,'10131c','343e53','070910')
+save('glass')
+bevel(0,0,64,64,'1e2030','5fe6f2','915eef')
+for i in range(16):
+    rect(2+i*4,61,3,1,'8067cb')
+    rect(46+i,4+i,1,1,'37304b')
 save('mat')
+bevel(0,0,64,64,'171727','535775','0e1120')
+for j in range(5):
+    for i in range(14):
+        if j==4 and 3<i<10: continue
+        col='8c68fa' if (i,j) in ((0,0),(13,2)) else '38394d'
+        bevel(4+i*4,3+j*12,24 if (j,i)==(4,3) else 4,10,col,'676983','191d24')
+        rect(5+i*4,6+j*12,2,2,['70f5df','58c6ed','719dfa','966eed','c266ed'][j])
+save('rgbkeys')
+bevel(0,0,64,64,'282b3b','585976','0a111b')
+rect(1,30,62,2,'0a111b')
+rect(31,32,2,32,'111422')
+rect(27,36,10,16,'55e4f2')
+rect(24,11,16,3,'a473ff')
+save('rgbmouse')
+def fan(x,y,r,on):
+    for dy in range(-r,r+1):
+        for dx in range(-r,r+1):
+            dist=(dx*dx+dy*dy)**0.5
+            if dist>r: continue
+            color='181d2d'
+            if on and dist>r-3: color='72ebff' if dy<0 else '9565fa'
+            elif dist>r-2: color='393c50'
+            elif dist<r*0.27: color='657091' if not on else 'b9f6ff'
+            elif (dx+dy)%5<2: color='2b354a'
+            rect(x+dx,y+dy,1,1,color)
 for on in (False,True):
-    bevel(0,0,64,64,cream,high,shade)
-    for y in (6,15):
-        bevel(5,y,54,8,shade,dark,high)
-        rect(10,y+3,43,2,black)
-    bevel(23,28,18,10,shade,high,dark)
-    rect(26,30,11,5,'72ffd0' if on else black)
-    for i in range(6): rect(8,44+2*i,48,1,dark)
-    save('panel_on' if on else 'panel')
+    suffix='_on' if on else ''
+    bevel(0,0,64,64,'131824','3b4250','0a0e17')
+    for y in (14,32,50): fan(32,y,8,on)
+    rect(4,3,6,2,'6ef6ea' if on else '434650')
+    rect(49,3,10,1,'696c76')
+    if on:
+        for y in range(8,60): rect(5,y,1,1,'6de9fc' if y<32 else 'a566fa')
+    save('panel'+suffix)
+    bevel(0,0,64,64,'101521','404958','0b0c12')
+    rect(4,4,56,46,'1c2130')
+    for x in (8,13,18): rect(x,8,3,18,'6abdff' if on else '393c50')
+    fan(41,17,11,on)
+    bevel(7,31,49,14,'2e384f','4a536f','131629')
+    rect(8,33,44,2,'986bf5' if on else '161925')
+    for x in (16,32,47): fan(x,40,5,on)
+    for i in range(4): rect(42,53+i*2,16,1,'30374a')
+    save('side'+suffix)
 display_options={'gui':{'rotation':[25,210,0],'translation':[0,0,0],'scale':[0.74]*3}}
 for kind in ('tower','monitor','keyboard'):
     variants={}
     for view in range(-1,5 if kind=='monitor' else 1 if kind=='tower' else 0):
         suffix='' if view<0 else '_on'+str(view)
         if kind=='tower':
-            parts=[part([4,0,1],[12,16,15],'vents',north='panel_on' if suffix else 'panel',up='shell')]
+            frame='_on' if suffix else ''
+            parts=[part([4,0.5,1.5],[12,16,15],'metal',west='side'+frame,east='side'+frame),
+                   part([4,0.5,1],[12,16,1.5],'metal',north='panel'+frame),
+                   part([4.5,0,2],[11.5,0.5,4],'metal'),part([4.5,0,12],[11.5,0.5,14],'metal')]
         elif kind=='keyboard':
-            parts=[part([0,0,4],[16,0.25,12],'mat'),part([4.5,0.25,6],[15.5,1.25,10],'base',up='keys'),
-                   part([1,0.25,6.5],[3.5,1.5,10],'base',up='mouse')]
+            parts=[part([0,0,4],[16,0.25,12],'mat'),part([4.5,0.25,6],[15.5,1.25,10],'metal',up='rgbkeys'),
+                   part([1,0.25,6.5],[3.5,1.5,10],'metal',up='rgbmouse')]
             for obj in parts: obj['faces']['up']['rotation']=180
         else:
-            parts=[part([2,0,3],[14,1,13],'base'),part([6,1,6],[10,5,10],'base'),
-                   part([0,4,2],[16,16,9],'shell',north='screen_on' if suffix else 'screen'),
-                   part([2,5,9],[14,15,14],'vents',up='shell')]
-            if suffix: parts.append(display(2,1.4,6.7,14.6,14.7,view))
+            parts=[part([3,0,5],[13,0.5,11],'metal'),part([7.1,0.5,7.5],[8.9,7,8.5],'silver'),
+                   part([4,5,7.5],[12,12,8.25],'metal'),
+                   part([0,3,6.5],[16,15,7.5],'metal',north='glass'),
+                   part([0,3,6.45],[16,3.55,6.5],'silver')]
+            if suffix: parts.append(display(6.45,0.28,3.6,15.72,14.75,view))
         textures={f['texture'][1:] for p in parts for f in p['faces'].values()}
         write(assets/f'models/block/{kind}{suffix}.json',{'parent':'minecraft:block/block',
-              'textures':{'particle':'pixelpc:block/shell',**{t:'pixelpc:block/'+t for t in sorted(textures)}},
+              'textures':{'particle':'pixelpc:block/metal',**{t:'pixelpc:block/'+t for t in sorted(textures)}},
               'display':display_options,'elements':parts})
         for i,d in enumerate(('north','east','south','west')):
             key=f'facing={d}'
@@ -180,3 +227,4 @@ for lang,words in {'en_us':['PC tower','Monitor','Keyboard and mouse mat','Power
     obj=json.loads(path.read_text(encoding='utf8'))
     obj.update(dict(zip(['block.pixelpc.tower','block.pixelpc.monitor','block.pixelpc.keyboard','gui.pixelpc.connect'],words)))
     write(path,obj)
+
