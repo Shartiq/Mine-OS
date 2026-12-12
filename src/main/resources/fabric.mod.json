@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "pixelpc",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "name": "Pixel PC",
-  "description": "A desktop computer running Mine-OS with Minecord, Notepad and Calculator.",
+  "description": "A desktop computer running Mine-OS with Minecord, Notepad, Calculator and Deep Dig.",
   "environment": "*",
   "entrypoints": { "main": ["pixelpc.PixelPC"], "client": ["pixelpc.client.MineOSClient"] },
   "depends": {

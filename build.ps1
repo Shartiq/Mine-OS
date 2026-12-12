@@ -28,5 +28,5 @@ if ($LASTEXITCODE) { throw 'API extraction failed' }
 $cp = (Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';'
 & "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/loader.jar;$cp" -d build/classes (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$bin/jar" --create --file dist/pixelpc-0.5.1.jar -C build/classes . -C src/main/resources .
+& "$bin/jar" --create --file dist/pixelpc-0.6.0.jar -C build/classes . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }

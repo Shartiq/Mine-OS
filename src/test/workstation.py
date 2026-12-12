@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.5.1.jar") as jar:
+with ZipFile("dist/pixelpc-0.6.0.jar") as jar:
     assert jar.testzip() is None
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
@@ -30,7 +30,7 @@ with ZipFile("dist/pixelpc-0.5.1.jar") as jar:
         assert parts.count("desk_top") == 1
         assert parts.count("desk_trim") == sides.count("false")
         assert parts.count("desk_leg") == sum(sides[i] == sides[i-1] == "false" for i in range(4))
-    for d, lit, view, keyboard in itertools.product(directions, boolean, range(5), boolean):
+    for d, lit, view, keyboard in itertools.product(directions, boolean, range(6), boolean):
         state = dict(facing=d, lit=lit, view=str(view), keyboard=keyboard)
         parts = list(models("monitor", state))
         assert parts == (["monitor_on"+str(view) if lit == "true" else "monitor"]
