@@ -293,3 +293,61 @@ desk+=trim+[part([0,14,15.25],[16,14.5,16],'aqua'),part([0,14,0.75],[0.75,14.5,1
 furniture('desk',desk)
 furnish_item('desk',['Modular desk','Секция стола','Секція столу'],['PPP','IRI','I I'],
              {'P':'dark_oak_slab','I':'iron_ingot','R':'redstone'},3)
+
+# Racing seat with upholstered side bolsters, neck pad, wheel base and adjustable arms.
+bevel(0,0,64,64,'191b29','363b51','0f111b')
+for y in range(5,61,5):
+    rect(3,y,1,3,'646880')
+    rect(60,y,1,3,'646880')
+save('leather')
+for i in range(8):
+    rect(16+i*2,17+i*2,3,4,'64ebdf')
+    rect(45-i*2,17+i*2,3,4,'64ebdf')
+    rect(16+i*2,28+i*2,3,4,'876fed')
+    rect(45-i*2,28+i*2,3,4,'876fed')
+save('badge')
+
+base=[part([6,1.2,6],[10,4,10],'metal'),part([6.8,4,6.8],[9.2,7,9.2],'silver'),
+      part([6,5.75,6],[10,6.25,10],'violet'),part([2,7,1],[14,8,14],'rubber'),
+      part([3,8,1],[13,10,12],'leather'),part([3,8,12],[13,16,15],'leather'),
+      part([4,10,10.9],[12,13,12],'carbon')]
+for x,z in ((1,7),(13,7),(7,1),(7,13)):
+    base.append(part([x,0,z],[x+2,2,z+2],'rubber'))
+    base.append(part([min(7,x),1.5,min(7,z)],[max(9,x+2),2.6,max(9,z+2)],'metal'))
+for x in (1.5,12.5):
+    base.extend([part([x,8,1.5],[x+2,10.5,12],'carbon'),
+                 part([x,9,1.45],[x+2,9.5,1.5],'aqua'),
+                 part([x,10.5,11.5],[x+2,16,15.1],'metal'),
+                 part([x,10.5,11.4],[x+2,16,11.5],'violet')])
+for x in (0.25,13.25):
+    base.extend([part([x+0.6,7,6],[x+1.9,13,8],'silver'),
+                 part([x,12.6,3],[x+2.5,14,10.5],'rubber'),
+                 part([x,12.5,3],[x+2.5,12.65,10.5],'aqua')])
+back=[part([3,0,12],[13,6,15],'leather'),part([4,6,12],[12,10.5,15],'leather'),
+      part([4,5.5,10.8],[12,9.5,12],'leather',north='badge'),
+      part([4.5,6,15],[11.5,10,15.1],'badge'),part([3.5,10.5,12],[12.5,11,15],'violet')]
+for x in (1.5,12.5):
+    back.extend([part([x,0,11.5],[x+2,5.5,15.1],'metal'),
+                 part([x,0,11.4],[x+2,5.5,11.5],'violet')])
+for x in (1,13.5):
+    back.append(part([x,1,11.7],[x+1.5,5,15.2],'carbon'))
+for x in (3,11.5):
+    back.extend([part([x,5.5,11.8],[x+1.5,10.5,15.1],'carbon'),
+                 part([x,6,11.7],[x+1.5,10,11.8],'aqua')])
+furniture('chair_lower',base)
+furniture('chair_upper',back)
+full=json.loads(json.dumps(back))
+for p in full:
+    for end in ('from','to'): p[end][1]+=16
+furniture('chair',base+full,{'gui':{'rotation':[19,212,0],'translation':[0,-2.6,0],'scale':[0.49]*3},
+    'ground':{'scale':[0.25]*3,'translation':[0,3,0],'rotation':[0,0,0]}})
+write(assets/'blockstates/chair.json',{'variants':{
+    f'facing={d},half={half}':{'model':'pixelpc:block/chair_'+half,'y':90*i}
+    for half in ('upper','lower') for i,d in enumerate(directions)}})
+furnish_item('chair',['Gaming chair','Игровое кресло','Ігрове крісло'],[' L ','WLW','III'],
+             {'W':'black_wool','L':'leather','I':'iron_ingot'})
+path=data/'loot_table/blocks/chair.json'
+loot=json.loads(path.read_text())
+loot['pools'][0]['conditions'].append({'condition':'minecraft:block_state_property',
+      'block':'pixelpc:chair','properties':{'half':'lower'}})
+write(path,loot)

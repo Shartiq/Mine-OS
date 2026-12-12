@@ -18,6 +18,8 @@ public final class PixelPC implements ModInitializer {
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
         Minecord.register();
+        Seat.register();
+        register("chair",ChairBlock::new);
         register("computer",ComputerBlock::new);
         register("desk",DeskBlock::new);
         for (var kind : Hardware.Kind.values()) {

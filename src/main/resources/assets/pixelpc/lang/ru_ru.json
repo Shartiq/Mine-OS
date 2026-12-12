@@ -24,5 +24,6 @@
   "gui.pixelpc.hold": "Удерживай для речи",
   "gui.pixelpc.talking": "Микрофон включён",
   "gui.pixelpc.audioError": "Нет доступа к звуку",
-  "block.pixelpc.desk": "Секция стола"
+  "block.pixelpc.desk": "Секция стола",
+  "block.pixelpc.chair": "Игровое кресло"
 }

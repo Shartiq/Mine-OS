@@ -24,5 +24,6 @@
   "gui.pixelpc.hold": "Тримай для розмови",
   "gui.pixelpc.talking": "Мікрофон увімкнено",
   "gui.pixelpc.audioError": "Звук недоступний",
-  "block.pixelpc.desk": "Секція столу"
+  "block.pixelpc.desk": "Секція столу",
+  "block.pixelpc.chair": "Ігрове крісло"
 }

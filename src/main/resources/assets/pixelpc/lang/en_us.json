@@ -24,5 +24,6 @@
   "gui.pixelpc.hold": "Hold to talk",
   "gui.pixelpc.talking": "Mic active",
   "gui.pixelpc.audioError": "Audio unavailable",
-  "block.pixelpc.desk": "Modular desk"
+  "block.pixelpc.desk": "Modular desk",
+  "block.pixelpc.chair": "Gaming chair"
 }
