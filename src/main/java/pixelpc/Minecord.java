@@ -1,6 +1,8 @@
 package pixelpc;
 
 import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -22,7 +24,8 @@ import net.minecraft.world.entity.player.ChatVisiblity;
 public final class Minecord {
     public static final int LIMIT = 160, HISTORY = 32;
     private static final Map<ServerPlayer, Session> sessions = new HashMap<>();
-    private static final ArrayDeque<Message> history = new ArrayDeque<>();
+    private static Rooms rooms=new Rooms();
+    private static final LinkedHashMap<String,ArrayDeque<Message>> history=new LinkedHashMap<>(32,0.75F,true);
 
     // Empty text subscribes to the room. Closing the desktop ends the session.
     public record Request(boolean close, String text) implements CustomPacketPayload {
@@ -44,6 +47,16 @@ public final class Minecord {
         final ServerLevel level;
         final BlockPos pos;
         boolean joined;
+        String room="", voice="";
+        int frames, commands;
+        long window=-1;
+        UUID peer;
+
+        boolean allow(boolean audio) {
+            long second=level.getGameTime()/20;
+            if (second!=window) { frames=commands=0; window=second; }
+            return audio ? ++frames<=25 : ++commands<=24;
+        }
         long nextPost;
 
         Session(ServerPlayer user, BlockPos pos) {
@@ -64,14 +77,30 @@ public final class Minecord {
         PayloadTypeRegistry.serverboundPlay().register(Request.TYPE, Request.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Message.TYPE, Message.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE, (packet, ctx) -> receive(ctx.player(),packet));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> sessions.remove(handler.player));
+        PayloadTypeRegistry.serverboundPlay().register(Control.TYPE,Control.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Control.TYPE,Control.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Voice.TYPE,Voice.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Voice.TYPE,Voice.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Control.TYPE,(packet,ctx) -> control(ctx.player(),packet));
+        ServerPlayNetworking.registerGlobalReceiver(Voice.TYPE,(packet,ctx) -> voice(ctx.player(),packet));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> close(handler.player));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount()%20==0) {
+                for (var player:java.util.List.copyOf(sessions.keySet())) {
+                    var session=sessions.get(player);
+                    if (!session.active(player)) close(player);
+                }
+            }
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            rooms=new Rooms();
             sessions.clear();
             history.clear();
         });
     }
 
     static void open(ServerPlayer user, BlockPos pos) {
+        close(user);
         sessions.put(user, new Session(user,pos));
     }
 
@@ -83,31 +112,137 @@ public final class Minecord {
         return input.replaceAll("[\\p{Cc}\\p{Cf}§\\p{Zl}\\p{Zp}]", "").strip();
     }
 
-    private static void receive(ServerPlayer user, Request packet) {
-        var session = sessions.get(user);
-        if (session==null) return;
-        if (packet.close() || !session.active(user) || !ServerPlayNetworking.canSend(user, Message.TYPE)) {
-            sessions.remove(user);
+    private static void preview(Session s,int view) {
+        if (!s.level.hasChunkAt(s.pos)) return;
+        var state=s.level.getBlockState(s.pos);
+        if (Hardware.monitor(state) && Hardware.usable(state) && state.getValue(Hardware.VIEW)!=view)
+            s.level.setBlock(s.pos,state.setValue(Hardware.VIEW,view),2);
+    }
+
+    private static void close(ServerPlayer user) {
+        var s=sessions.remove(user);
+        if (s==null) return;
+        if (sessions.values().stream().noneMatch(other -> other.level==s.level && other.pos.equals(s.pos))) preview(s,0);
+        if (!s.voice.isEmpty()) roster();
+    }
+
+    private static boolean chat(ServerPlayer user,Session s) {
+        return s!=null && s.active(user) && user.getChatVisibility()==ChatVisiblity.FULL
+            && ServerPlayNetworking.canSend(user,Control.TYPE);
+    }
+
+    private static void reply(ServerPlayer p,String action,String target,String value) {
+        ServerPlayNetworking.send(p,new Control(action,target,value));
+    }
+
+    private static void directory(ServerPlayer p) {
+        StringBuilder out=new StringBuilder();
+        for (var g:rooms.all()) {
+            out.append(g.id()).append('|').append(g.name()).append('|').append(p.getUUID().equals(g.owner())?1:0);
+            for (var c:g.channels()) out.append('|').append(c.id()).append(c.voice()?':':'#').append(c.name());
+            out.append(';');
+        }
+        reply(p,"directory","",out.toString());
+    }
+
+    private static void roster() {
+        sessions.forEach((p,s) -> {
+            if (!s.voice.isEmpty() && chat(p,s)) {
+                var names=sessions.entrySet().stream().filter(e->e.getValue().voice.equals(s.voice))
+                    .map(e->e.getKey().getGameProfile().name()).limit(32).toList();
+                reply(p,"roster",s.voice,String.join(", ",names));
+            }
+        });
+    }
+
+    private static void select(ServerPlayer p,Session s,String key,UUID peer,String display) {
+        s.room=key;
+        s.peer=peer;
+        reply(p,"selected",display,"");
+        var lines=history.get(key);
+        if (lines!=null) for (var line:lines) ServerPlayNetworking.send(p,line);
+    }
+
+    private static void control(ServerPlayer p,Control cmd) {
+        var s=sessions.get(p);
+        if (s==null || !s.active(p) || !s.allow(false)) return;
+        String id=cmd.target();
+        if (cmd.action().equals("view")) {
+            if (id.matches("[0-3]")) preview(s,Integer.parseInt(id));
             return;
         }
+        if (!s.joined || !chat(p,s) || cmd.value().length()>32) return;
+        switch(cmd.action()) {
+            case "select" -> {
+                var channel=rooms.find(id);
+                if (channel!=null && !channel.voice()) select(p,s,id,null,id);
+            }
+            case "direct" -> {
+                UUID peer;
+                try { peer=UUID.fromString(id); } catch (IllegalArgumentException e) { return; }
+                if (p.level().getServer().getPlayerList().getPlayer(peer)==null) {
+                    reply(p,"error","","offline");
+                    return;
+                }
+                select(p,s,Rooms.direct(p.getUUID(),peer),peer,"@"+peer);
+            }
+            case "guild","text","audio" -> {
+                String name=cmd.value().strip();
+                boolean ok=cmd.action().equals("guild") ? rooms.create(p.getUUID(),name)!=null
+                    : rooms.add(p.getUUID(),id,name,cmd.action().equals("audio"))!=null;
+                if (!ok) { reply(p,"error","","invalid"); return; }
+                sessions.forEach((user,session)->{ if(session.joined && chat(user,session)) directory(user); });
+                reply(p,"created",cmd.action(),name);
+            }
+            case "voice" -> {
+                var channel=rooms.find(id);
+                if (!id.isEmpty() && (channel==null || !channel.voice())) return;
+                s.voice=id;
+                reply(p,"voice",id,"");
+                roster();
+            }
+        }
+    }
+
+    private static void voice(ServerPlayer p,Voice packet) {
+        var s=sessions.get(p);
+        if (!chat(p,s) || s.voice.isEmpty() || !s.voice.equals(packet.channel())
+                || packet.pcm().length!=Voice.SIZE || !s.allow(true)) return;
+        Voice frame=new Voice(p.getUUID(),s.voice,packet.pcm());
+        sessions.forEach((viewer,target)->{
+            if (viewer!=p && s.voice.equals(target.voice) && chat(viewer,target)
+                    && ServerPlayNetworking.canSend(viewer,Voice.TYPE)) ServerPlayNetworking.send(viewer,frame);
+        });
+    }
+
+    private static void receive(ServerPlayer user, Request packet) {
+        var s=sessions.get(user);
+        if (s==null) return;
+        if (packet.close() || !s.active(user)) { close(user); return; }
+        if (!chat(user,s) || !s.allow(false) || !ServerPlayNetworking.canSend(user, Message.TYPE)) return;
         if (packet.text().isEmpty()) {
-            if (!session.joined) {
-                session.joined = true;
-                for (var line : history) ServerPlayNetworking.send(user,line);
+            if (!s.joined) {
+                s.joined=true;
+                directory(user);
+                var first=rooms.all().iterator().next().channels().getFirst();
+                select(user,s,first.id(),null,first.id());
             }
             return;
         }
-        long now = session.level.getGameTime();
-        if (!session.joined || now < session.nextPost) return;
-        String text = clean(packet.text());
+        long now=s.level.getGameTime();
+        if (!s.joined || s.room.isEmpty() || now<s.nextPost) return;
+        String text=clean(packet.text());
         if (text.isEmpty() || text.length()>LIMIT) return;
-        session.nextPost = now+10;
-        var line = new Message(user.getUUID(),user.getGameProfile().name(),station(session.pos),text);
-        if (history.size()==HISTORY) history.removeFirst();
-        history.addLast(line);
-        sessions.entrySet().removeIf(e -> !e.getValue().active(e.getKey()));
-        sessions.forEach((viewer, room) -> {
-            if (room.joined) ServerPlayNetworking.send(viewer,line);
+        s.nextPost=now+10;
+        var line=new Message(user.getUUID(),user.getGameProfile().name(),station(s.pos),text);
+        var lines=history.computeIfAbsent(s.room,k->new ArrayDeque<>());
+        if (history.size()>512) history.pollFirstEntry();
+        if (lines.size()==HISTORY) lines.removeFirst();
+        lines.addLast(line);
+        sessions.forEach((viewer,target)->{
+            if (!target.joined || !chat(viewer,target)) return;
+            if (s.room.equals(target.room)) ServerPlayNetworking.send(viewer,line);
+            else if (viewer.getUUID().equals(s.peer)) reply(viewer,"unread",user.getUUID().toString(),"");
         });
     }
 }
