@@ -13,6 +13,7 @@ def chunk(name, raw):
     return struct.pack('>I',len(raw))+name+raw+struct.pack('>I',zlib.crc32(name+raw))
 
 def rect(x,y,w,h,color):
+    assert x>=0 and y>=0 and x+w<=64 and y+h<=64, (x,y,w,h)
     for j in range(y,y+h):
         pixels[j][x:x+w] = [color]*w
 
@@ -133,7 +134,7 @@ bevel(0,0,64,64,'10131c','343e53','070910')
 save('glass')
 bevel(0,0,64,64,'1e2030','5fe6f2','915eef')
 for i in range(16):
-    rect(2+i*4,61,3,1,'8067cb')
+    rect(1+i*4,61,3,1,'8067cb')
     rect(46+i,4+i,1,1,'37304b')
 save('mat')
 bevel(0,0,64,64,'171727','535775','0e1120')
@@ -150,10 +151,10 @@ rect(31,32,2,32,'111422')
 rect(27,36,10,16,'55e4f2')
 rect(24,11,16,3,'a473ff')
 save('rgbmouse')
-def fan(x,y,r,on):
+def fan(x,y,r,on,stretch=1):
     for dy in range(-r,r+1):
-        for dx in range(-r,r+1):
-            dist=(dx*dx+dy*dy)**0.5
+        for dx in range(-r*stretch,r*stretch+1):
+            dist=((dx/stretch)**2+dy*dy)**0.5
             if dist>r: continue
             color='181d2d'
             if on and dist>r-3: color='72ebff' if dy<0 else '9565fa'
@@ -164,7 +165,7 @@ def fan(x,y,r,on):
 for on in (False,True):
     suffix='_on' if on else ''
     bevel(0,0,64,64,'131824','3b4250','0a0e17')
-    for y in (14,32,50): fan(32,y,8,on)
+    for y in (14,32,50): fan(32,y,8,on,2)
     rect(4,3,6,2,'6ef6ea' if on else '434650')
     rect(49,3,10,1,'696c76')
     if on:
@@ -218,7 +219,7 @@ for kind in ('tower','monitor','keyboard'):
         'key':{k:'minecraft:'+v for k,v in keys.items() if k in ''.join(pattern)},'result':{'id':'pixelpc:'+kind}})
 write(root/'data/minecraft/tags/block/mineable/pickaxe.json',{'replace':False,'values':['pixelpc:'+k for k in ('computer','tower','monitor','keyboard')]})
 write(data/'recipe/disassemble.json',{'type':'minecraft:crafting_shapeless','category':'misc',
-    'ingredients':['pixelpc:computer','minecraft:bundle'],'result':{'id':'minecraft:bundle',
+    'ingredients':['pixelpc:computer','minecraft:leather','minecraft:string'],'result':{'id':'minecraft:bundle',
     'components':{'minecraft:bundle_contents':[{'id':'pixelpc:'+kind,'count':1} for kind in ('tower','monitor','keyboard')]}}})
 for lang,words in {'en_us':['PC tower','Monitor','Keyboard and mouse mat','Power on a tower next to the monitor'],
                    'ru_ru':['Системный блок','Монитор','Клавиатура и мышь на коврике','Включи системный блок рядом с монитором'],

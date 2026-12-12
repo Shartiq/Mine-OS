@@ -3,7 +3,8 @@
   "category": "misc",
   "ingredients": [
     "pixelpc:computer",
-    "minecraft:bundle"
+    "minecraft:leather",
+    "minecraft:string"
   ],
   "result": {
     "id": "minecraft:bundle",
