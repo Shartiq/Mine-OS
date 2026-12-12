@@ -1,0 +1,30 @@
+package pixelpc;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+public final class PixelPC implements ModInitializer {
+    @Override
+    public void onInitialize() {
+        var id = Identifier.fromNamespaceAndPath("pixelpc", "computer");
+        var blockKey = ResourceKey.create(Registries.BLOCK, id);
+        var itemKey = ResourceKey.create(Registries.ITEM, id);
+        var computer = Registry.register(BuiltInRegistries.BLOCK, blockKey,
+            new ComputerBlock(BlockBehaviour.Properties.of().setId(blockKey)
+                .strength(1.5F).sound(SoundType.METAL).noOcclusion()
+                .lightLevel(state -> state.getValue(ComputerBlock.LIT) ? 6 : 0)));
+        var item = Registry.register(BuiltInRegistries.ITEM, itemKey,
+            new BlockItem(computer, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
+        var tab = ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("functional_blocks"));
+        CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> output.accept(item));
+    }
+}

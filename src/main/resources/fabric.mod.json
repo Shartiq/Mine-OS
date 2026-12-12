@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "pixelpc",
+  "version": "0.1.0",
+  "name": "Pixel PC",
+  "description": "A compact desktop computer with a switchable CRT display.",
+  "environment": "*",
+  "entrypoints": { "main": ["pixelpc.PixelPC"] },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "26.1.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

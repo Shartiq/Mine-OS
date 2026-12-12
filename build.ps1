@@ -1,0 +1,29 @@
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+$bin = Join-Path $env:JAVA_HOME bin
+New-Item -ItemType Directory -Force .tools,build/classes,dist | Out-Null
+function Get-Dependency($url, $path) {
+    if (!(Test-Path $path)) {
+        Invoke-WebRequest $url -OutFile "$path.part"
+        Move-Item -LiteralPath "$path.part" -Destination $path
+    }
+}
+if (!(Test-Path .tools/version.json)) {
+    $manifest = Invoke-RestMethod https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
+    Get-Dependency ($manifest.versions | Where-Object id -eq '26.1.2').url .tools/version.json
+}
+$server = (Get-Content .tools/version.json -Raw | ConvertFrom-Json).downloads.server
+Get-Dependency $server.url .tools/server.jar
+if ((Get-FileHash .tools/server.jar -Algorithm SHA1).Hash -ne $server.sha1) { throw 'Invalid Minecraft server file' }
+Get-Dependency https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar .tools/loader.jar
+$v = '0.155.4+26.1.2'
+Get-Dependency "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$v/fabric-api-$v.jar" .tools/api.jar
+tar -xf .tools/server.jar -C .tools META-INF/versions META-INF/libraries
+if ($LASTEXITCODE) { throw 'Server extraction failed' }
+tar -xf .tools/api.jar -C .tools META-INF/jars
+if ($LASTEXITCODE) { throw 'API extraction failed' }
+$cp = (Get-ChildItem .tools/META-INF -Recurse -Filter *.jar).FullName -join ';'
+& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/loader.jar;$cp" -d build/classes (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
+if ($LASTEXITCODE) { throw 'Compilation failed' }
+& "$bin/jar" --create --file dist/pixelpc-0.1.0.jar -C build/classes . -C src/main/resources .
+if ($LASTEXITCODE) { throw 'Packaging failed' }
