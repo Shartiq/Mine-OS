@@ -193,7 +193,7 @@ for kind in ('tower','monitor','keyboard'):
         elif kind=='keyboard':
             parts=[part([0,0,4],[16,0.25,12],'mat'),part([4.5,0.25,6],[15.5,1.25,10],'metal',up='rgbkeys'),
                    part([1,0.25,6.5],[3.5,1.5,10],'metal',up='rgbmouse')]
-            for obj in parts: obj['faces']['up']['rotation']=180
+            for obj in parts[:2]: obj['faces']['up']['rotation']=180
         else:
             parts=[part([3,0,5],[13,0.5,11],'metal'),part([7.1,0.5,7.5],[8.9,7,8.5],'silver'),
                    part([4,5,7.5],[12,12,8.25],'metal'),

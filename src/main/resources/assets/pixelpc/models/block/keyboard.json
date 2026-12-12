@@ -220,8 +220,7 @@
             16,
             16
           ],
-          "texture": "#rgbmouse",
-          "rotation": 180
+          "texture": "#rgbmouse"
         },
         "down": {
           "uv": [
