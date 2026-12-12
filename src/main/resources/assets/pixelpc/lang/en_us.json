@@ -1,3 +1,7 @@
 {
-  "block.pixelpc.computer": "Computer"
+  "block.pixelpc.computer": "Computer",
+  "gui.pixelpc.start": "Start",
+  "gui.pixelpc.about": "About",
+  "gui.pixelpc.exit": "Leave",
+  "gui.pixelpc.power": "Shift + right-click PC to turn off"
 }

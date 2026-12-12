@@ -1,3 +1,7 @@
 {
-  "block.pixelpc.computer": "Комп’ютер"
+  "block.pixelpc.computer": "Комп’ютер",
+  "gui.pixelpc.start": "Пуск",
+  "gui.pixelpc.about": "Про систему",
+  "gui.pixelpc.exit": "Вийти",
+  "gui.pixelpc.power": "Shift + ПКМ по ПК для вимкнення"
 }

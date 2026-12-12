@@ -1,0 +1,176 @@
+package pixelpc.client;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import pixelpc.ComputerBlock;
+
+final class DesktopScreen extends Screen {
+    private static final Identifier WALL = Identifier.fromNamespaceAndPath("pixelpc", "textures/gui/bliss.png");
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
+    private static final int W = 320, H = 240, BAR = 220;
+    private static final int WHITE = 0xffffffff, INK = 0xff123669, MINT = 0xff78ffd1;
+    private static final int READY = 88;
+    private final BlockPos pos;
+    private int age;
+    private boolean menu, about;
+
+    DesktopScreen(BlockPos pos, boolean coldBoot) {
+        super(Component.literal("Mine-OS"));
+        this.pos = pos;
+        age = coldBoot ? 0 : READY;
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+
+    @Override
+    public void tick() {
+        if (minecraft.level == null || minecraft.player == null
+                || !minecraft.player.isWithinBlockInteractionRange(pos, 1.0)) {
+            onClose();
+            return;
+        }
+        var state = minecraft.level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ComputerBlock) || !state.getValue(ComputerBlock.LIT)) {
+            onClose();
+            return;
+        }
+        if (age < READY) {
+            age++;
+            float pitch = switch (age) {
+                case 9 -> 1.8F;
+                case 71 -> 0.75F;
+                case 75 -> 1.0F;
+                case 79 -> 1.25F;
+                case 85 -> 1.5F;
+                default -> 0;
+            };
+            if (pitch > 0) minecraft.getSoundManager().play(
+                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), pitch, 0.32F));
+        }
+    }
+
+    private float scale() { return Math.min(width / 340f, height / 260f); }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float dt) {
+        g.fill(0, 0, width, height, 0x88000000);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
+        float s = scale();
+        g.pose().pushMatrix();
+        g.pose().translate((width-W*s)/2, (height-H*s)/2).scale(s, s);
+        g.fill(-5,-5,W+5,H+6,0xff252933);
+        g.fill(-4,-4,W+4,H+4,0xff545967);
+        g.fill(-2,-2,W+2,H+2,0xff111521);
+        g.fill(299, H+3, 306, H+4, MINT);
+        if (age < READY) boot(g, age + dt);
+        else desktop(g, (int)((mx-width/2f)/s+160), (int)((my-height/2f)/s+120));
+        g.pose().popMatrix();
+    }
+
+    private void boot(GuiGraphicsExtractor g, float t) {
+        g.fill(0,0,W,H,0xff030913);
+        if (t < 8) {
+            int x = Math.min(160, 1+(int)(t*35));
+            int y = 1+(int)(Math.max(0,t-5)*38);
+            g.fill(160-x,120-y,160+x,120+y, t < 5 ? MINT : 0xff15434a);
+        } else if (t < 38) {
+            g.text(font, "PIXEL PC   /   POST  1.0", 16, 20, MINT, false);
+            g.fill(16,34,304,35,0xff226359);
+            String[] tests = {"REDSTONE BUS", "64 MB RAM", "BLOCK DISPLAY", "DISK 0   MINE-OS"};
+            for (int i=0; i<tests.length; i++) {
+                int y = 48+i*14;
+                float elapsed = t-10-5*i;
+                if (elapsed < 0) break;
+                g.text(font, "> "+tests[i], 16,y,WHITE,false);
+                g.text(font, elapsed < 4 ? "..." : "[ OK ]", 260,y,MINT,false);
+            }
+            if (t > 30) g.text(font, "C:\\> BOOT _", 16,116,MINT,false);
+        } else {
+            // Grass tiles snap into place, bottom row first.
+            for (int i=0; i<16; i++) {
+                float drop = Math.max(0, 1-(t-38-i)/6);
+                if (drop >= 1) continue;
+                int x = 144+i%4*8, y = 100-i/4*8-(int)(drop*60);
+                int color = i>=12 ? 0xff92e151 : i>=8 && i%3!=0 ? 0xff509631
+                    : i%3==0 ? 0xff955539 : 0xffc48655;
+                g.fill(x,y,x+8,y+8,color);
+            }
+            if (t>=58) {
+                centered(g, "Mine-OS", 120, WHITE);
+                for (int i=0; i<16; i++) {
+                    int x = 105+i*7;
+                    g.fill(x,152,x+5,157, i < (t-58)*16/27 ? MINT : 0xff233549);
+                }
+            }
+        }
+        for (int y=0; y<H; y+=3) g.fill(0,y,W,y+1,0x18000000);
+    }
+
+    private void centered(GuiGraphicsExtractor g, String text, int y, int color) {
+        g.text(font,text,160-font.width(text)/2,y,color,false);
+    }
+
+    private String label(String key) {
+        return Component.translatable("gui.pixelpc."+key).getString();
+    }
+
+    private void desktop(GuiGraphicsExtractor g, int mx, int my) {
+        g.blit(RenderPipelines.GUI_TEXTURED,WALL,0,0,0f,0f,W,H,W,H);
+        g.fill(0,BAR,W,H,0xff2052c8);
+        g.fill(0,BAR,W,BAR+2,0xff619aff);
+        g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff267c32 : 0xff369741);
+        g.fill(0,BAR,58,BAR+2,0xff89d36d);
+        g.fill(6,226,16,235,0xffb57445);
+        g.fill(6,225,16,229,0xffadf050);
+        g.text(font,label("start"),21,226,WHITE);
+        g.fill(274,BAR,W,H,0xff0b94df);
+        g.text(font,LocalTime.now().format(CLOCK),282,226,WHITE,false);
+        if (about) {
+            g.fill(62,82,258,152,0xff2052c8);
+            g.fill(64,98,256,150,0xfff4f2e7);
+            g.text(font,"Mine-OS",68,86,WHITE);
+            g.fill(242,84,255,96,0xffd7482e);
+            g.text(font,"x",246,85,WHITE,false);
+            centered(g,"Pixel PC   /   Mine-OS 0.2",108,INK);
+            centered(g,label("power"),129,INK);
+        }
+        if (menu) {
+            g.fill(0,159,122,BAR,0xff2052c8);
+            g.text(font,"Mine-OS",8,165,WHITE);
+            for (int i=0;i<2;i++) {
+                int y=178+i*20;
+                boolean hover=mx>=2 && mx<120 && my>=y && my<y+20;
+                g.fill(2,y,120,y+20,hover ? 0xff3271d8 : WHITE);
+                g.text(font,label(i==0 ? "about" : "exit"),9,y+6,hover ? WHITE : INK,false);
+            }
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button()!=0 || age<READY) return false;
+        double x=(event.x()-width/2.0)/scale()+160, y=(event.y()-height/2.0)/scale()+120;
+        if (x>=0 && x<58 && y>=BAR && y<H) menu=!menu;
+        else if (menu) {
+            menu=false;
+            if (x>=2 && x<120 && y>=178 && y<218) {
+                if (y<198) about=true;
+                else onClose();
+            }
+        } else if (x>=242 && x<255 && y>=84 && y<96) about=false;
+        return true;
+    }
+}

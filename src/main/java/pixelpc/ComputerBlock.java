@@ -2,6 +2,8 @@ package pixelpc;
 
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
@@ -56,10 +58,17 @@ public final class ComputerBlock extends HorizontalDirectionalBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        if (!level.isClientSide() && player.mayBuild()) {
-            level.setBlockAndUpdate(pos, state.cycle(LIT));
-            level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS,
-                0.45F, state.getValue(LIT) ? 0.65F : 1.1F);
+        if (player instanceof ServerPlayer user && player.mayBuild()) {
+            boolean powered = state.getValue(LIT);
+            boolean shutdown = player.isShiftKeyDown();
+            if (powered == shutdown) {
+                level.setBlockAndUpdate(pos, state.setValue(LIT, !shutdown));
+                level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS,
+                    0.45F, shutdown ? 0.65F : 1.1F);
+            }
+            if (!shutdown && ServerPlayNetworking.canSend(user, OpenComputer.TYPE)) {
+                ServerPlayNetworking.send(user, new OpenComputer(pos.immutable(), !powered));
+            }
         }
         return InteractionResult.SUCCESS;
     }

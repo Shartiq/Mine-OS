@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "pixelpc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "Pixel PC",
   "description": "A compact desktop computer with a switchable CRT display.",
   "environment": "*",
-  "entrypoints": { "main": ["pixelpc.PixelPC"] },
+  "entrypoints": { "main": ["pixelpc.PixelPC"], "client": ["pixelpc.client.MineOSClient"] },
   "depends": {
     "fabricloader": ">=0.18.4",
     "minecraft": "26.1.2",

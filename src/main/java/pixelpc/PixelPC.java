@@ -1,6 +1,7 @@
 package pixelpc;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 public final class PixelPC implements ModInitializer {
     @Override
     public void onInitialize() {
+        PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
         var id = Identifier.fromNamespaceAndPath("pixelpc", "computer");
         var blockKey = ResourceKey.create(Registries.BLOCK, id);
         var itemKey = ResourceKey.create(Registries.ITEM, id);
