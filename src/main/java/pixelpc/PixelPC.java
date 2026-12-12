@@ -17,6 +17,7 @@ public final class PixelPC implements ModInitializer {
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
+        Minecord.register();
         var id = Identifier.fromNamespaceAndPath("pixelpc", "computer");
         var blockKey = ResourceKey.create(Registries.BLOCK, id);
         var itemKey = ResourceKey.create(Registries.ITEM, id);
