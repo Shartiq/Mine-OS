@@ -1,6 +1,10 @@
 package pixelpc;
 
 import java.util.*;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public final class Rooms {
     public record Channel(String id, String name, boolean voice) {}
@@ -45,5 +49,39 @@ public final class Rooms {
 
     public static String direct(UUID a,UUID b) {
         return a.compareTo(b)<0 ? a+":"+b : b+":"+a;
+    }
+
+    // Names cannot contain pipes or line breaks. Only structure and ownership persist.
+    public void save(Path path) throws IOException {
+        List<String> data=new ArrayList<>();
+        for (var guild:guilds.values()) {
+            if (guild.owner==null) continue;
+            data.add("guild|"+guild.owner+"|"+guild.name);
+            for (var channel:guild.channels.subList(3,guild.channels.size()))
+                data.add((channel.voice?"voice":"text")+"|"+channel.name);
+        }
+        Path tmp=Files.createTempFile(path.getParent(),"minecord",".tmp");
+        try {
+            Files.write(tmp,data);
+            Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    public static Rooms load(Path path) throws IOException {
+        Rooms result=new Rooms();
+        if (Files.notExists(path)) return result;
+        Guild current=null;
+        for (String line:Files.readAllLines(path)) {
+            String[] fields=line.split("[|]",-1);
+            if (fields.length==3 && fields[0].equals("guild")) {
+                current=result.create(UUID.fromString(fields[1]),fields[2]);
+                if (current!=null) continue;
+            } else if (current!=null && fields.length==2 && Set.of("voice","text").contains(fields[0])
+                    && result.add(current.owner,current.id,fields[1],fields[0].equals("voice"))!=null) continue;
+            throw new IOException("Invalid Minecord channel data");
+        }
+        return result;
     }
 }

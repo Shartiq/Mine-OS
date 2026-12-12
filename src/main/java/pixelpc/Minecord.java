@@ -25,6 +25,8 @@ public final class Minecord {
     public static final int LIMIT = 160, HISTORY = 32;
     private static final Map<ServerPlayer, Session> sessions = new HashMap<>();
     private static Rooms rooms=new Rooms();
+    private static java.nio.file.Path directoryFile;
+    private static final System.Logger LOG=System.getLogger("Minecord");
     private static final LinkedHashMap<String,ArrayDeque<Message>> history=new LinkedHashMap<>(32,0.75F,true);
 
     // Empty text subscribes to the room. Closing the desktop ends the session.
@@ -92,7 +94,17 @@ public final class Minecord {
                 }
             }
         });
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            var path=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("minecord-rooms.txt");
+            try {
+                rooms=Rooms.load(path);
+                directoryFile=path;
+            } catch (java.io.IOException | IllegalArgumentException e) {
+                LOG.log(System.Logger.Level.WARNING,"Could not load Minecord communities. Preserving the original file.",e);
+            }
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            directoryFile=null;
             rooms=new Rooms();
             sessions.clear();
             history.clear();
@@ -197,6 +209,10 @@ public final class Minecord {
                 boolean ok=cmd.action().equals("guild") ? rooms.create(p.getUUID(),name)!=null
                     : rooms.add(p.getUUID(),id,name,cmd.action().equals("audio"))!=null;
                 if (!ok) { reply(p,"error","","invalid"); return; }
+                if (directoryFile!=null) {
+                    try { rooms.save(directoryFile); }
+                    catch (java.io.IOException e) { LOG.log(System.Logger.Level.WARNING,"Could not save communities",e); }
+                }
                 sessions.forEach((user,session)->{ if(session.joined && chat(user,session)) directory(user); });
                 reply(p,"created",cmd.action(),name);
             }
