@@ -1,8 +1,8 @@
-# Mine-OS · Pixel PC 0.5.0
+# Mine-OS · Pixel PC 0.5.1
 
 Minecraft Java 26.1.2 · Fabric Loader 0.20.1 · Java 25
 
-Поставь `dist/pixelpc-0.5.0.jar` и Fabric API для 26.1.2 в папку `mods` профиля Fabric. Для сетевой игры нужны одинаковые версии на клиенте и сервере. Старый JAR отключи.
+Поставь `dist/pixelpc-0.5.1.jar` и Fabric API для 26.1.2 в папку `mods` профиля Fabric. Для сетевой игры нужны одинаковые версии на клиенте и сервере. Старый JAR отключи.
 
 ![Предпросмотр моделей комплекта](docs/setup.png)
 

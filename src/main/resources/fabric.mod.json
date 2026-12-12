@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "pixelpc",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "name": "Pixel PC",
   "description": "A desktop computer running Mine-OS with Minecord, Notepad and Calculator.",
   "environment": "*",
