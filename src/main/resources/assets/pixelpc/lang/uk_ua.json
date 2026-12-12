@@ -15,5 +15,13 @@
   "block.pixelpc.tower": "Системний блок",
   "block.pixelpc.monitor": "Монітор",
   "block.pixelpc.keyboard": "Клавіатура та миша на килимку",
-  "gui.pixelpc.connect": "Увімкни системний блок поруч із монітором"
+  "gui.pixelpc.connect": "Увімкни системний блок поруч із монітором",
+  "gui.pixelpc.dm": "Особисті",
+  "gui.pixelpc.invalid": "Назва зайнята або ліміт",
+  "gui.pixelpc.newguild": "Назва сервера + Enter",
+  "gui.pixelpc.newtext": "Назва текстового каналу",
+  "gui.pixelpc.newaudio": "Назва голосового каналу",
+  "gui.pixelpc.hold": "Тримай для розмови",
+  "gui.pixelpc.talking": "Мікрофон увімкнено",
+  "gui.pixelpc.audioError": "Звук недоступний"
 }

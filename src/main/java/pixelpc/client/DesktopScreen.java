@@ -134,18 +134,18 @@ final class DesktopScreen extends Screen {
 
     private void desktop(GuiGraphicsExtractor g, int mx, int my) {
         g.blit(RenderPipelines.GUI_TEXTURED,WALL,0,0,0f,0f,W,H,W,H);
-        g.fill(0,BAR,W,H,0xff2052c8);
-        g.fill(0,BAR,W,BAR+2,0xff619aff);
-        g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff267c32 : 0xff369741);
-        g.fill(0,BAR,58,BAR+2,0xff89d36d);
+        g.fill(0,BAR,W,H,0xff191e32);
+        g.fill(0,BAR,W,BAR+2,0xff424c68);
+        g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff5360bc : 0xff363e76);
+        g.fill(0,BAR,58,BAR+2,0xff858cff);
         g.fill(6,226,16,235,0xffb57445);
         g.fill(6,225,16,229,0xffadf050);
         g.text(font,label("start"),21,226,WHITE);
-        g.fill(274,BAR,W,H,0xff0b94df);
+        g.fill(274,BAR,W,H,0xff252d46);
         g.text(font,LocalTime.now().format(CLOCK),282,226,WHITE,false);
         apps.render(g,mx,my);
         if (about) {
-            g.fill(62,82,258,152,0xff2052c8);
+            g.fill(62,82,258,152,0xff191e32);
             g.fill(64,98,256,150,0xfff4f2e7);
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
@@ -154,12 +154,12 @@ final class DesktopScreen extends Screen {
             centered(g,label("power"),129,INK);
         }
         if (menu) {
-            g.fill(0,159,122,BAR,0xff2052c8);
+            g.fill(0,159,122,BAR,0xff191e32);
             g.text(font,"Mine-OS",8,165,WHITE);
             for (int i=0;i<2;i++) {
                 int y=178+i*20;
                 boolean hover=mx>=2 && mx<120 && my>=y && my<y+20;
-                g.fill(2,y,120,y+20,hover ? 0xff3271d8 : WHITE);
+                g.fill(2,y,120,y+20,hover ? 0xff5964db : WHITE);
                 g.text(font,label(i==0 ? "about" : "exit"),9,y+6,hover ? WHITE : INK,false);
             }
         }
@@ -199,7 +199,13 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
-        return !menu && !about && apps.scroll(vertical);
+        return !menu && !about && apps.scroll((x-width/2.0)/scale()+160,vertical);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        apps.panel.release();
+        return super.mouseReleased(event);
     }
 
     @Override

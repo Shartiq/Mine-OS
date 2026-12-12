@@ -15,5 +15,13 @@
   "block.pixelpc.tower": "PC tower",
   "block.pixelpc.monitor": "Monitor",
   "block.pixelpc.keyboard": "Keyboard and mouse mat",
-  "gui.pixelpc.connect": "Power on a tower next to the monitor"
+  "gui.pixelpc.connect": "Power on a tower next to the monitor",
+  "gui.pixelpc.dm": "Messages",
+  "gui.pixelpc.invalid": "Invalid name or limit reached",
+  "gui.pixelpc.newguild": "Server name + Enter",
+  "gui.pixelpc.newtext": "Text channel name",
+  "gui.pixelpc.newaudio": "Voice channel name",
+  "gui.pixelpc.hold": "Hold to talk",
+  "gui.pixelpc.talking": "Mic active",
+  "gui.pixelpc.audioError": "Audio unavailable"
 }

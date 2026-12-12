@@ -171,7 +171,13 @@ public final class Minecord {
             if (id.matches("[0-3]")) preview(s,Integer.parseInt(id));
             return;
         }
-        if (!s.joined || !chat(p,s) || cmd.value().length()>32) return;
+        if (!s.joined || !chat(p,s)) return;
+        if (cmd.action().equals("post")) {
+            String target=s.peer==null ? s.room : "@"+s.peer;
+            if (target.equals(id) && cmd.value().length()<=LIMIT) post(p,s,cmd.value());
+            return;
+        }
+        if (cmd.value().length()>32) return;
         switch(cmd.action()) {
             case "select" -> {
                 var channel=rooms.find(id);
@@ -229,9 +235,12 @@ public final class Minecord {
             }
             return;
         }
+    }
+
+    private static void post(ServerPlayer user,Session s,String input) {
         long now=s.level.getGameTime();
         if (!s.joined || s.room.isEmpty() || now<s.nextPost) return;
-        String text=clean(packet.text());
+        String text=clean(input);
         if (text.isEmpty() || text.length()>LIMIT) return;
         s.nextPost=now+10;
         var line=new Message(user.getUUID(),user.getGameProfile().name(),station(s.pos),text);

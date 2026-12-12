@@ -1,0 +1,87 @@
+package pixelpc.client;
+
+import java.util.*;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import javax.sound.sampled.*;
+import pixelpc.Voice;
+
+// Device access stays on daemon threads. Only the explicit talk button starts capture.
+final class VoiceAudio {
+    private static final AudioFormat FORMAT=new AudioFormat(16000,16,1,true,false);
+    private final ArrayBlockingQueue<byte[]> outgoing=new ArrayBlockingQueue<>(4);
+    private final Map<UUID,Speaker> speakers=new HashMap<>();
+    private volatile int generation;
+    private volatile boolean talking;
+    volatile boolean failed;
+    private long deadline;
+
+    boolean talking() { return talking; }
+
+    void press() {
+        if (talking) return;
+        failed=false;
+        int id=++generation;
+        deadline=System.nanoTime()+30_000_000_000L;
+        talking=true;
+        Thread.ofPlatform().daemon().name("Minecord input").start(()->{
+            try (TargetDataLine mic=AudioSystem.getTargetDataLine(FORMAT)) {
+                if (id!=generation) return;
+                mic.open(FORMAT,Voice.SIZE*4);
+                if (id!=generation) return;
+                mic.start();
+                while (id==generation && System.nanoTime()<deadline) {
+                    byte[] data=new byte[Voice.SIZE];
+                    if (mic.read(data,0,data.length)!=data.length) break;
+                    synchronized(this) {
+                        if (id==generation) outgoing.offer(data);
+                    }
+                }
+            } catch (LineUnavailableException | RuntimeException ex) {
+                if (id==generation) failed=true;
+            } finally {
+                if (id==generation) talking=false;
+            }
+        });
+    }
+
+    synchronized void release() {
+        generation++;
+        talking=false;
+        outgoing.clear();
+    }
+
+    byte[] poll() { return outgoing.poll(); }
+
+    void play(Voice packet) {
+        speakers.values().removeIf(s->!s.running);
+        if (speakers.size()>=8 && !speakers.containsKey(packet.sender())) return;
+        speakers.computeIfAbsent(packet.sender(),id->new Speaker()).frames.offer(packet.pcm());
+    }
+
+    void close() {
+        release();
+        for (var speaker:speakers.values()) speaker.running=false;
+        speakers.clear();
+    }
+
+    private final class Speaker {
+        volatile boolean running=true;
+        final ArrayBlockingQueue<byte[]> frames=new ArrayBlockingQueue<>(6);
+        Speaker() {
+            Thread.ofPlatform().daemon().name("Minecord output").start(()->{
+                try (SourceDataLine out=AudioSystem.getSourceDataLine(FORMAT)) {
+                    out.open(FORMAT,Voice.SIZE*4);
+                    out.start();
+                    while (running) {
+                        byte[] frame=frames.poll(1,TimeUnit.SECONDS);
+                        if (frame==null || !running) break;
+                        out.write(frame,0,frame.length);
+                    }
+                } catch (LineUnavailableException | InterruptedException | RuntimeException e) {
+                    failed=true;
+                } finally { running=false; }
+            });
+        }
+    }
+}

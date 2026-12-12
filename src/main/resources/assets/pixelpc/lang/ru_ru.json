@@ -15,5 +15,13 @@
   "block.pixelpc.tower": "Системный блок",
   "block.pixelpc.monitor": "Монитор",
   "block.pixelpc.keyboard": "Клавиатура и мышь на коврике",
-  "gui.pixelpc.connect": "Включи системный блок рядом с монитором"
+  "gui.pixelpc.connect": "Включи системный блок рядом с монитором",
+  "gui.pixelpc.dm": "Личные",
+  "gui.pixelpc.invalid": "Имя занято или лимит",
+  "gui.pixelpc.newguild": "Имя сервера + Enter",
+  "gui.pixelpc.newtext": "Имя текстового канала",
+  "gui.pixelpc.newaudio": "Имя голосового канала",
+  "gui.pixelpc.hold": "Удерживай для речи",
+  "gui.pixelpc.talking": "Микрофон включён",
+  "gui.pixelpc.audioError": "Нет доступа к звуку"
 }

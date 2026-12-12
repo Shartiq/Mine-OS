@@ -11,76 +11,49 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 import pixelpc.Minecord;
+import pixelpc.Control;
 
 final class Apps {
-    private static final int WHITE=0xffffffff, BLUE=0xff2052c8, INK=0xff183659, VIOLET=0xff5865ed;
+    private static final int WHITE=0xffffffff, BLUE=0xff293150, INK=0xff183659, VIOLET=0xff5865ed;
     private enum App { CHAT, NOTES, CALC }
     private final Minecraft mc;
     private final Font font;
-    private final int station;
+    final MinecordPanel panel;
     private final Calculator calc=new Calculator();
     private final Notes notes=new Notes();
-    private final List<Minecord.Message> messages=new ArrayList<>();
     private App current;
-    private String draft="";
-    private boolean joined, unread;
-    private int ticks, scroll, noteScroll, cooldown, saveDelay;
+    private int ticks, noteScroll, saveDelay;
 
     Apps(Minecraft mc, BlockPos pos) {
         this.mc=mc;
         font=mc.font;
-        station=Minecord.station(pos);
+        panel=new MinecordPanel(mc,Minecord.station(pos));
     }
 
     private static String tr(String key) {
         return Component.translatable("gui.pixelpc."+key).getString();
     }
 
-    private boolean available() {
-        var abilities=mc.computeChatAbilities();
-        return abilities.canSendMessages() && abilities.canReceivePlayerMessages()
-            && ClientPlayNetworking.canSend(Minecord.Request.TYPE);
-    }
-
     void tick() {
         ticks++;
-        if (cooldown>0) cooldown--;
+        panel.tick();
         if (saveDelay>0 && --saveDelay==0) notes.save();
     }
 
     void removed() {
+        panel.open(false);
         notes.save();
         if (mc.getConnection()!=null && ClientPlayNetworking.canSend(Minecord.Request.TYPE))
             ClientPlayNetworking.send(new Minecord.Request(true,""));
-    }
-
-    void receive(Minecord.Message line) {
-        if (!joined || !available() || mc.isBlocked(line.sender())) return;
-        if (messages.size()==Minecord.HISTORY) messages.removeFirst();
-        messages.add(line);
-        unread=current!=App.CHAT;
     }
 
     private void open(App app) {
         notes.save();
         current=app;
         if (app==App.NOTES) notes.load();
-        if (app==App.CHAT) {
-            unread=false;
-            if (!joined && available()) {
-                joined=true;
-                ClientPlayNetworking.send(new Minecord.Request(false,""));
-            }
-        }
-    }
-
-    private void send() {
-        String text=Minecord.clean(draft);
-        if (!joined || !available() || cooldown>0 || text.isEmpty()) return;
-        ClientPlayNetworking.send(new Minecord.Request(false,text));
-        draft="";
-        scroll=0;
-        cooldown=10;
+        panel.open(app==App.CHAT);
+        if (ClientPlayNetworking.canSend(Control.TYPE))
+            ClientPlayNetworking.send(new Control("view",app==null?"0":Integer.toString(app.ordinal()+1),""));
     }
 
     private String title(App app) {
@@ -101,15 +74,23 @@ final class Apps {
             g.text(font,label,31-font.width(label)/2,y+28,WHITE);
         }
         if (current==null) return;
+        if (current==App.CHAT) {
+            g.fill(7,7,313,213,0xff161927);
+            g.text(font,"Minecord",15,13,WHITE,false);
+            g.fill(295,10,310,23,0xffbd435a);
+            g.text(font,"x",300,12,WHITE,false);
+            panel.render(g,mx,my);
+            return;
+        }
         g.fill(64,9,315,215,0x55000000);
         g.fill(62,7,313,213,BLUE);
-        g.fill(63,8,312,10,0xff75afff);
+        g.fill(63,8,312,10,0xff707be9);
         g.text(font,title(current),69,13,WHITE);
         g.fill(295,10,310,23,0xffdb442b);
         g.text(font,"x",300,12,WHITE);
         g.fill(64,25,311,211,0xffebebdf);
         switch(current) {
-            case CHAT -> chat(g);
+
             case NOTES -> paper(g);
             case CALC -> keypad(g,mx,my);
         }
@@ -123,7 +104,7 @@ final class Apps {
                 g.fill(23,y+5,39,y+14,WHITE);
                 g.fill(26,y+14,30,y+17,WHITE);
                 for (int x=26;x<=34;x+=4) g.fill(x,y+9,x+2,y+11,VIOLET);
-                if (unread) g.fill(37,y,43,y+6,0xffff4433);
+                if (panel.unread()) g.fill(37,y,43,y+6,0xffff4433);
             }
             case NOTES -> {
                 g.fill(22,y,40,y+21,0xffffed9c);
@@ -153,35 +134,6 @@ final class Apps {
     }
 
     private String cursor() { return ticks%20<12 ? "_" : " "; }
-
-    private void chat(GuiGraphicsExtractor g) {
-        g.fill(64,25,311,211,0xff252630);
-        g.fill(64,25,311,46,0xff373846);
-        g.text(font,"# "+tr("general"),72,32,WHITE,false);
-        g.text(font,"PC-"+station,258,32,0xff89e9b5,false);
-        if (!available()) {
-            g.text(font,tr("offline"),72,58,WHITE,false);
-            return;
-        }
-        if (messages.isEmpty()) g.text(font,tr("empty"),72,58,0xffb3b9d4,false);
-        List<Row> rows=new ArrayList<>();
-        for (var line:messages) {
-            rows.add(new Row(line.name()+"   /   PC-"+line.station(),0xffa6afff));
-            wrap(rows,line.text(),0xfff2f3fa,223);
-        }
-        scroll=Math.clamp(scroll,0,Math.max(0,rows.size()-13));
-        int end=rows.size()-scroll;
-        int y=52;
-        for (int i=Math.max(0,end-13);i<end;i++,y+=10) {
-            var row=rows.get(i);
-            g.text(font,row.text(),72,y,row.color(),false);
-        }
-        if (scroll>0) g.fill(306,49,308,63,VIOLET);
-        g.fill(69,186,264,206,0xff404250);
-        g.text(font,font.plainSubstrByWidth(draft,177,true)+cursor(),74,192,WHITE,false);
-        g.fill(266,186,306,206,cooldown>0 ? 0xff43465b : VIOLET);
-        g.text(font,"Enter",272,192,WHITE,false);
-    }
 
     private void paper(GuiGraphicsExtractor g) {
         g.fill(64,25,311,190,0xfffffce8);
@@ -218,9 +170,9 @@ final class Apps {
     }
 
     void click(double x,double y) {
-        if (x>=1 && x<62 && y>=10 && y<148 && (y-10)%46<40) open(App.values()[(int)(y-10)/46]);
-        else if (x>=295 && x<310 && y>=10 && y<23) open(null);
-        else if (current==App.CHAT && x>=266 && x<306 && y>=186 && y<206) send();
+        if (x>=295 && x<310 && y>=10 && y<23) open(null);
+        else if (current==App.CHAT) panel.click(x,y);
+        else if (x>=1 && x<62 && y>=10 && y<148 && (y-10)%46<40) open(App.values()[(int)(y-10)/46]);
         else if (current==App.CALC && x>=72 && x<304 && y>=66 && y<206) {
             String keys=Calculator.KEYS[(int)(y-66)/28];
             int w=232/keys.length();
@@ -228,10 +180,10 @@ final class Apps {
         }
     }
 
-    boolean scroll(double delta) {
+    boolean scroll(double x,double delta) {
         int lines=(int)Math.signum(delta)*3;
         if (current==App.NOTES) noteScroll+=lines;
-        else if (current==App.CHAT) scroll+=lines;
+        else if (current==App.CHAT) panel.scroll(x,lines/3);
         else return false;
         return true;
     }
@@ -243,8 +195,8 @@ final class Apps {
             return true;
         }
         boolean chat=current==App.CHAT;
-        String text=chat ? draft : notes.text;
-        int limit=chat ? Minecord.LIMIT : Notes.LIMIT;
+        String text=chat ? panel.text() : notes.text;
+        int limit=chat ? panel.limit() : Notes.LIMIT;
         StringBuilder out=new StringBuilder(text);
         for (int i=0;i<input.length() && out.length()<limit;) {
             int cp=input.codePointAt(i);
@@ -258,7 +210,7 @@ final class Apps {
     }
 
     private void update(String value) {
-        if (current==App.CHAT) draft=value;
+        if (current==App.CHAT) panel.text(value);
         else {
             noteScroll=0;
             notes.edit(value);
@@ -269,14 +221,14 @@ final class Apps {
     boolean key(KeyEvent e) {
         if (current==null) return false;
         int k=e.key();
-        if (k==256) { open(null); return true; }
+        if (k==256) { if (current!=App.CHAT || !panel.cancel()) open(null); return true; }
         if (k==257 || k==335) {
-            if (current==App.CHAT) send();
+            if (current==App.CHAT) panel.send();
             else if (current==App.CALC) calc.press('=');
             else type("\n");
             return true;
         }
-        String value=current==App.CHAT ? draft : current==App.NOTES ? notes.text : calc.display();
+        String value=current==App.CHAT ? panel.text() : current==App.NOTES ? notes.text : calc.display();
         if (k==259) {
             if (current==App.CALC) calc.press('<');
             else if (!value.isEmpty()) update(value.substring(0,value.offsetByCodePoints(value.length(),-1)));
