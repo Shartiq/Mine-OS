@@ -19,6 +19,7 @@ public final class PixelPC implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
         Minecord.register();
         register("computer",ComputerBlock::new);
+        register("desk",DeskBlock::new);
         for (var kind : Hardware.Kind.values()) {
             register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> new Hardware(p,kind));
         }
@@ -31,7 +32,7 @@ public final class PixelPC implements ModInitializer {
         var computer = Registry.register(BuiltInRegistries.BLOCK, blockKey,
             factory.apply(BlockBehaviour.Properties.of().setId(blockKey)
                 .strength(1.5F).sound(SoundType.METAL).noOcclusion()
-                .lightLevel(state -> state.getValue(ComputerBlock.LIT) ? 6 : 0)));
+                .lightLevel(state -> state.hasProperty(ComputerBlock.LIT) && state.getValue(ComputerBlock.LIT) ? 6 : 0)));
         var item = Registry.register(BuiltInRegistries.ITEM, itemKey,
             new BlockItem(computer, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
         var tab = ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("functional_blocks"));

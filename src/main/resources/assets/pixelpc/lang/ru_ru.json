@@ -23,5 +23,6 @@
   "gui.pixelpc.newaudio": "Имя голосового канала",
   "gui.pixelpc.hold": "Удерживай для речи",
   "gui.pixelpc.talking": "Микрофон включён",
-  "gui.pixelpc.audioError": "Нет доступа к звуку"
+  "gui.pixelpc.audioError": "Нет доступа к звуку",
+  "block.pixelpc.desk": "Секция стола"
 }

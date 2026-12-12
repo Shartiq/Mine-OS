@@ -23,5 +23,6 @@
   "gui.pixelpc.newaudio": "Назва голосового каналу",
   "gui.pixelpc.hold": "Тримай для розмови",
   "gui.pixelpc.talking": "Мікрофон увімкнено",
-  "gui.pixelpc.audioError": "Звук недоступний"
+  "gui.pixelpc.audioError": "Звук недоступний",
+  "block.pixelpc.desk": "Секція столу"
 }

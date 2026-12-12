@@ -23,5 +23,6 @@
   "gui.pixelpc.newaudio": "Voice channel name",
   "gui.pixelpc.hold": "Hold to talk",
   "gui.pixelpc.talking": "Mic active",
-  "gui.pixelpc.audioError": "Audio unavailable"
+  "gui.pixelpc.audioError": "Audio unavailable",
+  "block.pixelpc.desk": "Modular desk"
 }

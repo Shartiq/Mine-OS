@@ -229,3 +229,67 @@ for lang,words in {'en_us':['PC tower','Monitor','Keyboard and mouse mat','Power
     obj.update(dict(zip(['block.pixelpc.tower','block.pixelpc.monitor','block.pixelpc.keyboard','gui.pixelpc.connect'],words)))
     write(path,obj)
 
+
+# The desk top tiles independently. Trim and supports only occur on exposed edges.
+rect(0,0,64,64,'262939')
+for y in range(64):
+    for x in range(64):
+        if (x + y) % 8 in (0,1):
+            rect(x,y,1,1,'282c3c')
+save('carbon')
+for name,color in [('aqua','57e0de'),('violet','8d71fc'),('rubber','10131d')]:
+    rect(0,0,64,64,color)
+    save(name)
+
+def furniture(name,parts,display=display_options):
+    textures={f['texture'][1:] for p in parts for f in p['faces'].values()}
+    write(assets/f'models/block/{name}.json',{'parent':'minecraft:block/block',
+        'textures':{'particle':'pixelpc:block/metal',**{t:'pixelpc:block/'+t for t in sorted(textures)}},
+        'display':display,'elements':parts})
+
+def furnish_item(kind,names,pattern,ingredients,count=1):
+    item='pixelpc:'+kind
+    write(assets/f'items/{kind}.json',{'model':{'type':'minecraft:model','model':'pixelpc:block/'+kind}})
+    write(data/f'loot_table/blocks/{kind}.json',{'type':'minecraft:block','pools':[{'rolls':1,
+        'entries':[{'type':'minecraft:item','name':item}],'conditions':[{'condition':'minecraft:survives_explosion'}]}]})
+    write(data/f'recipe/{kind}.json',{'type':'minecraft:crafting_shaped','category':'misc','pattern':pattern,
+        'key':{k:'minecraft:'+v for k,v in ingredients.items()},'result':{'id':item,'count':count}})
+    for lang,name in zip(('en_us','ru_ru','uk_ua'),names):
+        path=assets/f'lang/{lang}.json'
+        obj=json.loads(path.read_text(encoding='utf8'))
+        obj['block.pixelpc.'+kind]=name
+        write(path,obj)
+    path=root/'data/minecraft/tags/block/mineable/pickaxe.json'
+    obj=json.loads(path.read_text())
+    obj['values'].append(item)
+    write(path,obj)
+
+top=[part([0,14.5,0],[16,16,16],'rubber',up='carbon')]
+leg=[part([1,0,1],[3,14.5,3],'metal'),part([0.8,0,0.8],[3.2,0.8,3.2],'rubber'),
+     part([1,1,1],[3,1.5,3],'violet'),part([1,12,1],[3,14.5,3],'silver')]
+for p in leg[2:]:
+    p['from'][0]=p['from'][2]=0.95
+    p['to'][0]=p['to'][2]=3.05
+trim=[part([0,14,0],[16,14.5,0.75],'aqua')]
+for name,pieces in [('top',top),('leg',leg),('trim',trim)]:
+    furniture('desk_'+name,pieces)
+directions=['north','east','south','west']
+multi=[{'apply':{'model':'pixelpc:block/desk_top'}}]
+for i,d in enumerate(directions):
+    multi.append({'when':{d:'false'},'apply':{'model':'pixelpc:block/desk_trim','y':90*i}})
+    multi.append({'when':{d:'false',directions[i-1]:'false'},'apply':{'model':'pixelpc:block/desk_leg','y':90*i}})
+write(assets/'blockstates/desk.json',{'multipart':multi})
+desk=list(top)
+for x in (0,12):
+    for z in (0,12):
+        for piece in leg:
+            obj=json.loads(json.dumps(piece))
+            for side in ('from','to'):
+                obj[side][0]+=x
+                obj[side][2]+=z
+            desk.append(obj)
+desk+=trim+[part([0,14,15.25],[16,14.5,16],'aqua'),part([0,14,0.75],[0.75,14.5,15.25],'aqua'),
+            part([15.25,14,0.75],[16,14.5,15.25],'aqua')]
+furniture('desk',desk)
+furnish_item('desk',['Modular desk','Секция стола','Секція столу'],['PPP','IRI','I I'],
+             {'P':'dark_oak_slab','I':'iron_ingot','R':'redstone'},3)

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "IRI",
+    "I I"
+  ],
+  "key": {
+    "P": "minecraft:dark_oak_slab",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "pixelpc:desk",
+    "count": 3
+  }
+}
