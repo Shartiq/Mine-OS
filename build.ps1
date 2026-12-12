@@ -12,18 +12,21 @@ if (!(Test-Path .tools/version.json)) {
     $manifest = Invoke-RestMethod https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
     Get-Dependency ($manifest.versions | Where-Object id -eq '26.1.2').url .tools/version.json
 }
-$server = (Get-Content .tools/version.json -Raw | ConvertFrom-Json).downloads.server
+$downloads = (Get-Content .tools/version.json -Raw | ConvertFrom-Json).downloads
+$server = $downloads.server
+Get-Dependency $downloads.client.url .tools/client.jar
+if ((Get-FileHash .tools/client.jar -Algorithm SHA1).Hash -ne $downloads.client.sha1) { throw 'Invalid Minecraft client file' }
 Get-Dependency $server.url .tools/server.jar
 if ((Get-FileHash .tools/server.jar -Algorithm SHA1).Hash -ne $server.sha1) { throw 'Invalid Minecraft server file' }
 Get-Dependency https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar .tools/loader.jar
 $v = '0.155.4+26.1.2'
 Get-Dependency "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$v/fabric-api-$v.jar" .tools/api.jar
-tar -xf .tools/server.jar -C .tools META-INF/versions META-INF/libraries
+tar -xf .tools/server.jar -C .tools META-INF/libraries
 if ($LASTEXITCODE) { throw 'Server extraction failed' }
 tar -xf .tools/api.jar -C .tools META-INF/jars
 if ($LASTEXITCODE) { throw 'API extraction failed' }
-$cp = (Get-ChildItem .tools/META-INF -Recurse -Filter *.jar).FullName -join ';'
-& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/loader.jar;$cp" -d build/classes (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
+$cp = (Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';'
+& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/loader.jar;$cp" -d build/classes (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 & "$bin/jar" --create --file dist/pixelpc-0.1.0.jar -C build/classes . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }
