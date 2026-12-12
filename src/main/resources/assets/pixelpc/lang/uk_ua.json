@@ -11,5 +11,9 @@
   "gui.pixelpc.offline": "Чат недоступний. Перевір налаштування.",
   "gui.pixelpc.local": "Збережено на пристрої",
   "gui.pixelpc.saving": "Збереження…",
-  "gui.pixelpc.error": "Помилка файлу"
+  "gui.pixelpc.error": "Помилка файлу",
+  "block.pixelpc.tower": "Системний блок",
+  "block.pixelpc.monitor": "Монітор",
+  "block.pixelpc.keyboard": "Клавіатура та миша на килимку",
+  "gui.pixelpc.connect": "Увімкни системний блок поруч із монітором"
 }

@@ -56,7 +56,7 @@ public final class Minecord {
                     || user.getChatVisibility()!=ChatVisiblity.FULL
                     || !user.isWithinBlockInteractionRange(pos,1.0)) return false;
             var state = level.getBlockState(pos);
-            return state.getBlock() instanceof ComputerBlock && state.getValue(ComputerBlock.LIT);
+            return Hardware.usable(state);
         }
     }
 

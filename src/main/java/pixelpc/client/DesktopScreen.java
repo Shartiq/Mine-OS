@@ -13,7 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
-import pixelpc.ComputerBlock;
+import pixelpc.Hardware;
 
 final class DesktopScreen extends Screen {
     private static final Identifier WALL = Identifier.fromNamespaceAndPath("pixelpc", "textures/gui/bliss.png");
@@ -44,7 +44,7 @@ final class DesktopScreen extends Screen {
             return;
         }
         var state = minecraft.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof ComputerBlock) || !state.getValue(ComputerBlock.LIT)) {
+        if (!Hardware.usable(state)) {
             onClose();
             return;
         }
@@ -150,7 +150,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.3",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.4",108,INK);
             centered(g,label("power"),129,INK);
         }
         if (menu) {

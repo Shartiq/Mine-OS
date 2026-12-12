@@ -11,5 +11,9 @@
   "gui.pixelpc.offline": "Чат недоступен. Проверь настройки.",
   "gui.pixelpc.local": "Сохранено на устройстве",
   "gui.pixelpc.saving": "Сохранение…",
-  "gui.pixelpc.error": "Ошибка файла"
+  "gui.pixelpc.error": "Ошибка файла",
+  "block.pixelpc.tower": "Системный блок",
+  "block.pixelpc.monitor": "Монитор",
+  "block.pixelpc.keyboard": "Клавиатура и мышь на коврике",
+  "gui.pixelpc.connect": "Включи системный блок рядом с монитором"
 }

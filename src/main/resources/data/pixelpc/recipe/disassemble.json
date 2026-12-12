@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "pixelpc:computer",
+    "minecraft:bundle"
+  ],
+  "result": {
+    "id": "minecraft:bundle",
+    "components": {
+      "minecraft:bundle_contents": [
+        {
+          "id": "pixelpc:tower",
+          "count": 1
+        },
+        {
+          "id": "pixelpc:monitor",
+          "count": 1
+        },
+        {
+          "id": "pixelpc:keyboard",
+          "count": 1
+        }
+      ]
+    }
+  }
+}

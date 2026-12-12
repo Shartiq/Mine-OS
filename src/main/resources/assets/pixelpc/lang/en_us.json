@@ -11,5 +11,9 @@
   "gui.pixelpc.offline": "Chat unavailable. Check settings.",
   "gui.pixelpc.local": "Saved on this device",
   "gui.pixelpc.saving": "Saving...",
-  "gui.pixelpc.error": "File error"
+  "gui.pixelpc.error": "File error",
+  "block.pixelpc.tower": "PC tower",
+  "block.pixelpc.monitor": "Monitor",
+  "block.pixelpc.keyboard": "Keyboard and mouse mat",
+  "gui.pixelpc.connect": "Power on a tower next to the monitor"
 }

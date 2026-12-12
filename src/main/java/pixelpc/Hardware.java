@@ -1,0 +1,107 @@
+package pixelpc;
+
+import com.mojang.serialization.MapCodec;
+import java.util.Map;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import static pixelpc.ComputerBlock.LIT;
+
+public final class Hardware extends HorizontalDirectionalBlock {
+    enum Kind { TOWER, MONITOR, KEYBOARD }
+    static final IntegerProperty VIEW = IntegerProperty.create("view",0,4);
+    private final Kind kind;
+    private final Map<Direction,VoxelShape> shapes;
+
+    Hardware(Properties properties, Kind kind) {
+        super(properties);
+        this.kind=kind;
+        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,false).setValue(VIEW,0));
+        shapes=Shapes.rotateHorizontal(switch(kind) {
+            case TOWER -> box(4,0,1,12,16,15);
+            case MONITOR -> Shapes.or(box(2,0,3,14,2,13),box(6,2,6,10,5,10),
+                box(0,4,2,16,16,9),box(2,5,9,14,15,14));
+            case KEYBOARD -> box(0,0,4,16,1.5,12);
+        });
+    }
+
+    @Override protected MapCodec<Hardware> codec() { return simpleCodec(p -> new Hardware(p,kind)); }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
+        b.add(FACING,LIT,VIEW);
+    }
+    @Override protected VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c) {
+        return shapes.get(s.getValue(FACING));
+    }
+
+    static boolean monitor(BlockState s) {
+        return s.getBlock() instanceof Hardware h && h.kind==Kind.MONITOR;
+    }
+
+    public static boolean usable(BlockState s) {
+        return (s.getBlock() instanceof ComputerBlock || monitor(s)) && s.getValue(LIT);
+    }
+
+    private boolean powered(BlockGetter world,BlockPos pos) {
+        for (Direction dir:Direction.values()) {
+            var s=world.getBlockState(pos.relative(dir));
+            if (s.getBlock() instanceof Hardware h && h.kind==Kind.TOWER && s.getValue(LIT)) return true;
+        }
+        return false;
+    }
+
+    @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING,context.getHorizontalDirection().getOpposite())
+            .setValue(LIT,kind==Kind.MONITOR && powered(context.getLevel(),context.getClickedPos()));
+    }
+
+    @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                             Orientation orientation, boolean moving) {
+        if (kind!=Kind.MONITOR || level.isClientSide()) return;
+        boolean on=powered(level,pos);
+        if (on==state.getValue(LIT)) return;
+        level.setBlockAndUpdate(pos,state.setValue(LIT,on).setValue(VIEW,on ? 4 : 0));
+        if (on) level.scheduleTick(pos,this,88);
+    }
+
+    @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random) {
+        if (state.getValue(VIEW)==4) level.setBlock(pos,state.setValue(VIEW,0),UPDATE_CLIENTS);
+    }
+
+    @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
+                                                         Player player,BlockHitResult hit) {
+        if (kind==Kind.KEYBOARD) return InteractionResult.PASS;
+        if (player instanceof ServerPlayer user && user.mayBuild()) {
+            if (kind==Kind.TOWER) {
+                level.setBlockAndUpdate(pos,state.cycle(LIT));
+                level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,state.getValue(LIT)?0.6F:1.2F);
+            } else if (!state.getValue(LIT)) {
+                user.sendSystemMessage(Component.translatable("gui.pixelpc.connect"),true);
+            } else if (ServerPlayNetworking.canSend(user,OpenComputer.TYPE)) {
+                Minecord.open(user,pos);
+                ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),state.getValue(VIEW)==4));
+            }
+        }
+        return InteractionResult.SUCCESS;
+    }
+}

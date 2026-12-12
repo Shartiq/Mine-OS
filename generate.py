@@ -88,6 +88,10 @@ def part(start,end,texture,**overrides):
         if tex=='screen_on': faces[face]['light_emission']=12
     return {'from':start,'to':end,'faces':faces}
 
+def display(z,x,y,right,top,view):
+    return {'from':[x,y,z-0.04],'to':[right,top,z],'light_emission':12,'shade':False,
+            'faces':{'north':{'uv':[0,0,16,16],'texture':f'#view{view}'}}}
+
 variants={}
 for suffix in ('','_on'):
     name='pixelpc:block/computer'+suffix
@@ -98,6 +102,7 @@ for suffix in ('','_on'):
         part([2,5,12],[14,14,16],'vents',up='shell',down='shell'),
         part([3,0,0],[15,1,4],'base',up='keys'),
         part([0,0,1],[2,1,4],'base',up='mouse')]
+    if suffix: parts.append(display(5, 1.4, 6.6, 14.6, 13.9, 0))
     textures={f['texture'][1:] for p in parts for f in p['faces'].values()}
     write(assets/f'models/block/computer{suffix}.json', {
         'parent':'minecraft:block/block','textures':{'particle':'#shell',**{t:'pixelpc:block/'+t for t in sorted(textures)}},
@@ -109,7 +114,8 @@ for suffix in ('','_on'):
 write(assets/'blockstates/computer.json',{'variants':variants})
 write(assets/'items/computer.json',{'model':{'type':'minecraft:model','model':'pixelpc:block/computer_on'}})
 for lang,label in [('en_us','Computer'),('ru_ru','Компьютер'),('uk_ua',"Комп’ютер")]:
-    write(assets/f'lang/{lang}.json',{'block.pixelpc.computer':label})
+    path=assets/f'lang/{lang}.json'
+    if not path.exists(): write(path,{'block.pixelpc.computer':label})
 item='pixelpc:computer'
 write(data/'recipe/computer.json',{'type':'minecraft:crafting_shaped','category':'misc',
     'pattern':['IGI','IRI',' B '], 'key':{'I':'minecraft:iron_ingot','G':'minecraft:glass_pane','R':'minecraft:redstone','B':'minecraft:stone_button'},
@@ -117,3 +123,60 @@ write(data/'recipe/computer.json',{'type':'minecraft:crafting_shaped','category'
 write(data/'loot_table/blocks/computer.json',{'type':'minecraft:block','pools':[{'rolls':1,
     'entries':[{'type':'minecraft:item','name':item}],'conditions':[{'condition':'minecraft:survives_explosion'}]}]})
 write(root/'data/minecraft/tags/block/mineable/pickaxe.json',{'replace':False,'values':[item]})
+
+bevel(0,0,64,64,'24283a','7894bf','19202e')
+rect(3,59,58,1,'65dabb')
+save('mat')
+for on in (False,True):
+    bevel(0,0,64,64,cream,high,shade)
+    for y in (6,15):
+        bevel(5,y,54,8,shade,dark,high)
+        rect(10,y+3,43,2,black)
+    bevel(23,28,18,10,shade,high,dark)
+    rect(26,30,11,5,'72ffd0' if on else black)
+    for i in range(6): rect(8,44+2*i,48,1,dark)
+    save('panel_on' if on else 'panel')
+display_options={'gui':{'rotation':[25,210,0],'translation':[0,0,0],'scale':[0.74]*3}}
+for kind in ('tower','monitor','keyboard'):
+    variants={}
+    for view in range(-1,5 if kind=='monitor' else 1 if kind=='tower' else 0):
+        suffix='' if view<0 else '_on'+str(view)
+        if kind=='tower':
+            parts=[part([4,0,1],[12,16,15],'vents',north='panel_on' if suffix else 'panel',up='shell')]
+        elif kind=='keyboard':
+            parts=[part([0,0,4],[16,0.25,12],'mat'),part([4.5,0.25,6],[15.5,1.25,10],'base',up='keys'),
+                   part([1,0.25,6.5],[3.5,1.5,10],'base',up='mouse')]
+            for obj in parts: obj['faces']['up']['rotation']=180
+        else:
+            parts=[part([2,0,3],[14,1,13],'base'),part([6,1,6],[10,5,10],'base'),
+                   part([0,4,2],[16,16,9],'shell',north='screen_on' if suffix else 'screen'),
+                   part([2,5,9],[14,15,14],'vents',up='shell')]
+            if suffix: parts.append(display(2,1.4,6.7,14.6,14.7,view))
+        textures={f['texture'][1:] for p in parts for f in p['faces'].values()}
+        write(assets/f'models/block/{kind}{suffix}.json',{'parent':'minecraft:block/block',
+              'textures':{'particle':'pixelpc:block/shell',**{t:'pixelpc:block/'+t for t in sorted(textures)}},
+              'display':display_options,'elements':parts})
+        for i,d in enumerate(('north','east','south','west')):
+            key=f'facing={d}'
+            if kind!='keyboard': key+=',lit='+str(bool(suffix)).lower()
+            if kind=='monitor' and suffix: key+=f',view={view}'
+            variants[key]={'model':f'pixelpc:block/{kind}{suffix}','y':90*i}
+    write(assets/f'blockstates/{kind}.json',{'variants':variants})
+    write(assets/f'items/{kind}.json',{'model':{'type':'minecraft:model','model':f'pixelpc:block/{kind}'}})
+    write(data/f'loot_table/blocks/{kind}.json',{'type':'minecraft:block','pools':[{'rolls':1,
+        'entries':[{'type':'minecraft:item','name':'pixelpc:'+kind}],'conditions':[{'condition':'minecraft:survives_explosion'}]}]})
+    pattern={'tower':['II','IR','IB'],'monitor':['GGG','GIG',' I '],'keyboard':['BB','WW']}[kind]
+    keys={'I':'iron_ingot','G':'glass_pane','R':'redstone','B':'stone_button','W':'black_carpet'}
+    write(data/f'recipe/{kind}.json',{'type':'minecraft:crafting_shaped','category':'misc','pattern':pattern,
+        'key':{k:'minecraft:'+v for k,v in keys.items() if k in ''.join(pattern)},'result':{'id':'pixelpc:'+kind}})
+write(root/'data/minecraft/tags/block/mineable/pickaxe.json',{'replace':False,'values':['pixelpc:'+k for k in ('computer','tower','monitor','keyboard')]})
+write(data/'recipe/disassemble.json',{'type':'minecraft:crafting_shapeless','category':'misc',
+    'ingredients':['pixelpc:computer','minecraft:bundle'],'result':{'id':'minecraft:bundle',
+    'components':{'minecraft:bundle_contents':[{'id':'pixelpc:'+kind,'count':1} for kind in ('tower','monitor','keyboard')]}}})
+for lang,words in {'en_us':['PC tower','Monitor','Keyboard and mouse mat','Power on a tower next to the monitor'],
+                   'ru_ru':['Системный блок','Монитор','Клавиатура и мышь на коврике','Включи системный блок рядом с монитором'],
+                   'uk_ua':['Системний блок','Монітор','Клавіатура та миша на килимку','Увімкни системний блок поруч із монітором']}.items():
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj.update(dict(zip(['block.pixelpc.tower','block.pixelpc.monitor','block.pixelpc.keyboard','gui.pixelpc.connect'],words)))
+    write(path,obj)

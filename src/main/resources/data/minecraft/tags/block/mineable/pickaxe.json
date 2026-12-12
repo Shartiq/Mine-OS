@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "pixelpc:computer"
+    "pixelpc:computer",
+    "pixelpc:tower",
+    "pixelpc:monitor",
+    "pixelpc:keyboard"
   ]
 }

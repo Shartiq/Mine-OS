@@ -18,11 +18,18 @@ public final class PixelPC implements ModInitializer {
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
         Minecord.register();
-        var id = Identifier.fromNamespaceAndPath("pixelpc", "computer");
+        register("computer",ComputerBlock::new);
+        for (var kind : Hardware.Kind.values()) {
+            register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> new Hardware(p,kind));
+        }
+    }
+
+    private void register(String name,java.util.function.Function<BlockBehaviour.Properties,net.minecraft.world.level.block.Block> factory) {
+        var id = Identifier.fromNamespaceAndPath("pixelpc", name);
         var blockKey = ResourceKey.create(Registries.BLOCK, id);
         var itemKey = ResourceKey.create(Registries.ITEM, id);
         var computer = Registry.register(BuiltInRegistries.BLOCK, blockKey,
-            new ComputerBlock(BlockBehaviour.Properties.of().setId(blockKey)
+            factory.apply(BlockBehaviour.Properties.of().setId(blockKey)
                 .strength(1.5F).sound(SoundType.METAL).noOcclusion()
                 .lightLevel(state -> state.getValue(ComputerBlock.LIT) ? 6 : 0)));
         var item = Registry.register(BuiltInRegistries.ITEM, itemKey,

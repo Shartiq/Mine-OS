@@ -8,7 +8,8 @@
     "mouse": "pixelpc:block/mouse",
     "screen_on": "pixelpc:block/screen_on",
     "shell": "pixelpc:block/shell",
-    "vents": "pixelpc:block/vents"
+    "vents": "pixelpc:block/vents",
+    "view0": "pixelpc:block/view0"
   },
   "display": {
     "gui": {
@@ -453,6 +454,31 @@
             16
           ],
           "texture": "#base"
+        }
+      }
+    },
+    {
+      "from": [
+        1.4,
+        6.6,
+        4.96
+      ],
+      "to": [
+        14.6,
+        13.9,
+        5
+      ],
+      "light_emission": 12,
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#view0"
         }
       }
     }
