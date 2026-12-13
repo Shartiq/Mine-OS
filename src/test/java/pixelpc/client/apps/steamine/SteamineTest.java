@@ -47,6 +47,16 @@ public final class SteamineTest {
         assert reads[0]==1;
         for(int i=0;i<20;i++) app.tick(true);
         assert reads[0]==2;
+        app.click(300,65);
+        assert reads[0]==3 && !app.showingSummary();
+        app.bindMine(()->launches[0]++,()->new pixelpc.client.apps.mine.MineStats(12,30,1,0),()->false);
+        app.click(300,65);
+        app.click(300,65);
+        assert app.showingSummary();
+        app.click(280,150);
+        assert app.showingSummary();
+        app.key(new KeyEvent(257,0,0));
+        assert !app.showingSummary();
         app.click(280,150);
         assert launches[0]==1;
         app.key(new KeyEvent(263,0,0));

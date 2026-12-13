@@ -15,7 +15,7 @@ public final class App implements DesktopApp {
     private static final int INK=0xff0c1525, PANEL=0xff192e46, WHITE=0xfff0f7ff,
         MUTED=0xffb3c9df, MINT=0xff63ebc6, BLUE=0xff68c9ff;
     private static final Box STORE=new Box(145,27,218,51), LIBRARY=new Box(222,27,315,51),
-        STATS=new Box(319,27,409,51),
+        STATS=new Box(319,27,409,51), SUMMARY=new Box(286,58,405,77),
         ACTION=new Box(217,141,390,166);
 
     private record Box(int left,int top,int right,int bottom) {
@@ -27,7 +27,8 @@ public final class App implements DesktopApp {
     private static final int LEFT=263, RIGHT=262, ENTER=257, KP_ENTER=335;
     private static final int CTRL=2, ALT=4, SUPER=8;
     private final Context context;
-    private boolean library, added, stats;
+    private boolean library, added, stats, summary;
+    private static final Medal[] MEDALS=Medal.values();
     private Runnable launch;
     private Supplier<MineStats> readStats;
     private MineStats snapshot;
@@ -58,6 +59,7 @@ public final class App implements DesktopApp {
         }
     }
 
+    boolean showingSummary() { return stats && summary; }
     boolean showingStats() { return stats; }
 
     public App(Context context) { this.context=context; }
@@ -68,6 +70,7 @@ public final class App implements DesktopApp {
 
     public void close() {
         page(0);
+        summary=false;
         snapshot=null;
         added=false;
     }
@@ -76,11 +79,17 @@ public final class App implements DesktopApp {
         if (STORE.contains(x,y)) page(0);
         else if (LIBRARY.contains(x,y)) page(1);
         else if (STATS.contains(x,y)) page(2);
-        else if (ACTION.contains(x,y)) activate();
+        else if (stats) {
+            if (SUMMARY.contains(x,y)) activate();
+        } else if (ACTION.contains(x,y)) activate();
     }
 
     private void activate() {
-        if (stats) return;
+        if (stats) {
+            if (snapshot!=null) summary=!summary;
+            else focus(true);
+            return;
+        }
         if (library) {
             if (!added) library=false;
             else if (launch!=null) launch.run();
@@ -132,7 +141,7 @@ public final class App implements DesktopApp {
 
         button(g,STATS,label("stats"),stats,mx,my);
         if (stats) {
-            drawStats(g,font);
+            drawStats(g,font,mx,my);
             return;
         }
         boolean empty=library && !added;
@@ -158,13 +167,38 @@ public final class App implements DesktopApp {
         g.text(font,hint,left,198,BLUE,false);
     }
 
-    private void drawStats(GuiGraphicsExtractor g,Font font) {
+    private void metric(GuiGraphicsExtractor g,Font font,int x,int y,String key,long value) {
+        g.fill(x,y,x+161,y+46,PANEL);
+        g.fill(x,y,x+3,y+46,BLUE);
+        g.text(font,label(key),x+10,y+9,MUTED,false);
+        String digits=Long.toString(value);
+        StringBuilder grouped=new StringBuilder();
+        for (int i=0;i<digits.length();i++) {
+            if (i>0 && (digits.length()-i)%3==0) grouped.append(' ');
+            grouped.append(digits.charAt(i));
+        }
+        g.text(font,grouped.toString(),x+10,y+26,WHITE,false);
+    }
+
+    private void drawStats(GuiGraphicsExtractor g,Font font,int mx,int my) {
+        String toggle=label(snapshot==null?"retry":summary?"medals":"summary");
+        g.fill(286,58,405,77,SUMMARY.contains(mx,my)?0xff305373:PANEL);
+        g.text(font,toggle,345-font.width(toggle)/2,63,BLUE,false);
         if (snapshot==null) {
             g.text(font,label("unavailable"),78,85,MUTED,false);
             return;
         }
+        g.text(font,Component.translatable("gui.pixelpc.mine.title").getString(),76,64,WHITE,false);
+        g.text(font,label("local"),76,197,MUTED,false);
+        if (summary) {
+            metric(g,font,76,83,"strikes",snapshot.strikes());
+            metric(g,font,244,83,"mined",snapshot.mined());
+            metric(g,font,76,136,"upgrades",snapshot.upgrades());
+            metric(g,font,244,136,"descents",snapshot.descents());
+            return;
+        }
         int count=0;
-        Medal[] medals=Medal.values();
+        Medal[] medals=MEDALS;
         for (int i=0;i<medals.length;i++) {
             Medal medal=medals[i];
             boolean earned=snapshot.earned(medal);
@@ -176,16 +210,14 @@ public final class App implements DesktopApp {
             String name=label(medal.key);
             g.text(font,font.plainSubstrByWidth(name,148),x+7,y+4,WHITE,false);
             long value=snapshot.progress(medal);
-            String score=earned?"+  "+value:value+" / "+medal.target;
+            String score=earned?label("earned"):value+" / "+medal.target;
             g.text(font,score,x+7,y+15,color,false);
             int pixels=(int)(147*Math.min(value,medal.target)/medal.target);
             g.fill(x+7,y+26,x+154,y+28,INK);
             if (pixels>0) g.fill(x+7,y+26,x+7+pixels,y+28,color);
         }
-        g.text(font,Component.translatable("gui.pixelpc.mine.title").getString(),76,64,WHITE,false);
         String score=label("medals")+"   "+count+" / "+medals.length;
-        g.text(font,score,405-font.width(score),64,MINT,false);
-        g.text(font,label("local"),76,197,MUTED,false);
+        g.text(font,score,275-font.width(score),64,MINT,false);
     }
 
     private static void cover(GuiGraphicsExtractor g,boolean empty) {
