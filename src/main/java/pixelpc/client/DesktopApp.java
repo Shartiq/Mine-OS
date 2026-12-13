@@ -18,6 +18,7 @@ public interface DesktopApp {
     }
 
     String title();
+    default String windowTitle() { return title(); }
     default int order() { return 100; }
     default Window window() { return Window.WIDE; }
     default int background() { return 0xffe9ecf3; }

@@ -10,6 +10,13 @@ import pixelpc.client.TextApp;
 
 public final class App extends TextApp {
     public String title() { return tr("notes"); }
+    public String windowTitle() {
+        var doc=notes.get(notes.current());
+        return tr("notes")+(doc==null?"":" · "+doc.name());
+    }
+    public Notes drive() { return notes; }
+    public void documentChanged() { noteScroll=0; }
+    public void focus(boolean visible) { if (!visible) notes.save(); }
     public int order() { return 20; }
     public int preview() { return 2; }
 

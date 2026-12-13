@@ -31,7 +31,7 @@ final class DesktopScreen extends Screen {
     private final DesktopPreferences prefs;
     private Apps apps;
     private final IdentityPanel profile;
-    private boolean signed,guest,files;
+    private boolean signed,guest;
     private String identity="";
     private int age;
     private boolean menu, about, settings;
@@ -196,19 +196,9 @@ final class DesktopScreen extends Screen {
         g.fill(W-47,BAR+1,W,H,0xff1e263b);
         g.fill(W-46,BAR+6,W-45,H-5,0xff434f68);
         g.text(font,LocalTime.now().format(CLOCK),W-38,226,WHITE,false);
-        boolean overlay=menu || about || settings || profile.open || files;
+        boolean overlay=menu || about || settings || profile.open;
         apps.render(g,overlay?-1:mx,overlay?-1:my);
         if (profile.open) { profile.render(g,mx,my); return; }
-        if (files) {
-            g.fill(103,74,321,155,0xff151b2d);
-            g.fill(103,74,321,95,0xff303956);
-            g.text(font,LoginPanel.tr("files"),112,81,WHITE,false);
-            g.text(font,"x",306,81,WHITE,false);
-            g.fill(111,102,313,126,mx>=111 && mx<313 && my>=102 && my<126?0xff5964db:0xff303956);
-            g.text(font,label("notes")+".txt",120,110,WHITE,false);
-            g.text(font,LoginPanel.tr(guest?"temporary":"openNote"),112,136,MINT,false);
-            return;
-        }
         if (settings) renderSettings(g,mx,my);
         if (about) {
             g.pose().pushMatrix();
@@ -218,7 +208,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.16.1",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.17.0",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
@@ -284,7 +274,7 @@ final class DesktopScreen extends Screen {
     }
 
     private void lock(boolean quick) {
-        menu=about=settings=files=false;
+        menu=about=settings=false;
         profile.hide();
         apps.removed();
         apps=null;
@@ -301,11 +291,6 @@ final class DesktopScreen extends Screen {
         }
         if (profile.open) {
             if (event.button()==0) profile.click(x,y);
-            return true;
-        }
-        if (files) {
-            if (event.button()==0 && x>=111 && x<313 && y>=102 && y<126) apps.openNotes();
-            files=false;
             return true;
         }
         if (settings) {
@@ -369,15 +354,13 @@ final class DesktopScreen extends Screen {
             if (event.key()==256) profile.hide(); else profile.key(event);
             return true;
         }
-        if (files && event.key()==256) { files=false; return true; }
         if (apps!=null && (event.modifiers()&2)!=0) {
             switch (event.key()) {
-                case 32 -> { files=about=settings=false; menu=!menu; return true; }
-                case 68 -> { files=menu=about=settings=false; apps.showDesktop(); return true; }
-                case 69 -> { menu=about=settings=false; apps.showDesktop(); files=!files; return true; }
+                case 32 -> { about=settings=false; menu=!menu; return true; }
+                case 68 -> { menu=about=settings=false; apps.showDesktop(); return true; }
+                case 69 -> { menu=about=settings=false; apps.openFiles(); return true; }
             }
         }
-        if (files) return true;
         if (event.key()==256 && (menu || about || settings)) {
             menu=about=settings=false;
             return true;
@@ -393,7 +376,6 @@ final class DesktopScreen extends Screen {
             return true;
         }
         if (profile.open) { profile.type(event.codepointAsString()); return true; }
-        if (files) return true;
         return age>=READY && !menu && !about && !settings && apps.type(event.codepointAsString());
     }
 
@@ -401,7 +383,6 @@ final class DesktopScreen extends Screen {
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
         if (apps==null) return true;
         if (profile.open) { profile.scroll(vertical); return true; }
-        if (files) return true;
         if (menu) return apps.pageScroll(vertical);
         return !about && !settings && apps.scroll((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120,vertical);
     }

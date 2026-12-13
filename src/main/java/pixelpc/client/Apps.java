@@ -26,13 +26,18 @@ final class Apps {
         this.prefs=prefs;
         font=mc.font;
         var context=new DesktopApp.Context(mc,pos,device,account);
-        catalog=guest?List.of(new pixelpc.client.apps.notes.App(context,true),
+        catalog=guest?List.of(new pixelpc.client.apps.files.App(context),new pixelpc.client.apps.notes.App(context,true),
             new pixelpc.client.apps.calculator.App(context)):AppCatalog.create(context);
         session=new AppSession(catalog,view->{
             if (ClientPlayNetworking.canSend(Control.TYPE))
                 ClientPlayNetworking.send(new Control("view",Integer.toString(view),""));
         });
         tabs=session.tabs;
+        var notes=find(pixelpc.client.apps.notes.App.class);
+        find(pixelpc.client.apps.files.App.class).bind(notes.drive(),()->{
+            notes.documentChanged();
+            session.open(notes);
+        });
     }
 
     void tick() { session.tick(); }
@@ -42,9 +47,10 @@ final class Apps {
     void removed() {
         session.dispose();
     }
-    void openNotes() {
-        for (var app:catalog) if (app instanceof pixelpc.client.apps.notes.App) session.open(app);
+    private <T extends DesktopApp> T find(Class<T> type) {
+        return catalog.stream().filter(type::isInstance).map(type::cast).findFirst().orElseThrow();
     }
+    void openFiles() { session.open(find(pixelpc.client.apps.files.App.class)); }
     void showDesktop() { session.open(null); }
     void launch(int row) { session.launch(row); }
 
@@ -76,7 +82,7 @@ final class Apps {
             icon(g,app,x+14,222,.65f);
             g.fill(x+(active?4:10),237,x+(active?24:18),239,active?0xff83cbff:0xff818fb8);
             if (hover) {
-                String title=font.plainSubstrByWidth(app.title(),190);
+                String title=font.plainSubstrByWidth(app.windowTitle(),190);
                 int w=font.width(title)+12, left=Math.max(2,x+14-w/2);
                 g.fill(left,200,left+w,217,0xff12182d);
                 g.text(font,title,left+6,205,WHITE,false);
@@ -164,7 +170,7 @@ final class Apps {
         g.fill(l+2,7,r+2,218,0x44030a19);
         g.fill(l,4,r,216,0xff121624);
         icon(g,app,l+12,7,.52f);
-        g.text(font,font.plainSubstrByWidth(app.title(),r-l-68),l+24,9,WHITE,false);
+        g.text(font,font.plainSubstrByWidth(app.windowTitle(),r-l-68),l+24,9,WHITE,false);
         if (my>=4 && my<21 && mx>=r-40 && mx<r)
             g.fill(mx<r-20?r-40:r-20,4,mx<r-20?r-20:r,21,mx<r-20?0xff384466:0xffbd405a);
         g.fill(r-34,14,r-26,15,0xffbac3dd);

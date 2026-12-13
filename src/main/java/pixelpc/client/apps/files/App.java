@@ -1,0 +1,215 @@
+package pixelpc.client.apps.files;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import pixelpc.client.TextApp;
+import pixelpc.client.apps.notes.Notes;
+
+public final class App extends TextApp {
+    private static final int WHITE=0xfff3f6ff, MUTED=0xffacbdd6, BLUE=0xff405fbb, ROWS=7;
+    private Notes drive;
+    private Runnable editor;
+    private int dir,selected,cut,offset;
+    private String dialog="",input="",error="";
+    private boolean replace;
+    public App(Context c) { super(c); }
+    public void bind(Notes drive,Runnable editor) { this.drive=drive; this.editor=editor; }
+    private String tr(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
+    public String title() { return tr("title"); }
+    public int order() { return 15; }
+    public int background() { return 0xff111b30; }
+    public void open() { drive.load(); }
+    public void focus(boolean visible) { if (visible) drive.load(); }
+    public void close() { reset(); cut=0; }
+    protected String text() { return input; }
+    protected int limit() { return 32; }
+    protected void update(String value) { input=value; error=""; }
+    public boolean type(String s) {
+        if (dialog.isEmpty() || dialog.equals("delete")) return false;
+        if (replace) { input=""; replace=false; }
+        return super.type(s);
+    }
+    private void reset() { dialog=input=error=""; replace=false; }
+    private void visit(int folder) { dir=folder; selected=offset=0; reset(); }
+    private void launch() {
+        var e=drive.get(selected);
+        if (e==null) return;
+        if (e.folder()) visit(selected);
+        else { drive.select(selected); editor.run(); }
+    }
+    private void action(String key) {
+        var e=drive.get(selected);
+        reset();
+        switch (key) {
+            case "file","folder" -> dialog=key;
+            case "paste" -> {
+                var item=drive.get(cut);
+                if (item==null) return;
+                error=drive.put(cut,dir,item.name(),item.folder());
+                if (error.isEmpty()) { selected=cut; cut=0; reveal(); }
+            }
+            case "cut" -> { if (e!=null) cut=selected; }
+            case "open" -> launch();
+            case "rename","delete" -> {
+                if (e==null) return;
+                dialog=key;
+                input=e.name();
+                if (!e.folder() && key.equals("rename")) input=input.substring(0,input.length()-4);
+                replace=true;
+            }
+        }
+    }
+    private void reveal() {
+        var list=drive.list(dir);
+        int index=list.indexOf(drive.get(selected));
+        offset=Math.clamp(index-ROWS+1,0,Math.max(0,list.size()-ROWS));
+    }
+    protected void enter() {
+        if (dialog.isEmpty()) { launch(); return; }
+        boolean rename=dialog.equals("rename"), delete=dialog.equals("delete");
+        boolean folder=rename?drive.get(selected).folder():dialog.equals("folder");
+        error=delete?drive.remove(selected):drive.put(rename?selected:0,dir,input,folder);
+        if (!error.isEmpty()) return;
+        if (delete) {
+            if (cut==selected) cut=0;
+            selected=0;
+        } else if (!rename) {
+            selected=drive.list(dir).stream().mapToInt(Notes.Entry::id).max().orElse(0);
+        }
+        reset();
+        reveal();
+    }
+    public boolean key(KeyEvent e) {
+        int k=e.key();
+        if (k==256) {
+            if (!dialog.isEmpty()) reset();
+            else if (cut!=0) cut=0;
+            else return false;
+            return true;
+        }
+        if (k==257 || k==335) { enter(); return true; }
+        if (!dialog.isEmpty()) {
+            if (dialog.equals("delete")) return true;
+            if (k==259 && replace) { input=""; replace=false; return true; }
+            if (k==259) replace=false;
+            if ((e.modifiers()&2)!=0 && k==65) { replace=true; return true; }
+            return super.key(e);
+        }
+        if ((e.modifiers()&2)!=0) {
+            if (k==88) action("cut");
+            else if (k==86) action("paste");
+            else if (k==78) action((e.modifiers()&1)!=0?"folder":"file");
+            else return false;
+        } else if (k==259 && dir!=0) visit(drive.get(dir).parent());
+        else if (k==291) action("rename");
+        else if (k==261) action("delete");
+        else if (k==264 || k==265) {
+            var list=drive.list(dir);
+            if (!list.isEmpty()) {
+                int i=list.indexOf(drive.get(selected));
+                selected=list.get(Math.clamp(i+(k==264?1:-1),0,list.size()-1)).id();
+                if (i<0 || list.indexOf(drive.get(selected))<offset) offset=Math.max(0,i-1);
+                else if (i+1>=offset+ROWS) reveal();
+            }
+        } else return false;
+        return true;
+    }
+    public boolean scroll(double x,double y,double delta) {
+        if (dialog.isEmpty()) offset=Math.clamp(offset-(int)Math.signum(delta)*2,0,Math.max(0,drive.list(dir).size()-ROWS));
+        return true;
+    }
+    private static final String[] BUTTONS={"file","folder","open","rename","cut","paste","delete"};
+    public void click(double x,double y) {
+        if (!dialog.isEmpty()) {
+            if (y>=137 && y<155) {
+                if (x>=253 && x<340) enter();
+                if (x>=160 && x<247) reset();
+            }
+            return;
+        }
+        error="";
+        if (y>=26 && y<44) {
+            if (x>=70 && x<153) visit(0);
+            if (x>=162 && x<184 && dir!=0) visit(drive.get(dir).parent());
+        } else if (x>=70 && x<153 && y>=50 && y<190) {
+            if ((y-50)%20<18) action(BUTTONS[(int)(y-50)/20]);
+        } else if (x>=162 && x<409 && y>=50 && y<190) {
+            var list=drive.list(dir);
+            int index=offset+(int)(y-50)/20;
+            if (index>=list.size()) { selected=0; return; }
+            int id=list.get(index).id();
+            if (selected==id) launch(); else selected=id;
+        }
+    }
+    private void folder(GuiGraphicsExtractor g,int x,int y,int w,int h) {
+        g.fill(x,y,x+w/2,y+5,0xfff5a630);
+        g.fill(x,y+3,x+w,y+h,0xffe89130);
+        g.fill(x+1,y+4,x+w-1,y+h-1,0xffffd66b);
+    }
+    public void icon(GuiGraphicsExtractor g) { folder(g,0,2,22,18); }
+    private void label(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
+        g.text(mc.font,mc.font.plainSubstrByWidth(s,width),x,y,color,false);
+    }
+    private void button(GuiGraphicsExtractor g,int x,int y,int w,String s,int color,int mx,int my) {
+        boolean over=mx>=x && mx<x+w && my>=y && my<y+18;
+        g.fill(x,y,x+w,y+18,over?0xff506db2:color);
+        label(g,s,x+5,y+5,w-9,WHITE);
+    }
+    public void render(GuiGraphicsExtractor g,int mx,int my) {
+        int px=dialog.isEmpty()?mx:-1;
+        g.fill(64,21,158,193,0xff1a2842);
+        button(g,70,26,83,tr(drive.temporary()?"guest":"disk"),0xff34496c,px,my);
+        button(g,162,26,22," ↑",0xff273957,px,my);
+        String path="";
+        for (int id=dir;id!=0;id=drive.get(id).parent()) path="/"+drive.get(id).name()+path;
+        if (path.isEmpty()) path="/";
+        while (mc.font.width(path)>201) path=path.substring(path.offsetByCodePoints(0,1));
+        label(g,path,191,31,217,WHITE);
+        for (int i=0;i<BUTTONS.length;i++) {
+            boolean enabled=i<2 || (i==5?cut!=0:selected!=0);
+            int y=50+i*20;
+            if (enabled) button(g,70,y,83,tr(BUTTONS[i]),i==6?0xff813852:i<2?BLUE:0xff2c405e,px,my);
+            else label(g,tr(BUTTONS[i]),75,y+5,75,0xff8090aa);
+        }
+        var list=drive.list(dir);
+        offset=Math.min(offset,Math.max(0,list.size()-ROWS));
+        if (list.isEmpty()) label(g,tr("empty"),178,105,220,MUTED);
+        for (int i=offset;i<Math.min(list.size(),offset+ROWS);i++) {
+            var e=list.get(i);
+            int y=50+20*(i-offset);
+            boolean hover=px>=162 && px<409 && my>=y && my<y+20;
+            g.fill(162,y,409,y+19,e.id()==selected?BLUE:hover?0xff31496c:0xff1c2b44);
+            if (e.folder()) folder(g,167,y+3,14,12);
+            else {
+                g.fill(169,y+3,179,y+16,0xffdaebff);
+                for (int j=6;j<14;j+=3) g.fill(171,y+j,177,y+j+1,0xff476ca0);
+            }
+            label(g,e.name(),187,y+6,178,e.id()==cut?0xffffd66b:WHITE);
+            String stat=e.folder()?">":e.body().length()+"";
+            label(g,stat,401-mc.font.width(stat),y+6,35,MUTED);
+        }
+        if (list.size()>ROWS) {
+            int top=50+140*offset/list.size();
+            g.fill(411,top,414,top+140*ROWS/list.size(),0xff79a9ff);
+        }
+        g.fill(64,193,416,214,0xff243650);
+        String msg=cut!=0?tr("cut")+" · "+drive.get(cut).name():tr(drive.temporary()?"temporary":"hint");
+        if (drive.failed() && error.isEmpty()) msg=tr("error");
+        label(g,error.isEmpty()?msg:tr(error),72,199,297,drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
+        label(g,"Σ "+list.size(),376,199,38,WHITE);
+        if (dialog.isEmpty()) return;
+        boolean delete=dialog.equals("delete");
+        g.fill(64,21,416,214,0xa0081022);
+        g.fill(127,70,353,165,0xff273958);
+        g.fill(127,70,353,72,delete?0xfffa7588:0xff77b8ff);
+        label(g,tr(delete?"confirm":dialog),139,81,200,WHITE);
+        g.fill(139,98,340,117,replace&&!delete?BLUE:0xff101b32);
+        String shown=input+(delete || replace?"":"_");
+        while (mc.font.width(shown)>190) shown=shown.substring(shown.offsetByCodePoints(0,1));
+        label(g,shown,144,104,192,WHITE);
+        if (!error.isEmpty()) label(g,tr(error),139,122,208,0xffffaaa3);
+        button(g,160,137,87,tr("cancel"),0xff374d70,mx,my);
+        button(g,253,137,87,tr(delete?"delete":"ok"),delete?0xffa43950:BLUE,mx,my);
+    }
+}
