@@ -22,6 +22,8 @@ final class Apps {
     }
     private static final int FIRST=9, ROW=32;
     private static final int[] BARS={6,12,16,8,12};
+    final DesktopPreferences prefs=new DesktopPreferences(net.fabricmc.loader.api.FabricLoader
+            .getInstance().getConfigDir().resolve("mine-os-desktop.properties"));
     private final Minetify music;
     final Mineium web;
     private final Minecraft mc;
@@ -153,12 +155,14 @@ final class Apps {
 
     void launcher(GuiGraphicsExtractor g,int mx,int my) {
         for (App app:App.values()) {
-            int y=92+app.ordinal()*14;
+            int y=72+app.ordinal()*14;
             if (mx>=2 && mx<140 && my>=y && my<y+14) g.fill(2,y,140,y+14,BLUE);
             smallIcon(g,app,15,y+1,.52f);
             g.text(font,title(app),30,y+3,WHITE,false);
         }
     }
+
+    void showDesktop() { open(null); }
 
     void launch(int index) { open(App.values()[index]); }
 
@@ -173,7 +177,7 @@ final class Apps {
     private int right() { return tabs.selected==App.CHAT?420:tabs.selected==App.WEB || tabs.selected==App.NOTES?418:338; }
 
     private void renderDesktop(GuiGraphicsExtractor g,int mx,int my) {
-        if (tabs.selected!=App.CHAT) for (App app:App.values()) {
+        if (prefs.shortcuts && tabs.selected!=App.CHAT) for (App app:App.values()) {
             int y=FIRST+app.ordinal()*ROW;
             if (mx>=3 && mx<60 && my>=y && my<y+ROW)
                 g.fill(3,y,60,y+ROW-1,0x663d64b4);
@@ -308,7 +312,7 @@ final class Apps {
             else open(null);
         }
         else if (tabs.selected==App.CHAT) panel.click(x,y);
-        else if (x>=3 && x<60 && y>=FIRST && y<FIRST+App.values().length*ROW)
+        else if (prefs.shortcuts && x>=3 && x<60 && y>=FIRST && y<FIRST+App.values().length*ROW)
             open(App.values()[(int)(y-FIRST)/ROW]);
         else if (tabs.selected==null || x<left() || x>=right() || y<21 || y>=216) return;
         else if (tabs.selected==App.MUSIC) music.click(x-left()+62,y);

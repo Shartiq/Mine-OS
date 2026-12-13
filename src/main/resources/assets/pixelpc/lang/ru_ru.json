@@ -90,5 +90,11 @@
   "gui.pixelpc.stopCam": "Выкл. камеру",
   "gui.pixelpc.leaveCall": "Выйти",
   "gui.pixelpc.addServer": "Создать сервер",
-  "gui.pixelpc.voiceCreated": "Голосовой канал создан"
+  "gui.pixelpc.voiceCreated": "Голосовой канал создан",
+  "gui.pixelpc.settings": "Настройки",
+  "gui.pixelpc.wallpaper": "Обои рабочего стола",
+  "gui.pixelpc.bliss": "Холмы",
+  "gui.pixelpc.aurora": "Северное сияние",
+  "gui.pixelpc.shortcuts": "Показывать ярлыки",
+  "gui.pixelpc.save_failed": "Не удалось сохранить настройки"
 }
