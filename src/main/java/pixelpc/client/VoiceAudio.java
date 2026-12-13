@@ -64,19 +64,39 @@ final class VoiceAudio {
         speakers.computeIfAbsent(sender,id->new Speaker()).frames.offer(pcm);
     }
 
+    boolean active(UUID sender) {
+        var speaker=speakers.get(sender);
+        return speaker!=null && speaker.running;
+    }
+
+    void silence(UUID sender) {
+        var speaker=speakers.remove(sender);
+        if (speaker!=null) speaker.stop();
+    }
+
     void close() {
         release();
-        for (var speaker:speakers.values()) speaker.running=false;
+        for (var speaker:speakers.values()) speaker.stop();
         speakers.clear();
     }
 
     private final class Speaker {
         volatile boolean running=true;
         final ArrayBlockingQueue<byte[]> frames=new ArrayBlockingQueue<>(6);
+        private volatile SourceDataLine line;
+
+        void stop() {
+            running=false;
+            frames.clear();
+            var out=line;
+            if (out!=null && out.isOpen()) out.flush();
+        }
+
         Speaker() {
             Thread.ofPlatform().daemon().name("Minecord output").start(()->{
                 try (SourceDataLine out=AudioSystem.getSourceDataLine(output)) {
                     out.open(output,(int)output.getFrameRate()*output.getFrameSize()/5);
+                    line=out;
                     out.start();
                     while (running) {
                         byte[] frame=frames.poll(1,TimeUnit.SECONDS);

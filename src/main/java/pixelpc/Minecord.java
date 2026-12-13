@@ -49,7 +49,7 @@ public final class Minecord {
         boolean valid(ServerPlayer p) {
             return p.level()==pc.level && p.isAlive() && !p.isRemoved() && p.mayBuild()
                 && p.getChatVisibility()==ChatVisiblity.FULL
-                && speaker.closerToCenterThan(p.position(),16)
+                && pc.level.hasChunkAt(pc.pos) && pc.level.hasChunkAt(speaker)
                 && Hardware.usable(pc.level.getBlockState(pc.pos))
                 && pc.level.getBlockState(speaker).getBlock() instanceof AccessoryBlock.Speaker;
         }
@@ -76,7 +76,7 @@ public final class Minecord {
         // Both identity and position are chosen by the server.
         var packet=new MusicFrame(p.getUUID(),stream.speaker,frame.pcm());
         for (var viewer:p.level().players()) {
-            if (stream.speaker.closerToCenterThan(viewer.position(),16)
+            if (stream.speaker.closerToCenterThan(viewer.position(),MusicRange.RADIUS)
                     && ServerPlayNetworking.canSend(viewer,MusicFrame.TYPE)) ServerPlayNetworking.send(viewer,packet);
         }
     }

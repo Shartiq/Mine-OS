@@ -38,6 +38,7 @@ final class Apps {
         font=mc.font;
         web=new Mineium(mc);
         music=Minetify.INSTANCE;
+        music.desktop(pos);
         mine=new MinePanel(mc);
         panel=new MinecordPanel(mc,Minecord.station(pos));
     }

@@ -11,6 +11,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import pixelpc.MusicFrame;
+import pixelpc.MusicRange;
+import pixelpc.Hardware;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import pixelpc.Control;
 
 final class Minetify {
@@ -21,6 +26,19 @@ final class Minetify {
     private final VoiceAudio headphones=new VoiceAudio(AudioTrack.FORMAT);
     private final VoiceAudio speakers=new VoiceAudio();
     private boolean sharing;
+    private BlockPos monitor, origin;
+    private ResourceKey<Level> dimension;
+    private final java.util.Map<UUID,BlockPos> sources=new java.util.HashMap<>();
+
+    void desktop(BlockPos pos) {
+        monitor=pos.immutable();
+    }
+
+    private void anchor() {
+        origin=monitor;
+        dimension=Minecraft.getInstance().level.dimension();
+    }
+
     private List<AudioTrack> tracks=List.of();
     private AudioTrack song;
     private AudioTrack.DecoderTask audio;
@@ -47,21 +65,26 @@ final class Minetify {
     }
     void disconnect() {
         sharing=false;
+        sources.clear();
         speakers.close();
         stop();
     }
     void output(String state) {
         if (sharing && state.equals("lost")) playing=false;
         sharing=state.equals("on");
-        info=sharing?"Live • 16m":state.equals("missing")?"No speakers < 3m":"Private";
+        if (state.equals("off")) anchor();
+        info=sharing?"Live • "+MusicRange.RADIUS+"m":state.equals("missing")?"No speakers < 3m":"Private";
         headphones.close();
     }
     void receive(Minecraft mc,MusicFrame packet) {
         if (mc.player==null || packet.pcm().length!=MusicFrame.SIZE) return;
         if (!mc.player.getUUID().equals(packet.sender()) && mc.isBlocked(packet.sender())) return;
         double distance=mc.player.position().distanceTo(packet.source().getCenter());
-        double gain=mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS)*Math.clamp((16-distance)/13,0,1);
-        if (gain>0) speakers.play(packet.sender(),AudioTrack.mix(packet.pcm(),gain,false));
+        double gain=mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS)*MusicRange.gain(distance);
+        if (gain>0) {
+            sources.put(packet.sender(),packet.source());
+            speakers.play(packet.sender(),AudioTrack.mix(packet.pcm(),gain,false));
+        }
     }
     private void stop() {
         if (audio!=null) audio.close();
@@ -71,6 +94,10 @@ final class Minetify {
         headphones.close();
     }
     private void start(int i) {
+        anchor();
+        select(i);
+    }
+    private void select(int i) {
         if (tracks.isEmpty()) return;
         i=Math.floorMod(i,tracks.size());
         if (missing && tracks.get(i).needsCodec()) {
@@ -89,7 +116,10 @@ final class Minetify {
     }
     void toggle() {
         if (song==null || audio.failed) start(Math.max(0,tracks.indexOf(song)));
-        else playing=!playing;
+        else {
+            playing=!playing;
+            if (playing && !sharing) anchor();
+        }
     }
     void tick(Minecraft mc) {
         if (download!=null && download.isDone()) {
@@ -97,7 +127,19 @@ final class Minetify {
             refresh();
             info=AudioCodecs.status;
         }
-        if (!playing || mc.player==null || mc.level==null) return;
+        if (mc.player==null || mc.level==null) return;
+        sources.entrySet().removeIf(entry->{
+            if (!speakers.active(entry.getKey())) return true;
+            if (entry.getValue().closerToCenterThan(mc.player.position(),MusicRange.RADIUS)) return false;
+            speakers.silence(entry.getKey());
+            return true;
+        });
+        if (!playing) return;
+        if (!sharing && (dimension!=mc.level.dimension() || !mc.level.hasChunkAt(origin)
+                || !Hardware.usable(mc.level.getBlockState(origin)))) {
+            stop();
+            return;
+        }
         byte[] frame=audio.poll();
         if (frame==null) {
             if (!audio.done) return;
@@ -112,7 +154,7 @@ final class Minetify {
             int next=tracks.indexOf(song)+1;
             if (next>=tracks.size() || tracks.get(next).radio()!=null
                     || (tracks.get(next).demo()<0)!=(song.demo()<0)) { stop(); return; }
-            start(next);
+            select(next);
             return;
         }
         if (sharing) {
@@ -120,7 +162,12 @@ final class Minetify {
             ClientPlayNetworking.send(new MusicFrame(LOCAL,net.minecraft.core.BlockPos.ZERO,AudioTrack.mix(frame,volume,true)));
             return;
         }
-        float gain=mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS);
+        double distance=mc.player.position().distanceTo(origin.getCenter());
+        double gain=MusicRange.gain(distance)*mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS);
+        if (gain<=0) {
+            headphones.silence(LOCAL);
+            return;
+        }
         headphones.play(LOCAL,AudioTrack.mix(frame,volume*gain,false));
         if (headphones.failed) info="Audio error";
     }
