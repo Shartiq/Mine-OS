@@ -38,6 +38,14 @@ with ZipFile("dist/pixelpc-0.7.0.jar") as jar:
     for kind in ("keyboard", "keyboard_docked"):
         parts = data[f"{prefix}models/block/{kind}.json"]["elements"]
         assert [p["faces"]["up"].get("rotation", 0) for p in parts] == [180, 180, 0]
+    # Faces pointing in the same direction at the same depth compete in the depth buffer.
+    pad = data[prefix+"models/block/console.json"]["elements"]
+    for a, b in itertools.combinations(pad, 2):
+        for axis in range(3):
+            if all(min(a["to"][j], b["to"][j]) > max(a["from"][j], b["from"][j])+1e-6
+                   for j in range(3) if j != axis):
+                for side in ("from", "to"):
+                    assert abs(a[side][axis]-b[side][axis]) > 1e-6, (a["from"], b["from"], side, axis)
     discs = data[prefix+"blockstates/disc.json"]["variants"]
     pools = data["data/pixelpc/loot_table/blocks/disc.json"]["pools"]
     for n in range(1, 5):

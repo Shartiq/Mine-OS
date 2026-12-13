@@ -408,17 +408,21 @@ for x,step in ((9.25,-1),(13,1)):
                             'porcelain',down='ice'))
 console.extend([part([8.5,1.5,3],[9.15,7.7,12],'ice'),
                 part([8.63,2,2.8],[8.88,6.9,3],'rubber'),
-                part([1,0.55,3],[7,1.65,6.7],'porcelain'),
+                # Separate the white grips and black centre so the front faces never overlap.
+                part([1,0.55,3],[2.5,1.65,5.8],'porcelain'),
+                part([5.5,0.55,3],[7,1.65,5.8],'porcelain'),
+                part([1,0.55,5.8],[7,1.65,6.7],'porcelain'),
                 part([2.5,0.4,3],[5.5,1.7,5.8],'rubber'),
-                part([3,1.65,5],[5,1.85,6.45],'graphite'),
-                part([5.5,1.66,4.83],[6.8,1.89,5.16],'rubber'),
-                part([6,1.66,4.4],[6.32,1.9,5.65],'rubber')])
+                part([3,1.7,5],[5,1.9,6.45],'graphite'),
+                part([5.5,1.65,4.83],[6,1.9,5.16],'rubber'),
+                part([6.32,1.65,4.83],[6.8,1.9,5.16],'rubber'),
+                part([6,1.65,4.4],[6.32,1.9,5.65],'rubber')])
 for x in (0.6,5.9):
     console.append(part([x,0,2],[x+1.5,1.5,5.7],'porcelain'))
 for x in (2.55,4.65):
     console.append(part([x,1.7,3.55],[x+0.8,2.15,4.35],'graphite'))
 for x,z,col in [(1.6,4.45,'aqua'),(1.15,4.9,'violet'),(2.05,4.9,'signal'),(1.6,5.35,'indigo')]:
-    console.append(part([x,1.66,z],[x+0.33,1.91,z+0.33],col))
+    console.append(part([x,1.65,z],[x+0.33,1.91,z+0.33],col))
 
 for name,parts in [('microphone',mic),('console',console)]:
     furniture(name,parts)
