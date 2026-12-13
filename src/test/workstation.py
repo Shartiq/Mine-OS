@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.7.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.7.1.jar") as jar:
     assert jar.testzip() is None
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
@@ -46,13 +46,16 @@ with ZipFile("dist/pixelpc-0.7.0.jar") as jar:
                    for j in range(3) if j != axis):
                 for side in ("from", "to"):
                     assert abs(a[side][axis]-b[side][axis]) > 1e-6, (a["from"], b["from"], side, axis)
+    mic = data[prefix+"models/block/microphone.json"]["elements"]
+    assert max(p["to"][1] for p in mic)==8.75 and min(p["from"][1] for p in mic)==0
     discs = data[prefix+"blockstates/disc.json"]["variants"]
     pools = data["data/pixelpc/loot_table/blocks/disc.json"]["pools"]
     for n in range(1, 5):
         for d in directions:
             path = discs[f"facing={d},discs={n}"]["model"].split(":")[1]
             parts = data[prefix+"models/"+path+".json"]["elements"]
-            assert len(parts) == 4*n and max(part["to"][1] for part in parts) == 1.25*n
+            assert len(parts) == 4*n and max(part["to"][1] for part in parts) == 0.625*n
+            assert all(abs(p["to"][0]-p["from"][0]-5)<1e-6 for p in parts[::4])
         drops = [entry for pool in pools for entry in pool["entries"]
                  if any(c.get("properties", {}).get("discs") == str(n) for c in pool["conditions"])]
         assert len(drops) == 1 and drops[0]["name"] == "pixelpc:disc"
