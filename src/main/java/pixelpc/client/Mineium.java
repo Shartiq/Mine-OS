@@ -2,6 +2,17 @@ package pixelpc.client;
 
 import java.util.ArrayDeque;
 import java.util.Locale;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.io.IOException;
+import java.util.ArrayList;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.renderer.RenderPipelines;
+import de.keksuccino.rinku.Rinku;
+import de.keksuccino.rinku.RinkuBrowser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
@@ -17,7 +28,94 @@ final class Mineium {
     private boolean editing;
     private String input="";
 
-    Mineium(Minecraft mc) { this.mc=mc; }
+    private final Path favorites=FabricLoader.getInstance().getConfigDir().resolve("mineium.txt");
+    private final ArrayList<String> links=new ArrayList<>();
+    private Tab tab;
+    private String status="URL / Search   •   Ctrl+L";
+    private boolean bookmarks;
+
+    Mineium(Minecraft mc) {
+        this.mc=mc;
+        if (Files.isRegularFile(favorites)) try (var lines=Files.lines(favorites)) {
+            lines.filter(Mineium::http).limit(10).forEach(links::add);
+        } catch (IOException ignored) {}
+    }
+
+    // Keep the optional Chromium classes out of the desktop's class loading path.
+    private static final class Tab {
+        final RinkuBrowser browser;
+        Tab(String url) { browser=Rinku.createBrowser(url,false,988,632); }
+    }
+
+    static boolean http(String s) {
+        try {
+            URI uri=URI.create(s);
+            return s.length()<=2048 && uri.getHost()!=null && uri.getUserInfo()==null
+                && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()));
+        } catch (IllegalArgumentException e) { return false; }
+    }
+
+    static String resolve(String text) {
+        String q=text.strip();
+        if (http(q)) return q;
+        if (q.contains(".") && http("https://"+q)) return "https://"+q;
+        return "https://www.google.com/search?q="+URLEncoder.encode(q,StandardCharsets.UTF_8);
+    }
+
+    void close() {
+        if (tab!=null) tab.browser.close();
+        tab=null;
+        editing=bookmarks=false;
+    }
+
+    private void saveLink() {
+        String url=tab.browser.getURL();
+        if (!http(url)) return;
+        if (!links.remove(url)) links.addFirst(url);
+        if (links.size()>10) links.removeLast();
+        try { Files.write(favorites,links); }
+        catch (IOException e) { status="Bookmark save failed"; }
+    }
+
+    private void browse(String url) {
+        editing=bookmarks=false;
+        if (!FabricLoader.getInstance().isModLoaded("rinku")) { status="Install Rinku 3.0.4"; return; }
+        try {
+            if (!Rinku.isInitialized()) { status="Rinku / Chromium unavailable"; return; }
+            if (tab==null) tab=new Tab(url);
+            else tab.browser.loadURL(url);
+            tab.browser.setFocus(true);
+        } catch (RuntimeException | LinkageError ex) { status="Chromium startup failed"; }
+    }
+
+    private static int px(double x) { return (int)((x-64)*4); }
+    private static int py(double y) { return (int)((y-53)*4); }
+    private boolean inside(double x,double y) {
+        return tab!=null && !bookmarks && x>=64 && x<311 && y>=53 && y<211;
+    }
+    void move(double x,double y) {
+        if (inside(x,y)) tab.browser.sendMouseMove(px(x),py(y));
+    }
+    boolean press(double x,double y,int button) {
+        if (!inside(x,y) || button>2) return false;
+        tab.browser.setFocus(true);
+        tab.browser.sendMousePress(px(x),py(y),button);
+        return true;
+    }
+    void release(double x,double y,int button) {
+        if (tab!=null && button<=2) tab.browser.sendMouseRelease(px(x),py(y),button);
+    }
+    boolean scroll(double x,double y,double delta) {
+        if (!inside(x,y)) return false;
+        tab.browser.sendMouseWheel(px(x),py(y),delta,0);
+        return true;
+    }
+    boolean keyUp(KeyEvent e) {
+        if (tab==null || editing || bookmarks) return false;
+        tab.browser.sendKeyRelease(e.key(),e.scancode(),e.modifiers());
+        return true;
+    }
+
     void tick() { ticks++; }
     private String tr(String key) { return Component.translatable("gui.pixelpc.web."+key).getString(); }
 
@@ -34,20 +132,32 @@ final class Mineium {
         if (address.startsWith("mine://")) address=address.substring(7);
         for(int i=0;i<PAGES.length;i++) {
             if (address.equals(PAGES[i]) || address.equals(tr(PAGES[i]).toLowerCase(Locale.ROOT))) {
+                close();
                 visit(i);
                 return;
             }
         }
-        visit(-1);
+        if (!address.isEmpty()) browse(resolve(input));
     }
     boolean type(String text) {
-        if (!editing) return false;
+        if (!editing) {
+            if (tab==null || bookmarks) return false;
+            for (char c:text.toCharArray()) tab.browser.sendKeyTyped(c,0);
+            return true;
+        }
         text.codePoints().filter(c->!Character.isISOControl(c) && c!='§')
-            .limit(64-input.length()).forEach(c->{ if (input.length()+Character.charCount(c)<=64) input+=Character.toString(c); });
+            .limit(2048-input.length()).forEach(c->{ if (input.length()+Character.charCount(c)<=2048) input+=Character.toString(c); });
         return true;
     }
     boolean key(KeyEvent e) {
-        if (!editing) return false;
+        if (e.key()==76 && (e.modifiers()&2)!=0) { input=""; editing=true; return true; }
+        if (e.key()==256 && bookmarks) { bookmarks=false; return true; }
+        if (!editing) {
+            if (tab==null || bookmarks || e.key()==256) return false;
+            if (e.key()==294) tab.browser.reload();
+            else tab.browser.sendKeyPress(e.key(),e.scancode(),e.modifiers());
+            return true;
+        }
         if (e.key()==256) editing=false;
         else if (e.key()==257 || e.key()==335) navigate();
         else if (e.key()==259 && !input.isEmpty()) input=input.substring(0,input.offsetByCodePoints(input.length(),-1));
@@ -56,6 +166,15 @@ final class Mineium {
     }
 
     void click(double x,double y) {
+        if (y>=10 && y<23 && x>=213 && x<291) {
+            if (x>=266) bookmarks=!bookmarks;
+            else if (tab!=null) {
+                if (x>=246) saveLink();
+                else if (x>=230) tab.browser.reload();
+                else tab.browser.goForward();
+            }
+            return;
+        }
         if (y>=30 && y<48 && x>=109 && x<280) {
             if (!editing) input="";
             editing=true;
@@ -64,9 +183,19 @@ final class Mineium {
         if (y>=30 && y<48 && x>=282 && x<306 && editing) { navigate(); return; }
         editing=false;
         if (y>=30 && y<48) {
+            if (x>=88 && x<108) { close(); visit(0); return; }
+            if (tab!=null && x>=68 && x<87) {
+                if (tab.browser.canGoBack()) tab.browser.goBack(); else close();
+                return;
+            }
             if (x>=68 && x<87 && !history.isEmpty()) page=history.removeLast();
-            if (x>=88 && x<108) visit(0);
         }
+        if (bookmarks) {
+            int index=(int)(y-70)/14;
+            if (x>=70 && x<305 && y>=70 && index<links.size()) browse(links.get(index));
+            return;
+        }
+        if (tab!=null) { press(x,y,0); return; }
         if (page==0 && y>=113 && y<181 && (y-113)%36<32 && x>=78 && x<298 && (x-78)%112<108)
             visit(1+(int)(x-78)/112+2*((int)(y-113)/36));
     }
@@ -79,10 +208,26 @@ final class Mineium {
         g.fill(93,37,102,44,BLUE);
         for(int i=0;i<5;i++) g.fill(97-i,32+i,98+i,33+i,BLUE);
         g.fill(109,30,280,48,WHITE);
-        String value=editing?input+(ticks%20<10?"_":""):page<0?input:"mine://"+PAGES[page];
-        g.text(f,f.plainSubstrByWidth(value,160,true),114,35,INK,false);
+        String value=editing?input+(ticks%20<10?"_":""):tab!=null?tab.browser.getURL():"mine://"+PAGES[page];
+        g.text(f,f.plainSubstrByWidth(value,160,editing),114,35,INK,false);
         g.fill(282,30,306,48,BLUE);
         g.text(f,">",291,35,WHITE,false);
+        g.text(f,">",216,13,WHITE,false);
+        g.text(f,"R",233,13,WHITE,false);
+        g.text(f,"★",250,13,tab!=null && links.contains(value)?0xffffcc55:WHITE,false);
+        g.text(f,"List",267,13,WHITE,false);
+        if (bookmarks) {
+            g.text(f,"Bookmarks  /  ★",74,57,BLUE,false);
+            for (int i=0;i<links.size();i++)
+                g.text(f,f.plainSubstrByWidth(links.get(i),222),74,72+i*14,INK,false);
+            return;
+        }
+        if (tab!=null) {
+            if (tab.browser.isTextureReady())
+                g.blit(RenderPipelines.GUI_TEXTURED,tab.browser.getTextureIdentifier(),64,53,0f,0f,247,158,247,158);
+            else g.text(f,"Chromium...",154,124,BLUE,false);
+            return;
+        }
         if (page==0) {
             g.text(f,"Mineium",188-f.width("Mineium")/2,75,BLUE,false);
             String title=tr("home");
@@ -104,6 +249,6 @@ final class Mineium {
                 y+=12;
             }
         }
-        g.text(f,tr("offline"),78,193,0xff516888,false);
+        g.text(f,status,78,193,0xff516888,false);
     }
 }

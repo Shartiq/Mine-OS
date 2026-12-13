@@ -167,7 +167,9 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button()!=0 || age<READY) return false;
+        if (age<READY) return false;
+        if (event.button()!=0) return !menu && !about && apps.web.press(
+            (event.x()-width/2.0)/scale()+160,(event.y()-height/2.0)/scale()+120,event.button());
         double x=(event.x()-width/2.0)/scale()+160, y=(event.y()-height/2.0)/scale()+120;
         if (x>=0 && x<58 && y>=BAR && y<H) menu=!menu;
         else if (menu) {
@@ -180,6 +182,16 @@ final class DesktopScreen extends Screen {
             if (x>=242 && x<255 && y>=84 && y<96) about=false;
         } else apps.click(x,y);
         return true;
+    }
+
+    @Override
+    public void mouseMoved(double x,double y) {
+        if (!menu && !about) apps.web.move((x-width/2.0)/scale()+160,(y-height/2.0)/scale()+120);
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent e) {
+        return apps.web.keyUp(e) || super.keyReleased(e);
     }
 
     @Override
@@ -199,11 +211,12 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
-        return !menu && !about && apps.scroll((x-width/2.0)/scale()+160,vertical);
+        return !menu && !about && apps.scroll((x-width/2.0)/scale()+160,(y-height/2.0)/scale()+120,vertical);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        apps.web.release((event.x()-width/2.0)/scale()+160,(event.y()-height/2.0)/scale()+120,event.button());
         apps.panel.release();
         return super.mouseReleased(event);
     }

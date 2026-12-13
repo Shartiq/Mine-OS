@@ -23,7 +23,7 @@ final class Apps {
     private static final int FIRST=2, ROW=36;
     private static final int[] BARS={6,12,16,8,12};
     private final Minetify music;
-    private final Mineium web;
+    final Mineium web;
     private final Minecraft mc;
     private final Font font;
     final MinecordPanel panel;
@@ -56,6 +56,7 @@ final class Apps {
     }
 
     void removed() {
+        web.close();
         panel.open(false);
         notes.save();
         if (current==App.MINE) mine.save();
@@ -66,6 +67,7 @@ final class Apps {
     private void open(App app) {
         notes.save();
         if (current==App.MINE) mine.save();
+        if (current==App.WEB && app!=App.WEB) web.close();
         current=app;
         if (app==App.MINE) mine.open();
         if (app==App.NOTES) notes.load();
@@ -224,7 +226,8 @@ final class Apps {
         }
     }
 
-    boolean scroll(double x,double delta) {
+    boolean scroll(double x,double y,double delta) {
+        if (current==App.WEB) return web.scroll(x,y,delta);
         int lines=(int)Math.signum(delta)*3;
         if (current==App.NOTES) noteScroll+=lines;
         else if (current==App.CHAT) panel.scroll(x,lines/3);
