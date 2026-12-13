@@ -48,6 +48,7 @@ final class Mineium {
     }
 
     static boolean http(String s) {
+        if (s==null) return false;
         try {
             URI uri=URI.create(s);
             return s.length()<=2048 && uri.getHost()!=null && uri.getUserInfo()==null
@@ -208,7 +209,7 @@ final class Mineium {
         g.fill(93,37,102,44,BLUE);
         for(int i=0;i<5;i++) g.fill(97-i,32+i,98+i,33+i,BLUE);
         g.fill(109,30,280,48,WHITE);
-        String value=editing?input+(ticks%20<10?"_":""):tab!=null?tab.browser.getURL():"mine://"+PAGES[page];
+        String value=editing?input+(ticks%20<10?"_":""):tab!=null?java.util.Objects.toString(tab.browser.getURL(),""):"mine://"+PAGES[page];
         g.text(f,f.plainSubstrByWidth(value,160,editing),114,35,INK,false);
         g.fill(282,30,306,48,BLUE);
         g.text(f,">",291,35,WHITE,false);
@@ -223,7 +224,7 @@ final class Mineium {
             return;
         }
         if (tab!=null) {
-            if (tab.browser.isTextureReady())
+            if (tab.browser.isTextureReady() && tab.browser.getTextureIdentifier()!=null)
                 g.blit(RenderPipelines.GUI_TEXTURED,tab.browser.getTextureIdentifier(),64,53,0f,0f,247,158,247,158);
             else g.text(f,"Chromium...",154,124,BLUE,false);
             return;
