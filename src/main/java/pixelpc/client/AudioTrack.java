@@ -22,7 +22,7 @@ record AudioTrack(String title, Path path, URI radio, int demo) {
         var tracks=new ArrayList<AudioTrack>();
         try (var paths=Files.list(dir)) {
             paths.filter(p->Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS))
-                .filter(p->p.toString().matches("(?i).+\\.(mp3|wav)")).sorted().limit(500)
+                .filter(p->p.toString().matches("(?i).+\\.(mp3|wav|flac|ogg|oga|m4a|aac|opus)")).sorted().limit(500)
                 .forEach(p->tracks.add(new AudioTrack(p.getFileName().toString(),p,null,-1)));
         }
         Path stations=dir.resolve("radio.txt");
@@ -51,6 +51,7 @@ record AudioTrack(String title, Path path, URI radio, int demo) {
         private final Thread worker;
         private final boolean stream;
         volatile boolean done, failed;
+        volatile Process process;
         volatile int length;
         int cursor;
 
@@ -77,7 +78,22 @@ record AudioTrack(String title, Path path, URI radio, int demo) {
             if (stream) return live.poll();
             synchronized(local) { return cursor<local.size()?local.get(cursor++):null; }
         }
-        public void close() { worker.interrupt(); }
+        public void close() {
+            worker.interrupt();
+            Process current=process;
+            if (current!=null) current.destroyForcibly();
+        }
+    }
+
+    static void readFrames(InputStream in,DecoderTask target) throws Exception {
+        byte[] frame;
+        while ((frame=in.readNBytes(SIZE)).length>0)
+            target.append(frame.length==SIZE?frame:Arrays.copyOf(frame,SIZE));
+    }
+
+    boolean needsCodec() {
+        String lower=title.toLowerCase(Locale.ROOT);
+        return path!=null && !lower.endsWith(".mp3") && !lower.endsWith(".wav");
     }
 
     private InputStream open() throws IOException {
@@ -110,9 +126,10 @@ record AudioTrack(String title, Path path, URI radio, int demo) {
         } else if (path!=null && title.toLowerCase(Locale.ROOT).endsWith(".wav")) {
             try (var source=AudioSystem.getAudioInputStream(path.toFile());
                  var pcm=AudioSystem.getAudioInputStream(FORMAT,source)) {
-                byte[] frame;
-                while ((frame=pcm.readNBytes(SIZE)).length>0) target.append(Arrays.copyOf(frame,SIZE));
+                readFrames(pcm,target);
             }
+        } else if (needsCodec()) {
+            AudioCodecs.decode(path,target);
         } else try (var input=new BufferedInputStream(open())) {
             // Reject oversized ID3 tags before the decoder allocates a tag buffer.
             input.mark(10);

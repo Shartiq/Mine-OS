@@ -27,14 +27,18 @@ final class Minetify {
     private int offset;
     private double volume=.65;
     private boolean playing;
-    private String info="MP3 / WAV";
+    private static final String FORMATS="MP3 WAV FLAC OGG M4A AAC OPUS";
+    private String info=FORMATS;
+    private boolean missing;
+    private java.util.concurrent.CompletableFuture<Void> download;
 
     void refresh() {
         try {
             tracks=AudioTrack.library(folder);
             offset=Math.max(0,tracks.indexOf(song)-1);
             scroll(0);
-            if (song==null) info="MP3 / WAV";
+            missing=AudioCodecs.WINDOWS && !java.nio.file.Files.isRegularFile(AudioCodecs.binary(folder));
+            if (song==null) info=FORMATS;
         } catch (IOException e) { info="Folder error"; }
     }
     boolean scroll(double delta) {
@@ -68,8 +72,13 @@ final class Minetify {
     }
     private void start(int i) {
         if (tracks.isEmpty()) return;
-        if (audio!=null) audio.close();
         i=Math.floorMod(i,tracks.size());
+        if (missing && tracks.get(i).needsCodec()) {
+            stop();
+            info="Click Get FFmpeg";
+            return;
+        }
+        if (audio!=null) audio.close();
         song=tracks.get(i);
         audio=new AudioTrack.DecoderTask(song);
         playing=true;
@@ -83,6 +92,11 @@ final class Minetify {
         else playing=!playing;
     }
     void tick(Minecraft mc) {
+        if (download!=null && download.isDone()) {
+            download=null;
+            refresh();
+            info=AudioCodecs.status;
+        }
         if (!playing || mc.player==null || mc.level==null) return;
         byte[] frame=audio.poll();
         if (frame==null) {
@@ -113,7 +127,9 @@ final class Minetify {
 
     void click(double x,double y) {
         if (x<64 || x>=311 || y<25 || y>=211) return;
-        if (y<47) {
+        if (missing && y>=61 && y<76 && x>=115 && x<230 && download==null) {
+            download=AudioCodecs.install(folder);
+        } else if (y<47) {
             if (x>=280) refresh();
             else if (x>=223) { refresh(); Util.getPlatform().openPath(folder); }
         } else if (y>=80 && y<155) {
@@ -158,7 +174,8 @@ final class Minetify {
         }
         g.text(f,f.plainSubstrByWidth(title,180),116,50,WHITE,false);
         String progress=audio==null || song.radio()!=null?"":"   "+time(audio.cursor)+" / "+time(audio.length);
-        g.text(f,info+progress,116,63,GREY,false);
+        if (missing) g.text(f,AudioCodecs.status,116,63,GREEN,false);
+        else g.text(f,f.plainSubstrByWidth(info+progress,188),116,63,GREY,false);
         g.text(f,"Library  "+tracks.size(),116,33,GREEN,false);
         g.text(f,"Folder",232,33,WHITE,false);
         g.text(f,"[R]",283,33,GREEN,false);
