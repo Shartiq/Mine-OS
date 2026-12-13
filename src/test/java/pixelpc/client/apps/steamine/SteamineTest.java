@@ -68,6 +68,53 @@ public final class SteamineTest {
         app.click(280,38);
         app.click(280,150);
         assert launches[0]==2 && !app.inLibrary();
+        checkCatalog();
         System.out.println("Steamine OK");
+    }
+
+    private static void checkCatalog() {
+        var app=new App(null);
+        var enter=new KeyEvent(257,0,0);
+        var escape=new KeyEvent(256,0,0);
+        assert !app.type("unfocused");
+        app.click(90,65);
+        assert app.type("  ШАХТА  ") && app.matches();
+        assert app.key(enter) && app.showingDetails() && !app.inLibrary();
+        assert app.key(escape) && !app.showingDetails();
+        app.click(233,66);
+        app.click(90,65);
+        app.type("Deep DIG🚀");
+        assert !app.matches();
+        app.key(new KeyEvent(259,0,0));
+        assert app.matches();
+        app.type("xyz");
+        app.click(250,150);
+        assert app.matches() && !app.inLibrary();
+        app.click(320,69);
+        assert !app.matches();
+        app.click(380,92);
+        assert !app.favorite();
+        app.click(265,65);
+        app.click(380,92);
+        app.click(320,69);
+        assert app.matches() && app.favorite();
+        app.click(120,116);
+        assert app.showingDetails();
+        app.click(380,92);
+        assert !app.showingDetails() && !app.matches();
+        app.click(265,65);
+        app.click(120,116);
+        app.click(270,150);
+        assert app.inLibrary();
+        app.click(310,69);
+        assert app.showingStats();
+        app.click(180,36);
+        app.click(380,92);
+        app.focus(false);
+        app.focus(true);
+        assert app.favorite();
+        app.close();
+        assert !app.favorite() && !app.inLibrary() && app.matches();
+        System.out.println("Search, details, favorites and empty results OK");
     }
 }
