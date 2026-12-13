@@ -29,20 +29,11 @@ final class AppTabs<T> {
         return items.get(Math.floorMod(items.indexOf(selected)+step,size()));
     }
 
-    // Reserve extra space for the active title when all six apps are open.
-    int width(T app) {
-        int extra=selected==null?0:30;
-        return Math.min(88,(281-extra)/size()+(selected==app?extra:0));
-    }
-
-    int left(int index) {
-        int x=9;
-        for (int i=0;i<index;i++) x+=width(at(i));
-        return x;
-    }
+    static final int LEFT=61, SLOT=30;
+    int left(int index) { return LEFT+index*SLOT; }
 
     int hit(double x) {
-        if (x<9) return -1;
+        if (x<LEFT) return -1;
         for (int i=0;i<size();i++) if (x<left(i+1)) return i;
         return -1;
     }

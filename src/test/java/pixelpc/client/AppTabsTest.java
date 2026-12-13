@@ -6,7 +6,8 @@ public class AppTabsTest {
         String[] names={"chat","music","web","calc","mine","notes"};
         for (String s:names) {
             assert tabs.select(s);
-            assert tabs.left(tabs.size())<=290;
+            assert tabs.left(0)>58 && tabs.left(tabs.size())<=247;
+            assert tabs.hit(57)==-1 && tabs.hit(247)==-1;
             for (int i=0;i<tabs.size();i++) {
                 assert tabs.hit(tabs.left(i))==i;
                 assert tabs.hit(tabs.left(i+1)-.1)==i;

@@ -202,11 +202,12 @@ final class Minetify {
         int seconds=frames/20;
         return seconds/60+":"+(seconds%60<10?"0":"")+seconds%60;
     }
+    void taskbarClick() { if (song!=null) toggle(); }
     void taskbar(GuiGraphicsExtractor g) {
         if (song==null) return;
-        var f=Minecraft.getInstance().font;
-        g.fill(125,222,270,238,0xff163732);
-        g.text(f,(sharing?"• ":"")+(playing?"II  ":">  ")+f.plainSubstrByWidth(song.title(),120),130,226,GREEN,false);
+        g.fill(247,222,272,238,0xff163732);
+        g.text(Minecraft.getInstance().font,playing?"II":">",256,226,GREEN,false);
+        if (sharing) g.fill(266,224,269,227,GREEN);
     }
     void render(GuiGraphicsExtractor g,int mx,int my) {
         var f=Minecraft.getInstance().font;
