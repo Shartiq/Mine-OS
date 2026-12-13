@@ -6,6 +6,8 @@
   "description": "A modular workstation with Mine-OS, Minecord, Minetify, Mineium and Deep Dig.",
   "environment": "*",
   "entrypoints": { "main": ["pixelpc.PixelPC"], "client": ["pixelpc.client.MineOSClient"] },
+  "jars": [{"file":"META-INF/jars/jlayer.jar"}],
+  "suggests": {"rinku":">=3.0.4"},
   "depends": {
     "fabricloader": ">=0.18.4",
     "minecraft": "26.1.2",

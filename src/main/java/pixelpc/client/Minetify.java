@@ -1,105 +1,152 @@
 package pixelpc.client;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Util;
 
 final class Minetify {
-    private static final int GREEN=0xff56ed9f, WHITE=0xfff5fff9, GREY=0xffa4bdb4;
-    private static final String[] TITLES={"After the Rain","Quartz Station","Lantern Grove"};
-    private static final int[] COLORS={0xff55dbc2,0xffba99ff,0xffffba73};
-    private static final int[][] RIFF={
-        {7,10,14,-1,12,10,7,-1,5,7,10,12,14,-1,10,5},
-        {3,7,12,15,10,-1,7,5,3,-1,8,12,15,12,7,-1},
-        {12,16,19,-1,14,12,9,7,9,-1,12,14,16,14,-1,7}
-    };
-    private static final int[] SPEED={5,4,7};
-    private static final int LENGTH=64;
-    private final Minecraft mc;
-    private int track, time;
+    static final Minetify INSTANCE=new Minetify();
+    private static final int GREEN=0xff56ed9f, WHITE=0xfff5fff9, GREY=0xffa4bdb4, DARK=0xff10181c;
+    private static final UUID LOCAL=new UUID(0,0);
+    private final Path folder=FabricLoader.getInstance().getGameDir().resolve("minetify");
+    private final VoiceAudio headphones=new VoiceAudio(AudioTrack.FORMAT);
+    private List<AudioTrack> tracks=List.of();
+    private AudioTrack song;
+    private AudioTrack.DecoderTask audio;
+    private int offset;
+    private double volume=.65;
     private boolean playing;
+    private String info="MP3 / WAV";
 
-    Minetify(Minecraft mc) { this.mc=mc; }
-
-    private float pitch(int note) { return (float)Math.pow(2,(note-12)/12.0); }
-    private void select(int index) {
-        track=Math.floorMod(index,TITLES.length);
-        playing=true;
-        time=0;
+    void refresh() {
+        try {
+            tracks=AudioTrack.library(folder);
+            offset=Math.max(0,tracks.indexOf(song)-1);
+            scroll(0);
+            info="MP3 / WAV";
+        } catch (IOException e) { info="Folder error"; }
     }
-
-    void tick() {
-        if (!playing) return;
-        int speed=SPEED[track];
-        if (time%speed==0) {
-            int step=time/speed;
-            int offset=switch(step/16) { case 1 -> 3; case 2 -> -2; default -> 0; };
-            int note=RIFF[track][step%16];
-            var sounds=mc.getSoundManager();
-            if (note>=0) sounds.play(SimpleSoundInstance.forUI(
-                (track==1?SoundEvents.NOTE_BLOCK_CHIME:SoundEvents.NOTE_BLOCK_HARP).value(),
-                pitch(note+offset),0.32F));
-            if (step%4==0) sounds.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(),
-                pitch(7+offset+(step%8==0?0:5)),0.29F));
-            if (step%4==2) sounds.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(),1.4F,0.10F));
+    boolean scroll(double delta) {
+        offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,tracks.size()-5));
+        return true;
+    }
+    void stop() {
+        if (audio!=null) audio.close();
+        audio=null;
+        song=null;
+        playing=false;
+        headphones.close();
+    }
+    private void start(int i) {
+        if (tracks.isEmpty()) return;
+        if (audio!=null) audio.close();
+        i=Math.floorMod(i,tracks.size());
+        song=tracks.get(i);
+        audio=new AudioTrack.DecoderTask(song);
+        playing=true;
+        headphones.failed=false;
+        info=song.radio()!=null?"LIVE":song.demo()>=0?"Mine-OS":"Local";
+        if (i<offset || i>=offset+5) offset=Math.max(0,i-2);
+        scroll(0);
+    }
+    void toggle() {
+        if (song==null || audio.failed) start(Math.max(0,tracks.indexOf(song)));
+        else playing=!playing;
+    }
+    void tick(Minecraft mc) {
+        if (!playing || mc.player==null || mc.level==null) return;
+        byte[] frame=audio.poll();
+        if (frame==null) {
+            if (!audio.done) return;
+            if (audio.failed || song.radio()!=null) {
+                info=audio.failed?"Read error":"Stream ended";
+                playing=false;
+                audio.close();
+                audio=null;
+                song=null;
+                return;
+            }
+            int next=tracks.indexOf(song)+1;
+            if (next>=tracks.size() || tracks.get(next).radio()!=null
+                    || (tracks.get(next).demo()<0)!=(song.demo()<0)) { stop(); return; }
+            start(next);
+            return;
         }
-        if (++time>=speed*LENGTH) select(track+1);
+        float gain=mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS);
+        headphones.play(LOCAL,AudioTrack.mix(frame,volume*gain,false));
+        if (headphones.failed) info="Audio error";
     }
 
     void click(double x,double y) {
-        if (x>=71 && x<304 && y>=82 && y<157) {
-            int i=(int)(y-82)/25;
-            if (i==track) playing=!playing;
-            else select(i);
-        } else if (y>=177 && y<205) {
-            if (x>=173 && x<202) playing=!playing;
-            else if (x>=140 && x<170) select(track-1);
-            else if (x>=205 && x<235) select(track+1);
-        } else if (x>=75 && x<300 && y>=161 && y<174)
-            time=(int)((x-75)*LENGTH/225)*SPEED[track];
-    }
-
-    private void cover(GuiGraphicsExtractor g,int x,int y,int size,int index) {
-        g.fill(x,y,x+size,y+size,COLORS[index]);
-        for(int i=0;i<7;i++) {
-            int h=(int)(size*(0.34+0.19*Math.sin(i+index*2)));
-            g.fill(x+i*size/7,y+size-h,x+(i+1)*size/7,y+size,0xff233745);
+        if (x<64 || x>=311 || y<25 || y>=211) return;
+        if (y<47) {
+            if (x>=280) refresh();
+            else if (x>=223) { refresh(); Util.getPlatform().openPath(folder); }
+        } else if (y>=80 && y<155) {
+            int i=offset+(int)(y-80)/15;
+            if (i>=tracks.size()) return;
+            if (tracks.get(i).equals(song)) toggle();
+            else start(i);
+        } else if (y>=158 && y<175 && audio!=null && song.radio()==null) {
+            audio.cursor=(int)(audio.length*Math.clamp((x-72)/230,0,0.9999));
+        } else if (y>=179 && y<204) {
+            if (x<98) start(tracks.indexOf(song)-1);
+            else if (x<129) toggle();
+            else if (x<159) start(tracks.indexOf(song)+1);
+            else if (x>=226) volume=Math.clamp((x-230)/70,0,1);
         }
-        g.fill(x+size/2,y+size/6,x+size*3/4,y+size*5/12,WHITE);
     }
 
-    private String clock(int ticks) { return "0:"+(ticks<200?"0":"")+ticks/20; }
-
+    private static String time(int frames) {
+        int seconds=frames/20;
+        return seconds/60+":"+(seconds%60<10?"0":"")+seconds%60;
+    }
+    void taskbar(GuiGraphicsExtractor g) {
+        if (song==null) return;
+        var f=Minecraft.getInstance().font;
+        g.fill(125,222,270,238,0xff163732);
+        g.text(f,(playing?"II  ":">  ")+f.plainSubstrByWidth(song.title(),120),130,226,GREEN,false);
+    }
     void render(GuiGraphicsExtractor g,int mx,int my) {
-        var f=mc.font;
-        g.fill(64,25,311,211,0xff101d1b);
-        g.fill(64,25,311,78,0xff183b34);
-        cover(g,73,32,39,track);
-        g.text(f,"MINE-OS   /   01",121,35,GREEN,false);
-        g.text(f,TITLES[track],121,50,WHITE,false);
-        g.text(f,"Block Sessions",121,63,GREY,false);
-        for(int j=0;j<6;j++) {
-            int h=playing?6+(int)(15*Math.abs(Math.sin(time*.12+j))):4;
-            g.fill(269+5*j,65-h,272+5*j,65,GREEN);
+        var f=Minecraft.getInstance().font;
+        String title=song==null?"Minetify":song.title();
+        int accent=0xff000000 | (title.hashCode()&0x7f7f7f) | 0x508080;
+        g.fill(64,25,311,211,DARK);
+        g.fill(64,25,311,77,0xff15332f);
+        g.fill(72,33,108,69,accent);
+        for (int i=0;i<7;i++) {
+            int h=3+((title.hashCode()>>i*3)&7);
+            g.fill(76+i*4,51-h,78+i*4,51+h,DARK);
         }
-        for(int i=0;i<3;i++) {
-            int y=82+i*25;
-            if (mx>=71 && mx<304 && my>=y && my<y+25 || i==track) g.fill(71,y,304,y+24,0xff253e38);
-            cover(g,75,y+3,18,i);
-            g.text(f,TITLES[i],101,y+8,i==track?GREEN:WHITE,false);
-            g.text(f,clock(SPEED[i]*LENGTH),271,y+8,GREY,false);
+        g.text(f,f.plainSubstrByWidth(title,180),116,50,WHITE,false);
+        String progress=audio==null || song.radio()!=null?"":"   "+time(audio.cursor)+" / "+time(audio.length);
+        g.text(f,info+progress,116,63,GREY,false);
+        g.text(f,"Library  "+tracks.size(),116,33,GREEN,false);
+        g.text(f,"Folder",232,33,WHITE,false);
+        g.text(f,"[R]",283,33,GREEN,false);
+        for (int row=0;row<5 && row+offset<tracks.size();row++) {
+            int y=80+15*row;
+            var item=tracks.get(row+offset);
+            boolean active=item.equals(song);
+            if (active || (mx>=69 && mx<306 && my>=y && my<y+15)) g.fill(69,y,305,y+14,0xff233635);
+            g.text(f,""+(row+offset+1),73,y+3,GREY,false);
+            g.text(f,f.plainSubstrByWidth(item.title(),165),96,y+3,active?GREEN:WHITE,false);
+            g.text(f,item.radio()!=null?"LIVE":item.demo()>=0?"DEMO":"FILE",270,y+3,GREY,false);
         }
-        g.fill(75,166,300,169,0xff425451);
-        g.fill(75,166,75+225*time/(SPEED[track]*LENGTH),169,GREEN);
-        g.text(f,clock(time),76,185,GREY,false);
-        g.text(f,clock(SPEED[track]*LENGTH),271,185,GREY,false);
-        g.text(f,"|<",149,186,WHITE,false);
-        g.text(f,">|",214,186,WHITE,false);
-        g.fill(174,178,201,202,GREEN);
-        if (playing) {
-            g.fill(183,185,186,195,0xff13342c);
-            g.fill(189,185,192,195,0xff13342c);
-        } else for(int i=0;i<5;i++) g.fill(184+2*i,185+i,186+2*i,195-i,0xff13342c);
+        g.fill(72,164,302,167,0xff43514e);
+        if (audio!=null && audio.length>0) g.fill(72,164,72+(int)(230.0*audio.cursor/audio.length),167,GREEN);
+        g.fill(99,179,128,203,GREEN);
+        g.text(f,"|<",78,187,WHITE,false);
+        g.text(f,playing?"II":">",110,187,DARK,false);
+        g.text(f,">|",139,187,WHITE,false);
+        g.fill(230,189,301,193,0xff485653);
+        g.fill(230,189,230+(int)(volume*71),193,WHITE);
+        g.fill(228+(int)(volume*70),186,233+(int)(volume*70),196,GREEN);
     }
 }

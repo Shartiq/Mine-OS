@@ -9,6 +9,9 @@ import pixelpc.Voice;
 // Device access stays on daemon threads. Only the explicit talk button starts capture.
 final class VoiceAudio {
     private static final AudioFormat FORMAT=new AudioFormat(16000,16,1,true,false);
+    private final AudioFormat output;
+    VoiceAudio() { this(FORMAT); }
+    VoiceAudio(AudioFormat output) { this.output=output; }
     private final ArrayBlockingQueue<byte[]> outgoing=new ArrayBlockingQueue<>(4);
     private final Map<UUID,Speaker> speakers=new HashMap<>();
     private volatile int generation;
@@ -53,10 +56,12 @@ final class VoiceAudio {
 
     byte[] poll() { return outgoing.poll(); }
 
-    void play(Voice packet) {
+    void play(Voice packet) { play(packet.sender(),packet.pcm()); }
+
+    void play(UUID sender,byte[] pcm) {
         speakers.values().removeIf(s->!s.running);
-        if (speakers.size()>=8 && !speakers.containsKey(packet.sender())) return;
-        speakers.computeIfAbsent(packet.sender(),id->new Speaker()).frames.offer(packet.pcm());
+        if (speakers.size()>=8 && !speakers.containsKey(sender)) return;
+        speakers.computeIfAbsent(sender,id->new Speaker()).frames.offer(pcm);
     }
 
     void close() {
@@ -70,8 +75,8 @@ final class VoiceAudio {
         final ArrayBlockingQueue<byte[]> frames=new ArrayBlockingQueue<>(6);
         Speaker() {
             Thread.ofPlatform().daemon().name("Minecord output").start(()->{
-                try (SourceDataLine out=AudioSystem.getSourceDataLine(FORMAT)) {
-                    out.open(FORMAT,Voice.SIZE*4);
+                try (SourceDataLine out=AudioSystem.getSourceDataLine(output)) {
+                    out.open(output,(int)output.getFrameRate()*output.getFrameSize()/5);
                     out.start();
                     while (running) {
                         byte[] frame=frames.poll(1,TimeUnit.SECONDS);

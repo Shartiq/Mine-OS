@@ -37,7 +37,7 @@ final class Apps {
         this.mc=mc;
         font=mc.font;
         web=new Mineium(mc);
-        music=new Minetify(mc);
+        music=Minetify.INSTANCE;
         mine=new MinePanel(mc);
         panel=new MinecordPanel(mc,Minecord.station(pos));
     }
@@ -49,7 +49,6 @@ final class Apps {
     void tick() {
         ticks++;
         panel.tick();
-        music.tick();
         if (current==App.WEB) web.tick();
         if (current==App.MINE) mine.tick();
         if (saveDelay>0 && --saveDelay==0) notes.save();
@@ -69,6 +68,7 @@ final class Apps {
         if (current==App.MINE) mine.save();
         if (current==App.WEB && app!=App.WEB) web.close();
         current=app;
+        if (app==App.MUSIC) music.refresh();
         if (app==App.MINE) mine.open();
         if (app==App.NOTES) notes.load();
         panel.open(app==App.CHAT);
@@ -96,6 +96,7 @@ final class Apps {
             String label=title(app);
             g.text(font,label,31-font.width(label)/2,y+25,WHITE);
         }
+        music.taskbar(g);
         if (current==null) return;
         if (current==App.CHAT) {
             g.fill(7,7,313,213,0xff161927);
@@ -212,7 +213,8 @@ final class Apps {
     }
 
     void click(double x,double y) {
-        if (x>=295 && x<310 && y>=10 && y<23) open(null);
+        if (y>=220 && x>=125 && x<270) music.toggle();
+        else if (x>=295 && x<310 && y>=10 && y<23) open(null);
         else if (current==App.CHAT) panel.click(x,y);
         else if (x>=1 && x<62 && y>=FIRST && y<FIRST+App.values().length*ROW)
             open(App.values()[(int)(y-FIRST)/ROW]);
@@ -227,6 +229,7 @@ final class Apps {
     }
 
     boolean scroll(double x,double y,double delta) {
+        if (current==App.MUSIC) return music.scroll(delta);
         if (current==App.WEB) return web.scroll(x,y,delta);
         int lines=(int)Math.signum(delta)*3;
         if (current==App.NOTES) noteScroll+=lines;
