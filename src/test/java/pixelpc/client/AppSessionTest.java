@@ -21,7 +21,7 @@ public class AppSessionTest {
         public void dispose() { disposed++; }
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         var catalog=new ArrayList<DesktopApp>();
         for (int i=0;i<13;i++) catalog.add(new Fake());
         var previews=new ArrayList<Integer>();
@@ -82,6 +82,48 @@ public class AppSessionTest {
         assert bar.selected==store && bar.size()==1;
         desktop.close(store);
         assert bar.size()==0;
+        var root=java.nio.file.Files.createTempDirectory("store-session");
+        try {
+            var client=new pixelpc.client.apps.steamine.App(root,java.util.UUID.randomUUID());
+            var mine=new Fake();
+            var shell=new AppSession(java.util.List.of(mine,client),n->{});
+            shell.linkMine(client,mine,()->null);
+            assert shell.rows()==1 && shell.at(0)==client;
+            shell.open(mine);
+            assert shell.tabs.size()==0;
+            shell.launch(0);
+            client.click(90,166);
+            client.type("tester");
+            client.click(220,108);
+            client.type("112233");
+            client.click(220,140);
+            client.type("112233");
+            client.click(220,170);
+            for (int i=0;i<2000 && !client.signedIn();i++) {
+                shell.tick();
+                Thread.sleep(5);
+            }
+            assert client.signedIn();
+            client.click(260,150);
+            client.click(290,145);
+            assert shell.rows()==1;
+            client.click(260,150);
+            for(int i=0;i<99;i++) shell.tick();
+            assert shell.rows()==1;
+            shell.tick();
+            assert shell.rows()==2 && shell.at(0)==mine;
+            client.click(260,150);
+            assert shell.tabs.selected==mine;
+            shell.open(client);
+            client.click(360,199);
+            assert shell.rows()==1 && !shell.tabs.contains(mine);
+            assert mine.closed==1;
+        } finally {
+            try(var files=java.nio.file.Files.list(root)) {
+                for(var file:files.toList()) java.nio.file.Files.delete(file);
+            }
+            java.nio.file.Files.delete(root);
+        }
         System.out.println("App lifecycle, 13 apps, overflow tabs and paging passed");
     }
 }
