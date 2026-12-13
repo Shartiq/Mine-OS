@@ -82,6 +82,10 @@ public class Hardware extends HorizontalDirectionalBlock {
         return s.getBlock() instanceof Hardware h && h.kind==Kind.MONITOR;
     }
 
+    public static boolean hasWebcam(BlockState s) {
+        return monitor(s) && s.getValue(CAMERA) && s.getValue(LIT);
+    }
+
     public static boolean usable(BlockState s) {
         return (s.getBlock() instanceof ComputerBlock || monitor(s)) && s.getValue(LIT);
     }

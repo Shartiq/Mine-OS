@@ -1,0 +1,141 @@
+package pixelpc.client;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import static pixelpc.VideoFrame.*;
+
+final class MonitorCamera {
+    private final CameraRaster raster;
+    private final Vec3 lens;
+    private final Minecraft mc;
+    private final Map<BlockState,int[]> surfaces=new HashMap<>();
+    private Identifier skinId;
+    private int[] skin;
+    private int row;
+
+    MonitorCamera(Minecraft mc,BlockPos monitor) {
+        this.mc=mc;
+        var facing=mc.level.getBlockState(monitor).getValue(BlockStateProperties.HORIZONTAL_FACING);
+        int fx=facing.getStepX(),fz=facing.getStepZ();
+        lens=monitor.getCenter().add(fx*.13,7.6/16,fz*.13);
+        double distance=Math.max(.4,(mc.player.getX()-lens.x)*fx+(mc.player.getZ()-lens.z)*fz);
+        double tilt=Math.atan2(lens.y-mc.player.getEyeY()+.14,distance);
+        raster=new CameraRaster(fx,fz,Math.clamp(tilt,-.25,.95));
+    }
+
+    private static int[] sample(NativeImage image,int size) {
+        int[] pixels=new int[size*size];
+        int w=image.getWidth(),h=Math.min(w,image.getHeight());
+        for (int y=0;y<size;y++) for (int x=0;x<size;x++)
+            pixels[y*size+x]=image.getPixel(x*w/size,y*h/size);
+        return pixels;
+    }
+
+    private int[] resource(Identifier id,int size) {
+        try (var input=mc.getResourceManager().open(id); var image=NativeImage.read(input)) {
+            return sample(image,size);
+        } catch (IOException | RuntimeException e) { return null; }
+    }
+
+    private int[] surface(BlockState state) {
+        var material=mc.getModelManager().getBlockStateModelSet().getParticleMaterial(state);
+        var sprite=material.sprite().contents().name();
+        int[] pixels=resource(sprite.withPath("textures/"+sprite.getPath()+".png"),16);
+        return pixels==null?new int[0]:pixels;
+    }
+
+    // Spread room sampling across ticks. Only world blocks are sampled, never the framebuffer.
+    void scan() {
+        int lines=row<HEIGHT?12:4;
+        for (int j=0;j<lines;j+=2) {
+            int y=row%HEIGHT;
+            row+=2;
+            for (int x=0;x<WIDTH;x+=2) {
+                int i=y*WIDTH+x;
+                var dir=new Vec3(raster.dx[i],raster.dy[i],raster.dz[i]);
+                var hit=mc.level.clip(new ClipContext(lens,lens.add(dir.scale(12)),
+                    ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,mc.player));
+                int rgb=0x8cbcea;
+                double distance=12;
+                if (hit.getType()==HitResult.Type.BLOCK) {
+                    var pos=hit.getBlockPos();
+                    var state=mc.level.getBlockState(pos);
+                    var point=hit.getLocation();
+                    distance=point.distanceTo(lens)/dir.length();
+                    var axis=hit.getDirection().getAxis();
+                    int u=(int)Math.floor((axis==Direction.Axis.X?point.z:point.x)*16)&15;
+                    int v=(int)Math.floor((axis==Direction.Axis.Y?point.z:-point.y)*16)&15;
+                    if (surfaces.size()>256) surfaces.clear();
+                    int[] texture=surfaces.computeIfAbsent(state,this::surface);
+                    rgb=texture.length==0?state.getMapColor(mc.level,pos).col:texture[v*16+u];
+                    int light=mc.level.getMaxLocalRawBrightness(pos.relative(hit.getDirection()));
+                    rgb=CameraRaster.shade(rgb,Math.min(245,85+light*9+(axis==Direction.Axis.Y?25:0)));
+                }
+                raster.room[i]=raster.room[i+1]=raster.room[i+WIDTH]=raster.room[i+WIDTH+1]=rgb;
+                raster.wall[i]=raster.wall[i+1]=raster.wall[i+WIDTH]=raster.wall[i+WIDTH+1]=distance;
+            }
+        }
+    }
+
+    boolean ready() { return row>=HEIGHT; }
+
+    private void part(LocalPlayer p,PlayerModelPart layer,int u,int v,int outerU,int outerV,
+                      int w,int h,int d,double yaw,double pitch,double x,double y,double z,double ox,double oy) {
+        raster.part(skin,u,v,w,h,d,0,x,y,z,yaw,pitch,ox,oy);
+        if (p.isModelPartShown(layer))
+            raster.part(skin,outerU,outerV,w,h,d,layer==PlayerModelPart.HAT?.5:.25,x,y,z,yaw,pitch,ox,oy);
+    }
+
+    byte[] capture() {
+        var p=mc.player;
+        var appearance=p.getSkin();
+        Identifier id=appearance.body().texturePath();
+        if (!id.equals(skinId)) {
+            var texture=mc.getTextureManager().getTexture(id);
+            skin=texture instanceof DynamicTexture dynamic && dynamic.getPixels()!=null
+                ?sample(dynamic.getPixels(),64):resource(id,64);
+            if (skin==null) skin=resource(DefaultPlayerSkin.get(p.getUUID()).body().texturePath(),64);
+            if (skin==null) throw new IllegalStateException("Missing player skin");
+            skinId=id;
+        }
+        raster.begin();
+        if (p.isInvisible()) return raster.frame();
+        double x=p.getX()-lens.x,z=p.getZ()-lens.z,neck=p.getEyeY()-lens.y-.17;
+        double body=Math.toRadians(p.yBodyRot),head=Math.toRadians(p.getYHeadRot());
+        double pitch=Math.toRadians(p.getXRot());
+        double stride=Math.cos(p.walkAnimation.position()*.6662)*Math.min(1,p.walkAnimation.speed());
+        double swing=Math.sin(p.getAttackAnim(1)*Math.PI);
+        double lean=p.isCrouching()?.45:0;
+        int arm=appearance.model()==PlayerModelType.SLIM?3:4;
+        part(p,PlayerModelPart.JACKET,16,16,16,32,8,12,4,body,lean,x,neck,z,0,-6);
+        for (int side:new int[]{-1,1}) {
+            boolean left=side>0;
+            double armPitch=(p.isPassenger()?-.63:side*stride)-(!left?swing*1.45:0);
+            double legPitch=p.isPassenger()?-1.45:-side*stride;
+            part(p,left?PlayerModelPart.LEFT_SLEEVE:PlayerModelPart.RIGHT_SLEEVE,
+                left?32:40,left?48:16,left?48:40,left?48:32,arm,12,4,
+                body,armPitch,x,neck-.125,z,side*(4+arm*.5),-4);
+            part(p,left?PlayerModelPart.LEFT_PANTS_LEG:PlayerModelPart.RIGHT_PANTS_LEG,
+                left?16:0,left?48:16,0,left?48:32,4,12,4,
+                body,legPitch,x,neck-.75,z,side*2,-6);
+        }
+        part(p,PlayerModelPart.HAT,0,0,32,0,8,8,8,head,pitch,x,neck,z,0,4);
+        return raster.frame();
+    }
+}
