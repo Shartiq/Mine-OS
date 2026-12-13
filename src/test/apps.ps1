@@ -1,0 +1,35 @@
+# Run after ./build.ps1. Checks the packaged catalog without launching Minecraft.
+$ErrorActionPreference = 'Stop'
+Push-Location (Join-Path $PSScriptRoot '../..')
+try {
+    $bin = Join-Path $env:JAVA_HOME 'bin'
+    $version = (Get-Content src/main/resources/fabric.mod.json -Raw | ConvertFrom-Json).version
+    $jar = "dist/pixelpc-$version.jar"
+    $files = & "$bin/jar" tf $jar
+    if ($LASTEXITCODE) { throw "Cannot read $jar" }
+    $expected = @(Get-ChildItem 'src/main/java/pixelpc/client/apps/*/App.java' -File |
+        ForEach-Object { "pixelpc/client/apps/$($_.Directory.Name)/App" } | Sort-Object)
+    $actual = @($files | Where-Object { $_ -cmatch '^pixelpc/client/apps/[^/]+/App\.class$' } |
+        ForEach-Object { $_ -replace '\.class$','' } | Sort-Object)
+    if (!$expected.Count -or ($expected -join ',') -cne ($actual -join ',')) {
+        throw "App sources differ from $jar. Rebuild the mod."
+    }
+    $catalog = & "$bin/javap" -c -cp $jar pixelpc.client.AppCatalog
+    if ($LASTEXITCODE) { throw 'AppCatalog missing' }
+    foreach ($entry in $expected) {
+        if (!($catalog -cmatch ([regex]::Escape($entry)+'\."<init>"'))) {
+            throw "Missing app constructor in catalog: $entry"
+        }
+    }
+    Write-Output "Registered apps: $($actual.Count)"
+    $cp = "$jar;.tools/client.jar"
+    $tests = 'src/test/java/pixelpc/client'
+    & "$bin/javac" -proc:none -cp $cp -d build/app-tests "$tests/AppSessionTest.java" "$tests/AppTabsTest.java"
+    if ($LASTEXITCODE) { throw 'Test compilation failed' }
+    foreach ($test in 'AppTabsTest','AppSessionTest') {
+        & "$bin/java" -ea -cp "build/app-tests;$cp" "pixelpc.client.$test"
+        if ($LASTEXITCODE) { throw "$test failed" }
+    }
+} finally {
+    Pop-Location
+}

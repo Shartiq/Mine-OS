@@ -7,21 +7,23 @@ import javax.sound.sampled.*;
 import pixelpc.Voice;
 
 // Device access stays on daemon threads. Only the explicit talk button starts capture.
-final class VoiceAudio {
+public final class VoiceAudio {
     private static final AudioFormat FORMAT=new AudioFormat(16000,16,1,true,false);
     private final AudioFormat output;
-    VoiceAudio() { this(FORMAT); }
-    VoiceAudio(AudioFormat output) { this.output=output; }
+    public VoiceAudio() { this(FORMAT); }
+    public VoiceAudio(AudioFormat output) { this.output=output; }
     private final ArrayBlockingQueue<byte[]> outgoing=new ArrayBlockingQueue<>(4);
     private final Map<UUID,Speaker> speakers=new HashMap<>();
     private volatile int generation;
     private volatile boolean talking;
-    volatile boolean failed;
+    private volatile boolean failed;
+    public void resetFailure() { failed=false; }
+    public boolean failed() { return failed; }
     private long deadline;
 
-    boolean talking() { return talking; }
+    public boolean talking() { return talking; }
 
-    void press() {
+    public void press() {
         if (talking) return;
         failed=false;
         int id=++generation;
@@ -48,33 +50,33 @@ final class VoiceAudio {
         });
     }
 
-    synchronized void release() {
+    public synchronized void release() {
         generation++;
         talking=false;
         outgoing.clear();
     }
 
-    byte[] poll() { return outgoing.poll(); }
+    public byte[] poll() { return outgoing.poll(); }
 
-    void play(Voice packet) { play(packet.sender(),packet.pcm()); }
+    public void play(Voice packet) { play(packet.sender(),packet.pcm()); }
 
-    void play(UUID sender,byte[] pcm) {
+    public void play(UUID sender,byte[] pcm) {
         speakers.values().removeIf(s->!s.running);
         if (speakers.size()>=8 && !speakers.containsKey(sender)) return;
         speakers.computeIfAbsent(sender,id->new Speaker()).frames.offer(pcm);
     }
 
-    boolean active(UUID sender) {
+    public boolean active(UUID sender) {
         var speaker=speakers.get(sender);
         return speaker!=null && speaker.running;
     }
 
-    void silence(UUID sender) {
+    public void silence(UUID sender) {
         var speaker=speakers.remove(sender);
         if (speaker!=null) speaker.stop();
     }
 
-    void close() {
+    public void close() {
         release();
         for (var speaker:speakers.values()) speaker.stop();
         speakers.clear();

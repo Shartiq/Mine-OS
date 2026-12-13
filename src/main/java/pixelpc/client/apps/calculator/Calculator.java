@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.calculator;
 
 import java.math.BigDecimal;
 import java.math.MathContext;

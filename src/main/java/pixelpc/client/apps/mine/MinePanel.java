@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.mine;
 
 import java.io.IOException;
 import java.nio.file.Path;

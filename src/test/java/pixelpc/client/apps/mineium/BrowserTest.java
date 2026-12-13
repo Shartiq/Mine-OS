@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.mineium;
 
 public final class BrowserTest {
     public static void main(String[] args) {

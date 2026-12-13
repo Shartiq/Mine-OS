@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.minecord;
 
 import java.nio.file.Path;
 import java.util.UUID;

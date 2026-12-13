@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.minecord;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;

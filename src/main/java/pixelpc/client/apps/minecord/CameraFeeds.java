@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.minecord;
 
 import java.util.*;
 import net.minecraft.client.Minecraft;

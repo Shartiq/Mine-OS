@@ -1,5 +1,6 @@
-package pixelpc.client;
+package pixelpc.client.apps.minetify;
 
+import pixelpc.client.VoiceAudio;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -18,8 +19,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import pixelpc.Control;
 
-final class Minetify {
-    static final Minetify INSTANCE=new Minetify();
+public final class Minetify {
+    public static final Minetify INSTANCE=new Minetify();
     private static final int GREEN=0xff56ed9f, WHITE=0xfff5fff9, GREY=0xffa4bdb4, DARK=0xff10181c;
     private static final UUID LOCAL=new UUID(0,0);
     private final Path folder=FabricLoader.getInstance().getGameDir().resolve("minetify");
@@ -63,20 +64,20 @@ final class Minetify {
         offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,tracks.size()-5));
         return true;
     }
-    void disconnect() {
+    public void disconnect() {
         sharing=false;
         sources.clear();
         speakers.close();
         stop();
     }
-    void output(String state) {
+    public void output(String state) {
         if (sharing && state.equals("lost")) playing=false;
         sharing=state.equals("on");
         if (state.equals("off")) anchor();
         info=sharing?"Live • "+MusicRange.RADIUS+"m":state.equals("missing")?"No speakers < 3m":"Private";
         headphones.close();
     }
-    void receive(Minecraft mc,MusicFrame packet) {
+    public void receive(Minecraft mc,MusicFrame packet) {
         if (mc.player==null || packet.pcm().length!=MusicFrame.SIZE) return;
         if (!mc.player.getUUID().equals(packet.sender()) && mc.isBlocked(packet.sender())) return;
         double distance=mc.player.position().distanceTo(packet.source().getCenter());
@@ -109,7 +110,7 @@ final class Minetify {
         song=tracks.get(i);
         audio=new AudioTrack.DecoderTask(song);
         playing=true;
-        headphones.failed=false;
+        headphones.resetFailure();
         info=song.radio()!=null?"LIVE":song.demo()>=0?"Mine-OS":"Local";
         if (i<offset || i>=offset+5) offset=Math.max(0,i-2);
         scroll(0);
@@ -121,7 +122,7 @@ final class Minetify {
             if (playing && !sharing) anchor();
         }
     }
-    void tick(Minecraft mc) {
+    public void tick(Minecraft mc) {
         if (download!=null && download.isDone()) {
             download=null;
             refresh();
@@ -169,7 +170,7 @@ final class Minetify {
             return;
         }
         headphones.play(LOCAL,AudioTrack.mix(frame,volume*gain,false));
-        if (headphones.failed) info="Audio error";
+        if (headphones.failed()) info="Audio error";
     }
 
     void click(double x,double y) {
@@ -202,8 +203,8 @@ final class Minetify {
         int seconds=frames/20;
         return seconds/60+":"+(seconds%60<10?"0":"")+seconds%60;
     }
-    void taskbarClick() { if (song!=null) toggle(); }
-    void taskbar(GuiGraphicsExtractor g) {
+    public void taskbarClick() { if (song!=null) toggle(); }
+    public void taskbar(GuiGraphicsExtractor g) {
         if (song==null) return;
         g.fill(247,222,374,238,0xff163732);
         var font=Minecraft.getInstance().font;

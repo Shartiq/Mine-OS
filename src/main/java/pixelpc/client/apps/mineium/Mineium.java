@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.mineium;
 
 import java.util.ArrayDeque;
 import java.util.Locale;

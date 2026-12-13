@@ -162,7 +162,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.14.1",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.15.0",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
@@ -235,10 +235,11 @@ final class DesktopScreen extends Screen {
         if (event.button()!=0) {
             if (menu || about) return false;
             if (event.button()==2 && apps.tabClick(x,y,true)) return true;
-            return apps.browserVisible() && apps.web.press(x,y,event.button());
+            return apps.press(x,y,event.button());
         }
         if (x>=0 && x<58 && y>=BAR && y<H) { about=false; menu=!menu; }
         else if (menu) {
+            if (apps.menuPageClick(x,y)) return true;
             menu=false;
             if (x>=2 && x<140 && y>=72 && y<156) apps.launch((int)(y-72)/14);
             else if (x>=2 && x<140 && y>=158 && y<218) {
@@ -256,12 +257,12 @@ final class DesktopScreen extends Screen {
 
     @Override
     public void mouseMoved(double x,double y) {
-        if (!menu && !about && !settings && apps.browserVisible()) apps.web.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
+        if (!menu && !about && !settings) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
     }
 
     @Override
     public boolean keyReleased(KeyEvent e) {
-        return (apps.browserVisible() && apps.web.keyUp(e)) || super.keyReleased(e);
+        return apps.keyUp(e) || super.keyReleased(e);
     }
 
     @Override
@@ -281,13 +282,13 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
-        return !menu && !about && !settings && apps.scroll((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120,vertical);
+        if (menu) return apps.pageScroll(vertical);
+        return !about && !settings && apps.scroll((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120,vertical);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (apps.browserVisible()) apps.web.release((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120,event.button());
-        apps.panel.release();
+        apps.release((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120,event.button());
         return super.mouseReleased(event);
     }
 

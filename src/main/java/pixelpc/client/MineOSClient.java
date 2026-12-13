@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import pixelpc.OpenComputer;
 import pixelpc.Seat;
+import pixelpc.client.apps.minetify.Minetify;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import pixelpc.Minecord;
@@ -18,7 +19,7 @@ public final class MineOSClient implements ClientModInitializer {
             (handler,mc)->Minetify.INSTANCE.disconnect());
         EntityRendererRegistry.register(Seat.TYPE,NoopRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(Minecord.Message.TYPE, (line, context) -> {
-            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(line);
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.receive(line);
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.MusicFrame.TYPE,
             (packet,context)->Minetify.INSTANCE.receive(context.client(),packet));
@@ -27,13 +28,13 @@ public final class MineOSClient implements ClientModInitializer {
                 Minetify.INSTANCE.output(packet.target());
                 return;
             }
-            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(packet);
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.VideoFrame.TYPE, (packet, context) -> {
-            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(packet);
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Voice.TYPE, (packet, context) -> {
-            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(packet);
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(OpenComputer.TYPE, (packet, context) ->
             context.client().setScreen(new DesktopScreen(packet.pos(),packet.coldBoot(),packet.device(),packet.account())));

@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.notes;
 
 import java.nio.file.Files;
 import java.util.UUID;

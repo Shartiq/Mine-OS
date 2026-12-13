@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.minecord;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;

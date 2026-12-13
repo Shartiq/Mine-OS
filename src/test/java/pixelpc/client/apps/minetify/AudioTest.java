@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.minetify;
 
 import java.nio.file.Path;
 import java.util.Arrays;

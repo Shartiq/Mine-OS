@@ -1,4 +1,4 @@
-package pixelpc.client;
+package pixelpc.client.apps.minetify;
 
 import java.io.*;
 import java.net.URI;

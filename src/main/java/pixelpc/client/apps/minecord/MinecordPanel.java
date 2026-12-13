@@ -1,5 +1,6 @@
-package pixelpc.client;
+package pixelpc.client.apps.minecord;
 
+import pixelpc.client.VoiceAudio;
 import java.util.*;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -519,7 +520,7 @@ final class MinecordPanel {
         String room="";
         for (var server:guilds) for (var c:server.channels()) if (voice.equals(c.id())) room=c.name();
         for (int i=0;i<3;i++) g.fill(160+i*3,y-6-2*i,162+i*3,y-3,GREEN);
-        label(g,audio.failed?tr("audioError"):room+"   /   "+roster,174,y-11,238,GREEN);
+        label(g,audio.failed()?tr("audioError"):room+"   /   "+roster,174,y-11,238,GREEN);
         g.fill(159,y,279,y+20,audio.talking()?0xff168768:0xff285457);
         centered(g,audio.talking()?tr("talking"):tr("hold"),159,279,y+6,WHITE);
         g.fill(283,y,362,y+20,camera!=null?0xff995072:0xff384769);
