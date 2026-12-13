@@ -1,6 +1,9 @@
 package pixelpc.client;
 
-import java.util.UUID;
+import java.util.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import pixelpc.client.apps.minecord.ProfileTextures;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,7 +17,46 @@ final class LoginPanel {
     private final LoginForm form=new LoginForm();
     private final Font font;
     final UUID token;
-    private int ticks;
+    private int ticks,selected;
+    private boolean quick,remember,started;
+    private record Saved(String name,String avatar,boolean remembered) {}
+    private final List<Saved> saved=new ArrayList<>();
+    final ProfileTextures textures=new ProfileTextures();
+
+    void saved(String value) {
+        String[] parts=value.split("\\|",-1);
+        if (parts.length!=3 || !parts[0].matches("[A-Za-z0-9_]{3,16}")) return;
+        saved.add(new Saved(parts[0],parts[1],!parts[2].equals("locked")));
+        if (!started && !form.pending && saved.size()==1) select(0);
+    }
+
+    private void select(int index) {
+        selected=Math.floorMod(index,saved.size());
+        Saved user=saved.get(selected);
+        quick=true;
+        remember=user.remembered;
+        form.name=user.name;
+        form.mode(false);
+    }
+
+    private void other() {
+        quick=remember=false;
+        form.name="";
+        form.mode(false);
+    }
+
+    void dispose() { textures.trim(0); form.clearSecrets(); }
+    boolean escape() {
+        if (!quick || form.pending) return false;
+        other();
+        return true;
+    }
+    void avatar(GuiGraphicsExtractor g,String name,String pixels,int x,int y,int size) {
+        g.fill(x-1,y-1,x+size+1,y+size+1,MINT);
+        g.fill(x,y,x+size,y+size,0xff394575);
+        if (pixels.isEmpty()) center(g,name.substring(0,1).toUpperCase(Locale.ROOT),x+size/2,y+size/2-4,WHITE);
+        else textures.draw(g,pixels,x,y,size,size);
+    }
 
 
     LoginPanel(Font font,UUID token) { this.font=font; this.token=token; }
@@ -38,7 +80,7 @@ final class LoginPanel {
     void send(String action) {
         if (!ClientPlayNetworking.canSend(MineIdRequest.TYPE)) { fail("timeout"); return; }
         boolean credentials=action.equals("register") || action.equals("login");
-        var packet=new MineIdRequest(token,action,credentials?form.name:"",credentials?form.pin:"");
+        var packet=new MineIdRequest(token,action,credentials?form.name:"",credentials?form.pin:"",credentials && remember?"remember":"");
         form.clearSecrets();
         form.pending=true;
         ticks=0;
@@ -50,19 +92,36 @@ final class LoginPanel {
     }
 
     void click(double x,double y) {
-        if (form.pending || x<LEFT || x>=RIGHT) return;
+        if (form.pending) return;
+        started=true;
+        if (quick) {
+            if (saved.size()>1 && y>=88 && y<112 && x>=142 && x<166) select(selected-1);
+            else if (saved.size()>1 && y>=88 && y<112 && x>=258 && x<282) select(selected+1);
+            else if (y>=166 && y<188 && x>=154 && x<270) submit();
+            else if (y>=207 && y<228 && x>=136 && x<288) other();
+            return;
+        }
+        if (!saved.isEmpty() && x>=105 && x<136 && y>=14 && y<40) { select(selected); return; }
+        if (x<LEFT || x>=RIGHT) return;
         if (y>=43 && y<63) form.mode(x>=MID);
         else if (y>=173 && y<195) submit();
-        else if (y>=199 && y<218) send("local");
+        else if (y>=199 && y<218) send(x<236?"local":"guest");
+        else if (y>=153 && y<172) remember=!remember;
         else for (int i=0;i<form.fields();i++) {
-            int top=68+i*30;
+            int top=66+i*29;
             if (y>=top && y<top+26) form.field=i;
         }
     }
 
-    void type(String value) { form.type(value); }
+    void type(String value) { started=true; form.type(value); }
     void key(KeyEvent event) {
         if (form.pending) return;
+        started=true;
+        if (quick && saved.size()>1 && (event.key()==263 || event.key()==262)) {
+            select(selected+(event.key()==263?-1:1));
+            return;
+        }
+        if (quick && event.key()==258) return;
         switch (event.key()) {
             case 258 -> form.tab((event.modifiers()&1)!=0);
             case 259 -> form.erase();
@@ -74,10 +133,12 @@ final class LoginPanel {
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
+        if (quick) { lockScreen(g,mx,my); return; }
         g.fill(0,0,424,240,0x70060a1b);
         g.fill(108,17,322,230,0x55040a1c);
         g.fill(105,13,319,226,0xff12182a);
         g.fill(105,13,319,15,0xff818bff);
+        if (!saved.isEmpty()) g.text(font,"<",116,25,MINT,false);
         g.fill(184,24,196,36,MINT);
         g.fill(187,27,193,33,0xff12182a);
         g.text(font,"MineID",202,26,WHITE,false);
@@ -91,7 +152,7 @@ final class LoginPanel {
             center(g,tr(i==0?"login":"register"),x+47,49,active?WHITE:MUTED);
         }
         for (int i=0;i<form.fields();i++) {
-            int y=68+i*30;
+            int y=66+i*29;
             boolean focus=i==form.field && !form.pending;
             g.fill(LEFT,y,RIGHT,y+26,focus?0xff8493ff:0xff323d5a);
             g.fill(LEFT+1,y+1,RIGHT-1,y+25,0xff1c243b);
@@ -100,11 +161,53 @@ final class LoginPanel {
             String value=i==0?form.name:"*".repeat((i==1?form.pin:form.confirm).length());
             g.text(font,value+(focus && ticks%20<12?"_":""),LEFT+6,y+15,WHITE,false);
         }
-        if (!form.register) center(g,tr("scope"),MID,135,MUTED);
-        center(g,form.error.isEmpty()?tr("hint"):tr(form.error),MID,158,form.error.isEmpty()?MUTED:0xffff909a);
+        if (!form.register) center(g,tr("scope"),MID,132,MUTED);
+        g.fill(119,156,130,167,remember?MINT:0xff4a5678);
+        if (remember) g.text(font,"x",122,157,0xff14192b,false);
+        g.text(font,tr("remember"),136,158,WHITE,false);
         g.fill(LEFT,173,RIGHT,195,form.pending?0xff394467:inside && my>=173 && my<195?0xff727cf5:0xff555fcb);
         center(g,form.pending?tr("waiting"):tr(form.register?"create":"enter"),MID,180,WHITE);
-        if (inside && my>=199 && my<218) g.fill(LEFT,199,RIGHT,218,0xff283351);
-        center(g,tr("local"),MID,205,MINT);
+        if (inside && my>=199 && my<218) g.fill(mx<236?LEFT:236,199,mx<236?236:RIGHT,218,0xff283351);
+        center(g,tr("local"),177,205,MINT);
+        g.fill(235,203,236,215,0xff4a5678);
+        center(g,tr("guest"),271,205,MINT);
+        if (!form.error.isEmpty()) {
+            g.fill(105,16,319,42,0xff452335);
+            center(g,tr(form.error),MID,25,0xffffbdc2);
+        }
+    }
+
+    private void lockScreen(GuiGraphicsExtractor g,int mx,int my) {
+        var now=LocalDateTime.now();
+        var user=saved.get(selected);
+        g.fill(0,0,424,240,0x65060a1c);
+        g.pose().pushMatrix();
+        g.pose().translate(MID,14).scale(3.5f,3.5f);
+        String time=now.format(DateTimeFormatter.ofPattern("HH:mm"));
+        g.text(font,time,-font.width(time)/2,0,WHITE);
+        g.pose().popMatrix();
+        String lang=net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected();
+        Locale locale=Locale.forLanguageTag(lang.replace('_','-'));
+        String date=now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",locale));
+        g.text(font,date,MID-font.width(date)/2,50,WHITE);
+        g.fill(133,69,291,229,0xe6111729);
+        avatar(g,user.name,user.avatar,192,77,40);
+        if (saved.size()>1) {
+            center(g,"<",154,96,MINT);
+            center(g,">",270,96,MINT);
+            center(g,(selected+1)+" / "+saved.size(),MID,192,MUTED);
+        }
+        center(g,user.name,MID,124,WHITE);
+        g.fill(154,139,270,160,0xff8795e1);
+        g.fill(155,140,269,159,0xff202a43);
+        String pin=form.pin.isEmpty()?tr("code"):"*".repeat(form.pin.length());
+        center(g,pin,MID,146,form.pin.isEmpty()?MUTED:WHITE);
+        g.fill(154,166,270,188,mx>=154 && mx<270 && my>=166 && my<188?0xff727cf5:0xff555fcb);
+        center(g,tr(form.pending?"waiting":"enter"),MID,173,WHITE);
+        if (!form.error.isEmpty()) {
+            g.fill(112,189,312,205,0xff452335);
+            center(g,tr(form.error),MID,193,0xffffbdc2);
+        }
+        center(g,tr("other"),MID,212,MINT);
     }
 }

@@ -11,7 +11,7 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import pixelpc.MineProfile;
 
-final class ProfileCard {
+public final class ProfileCard {
     static final int[] COLORS={0xffadacff,0xff71d6ff,0xff54e7bc,0xffffce70,0xffff8c9d,0xffe198ff};
     static final int[] DOT={0xff49db9b,0xffffc152,0xffff5876,0xff969eb3};
     private static final int WHITE=0xfff5f7ff, GREY=0xffb6bfd9, DARK=0xff151829, BG=0xff262b40;
@@ -66,11 +66,14 @@ final class ProfileCard {
     private void pick(boolean face) {
         pickingAvatar=face;
         error="";
-        picker=CompletableFuture.supplyAsync(()->{
+        picker=chooseImage(face);
+    }
+    public static CompletableFuture<String> chooseImage(boolean face) {
+        return CompletableFuture.supplyAsync(()->{
             String path;
             try (var stack=MemoryStack.stackPush()) {
                 var filters=stack.pointers(stack.UTF8("*.png"),stack.UTF8("*.jpg"),stack.UTF8("*.jpeg"));
-                path=TinyFileDialogs.tinyfd_openFileDialog(face?"Minecord - Avatar":"Minecord - Banner",
+                path=TinyFileDialogs.tinyfd_openFileDialog(face?"Mine-OS - Avatar":"Minecord - Banner",
                     "",filters,"PNG / JPEG",false);
             }
             if (path==null) return null;

@@ -9,11 +9,11 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import pixelpc.MineProfile;
 
-final class ProfileTextures {
+public final class ProfileTextures {
     private final Map<String,Identifier> textures=new LinkedHashMap<>(32,.75f,true);
-    private int next;
+    private static int next;
 
-    void draw(GuiGraphicsExtractor g,String pixels,int x,int y,int w,int h) {
+    public void draw(GuiGraphicsExtractor g,String pixels,int x,int y,int w,int h) {
         if (pixels.isEmpty()) return;
         var key=textures.get(pixels);
         if (key==null) {
@@ -29,7 +29,7 @@ final class ProfileTextures {
         g.blit(RenderPipelines.GUI_TEXTURED,key,x,y,0f,0f,w,h,w,h);
     }
 
-    void trim(int limit) {
+    public void trim(int limit) {
         var it=textures.values().iterator();
         while (textures.size()>limit) {
             Minecraft.getInstance().getTextureManager().release(it.next());

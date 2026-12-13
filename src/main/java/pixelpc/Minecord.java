@@ -108,12 +108,14 @@ public final class Minecord {
         long nextPost, nextProfile;
 
         final UUID token=UUID.randomUUID();
-        final UUID local;
+        final UUID local,device;
+        boolean guest;
         UUID account;
         String login="";
         boolean pending;
 
-        Session(ServerPlayer user, BlockPos pos, UUID account) {
+        Session(ServerPlayer user, BlockPos pos, UUID account,UUID device) {
+            this.device=device;
             this.local=account;
             level = user.level();
             this.pos = pos.immutable();
@@ -191,12 +193,22 @@ public final class Minecord {
     }
 
     static void open(ServerPlayer user, BlockPos pos,boolean coldBoot) {
+        open(user,pos,coldBoot,null);
+    }
+
+    private static void open(ServerPlayer user, BlockPos pos,boolean coldBoot,UUID locked) {
         close(user);
         try {
             var login=Workstation.resolve(profileDir,user.getUUID(),user.level().dimension().toString(),pos.asLong());
-            var session=new Session(user,pos,login.account());
+            var session=new Session(user,pos,login.account(),login.device());
             sessions.put(user,session);
             ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token));
+            var server=session.level.getServer();
+            identities.saved(user.getUUID(),login.device(),locked).thenAccept(list->server.execute(()->{
+                if (sessions.get(user)!=session || session.account!=null) return;
+                for (var saved:list) reply(user,"idSaved",session.token.toString(),
+                    saved.name()+"|"+saved.avatar()+"|"+(saved.remembered()?"saved":"locked"));
+            }));
         } catch (java.io.IOException | IllegalArgumentException e) {
             LOG.log(System.Logger.Level.WARNING,"Could not open workstation",e);
             user.sendSystemMessage(net.minecraft.network.chat.Component.translatable("gui.pixelpc.error"),true);
@@ -207,30 +219,45 @@ public final class Minecord {
         var s=sessions.get(player);
         if (s==null || !s.token.equals(request.session())) return;
         if (request.action().equals("close")) { close(player); return; }
-        if (!s.active(player) || s.pending) return;
-        if (s.account!=null) {
-            if (request.action().equals("switch")) open(player,s.pos,false);
+        if (!s.active(player)) return;
+        String action=request.action();
+        boolean managing=s.account!=null;
+        if (managing && (action.equals("switch") || action.equals("lock"))) {
+            open(player,s.pos,false,action.equals("lock")?s.account:null);
             return;
         }
-        if (!s.allow(false)) { reply(player,"mineid",s.token.toString(),"wait"); return; }
-        if (request.action().equals("local")) {
-            unlock(player,s,s.local,"");
+        String channel=managing?"idProfile":"mineid";
+        if (s.pending || !s.allow(false)) { reply(player,channel,s.token.toString(),"wait"); return; }
+        if (!managing && (action.equals("local") || action.equals("guest"))) {
+            s.guest=action.equals("guest");
+            unlock(player,s,s.guest?UUID.randomUUID():s.local,s.guest?"-":"");
             return;
         }
-        boolean register=request.action().equals("register");
-        if (!register && !request.action().equals("login")) return;
+        if (managing && (s.guest || s.login.isEmpty())) return;
         var server=s.level.getServer();
         s.pending=true;
-        identities.submit(player.getUUID(),register,request.name(),request.pin()).whenComplete((result,error)->
-            server.execute(()->{
-                // A delayed reply must never unlock another monitor or a replacement session.
+        String label="PC-"+station(s.pos)+"  "+s.pos.toShortString();
+        identities.request(player.getUUID(),s.account,s.device,label,action,request.name(),request.pin(),request.value())
+            .whenComplete((result,error)->server.execute(()->{
                 if (sessions.get(player)!=s || !s.active(player)) return;
                 s.pending=false;
                 if (error!=null || result.account()==null) {
-                    reply(player,"mineid",s.token.toString(),error==null?result.status():"storage");
+                    reply(player,channel,s.token.toString(),error==null?result.status():"storage");
                     return;
                 }
-                unlock(player,s,result.account(),result.name());
+                if (managing && action.equals("revoke")) {
+                    for (var entry:java.util.List.copyOf(sessions.entrySet())) {
+                        var remote=entry.getValue();
+                        if (remote!=s && result.account().equals(remote.account)
+                                && remote.device.toString().equals(request.value()))
+                            open(entry.getKey(),remote.pos,false);
+                    }
+                }
+                if (!managing) unlock(player,s,result.account(),result.name());
+                s.login=result.name();
+                var data=new StringBuilder("ok|").append(result.name()).append('|').append(result.avatar());
+                result.devices().forEach((key,title)->data.append('|').append(key).append(':').append(title));
+                reply(player,"idProfile",s.token.toString(),data.toString());
             }));
     }
 
@@ -265,7 +292,7 @@ public final class Minecord {
     }
 
     private static boolean chat(ServerPlayer user,Session s) {
-        return s!=null && s.account!=null && s.active(user) && user.getChatVisibility()==ChatVisiblity.FULL
+        return s!=null && !s.guest && s.account!=null && s.active(user) && user.getChatVisibility()==ChatVisiblity.FULL
             && ServerPlayNetworking.canSend(user,Control.TYPE);
     }
 
@@ -361,7 +388,7 @@ public final class Minecord {
 
     private static void control(ServerPlayer p,Control cmd) {
         var s=sessions.get(p);
-        if (s==null || s.account==null || !s.active(p) || !s.allow(false)) return;
+        if (s==null || s.guest || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
         if (cmd.action().equals("speakers")) {
             output(p,s,id.equals("on"));

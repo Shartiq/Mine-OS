@@ -30,6 +30,8 @@ final class DesktopScreen extends Screen {
     private final LoginPanel login;
     private final DesktopPreferences prefs;
     private Apps apps;
+    private final IdentityPanel profile;
+    private boolean signed,guest,files;
     private String identity="";
     private int age;
     private boolean menu, about, settings;
@@ -39,12 +41,24 @@ final class DesktopScreen extends Screen {
         this.pos = pos;
         this.device=device;
         login=new LoginPanel(minecraft.font,session);
+        profile=new IdentityPanel(minecraft.font,login,device);
         prefs=new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
             .getConfigDir().resolve("mine-os-desktop.properties"));
         age = coldBoot ? 0 : READY;
     }
 
     void receive(CustomPacketPayload packet) {
+        if (packet instanceof Control data && data.action().equals("idSaved")) {
+            if (apps==null && login.token.toString().equals(data.target())) login.saved(data.value());
+            return;
+        }
+        if (packet instanceof Control data && data.action().equals("idProfile")) {
+            if (signed && login.token.toString().equals(data.target())) {
+                profile.receive(data.value());
+                if (!profile.name.isEmpty()) identity=profile.name;
+            }
+            return;
+        }
         if (packet instanceof Control cmd && cmd.action().equals("mineid")) {
             if (apps!=null || !login.token.toString().equals(cmd.target())) return;
             String[] reply=cmd.value().split("\\|",-1);
@@ -55,8 +69,12 @@ final class DesktopScreen extends Screen {
             UUID account;
             try { account=UUID.fromString(reply[1]); }
             catch (IllegalArgumentException bad) { login.fail("storage"); return; }
-            identity=reply[2].isEmpty()?LoginPanel.tr("offline"):reply[2];
-            apps=new Apps(minecraft,pos,device,account,prefs);
+            guest=reply[2].equals("-");
+            signed=!guest && !reply[2].isEmpty();
+            identity=signed?reply[2]:LoginPanel.tr(guest?"guest":"offline");
+            profile.name=identity;
+            if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
+            apps=new Apps(minecraft,pos,device,account,prefs,guest);
         } else if (apps!=null) apps.receive(packet);
     }
 
@@ -75,7 +93,7 @@ final class DesktopScreen extends Screen {
             onClose();
             return;
         }
-        if (apps!=null) apps.tick(); else login.tick();
+        if (apps!=null) { apps.tick(); profile.tick(); } else login.tick();
         if (age < READY) {
             age++;
             float pitch = switch (age) {
@@ -178,8 +196,19 @@ final class DesktopScreen extends Screen {
         g.fill(W-47,BAR+1,W,H,0xff1e263b);
         g.fill(W-46,BAR+6,W-45,H-5,0xff434f68);
         g.text(font,LocalTime.now().format(CLOCK),W-38,226,WHITE,false);
-        boolean overlay=menu || about || settings;
+        boolean overlay=menu || about || settings || profile.open || files;
         apps.render(g,overlay?-1:mx,overlay?-1:my);
+        if (profile.open) { profile.render(g,mx,my); return; }
+        if (files) {
+            g.fill(103,74,321,155,0xff151b2d);
+            g.fill(103,74,321,95,0xff303956);
+            g.text(font,LoginPanel.tr("files"),112,81,WHITE,false);
+            g.text(font,"x",306,81,WHITE,false);
+            g.fill(111,102,313,126,mx>=111 && mx<313 && my>=102 && my<126?0xff5964db:0xff303956);
+            g.text(font,label("notes")+".txt",120,110,WHITE,false);
+            g.text(font,LoginPanel.tr(guest?"temporary":"openNote"),112,136,MINT,false);
+            return;
+        }
         if (settings) renderSettings(g,mx,my);
         if (about) {
             g.pose().pushMatrix();
@@ -189,12 +218,18 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.16.0",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.16.1",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
         if (menu) {
-            g.fill(0,30,142,BAR,0xff12182a);
+            g.fill(0,signed?8:30,142,BAR,0xff12182a);
+            if (signed) {
+                g.fill(2,10,91,30,mx>=2 && mx<91 && my>=10 && my<30?0xff5964db:0xff344371);
+                g.fill(93,10,140,30,mx>=93 && mx<140 && my>=10 && my<30?0xff5964db:0xff344371);
+                g.text(font,"MineID",9,16,WHITE,false);
+                g.text(font,LoginPanel.tr("lock"),97,16,WHITE,false);
+            }
             boolean switchHover=mx>=2 && mx<140 && my>=32 && my<52;
             g.fill(2,32,140,52,switchHover?0xff47578b:0xff283351);
             String action=LoginPanel.tr("switch");
@@ -248,12 +283,29 @@ final class DesktopScreen extends Screen {
         if (prefs.saveFailed) g.text(font,label("save_failed"),86,209,0xffff9d9d);
     }
 
+    private void lock(boolean quick) {
+        menu=about=settings=files=false;
+        profile.hide();
+        apps.removed();
+        apps=null;
+        login.send(quick && signed?"lock":"switch");
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (age<READY) return false;
         double x=(event.x()-width/2.0)/scale()+W/2.0, y=(event.y()-height/2.0)/scale()+120;
         if (apps==null) {
             if (event.button()==0) login.click(x,y);
+            return true;
+        }
+        if (profile.open) {
+            if (event.button()==0) profile.click(x,y);
+            return true;
+        }
+        if (files) {
+            if (event.button()==0 && x>=111 && x<313 && y>=102 && y<126) apps.openNotes();
+            files=false;
             return true;
         }
         if (settings) {
@@ -263,7 +315,7 @@ final class DesktopScreen extends Screen {
             else if (action==SHORTCUTS || action>=0) {
                 if (action==SHORTCUTS) prefs.shortcuts=!prefs.shortcuts;
                 else prefs.wallpaper=action;
-                prefs.save();
+                if (!guest) prefs.save();
             }
             return true;
         }
@@ -276,10 +328,11 @@ final class DesktopScreen extends Screen {
         else if (menu) {
             if (apps.menuPageClick(x,y)) return true;
             menu=false;
-            if (x>=2 && x<140 && y>=32 && y<52) {
-                apps.removed();
-                apps=null;
-                login.send("switch");
+            if (signed && x>=2 && x<140 && y>=10 && y<30) {
+                if (x<92) { apps.showDesktop(); profile.show(); }
+                else lock(true);
+            } else if (x>=2 && x<140 && y>=32 && y<52) {
+                lock(false);
             } else if (x>=2 && x<140 && y>=72 && y<156) apps.launch((int)(y-72)/14);
             else if (x>=2 && x<140 && y>=158 && y<218) {
                 if (y<178) {
@@ -306,10 +359,25 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (apps==null && event.key()==256 && login.escape()) return true;
         if (apps==null && event.key()!=256) {
             if (age>=READY) login.key(event);
             return true;
         }
+        if (apps!=null && (event.modifiers()&2)!=0 && event.key()==76) { lock(true); return true; }
+        if (profile.open) {
+            if (event.key()==256) profile.hide(); else profile.key(event);
+            return true;
+        }
+        if (files && event.key()==256) { files=false; return true; }
+        if (apps!=null && (event.modifiers()&2)!=0) {
+            switch (event.key()) {
+                case 32 -> { files=about=settings=false; menu=!menu; return true; }
+                case 68 -> { files=menu=about=settings=false; apps.showDesktop(); return true; }
+                case 69 -> { menu=about=settings=false; apps.showDesktop(); files=!files; return true; }
+            }
+        }
+        if (files) return true;
         if (event.key()==256 && (menu || about || settings)) {
             menu=about=settings=false;
             return true;
@@ -324,12 +392,16 @@ final class DesktopScreen extends Screen {
             if (age>=READY) login.type(event.codepointAsString());
             return true;
         }
+        if (profile.open) { profile.type(event.codepointAsString()); return true; }
+        if (files) return true;
         return age>=READY && !menu && !about && !settings && apps.type(event.codepointAsString());
     }
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
         if (apps==null) return true;
+        if (profile.open) { profile.scroll(vertical); return true; }
+        if (files) return true;
         if (menu) return apps.pageScroll(vertical);
         return !about && !settings && apps.scroll((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120,vertical);
     }
@@ -344,6 +416,7 @@ final class DesktopScreen extends Screen {
     public void removed() {
         if (apps!=null) apps.removed();
         if (minecraft.getConnection()!=null) login.send("close");
+        login.dispose();
         super.removed();
     }
 }

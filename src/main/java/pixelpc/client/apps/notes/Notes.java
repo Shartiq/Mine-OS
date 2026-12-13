@@ -10,6 +10,9 @@ final class Notes {
     static final int LIMIT = 1024;
     private final Path file,legacy;
 
+    Notes() { file=legacy=null; loaded=true; }
+    boolean temporary() { return file==null; }
+
     Notes(Path config,UUID device) {
         file=config.resolve("mine-os-notes").resolve(device+".txt");
         legacy=config.resolve("mine-os-notes.txt");
@@ -43,6 +46,7 @@ final class Notes {
     }
 
     void save() {
+        if (temporary()) { dirty=false; return; }
         if (!dirty) return;
         try {
             Path tmp = Files.createTempFile(file.getParent(), "mine-os", ".tmp");

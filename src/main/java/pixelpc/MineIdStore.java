@@ -5,14 +5,17 @@ import java.nio.file.*;
 import java.security.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.Supplier;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
-// One store per world. Only the worker accesses files, attempt counters and PIN hashes.
+// One serialized worker per world. A rename changes the name index, never the account UUID.
 final class MineIdStore implements AutoCloseable {
-    record Result(String status,UUID account,String name) {
-        static Result error(String status) { return new Result(status,null,""); }
+    record Result(String status,UUID account,String name,String avatar,Map<UUID,String> devices) {
+        static Result error(String status) { return new Result(status,null,"","",Map.of()); }
     }
+    record Saved(String name,String avatar,long time,boolean remembered) {}
+    private record Device(String label,long time) {}
     private record Attempts(int failures,long until) {}
     private final Map<UUID,Attempts> attempts=new HashMap<>();
     private final Map<UUID,Long> nextRegistration=new HashMap<>();
@@ -21,65 +24,158 @@ final class MineIdStore implements AutoCloseable {
     private final SecureRandom random=new SecureRandom();
     private final ThreadPoolExecutor worker=new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(16),Thread.ofPlatform().daemon().name("MineID").factory());
+    private Map<String,Account> index;
+
+    private record Account(Path file,String name,UUID owner,UUID id,String salt,String hash,String avatar,
+                           LinkedHashMap<UUID,Device> devices) {
+        Result result() {
+            Map<UUID,String> labels=new LinkedHashMap<>();
+            devices.forEach((key,d)->labels.put(key,d.label()));
+            return new Result("ok",id,name,avatar,labels);
+        }
+        void save() throws IOException {
+            var lines=new ArrayList<>(List.of("v2",name,owner.toString(),id.toString(),salt,hash,avatar));
+            devices.forEach((key,d)->lines.add(key+" "+d.time()+" "+d.label()));
+            Path tmp=Files.createTempFile(file.getParent(),"account-", ".tmp");
+            try {
+                Files.write(tmp,lines);
+                try { Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
+                catch (AtomicMoveNotSupportedException e) { Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING); }
+            } finally { Files.deleteIfExists(tmp); }
+        }
+    }
 
     MineIdStore(Path dir) { this(dir,System::nanoTime); }
-    MineIdStore(Path dir,java.util.function.LongSupplier clock) {
-        this.dir=dir;
-        this.clock=clock;
+    MineIdStore(Path dir,java.util.function.LongSupplier clock) { this.dir=dir; this.clock=clock; }
+
+    private static boolean validAvatar(String value) {
+        return value.isEmpty() || value.length()==6144 && Base64.getDecoder().decode(value).length==4608;
+    }
+
+    private void load() throws IOException {
+        if (index!=null) return;
+        Files.createDirectories(dir);
+        var accounts=new TreeMap<String,Account>(String.CASE_INSENSITIVE_ORDER);
+        try (var files=Files.newDirectoryStream(dir,"id-*.txt")) {
+            for (var file:files) {
+                var data=Files.readAllLines(file);
+                boolean legacy=data.size()==6 && data.getFirst().equals("v1");
+                if (!legacy && (data.size()<7 || !data.getFirst().equals("v2"))) throw new IOException("Invalid MineID");
+                String avatar=legacy?"":data.get(6);
+                if (!validAvatar(avatar) || !data.get(1).matches("[a-zA-Z0-9_]{3,16}")) throw new IOException("Invalid profile");
+                var devices=new LinkedHashMap<UUID,Device>();
+                for (int i=7;i<data.size();i++) {
+                    var row=data.get(i).split(" ",3);
+                    if (row.length!=3) throw new IOException("Invalid device");
+                    devices.put(UUID.fromString(row[0]),new Device(row[2],Long.parseLong(row[1])));
+                }
+                var a=new Account(file,data.get(1),UUID.fromString(data.get(2)),UUID.fromString(data.get(3)),
+                    data.get(4),data.get(5),avatar,devices);
+                if (accounts.put(a.name,a)!=null) throw new IOException("Duplicate MineID");
+            }
+        }
+        index=accounts;
+    }
+
+    private <T> CompletableFuture<T> run(Supplier<T> job) {
+        try { return CompletableFuture.supplyAsync(job,worker); }
+        catch (RejectedExecutionException full) { return CompletableFuture.failedFuture(full); }
+    }
+
+    CompletableFuture<List<Saved>> saved(UUID owner,UUID device,UUID locked) {
+        return run(()->{
+            try { load(); } catch (IOException e) { throw new CompletionException(e); }
+            return index.values().stream().filter(a->a.owner.equals(owner) && (a.id.equals(locked) || a.devices.containsKey(device)))
+                .map(a->new Saved(a.name,a.avatar,a.id.equals(locked)?Long.MAX_VALUE:a.devices.get(device).time(),a.devices.containsKey(device)))
+                .sorted(Comparator.comparingLong(Saved::time).reversed()).limit(16).toList();
+        });
     }
 
     CompletableFuture<Result> submit(UUID owner,boolean register,String name,String pin) {
-        try {
-            return CompletableFuture.supplyAsync(()->authenticate(owner,register,name,pin),worker);
-        } catch (RejectedExecutionException full) {
-            return CompletableFuture.completedFuture(Result.error("busy"));
-        }
+        return request(owner,null,null,"",register?"register":"login",name,pin,"");
     }
 
-    private Result authenticate(UUID owner,boolean register,String name,String pin) {
-        if (!name.matches("[a-zA-Z0-9_]{3,16}")) return Result.error("name");
-        if (!pin.matches("[0-9]{4,8}")) return Result.error("pin");
-        long now=clock.getAsLong();
-        Attempts previous=attempts.get(owner);
-        if (previous!=null && previous.until()-now>0) return Result.error("wait");
-        int failures=previous==null?0:previous.failures();
-        try {
-            Files.createDirectories(dir);
-            Path file=dir.resolve("id-"+name.toLowerCase(Locale.ROOT)+".txt");
-            if (register) {
-                if (Files.exists(file)) return Result.error("taken");
-                if (nextRegistration.getOrDefault(owner,now)-now>0) return Result.error("wait");
-                UUID id=UUID.randomUUID();
-                byte[] salt=new byte[16];
-                random.nextBytes(salt);
-                HexFormat hex=HexFormat.of();
-                String data=String.join("\n","v1",name,owner.toString(),id.toString(),
-                    hex.formatHex(salt),hex.formatHex(derive(pin,salt)));
-                Path tmp=Files.createTempFile(dir,"register-", ".tmp");
-                try {
-                    Files.writeString(tmp,data);
-                    Files.move(tmp,file);
-                } finally { Files.deleteIfExists(tmp); }
-                nextRegistration.put(owner,clock.getAsLong()+TimeUnit.SECONDS.toNanos(2));
-                return new Result("ok",id,name);
+    CompletableFuture<Result> request(UUID owner,UUID active,UUID device,String label,String action,String name,String pin,String value) {
+        return run(()->{
+            try {
+                load();
+                return process(owner,active,device,label,action,name,pin,value);
+            } catch (IOException | GeneralSecurityException | IllegalArgumentException e) {
+                return Result.error("storage");
             }
-            if (Files.exists(file)) {
-                var data=Files.readAllLines(file);
-                if (data.size()!=6 || !data.getFirst().equals("v1") || !data.get(1).equalsIgnoreCase(name))
-                    return Result.error("storage");
-                byte[] key=derive(pin,HexFormat.of().parseHex(data.get(4)));
-                if (MessageDigest.isEqual(key,HexFormat.of().parseHex(data.get(5))) && owner.toString().equals(data.get(2))) {
-                    attempts.remove(owner);
-                    return new Result("ok",UUID.fromString(data.get(3)),data.get(1));
+        }).exceptionally(e->Result.error("busy"));
+    }
+
+    private Result process(UUID owner,UUID active,UUID device,String label,String action,String name,String pin,String value)
+            throws IOException,GeneralSecurityException {
+        boolean register=action.equals("register"), login=action.equals("login");
+        if ((active==null)!=(register || login)) return Result.error("invalid");
+        if ((login || register || action.equals("rename")) && !name.matches("[a-zA-Z0-9_]{3,16}")) return Result.error("name");
+        boolean check=login || register || action.equals("rename") || action.equals("pin");
+        if (check && !pin.matches("[0-9]{4,8}")) return Result.error("pin");
+        long now=clock.getAsLong();
+        var previous=attempts.get(owner);
+        if (check && previous!=null && previous.until()>now) return Result.error("wait");
+        Account a;
+        if (register) {
+            if (index.containsKey(name)) return Result.error("taken");
+            if (nextRegistration.getOrDefault(owner,now)>now) return Result.error("wait");
+            UUID id=UUID.randomUUID();
+            Path file=dir.resolve("id-"+name.toLowerCase(Locale.ROOT)+".txt");
+            if (Files.exists(file)) file=dir.resolve("id-"+id+".txt");
+            a=new Account(file,name,owner,id,"","","",new LinkedHashMap<>());
+        } else {
+            a=login?index.get(name):index.values().stream().filter(x->x.id.equals(active) && x.owner.equals(owner)).findFirst().orElse(null);
+            if (check) {
+                if (a==null || !a.owner.equals(owner) || !MessageDigest.isEqual(derive(pin,HexFormat.of().parseHex(a.salt)),HexFormat.of().parseHex(a.hash))) {
+                    int n=previous==null?1:previous.failures()+1;
+                    attempts.put(owner,new Attempts(n>=5?0:n,clock.getAsLong()+TimeUnit.MILLISECONDS.toNanos(n>=5?30000:800)));
+                    return Result.error(n>=5?"wait":"invalid");
+                }
+                attempts.remove(owner);
+            }
+            if (a==null) return Result.error("invalid");
+        }
+        String username=a.name, avatar=a.avatar, salt=a.salt, hash=a.hash;
+        var devices=new LinkedHashMap<>(a.devices);
+        switch (action) {
+            case "login","register" -> {
+                if (device!=null) {
+                    devices.remove(device);
+                    if (value.equals("remember")) {
+                        devices.put(device,new Device(label,System.currentTimeMillis()));
+                        if (devices.size()>32) devices.pollFirstEntry();
+                    }
                 }
             }
-            boolean block=failures>=4;
-            attempts.put(owner,new Attempts(block?0:failures+1,
-                clock.getAsLong()+TimeUnit.MILLISECONDS.toNanos(block?30000:800)));
-            return Result.error(block?"wait":"invalid");
-        } catch (IOException | GeneralSecurityException | IllegalArgumentException e) {
-            return Result.error("storage");
+            case "rename" -> {
+                if (index.containsKey(name) && index.get(name)!=a) return Result.error("taken");
+                username=name;
+            }
+            case "pin" -> {
+                if (!value.matches("[0-9]{4,8}")) return Result.error("pin");
+            }
+            case "avatar" -> {
+                if (!validAvatar(value)) return Result.error("storage");
+                avatar=value;
+            }
+            case "revoke" -> devices.remove(UUID.fromString(value));
+            default -> { return Result.error("invalid"); }
         }
+        if (register || action.equals("pin")) {
+            byte[] bytes=new byte[16];
+            random.nextBytes(bytes);
+            salt=HexFormat.of().formatHex(bytes);
+            hash=HexFormat.of().formatHex(derive(register?pin:value,bytes));
+        }
+        var updated=new Account(a.file,username,owner,a.id,salt,hash,avatar,devices);
+        if (!updated.equals(a)) {
+            updated.save();
+            index.remove(a.name);
+            index.put(username,updated);
+        }
+        if (register) nextRegistration.put(owner,clock.getAsLong()+TimeUnit.SECONDS.toNanos(2));
+        return updated.result();
     }
 
     private static byte[] derive(String pin,byte[] salt) throws GeneralSecurityException {
@@ -87,6 +183,5 @@ final class MineIdStore implements AutoCloseable {
         try { return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded(); }
         finally { spec.clearPassword(); }
     }
-
     public void close() { worker.shutdownNow(); }
 }

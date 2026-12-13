@@ -16,14 +16,18 @@ final class Apps {
     private static final int WHITE=0xffffffff, FIRST=9, ROW=32;
     private final DesktopPreferences prefs;
     private final Font font;
+    private final boolean guest;
     private final AppSession session;
     private final AppTabs<DesktopApp> tabs;
     private final List<DesktopApp> catalog;
 
-    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs) {
+    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest) {
+        this.guest=guest;
         this.prefs=prefs;
         font=mc.font;
-        catalog=AppCatalog.create(new DesktopApp.Context(mc,pos,device,account));
+        var context=new DesktopApp.Context(mc,pos,device,account);
+        catalog=guest?List.of(new pixelpc.client.apps.notes.App(context,true),
+            new pixelpc.client.apps.calculator.App(context)):AppCatalog.create(context);
         session=new AppSession(catalog,view->{
             if (ClientPlayNetworking.canSend(Control.TYPE))
                 ClientPlayNetworking.send(new Control("view",Integer.toString(view),""));
@@ -37,6 +41,9 @@ final class Apps {
     }
     void removed() {
         session.dispose();
+    }
+    void openNotes() {
+        for (var app:catalog) if (app instanceof pixelpc.client.apps.notes.App) session.open(app);
     }
     void showDesktop() { session.open(null); }
     void launch(int row) { session.launch(row); }
@@ -75,7 +82,7 @@ final class Apps {
                 g.text(font,title,left+6,205,WHITE,false);
             }
         }
-        Minetify.INSTANCE.taskbar(g);
+        if (!guest) Minetify.INSTANCE.taskbar(g);
     }
 
     boolean tabClick(double x,double y,boolean middle) {
@@ -87,7 +94,7 @@ final class Apps {
             else session.open(tabs.selected==app?null:app);
         } else if (!middle && tabs.overflow() && x>=61 && x<243) {
             session.open(tabs.cycle(x<77?-1:1));
-        } else if (!middle && x>=247 && x<374) Minetify.INSTANCE.taskbarClick();
+        } else if (!guest && !middle && x>=247 && x<374) Minetify.INSTANCE.taskbarClick();
         return true;
     }
 

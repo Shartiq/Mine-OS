@@ -5,6 +5,11 @@ import java.util.UUID;
 
 public class NotesTest {
     public static void main(String[] args) throws Exception {
+        var guest=new Notes();
+        guest.load();
+        guest.edit("temporary");
+        guest.save();
+        assert guest.temporary() && guest.text.equals("temporary") && new Notes().text.isEmpty();
         var dir=Files.createTempDirectory("notes");
         var legacy=dir.resolve("mine-os-notes.txt");
         Files.writeString(legacy,"старый текст");

@@ -31,7 +31,7 @@ final class Mineium {
     private final Path favorites=FabricLoader.getInstance().getConfigDir().resolve("mineium.txt");
     private final ArrayList<String> links=new ArrayList<>();
     private Tab tab;
-    private String status="URL / Search   •   Ctrl+L";
+    private String status="URL / Search   •   Alt+L";
     private boolean bookmarks;
 
     Mineium(Minecraft mc) {
@@ -155,7 +155,7 @@ final class Mineium {
         return true;
     }
     boolean key(KeyEvent e) {
-        if (e.key()==76 && (e.modifiers()&2)!=0) { input=""; editing=true; return true; }
+        if (e.key()==76 && (e.modifiers()&4)!=0) { input=""; editing=true; return true; }
         if (e.key()==256 && bookmarks) { bookmarks=false; return true; }
         if (!editing) {
             if (tab==null || bookmarks || e.key()==256) return false;

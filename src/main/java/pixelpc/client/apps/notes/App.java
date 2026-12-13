@@ -18,10 +18,19 @@ public final class App extends TextApp {
     private final Font font;
     private int ticks, noteScroll, saveDelay;
 
-    public App(Context c) {
+    public App(Context c) { this(c,false); }
+    public App(Context c,boolean guest) {
         super(c);
         font=mc.font;
-        notes=new Notes(FabricLoader.getInstance().getConfigDir(),c.device());
+        notes=guest?new Notes():new Notes(FabricLoader.getInstance().getConfigDir(),c.device());
+    }
+
+    public boolean key(net.minecraft.client.input.KeyEvent event) {
+        if (event.key()==83 && (event.modifiers()&2)!=0) {
+            notes.save();
+            return true;
+        }
+        return super.key(event);
     }
 
     public void open() { notes.load(); }
@@ -72,7 +81,7 @@ public final class App extends TextApp {
             g.fill(69,y+9,410,y+10,0xffe4e0cd);
             g.text(font,rows.get(i).text(),72,y,INK,false);
         }
-        String status=notes.failed ? "error" : notes.dirty ? "saving" : "local";
+        String status=notes.temporary()?"id.temporary":notes.failed ? "error" : notes.dirty ? "saving" : "local";
         g.text(font,tr(status),70,196,notes.failed ? 0xffb22723 : INK,false);
         g.text(font,notes.text.length()+"/1024",353,196,INK,false);
     }
