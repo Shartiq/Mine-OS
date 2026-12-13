@@ -424,8 +424,20 @@ for x in (2.55,4.65):
 for x,z,col in [(1.6,4.45,'aqua'),(1.15,4.9,'violet'),(2.05,4.9,'signal'),(1.6,5.35,'indigo')]:
     console.append(part([x,1.65,z],[x+0.33,1.91,z+0.33],col))
 
+def tabletop(parts,scale):
+    # Scale about the centre of the base to keep the model resting on the desk.
+    scaled=json.loads(json.dumps(parts))
+    for element in scaled:
+        for corner in ('from','to'):
+            x,y,z=element[corner]
+            element[corner]=[round(8+(x-8)*scale,5),round(y*scale,5),round(8+(z-8)*scale,5)]
+    return scaled
+
 for name,parts in [('microphone',mic),('console',console)]:
-    furniture(name,parts)
+    if name=='microphone':
+        furniture(name,tabletop(parts,0.625),{'gui':{'rotation':[25,210,0],'translation':[0,4,0],'scale':[1.18]*3}})
+    else:
+        furniture(name,parts)
     write(assets/f'blockstates/{name}.json',{'variants':{
         'facing='+d:{'model':'pixelpc:block/'+name,'y':90*i} for i,d in enumerate(directions)}})
 furnish_item('microphone',['Studio microphone','Студийный микрофон','Студійний мікрофон'],
@@ -456,7 +468,7 @@ for index,(accent,ink) in enumerate([('aqua','51ebd6'),('violet','ac8aff'),('sig
                   part([x,y+1.05,z],[x+10,y+1.25,z+10],'graphite',up='disc_'+str(index+1)),
                   part([x+1,y+0.45,z-0.03],[x+4,y+0.85,z],'rubber')])
     name='disc' if not index else 'disc_'+str(index+1)
-    furniture(name,cases,{'gui':{'rotation':[55,210,0],'translation':[0,3,0],'scale':[1.05]*3}})
+    furniture(name,tabletop(cases,0.5),{'gui':{'rotation':[55,210,0],'translation':[0,8,0],'scale':[2.1]*3}})
     for i,d in enumerate(directions):
         variants[f'facing={d},discs={index+1}']={'model':'pixelpc:block/'+name,'y':i*90}
 write(assets/'blockstates/disc.json',{'variants':variants})

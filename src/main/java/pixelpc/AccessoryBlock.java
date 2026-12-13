@@ -36,13 +36,14 @@ abstract class AccessoryBlock extends HorizontalDirectionalBlock {
 
     static final class Microphone extends AccessoryBlock {
         private static final MapCodec<Microphone> CODEC=simpleCodec(Microphone::new);
-        private static final VoxelShape SHAPE=Shapes.or(box(4,0,4,12,1,12),
-            box(7,1,7,9,5,9),box(4.5,5,5.5,11.5,14,10.5));
+        private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(Shapes.or(
+            box(5.5,0,5.5,10.5,0.75,10.5),box(7.2,0.75,7.2,8.8,3.1,8.8),
+            box(5.65,3.1,7.45,10.35,6,8.55),box(6.65,3.75,6.5,9.35,8.75,9.35)));
 
         Microphone(Properties properties) { super(properties); }
         @Override protected MapCodec<Microphone> codec() { return CODEC; }
         @Override protected VoxelShape getShape(BlockState s,BlockGetter level,BlockPos p,CollisionContext ctx) {
-            return SHAPE;
+            return SHAPES.get(s.getValue(FACING));
         }
     }
 
@@ -73,7 +74,7 @@ abstract class AccessoryBlock extends HorizontalDirectionalBlock {
             builder.add(COUNT);
         }
         @Override protected VoxelShape getShape(BlockState s,BlockGetter level,BlockPos p,CollisionContext ctx) {
-            return box(3,0,3,13,s.getValue(COUNT)*1.25,13);
+            return box(5.5,0,5.5,10.5,s.getValue(COUNT)*0.625,10.5);
         }
 
         @Override protected boolean canBeReplaced(BlockState state,BlockPlaceContext context) {
