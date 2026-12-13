@@ -60,8 +60,19 @@
   "gui.pixelpc.web.mine.body": "Натискай на руду. Кожен десятий удар дає вп’ятеро більше монет. Купи вагонетку для автоматичного видобутку.",
   "block.pixelpc.speaker": "Колонки",
   "gui.pixelpc.profile.title": "Профіль",
-  "gui.pixelpc.profile.name": "Ім’я в Minecord",
+  "gui.pixelpc.profile.name": "Ім’я",
   "gui.pixelpc.profile.bio": "Про себе",
   "gui.pixelpc.profile.save": "Зберегти",
-  "gui.pixelpc.profile.error": "Помилка запису"
+  "gui.pixelpc.profile.error": "Помилка запису",
+  "gui.pixelpc.profile.style": "Вигляд",
+  "gui.pixelpc.profile.presence": "Статус",
+  "gui.pixelpc.profile.avatar": "Аватар",
+  "gui.pixelpc.profile.banner": "Банер",
+  "gui.pixelpc.profile.state0": "У мережі",
+  "gui.pixelpc.profile.state1": "Неактивний",
+  "gui.pixelpc.profile.state2": "Не турбувати",
+  "gui.pixelpc.profile.state3": "Невидимий",
+  "gui.pixelpc.profile.offline": "Поза мережею",
+  "gui.pixelpc.profile.custom": "Свій статус",
+  "gui.pixelpc.profile.imageError": "Перевір розмір і формат"
 }

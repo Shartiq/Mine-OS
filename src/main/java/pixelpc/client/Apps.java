@@ -58,6 +58,7 @@ final class Apps {
     void removed() {
         web.close();
         panel.open(false);
+        panel.dispose();
         notes.save();
         if (tabs.contains(App.MINE)) mine.save();
         if (mc.getConnection()!=null && ClientPlayNetworking.canSend(Minecord.Request.TYPE))

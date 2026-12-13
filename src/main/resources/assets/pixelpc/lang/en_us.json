@@ -60,8 +60,19 @@
   "gui.pixelpc.web.mine.body": "Click ore to earn coins. Every tenth strike pays five times as much. Buy a minecart to automate mining.",
   "block.pixelpc.speaker": "Desktop speakers",
   "gui.pixelpc.profile.title": "Profile",
-  "gui.pixelpc.profile.name": "Display name",
+  "gui.pixelpc.profile.name": "Name",
   "gui.pixelpc.profile.bio": "About me",
   "gui.pixelpc.profile.save": "Save",
-  "gui.pixelpc.profile.error": "Save failed"
+  "gui.pixelpc.profile.error": "Save failed",
+  "gui.pixelpc.profile.style": "Style",
+  "gui.pixelpc.profile.presence": "Status",
+  "gui.pixelpc.profile.avatar": "Avatar",
+  "gui.pixelpc.profile.banner": "Banner",
+  "gui.pixelpc.profile.state0": "Online",
+  "gui.pixelpc.profile.state1": "Idle",
+  "gui.pixelpc.profile.state2": "Do not disturb",
+  "gui.pixelpc.profile.state3": "Invisible",
+  "gui.pixelpc.profile.offline": "Offline",
+  "gui.pixelpc.profile.custom": "Set a custom status",
+  "gui.pixelpc.profile.imageError": "Check image size or type"
 }

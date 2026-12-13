@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $bin = Join-Path $env:JAVA_HOME bin
-New-Item -ItemType Directory -Force .tools,build/classes090,dist | Out-Null
+New-Item -ItemType Directory -Force .tools,build/classes0100,dist | Out-Null
 function Get-Dependency($url, $path) {
     if (!(Test-Path $path)) {
         Invoke-WebRequest $url -OutFile "$path.part"
@@ -12,7 +12,13 @@ if (!(Test-Path .tools/version.json)) {
     $manifest = Invoke-RestMethod https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
     Get-Dependency ($manifest.versions | Where-Object id -eq '26.1.2').url .tools/version.json
 }
-$downloads = (Get-Content .tools/version.json -Raw | ConvertFrom-Json).downloads
+$version = Get-Content .tools/version.json -Raw | ConvertFrom-Json
+$downloads = $version.downloads
+foreach ($module in 'lwjgl','lwjgl-tinyfd') {
+    $artifact = ($version.libraries | Where-Object name -eq "org.lwjgl:${module}:3.4.1").downloads.artifact
+    Get-Dependency $artifact.url ".tools/$module.jar"
+    if ((Get-FileHash ".tools/$module.jar" -Algorithm SHA1).Hash -ne $artifact.sha1) { throw "Invalid $module" }
+}
 $server = $downloads.server
 Get-Dependency $downloads.client.url .tools/client.jar
 if ((Get-FileHash .tools/client.jar -Algorithm SHA1).Hash -ne $downloads.client.sha1) { throw 'Invalid Minecraft client file' }
@@ -35,8 +41,8 @@ Get-Dependency https://repo.maven.apache.org/maven2/javazoom/jlayer/1.0.1/jlayer
 if ((Get-FileHash .tools/jlayer-src.jar).Hash -ne 'ECDE410FC8940AB5D8D5A1D5C585870A3A194F4001701E66A27B8DD8CB7B75CE') { throw 'Invalid JLayer source' }
 Get-Dependency https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt .tools/lgpl.txt
 if ((Get-FileHash .tools/lgpl.txt).Hash -ne '20E50FE7AAE3E56378EBF0417D9DE904F55A0E61E4DF315333E632A4D3555D95') { throw 'Invalid license' }
-New-Item -ItemType Directory -Force build/classes090/META-INF/jars,build/jlayer | Out-Null
-$nested = 'build/classes090/META-INF/jars/jlayer.jar'
+New-Item -ItemType Directory -Force build/classes0100/META-INF/jars,build/jlayer | Out-Null
+$nested = 'build/classes0100/META-INF/jars/jlayer.jar'
 Copy-Item .tools/jlayer.jar $nested -Force
 Copy-Item .tools/lgpl.txt build/jlayer/LICENSE.txt -Force
 Copy-Item .tools/jlayer-src.jar build/jlayer/sources.zip -Force
@@ -44,7 +50,7 @@ Copy-Item .tools/jlayer-src.jar build/jlayer/sources.zip -Force
 & "$bin/jar" --update --file $nested -C build/jlayer .
 if ($LASTEXITCODE) { throw 'JLayer packaging failed' }
 $cp = (Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';'
-& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;$cp" -d build/classes090 (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
+& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;$cp" -d build/classes0100 (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$bin/jar" --create --file dist/pixelpc-0.9.0.jar -C build/classes090 . -C src/main/resources .
+& "$bin/jar" --create --file dist/pixelpc-0.10.0.jar -C build/classes0100 . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }

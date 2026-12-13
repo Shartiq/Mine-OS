@@ -86,7 +86,8 @@ public final class Minecord {
     private static final class Session {
         final ServerLevel level;
         final BlockPos pos;
-        boolean joined;
+        boolean joined,present;
+        final Map<UUID,MineProfile> known=new HashMap<>();
         String room="", voice="";
         int frames, commands;
         long window=-1;
@@ -126,6 +127,7 @@ public final class Minecord {
         PayloadTypeRegistry.clientboundPlay().register(Voice.TYPE,Voice.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Control.TYPE,(packet,ctx) -> control(ctx.player(),packet));
         ServerPlayNetworking.registerGlobalReceiver(Voice.TYPE,(packet,ctx) -> voice(ctx.player(),packet));
+        ServerPlayConnectionEvents.JOIN.register((handler,sender,server)->announce(handler.player.getUUID()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { close(handler.player); broadcasts.remove(handler.player); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount()%20==0) {
@@ -184,6 +186,7 @@ public final class Minecord {
     private static void close(ServerPlayer user) {
         var s=sessions.remove(user);
         if (s==null) return;
+        if (s.present) announce(user.getUUID());
         if (sessions.values().stream().noneMatch(other -> other.level==s.level && other.pos.equals(s.pos))) preview(s,0);
         if (!s.voice.isEmpty()) roster();
     }
@@ -228,12 +231,23 @@ public final class Minecord {
     }
 
     private static void sendProfile(ServerPlayer viewer,UUID id) {
-        reply(viewer,"profile",id.toString(),profile(id).encode());
+        var session=sessions.get(viewer);
+        if (session==null) return;
+        var player=viewer.level().getServer().getPlayerList().getPlayer(id);
+        var source=sessions.get(player);
+        var value=profile(id).forViewer(viewer==player || source!=null && source.present);
+        if (!value.equals(session.known.put(id,value))) reply(viewer,"profile",id.toString(),value.encode());
+    }
+
+    private static void announce(UUID id) {
+        sessions.forEach((viewer,target)->{
+            if (target.joined && chat(viewer,target)) sendProfile(viewer,id);
+        });
     }
 
     private static void updateProfile(ServerPlayer player,Session session,String data) {
         long now=session.level.getGameTime();
-        if (now<session.nextProfile || data.length()>96) {
+        if (now<session.nextProfile || data.length()>MineProfile.MAX_WIRE) {
             reply(player,"profileError","","");
             return;
         }
@@ -247,9 +261,7 @@ public final class Minecord {
             reply(player,"profileError","","");
             return;
         }
-        sessions.forEach((viewer,s)->{
-            if (s.joined && chat(viewer,s)) sendProfile(viewer,id);
-        });
+        announce(id);
         reply(player,"profileSaved","","");
     }
 
@@ -277,6 +289,14 @@ public final class Minecord {
             return;
         }
         if (!s.joined || !chat(p,s)) return;
+        if (cmd.action().equals("presence")) {
+            boolean present=id.equals("on");
+            if (present!=s.present) {
+                s.present=present;
+                announce(p.getUUID());
+            }
+            return;
+        }
         if (cmd.action().equals("profile")) {
             updateProfile(p,s,cmd.value());
             return;
@@ -341,16 +361,14 @@ public final class Minecord {
         if (!chat(user,s) || !s.allow(false) || !ServerPlayNetworking.canSend(user, Message.TYPE)) return;
         if (packet.text().isEmpty()) {
             if (!s.joined) {
-                s.joined=true;
+                s.joined=s.present=true;
                 directory(user);
                 sendProfile(user,user.getUUID());
                 for (var online:user.level().getServer().getPlayerList().getPlayers()) {
-                    if (online!=user && !profile(online.getUUID()).equals(MineProfile.DEFAULT))
+                    if (online!=user)
                         sendProfile(user,online.getUUID());
                 }
-                sessions.forEach((viewer,target)->{
-                    if (viewer!=user && target.joined && chat(viewer,target)) sendProfile(viewer,user.getUUID());
-                });
+                announce(user.getUUID());
                 var first=rooms.all().iterator().next().channels().getFirst();
                 select(user,s,first.id(),null,first.id());
             }
