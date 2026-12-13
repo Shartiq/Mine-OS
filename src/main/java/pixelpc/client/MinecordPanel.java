@@ -452,20 +452,30 @@ final class MinecordPanel {
         int visible=(bottom-49)/12;
         scroll=Math.clamp(scroll,0,Math.max(0,rows.size()-visible));
         int end=rows.size()-scroll;
+        int first=Math.max(0,end-visible);
+        int hovered=-1;
+        if (!card.open() && mx>=156 && mx<416 && my>=47 && my<47+12*(end-first)
+                && (my>=65 || create.isEmpty() && ticks>=errorUntil)) {
+            // Find the whole message even when scrolling has hidden its header.
+            hovered=first+(my-47)/12;
+            while (hovered>0 && rows.get(hovered).author==null) hovered--;
+            int after=hovered+1;
+            while (after<end && rows.get(after).author==null) after++;
+            g.fill(156,47+12*Math.max(0,hovered-first),416,47+12*(after-first),0xff333b56);
+        }
         int y=49;
-        for (int i=Math.max(0,end-visible);i<end;i++,y+=12) {
+        for (int i=first;i<end;i++,y+=12) {
             var row=rows.get(i);
             if (row.author==null) {
                 label(g,row.text,184,y,228,WHITE);
                 continue;
             }
             authors.put(y,row.author);
-            if (mx>=156 && mx<416 && my>=y && my<y+12) g.fill(156,y-2,416,y+10,0xff333b56);
-            avatar(g,row.author.sender(),row.author.name(),160,y,17);
+            avatar(g,row.author.sender(),row.author.name(),160,y,i+1<end?17:10);
             String name=font.plainSubstrByWidth(row.text,101);
             label(g,name,184,y,101,row.color);
             String detail=row.text.equals(row.author.name())?"":"@"+row.author.name();
-            if (mx>=156 && mx<416 && my>=y && my<y+12) detail+="  PC-"+row.author.station();
+            if (i==hovered) detail+="  PC-"+row.author.station();
             label(g,detail,191+font.width(name),y,221-font.width(name),MUTED);
         }
         if (rows.size()>visible) {
@@ -598,7 +608,9 @@ final class MinecordPanel {
         if (x>=353 && x<412 && y>=188 && y<210) { send(); return; }
         if (x>=156 && x<416 && y>=49 && y<(voice.isEmpty()?185:146)
                 && (y>=65 || create.isEmpty() && ticks>=errorUntil)) {
-            var message=authors.get(49+((int)y-49)/12*12);
+            int header=49+((int)y-49)/12*12;
+            var message=authors.get(header);
+            if (message==null && x>=160 && x<177 && y<header+5) message=authors.get(header-12);
             if (message!=null) card.show(message.sender(),message.name(),profile(message.sender()),self.equals(message.sender()));
         }
     }
