@@ -20,7 +20,7 @@ final class Apps {
         final String preview;
         App(int id) { preview=Integer.toString(id); }
     }
-    private static final int FIRST=2, ROW=36;
+    private static final int FIRST=25, ROW=32;
     private static final int[] BARS={6,12,16,8,12};
     private final Minetify music;
     final Mineium web;
@@ -30,7 +30,7 @@ final class Apps {
     private final Calculator calc=new Calculator();
     private final MinePanel mine;
     private final Notes notes=new Notes();
-    private App current;
+    private final AppTabs<App> tabs=new AppTabs<>();
     private int ticks, noteScroll, saveDelay;
 
     Apps(Minecraft mc, BlockPos pos) {
@@ -50,8 +50,8 @@ final class Apps {
     void tick() {
         ticks++;
         panel.tick();
-        if (current==App.WEB) web.tick();
-        if (current==App.MINE) mine.tick();
+        if (tabs.selected==App.WEB) web.tick();
+        if (tabs.contains(App.MINE)) mine.tick();
         if (saveDelay>0 && --saveDelay==0) notes.save();
     }
 
@@ -59,22 +59,76 @@ final class Apps {
         web.close();
         panel.open(false);
         notes.save();
-        if (current==App.MINE) mine.save();
+        if (tabs.contains(App.MINE)) mine.save();
         if (mc.getConnection()!=null && ClientPlayNetworking.canSend(Minecord.Request.TYPE))
             ClientPlayNetworking.send(new Minecord.Request(true,""));
     }
 
+    boolean browserVisible() { return tabs.selected==App.WEB; }
+
     private void open(App app) {
-        notes.save();
-        if (current==App.MINE) mine.save();
-        if (current==App.WEB && app!=App.WEB) web.close();
-        current=app;
-        if (app==App.MUSIC) music.refresh();
-        if (app==App.MINE) mine.open();
-        if (app==App.NOTES) notes.load();
-        panel.open(app==App.CHAT);
+        if (app==tabs.selected) return;
+        if (tabs.select(app)) {
+            if (app==App.MUSIC) music.refresh();
+            if (app==App.MINE) mine.open();
+            if (app==App.NOTES) notes.load();
+            if (app==App.CHAT) panel.open(true);
+        }
+        focus();
+    }
+
+    private void close(App app) {
+        if (app==App.WEB) web.close();
+        if (app==App.MINE) mine.save();
+        if (app==App.CHAT) panel.open(false);
+        if (app==App.NOTES) notes.save();
+        boolean active=tabs.selected==app;
+        tabs.close(app);
+        if (active) focus();
+    }
+
+    private void focus() {
+        panel.focus(tabs.selected==App.CHAT);
+        web.focus(browserVisible());
         if (ClientPlayNetworking.canSend(Control.TYPE))
-            ClientPlayNetworking.send(new Control("view",app==null?"0":app.preview,""));
+            ClientPlayNetworking.send(new Control("view",tabs.selected==null?"0":tabs.selected.preview,""));
+    }
+
+    private void strip(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(7,4,313,25,0xff151b30);
+        for (int i=0;i<tabs.size();i++) {
+            App app=tabs.at(i);
+            int x=tabs.left(i), end=tabs.left(i+1)-1;
+            boolean active=tabs.selected==app, hover=mx>=x && mx<=end && my>=4 && my<25;
+            g.fill(x,7,end,25,active?BLUE:hover?0xff404968:0xff202840);
+            if (active) g.fill(x,6,end,8,0xff8a9aff);
+            g.pose().pushMatrix();
+            g.pose().translate(x+3f,10f).scale(.5f,.5f).translate(-20f,0f);
+            icon(g,app,0);
+            g.pose().popMatrix();
+            boolean cross=active || hover;
+            int available=end-x-(cross?31:18);
+            String text=title(app);
+            if (font.width(text)>available) text=font.plainSubstrByWidth(text,available-4)+".";
+            g.text(font,text,x+16,12,active?WHITE:0xffbfcae6,false);
+            if (cross) {
+                if (hover && mx>=end-13) g.fill(end-13,9,end,23,0xffbc405d);
+                g.text(font,"x",end-9,12,WHITE,false);
+            }
+        }
+        g.fill(292,7,311,23,mx>=292 && mx<311 && my>=4 && my<25?VIOLET:0xff303954);
+        g.text(font,"+",299,11,WHITE,false);
+    }
+
+    boolean tabClick(double x,double y,boolean middle) {
+        if (tabs.size()==0 || y<4 || y>=25 || x<7 || x>=313) return false;
+        int index=tabs.hit(x);
+        if (index>=0) {
+            App app=tabs.at(index);
+            if (middle || x>=tabs.left(index+1)-14) close(app);
+            else open(app);
+        } else if (!middle) open(null);
+        return true;
     }
 
     private String title(App app) {
@@ -89,32 +143,26 @@ final class Apps {
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
-        for (App app:App.values()) {
+        if (tabs.size()>0) strip(g,mx,my);
+        if (tabs.selected!=App.CHAT) for (App app:App.values()) {
             int y=FIRST+app.ordinal()*ROW;
-            if (mx>=1 && mx<62 && my>=y && my<y+ROW-1 || current==app)
+            if (mx>=1 && mx<62 && my>=y && my<y+ROW-1 || tabs.selected==app)
                 g.fill(1,y,62,y+ROW-1,0x662755b7);
             icon(g,app,y+1);
             String label=title(app);
-            g.text(font,label,31-font.width(label)/2,y+25,WHITE);
+            g.text(font,label,31-font.width(label)/2,y+22,WHITE);
         }
         music.taskbar(g);
-        if (current==null) return;
-        if (current==App.CHAT) {
-            g.fill(7,7,313,213,0xff161927);
-            g.text(font,"Minecord",15,13,WHITE,false);
-            g.fill(295,10,310,23,0xffbd435a);
-            g.text(font,"x",300,12,WHITE,false);
+        if (tabs.selected==null) return;
+        if (tabs.selected==App.CHAT) {
+            g.fill(7,25,313,213,0xff161927);
             panel.render(g,mx,my);
             return;
         }
-        g.fill(64,9,315,215,0x55000000);
-        g.fill(62,7,313,213,BLUE);
-        g.fill(63,8,312,10,0xff707be9);
-        g.text(font,title(current),69,13,WHITE);
-        g.fill(295,10,310,23,0xffdb442b);
-        g.text(font,"x",300,12,WHITE);
+        g.fill(64,25,315,215,0x55000000);
+        g.fill(62,25,313,213,BLUE);
         g.fill(64,25,311,211,0xffebebdf);
-        switch(current) {
+        switch(tabs.selected) {
 
             case MUSIC -> music.render(g,mx,my);
             case WEB -> web.render(g,mx,my);
@@ -214,15 +262,15 @@ final class Apps {
     }
 
     void click(double x,double y) {
+        if (tabClick(x,y,false)) return;
         if (y>=220 && x>=125 && x<270) music.toggle();
-        else if (x>=295 && x<310 && y>=10 && y<23) open(null);
-        else if (current==App.CHAT) panel.click(x,y);
+        else if (tabs.selected==App.CHAT) panel.click(x,y);
         else if (x>=1 && x<62 && y>=FIRST && y<FIRST+App.values().length*ROW)
             open(App.values()[(int)(y-FIRST)/ROW]);
-        else if (current==App.MUSIC) music.click(x,y);
-        else if (current==App.WEB) web.click(x,y);
-        else if (current==App.MINE) mine.click(x,y);
-        else if (current==App.CALC && x>=72 && x<304 && y>=66 && y<206) {
+        else if (tabs.selected==App.MUSIC) music.click(x,y);
+        else if (tabs.selected==App.WEB) web.click(x,y);
+        else if (tabs.contains(App.MINE)) mine.click(x,y);
+        else if (tabs.selected==App.CALC && x>=72 && x<304 && y>=66 && y<206) {
             String keys=Calculator.KEYS[(int)(y-66)/28];
             int w=232/keys.length();
             if ((x-72)%w<w-3 && (y-66)%28<25) calc.press(keys.charAt((int)(x-72)/w));
@@ -230,24 +278,28 @@ final class Apps {
     }
 
     boolean scroll(double x,double y,double delta) {
-        if (current==App.MUSIC) return music.scroll(delta);
-        if (current==App.WEB) return web.scroll(x,y,delta);
+        if (tabs.size()>0 && y>=4 && y<25 && delta!=0) {
+            open(tabs.cycle(delta>0?-1:1));
+            return true;
+        }
+        if (tabs.selected==App.MUSIC) return music.scroll(delta);
+        if (tabs.selected==App.WEB) return web.scroll(x,y,delta);
         int lines=(int)Math.signum(delta)*3;
-        if (current==App.NOTES) noteScroll+=lines;
-        else if (current==App.CHAT) panel.scroll(x,lines/3);
+        if (tabs.selected==App.NOTES) noteScroll+=lines;
+        else if (tabs.selected==App.CHAT) panel.scroll(x,lines/3);
         else return false;
         return true;
     }
 
     boolean type(String input) {
-        if (current==null) return false;
-        if (current==App.WEB) return web.type(input);
-        if (current==App.MINE || current==App.MUSIC) return false;
-        if (current==App.CALC) {
+        if (tabs.selected==null) return false;
+        if (tabs.selected==App.WEB) return web.type(input);
+        if (tabs.selected==App.MINE || tabs.selected==App.MUSIC) return false;
+        if (tabs.selected==App.CALC) {
             if (input.length()==1) calc.press(input.replace('*','×').replace('/','÷').replace(',','.').charAt(0));
             return true;
         }
-        boolean chat=current==App.CHAT;
+        boolean chat=tabs.selected==App.CHAT;
         String text=chat ? panel.text() : notes.text;
         int limit=chat ? panel.limit() : Notes.LIMIT;
         StringBuilder out=new StringBuilder(text);
@@ -263,7 +315,7 @@ final class Apps {
     }
 
     private void update(String value) {
-        if (current==App.CHAT) panel.text(value);
+        if (tabs.selected==App.CHAT) panel.text(value);
         else {
             noteScroll=0;
             notes.edit(value);
@@ -272,24 +324,29 @@ final class Apps {
     }
 
     boolean key(KeyEvent e) {
-        if (current==null) return false;
-        if (current==App.WEB && web.key(e)) return true;
+        if ((e.modifiers()&2)!=0) {
+            if (e.key()==258 && tabs.size()>0) { open(tabs.cycle((e.modifiers()&1)==0?1:-1)); return true; }
+            if (e.key()==87 && tabs.selected!=null) { close(tabs.selected); return true; }
+            if (e.key()==84) { open(null); return true; }
+        }
+        if (tabs.selected==null) return false;
+        if (tabs.selected==App.WEB && web.key(e)) return true;
         int k=e.key();
-        if (k==256) { if (current!=App.CHAT || !panel.cancel()) open(null); return true; }
-        if (current==App.MINE || current==App.WEB || current==App.MUSIC) return false;
+        if (k==256) { if (tabs.selected!=App.CHAT || !panel.cancel()) open(null); return true; }
+        if (tabs.selected==App.MINE || tabs.selected==App.WEB || tabs.selected==App.MUSIC) return false;
         if (k==257 || k==335) {
-            if (current==App.CHAT) panel.send();
-            else if (current==App.CALC) calc.press('=');
+            if (tabs.selected==App.CHAT) panel.send();
+            else if (tabs.selected==App.CALC) calc.press('=');
             else type("\n");
             return true;
         }
-        String value=current==App.CHAT ? panel.text() : current==App.NOTES ? notes.text : calc.display();
+        String value=tabs.selected==App.CHAT ? panel.text() : tabs.selected==App.NOTES ? notes.text : calc.display();
         if (k==259) {
-            if (current==App.CALC) calc.press('<');
+            if (tabs.selected==App.CALC) calc.press('<');
             else if (!value.isEmpty()) update(value.substring(0,value.offsetByCodePoints(value.length(),-1)));
             return true;
         }
-        if (e.isPaste() && current!=App.CALC) return type(mc.keyboardHandler.getClipboard());
+        if (e.isPaste() && tabs.selected!=App.CALC) return type(mc.keyboardHandler.getClipboard());
         if (e.isCopy()) { mc.keyboardHandler.setClipboard(value); return true; }
         return false;
     }

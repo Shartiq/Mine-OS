@@ -63,6 +63,10 @@ final class Mineium {
         return "https://www.google.com/search?q="+URLEncoder.encode(q,StandardCharsets.UTF_8);
     }
 
+    void focus(boolean visible) {
+        if (tab!=null) tab.browser.setFocus(visible && !editing && !bookmarks);
+    }
+
     void close() {
         if (tab!=null) tab.browser.close();
         tab=null;
@@ -167,21 +171,21 @@ final class Mineium {
     }
 
     void click(double x,double y) {
-        if (y>=10 && y<23 && x>=213 && x<291) {
-            if (x>=266) bookmarks=!bookmarks;
+        if (y>=30 && y<48 && x>=229 && x<308) {
+            if (x>=282) bookmarks=!bookmarks;
             else if (tab!=null) {
-                if (x>=246) saveLink();
-                else if (x>=230) tab.browser.reload();
+                if (x>=262) saveLink();
+                else if (x>=246) tab.browser.reload();
                 else tab.browser.goForward();
             }
             return;
         }
-        if (y>=30 && y<48 && x>=109 && x<280) {
+        if (y>=30 && y<48 && x>=109 && x<205) {
             if (!editing) input="";
             editing=true;
             return;
         }
-        if (y>=30 && y<48 && x>=282 && x<306 && editing) { navigate(); return; }
+        if (y>=30 && y<48 && x>=206 && x<228 && editing) { navigate(); return; }
         editing=false;
         if (y>=30 && y<48) {
             if (x>=88 && x<108) { close(); visit(0); return; }
@@ -205,18 +209,18 @@ final class Mineium {
         var f=mc.font;
         g.fill(64,25,311,211,0xffedf2fc);
         g.fill(64,25,311,53,0xffd6dff4);
-        g.text(f,"<",74,35,history.isEmpty()?0xff8495b3:INK,false);
+        g.text(f,"<",74,35,tab==null && history.isEmpty()?0xff8495b3:INK,false);
         g.fill(93,37,102,44,BLUE);
         for(int i=0;i<5;i++) g.fill(97-i,32+i,98+i,33+i,BLUE);
-        g.fill(109,30,280,48,WHITE);
+        g.fill(109,30,205,48,WHITE);
         String value=editing?input+(ticks%20<10?"_":""):tab!=null?java.util.Objects.toString(tab.browser.getURL(),""):"mine://"+PAGES[page];
-        g.text(f,f.plainSubstrByWidth(value,160,editing),114,35,INK,false);
-        g.fill(282,30,306,48,BLUE);
-        g.text(f,">",291,35,WHITE,false);
-        g.text(f,">",216,13,WHITE,false);
-        g.text(f,"R",233,13,WHITE,false);
-        g.text(f,"★",250,13,tab!=null && links.contains(value)?0xffffcc55:WHITE,false);
-        g.text(f,"List",267,13,WHITE,false);
+        g.text(f,f.plainSubstrByWidth(value,86,editing),114,35,INK,false);
+        g.fill(206,30,228,48,BLUE);
+        g.text(f,">",214,35,WHITE,false);
+        g.text(f,">",234,35,INK,false);
+        g.text(f,"R",251,35,INK,false);
+        g.text(f,"★",266,35,tab!=null && links.contains(value)?0xffc47800:INK,false);
+        g.text(f,"List",284,35,INK,false);
         if (bookmarks) {
             g.text(f,"Bookmarks  /  ★",74,57,BLUE,false);
             for (int i=0;i<links.size();i++)

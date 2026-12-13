@@ -150,7 +150,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.8",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.9",108,INK);
             centered(g,label("power"),129,INK);
         }
         if (menu) {
@@ -168,9 +168,12 @@ final class DesktopScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (age<READY) return false;
-        if (event.button()!=0) return !menu && !about && apps.web.press(
-            (event.x()-width/2.0)/scale()+160,(event.y()-height/2.0)/scale()+120,event.button());
         double x=(event.x()-width/2.0)/scale()+160, y=(event.y()-height/2.0)/scale()+120;
+        if (event.button()!=0) {
+            if (menu || about) return false;
+            if (event.button()==2 && apps.tabClick(x,y,true)) return true;
+            return apps.browserVisible() && apps.web.press(x,y,event.button());
+        }
         if (x>=0 && x<58 && y>=BAR && y<H) menu=!menu;
         else if (menu) {
             menu=false;
@@ -186,12 +189,12 @@ final class DesktopScreen extends Screen {
 
     @Override
     public void mouseMoved(double x,double y) {
-        if (!menu && !about) apps.web.move((x-width/2.0)/scale()+160,(y-height/2.0)/scale()+120);
+        if (!menu && !about && apps.browserVisible()) apps.web.move((x-width/2.0)/scale()+160,(y-height/2.0)/scale()+120);
     }
 
     @Override
     public boolean keyReleased(KeyEvent e) {
-        return apps.web.keyUp(e) || super.keyReleased(e);
+        return (apps.browserVisible() && apps.web.keyUp(e)) || super.keyReleased(e);
     }
 
     @Override
@@ -216,7 +219,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        apps.web.release((event.x()-width/2.0)/scale()+160,(event.y()-height/2.0)/scale()+120,event.button());
+        if (apps.browserVisible()) apps.web.release((event.x()-width/2.0)/scale()+160,(event.y()-height/2.0)/scale()+120,event.button());
         apps.panel.release();
         return super.mouseReleased(event);
     }

@@ -18,7 +18,7 @@ final class MinecordPanel {
     private final Set<String> unread=new HashSet<>();
     private final int station;
     private String guild="", selected="", voice="", roster="", draft="", create="", error="";
-    private boolean joined, active, pending, newMessage;
+    private boolean joined, active, visible, pending, newMessage;
     private int rail, list, scroll, ticks, cooldown, errorUntil;
     private record Entry(String id,String label,boolean voice) {}
     private record Row(String text,int color) {}
@@ -43,6 +43,12 @@ final class MinecordPanel {
     String text() { return draft; }
     void text(String value) { draft=value; }
     int limit() { return create.isEmpty()?Minecord.LIMIT:16; }
+
+    void focus(boolean show) {
+        visible=show;
+        if (show) newMessage=false;
+        else audio.release();
+    }
 
     void open(boolean show) {
         active=show;
@@ -81,7 +87,7 @@ final class MinecordPanel {
         if (!joined || !available() || mc.isBlocked(msg.sender())) return;
         if (messages.size()==Minecord.HISTORY) messages.removeFirst();
         messages.add(msg);
-        newMessage=!active;
+        newMessage=!visible;
     }
 
     void receive(Control packet) {
