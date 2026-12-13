@@ -40,7 +40,7 @@ final class Apps {
         music=Minetify.INSTANCE;
         music.desktop(pos);
         mine=new MinePanel(mc);
-        panel=new MinecordPanel(mc,Minecord.station(pos));
+        panel=new MinecordPanel(mc,pos);
     }
 
     private static String tr(String key) {

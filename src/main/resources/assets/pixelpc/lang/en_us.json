@@ -75,5 +75,10 @@
   "gui.pixelpc.profile.offline": "Offline",
   "gui.pixelpc.profile.custom": "Set a custom status",
   "gui.pixelpc.profile.imageError": "Check image size or type",
-  "item.pixelpc.webcam": "Webcam"
+  "item.pixelpc.webcam": "Webcam",
+  "gui.pixelpc.camMissing": "Attach a webcam to this monitor",
+  "gui.pixelpc.camError": "Webcam unavailable",
+  "gui.pixelpc.camFull": "Four cameras already active",
+  "gui.pixelpc.camChat": "Chat",
+  "gui.pixelpc.camView": "Video"
 }

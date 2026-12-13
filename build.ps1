@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $bin = Join-Path $env:JAVA_HOME bin
-New-Item -ItemType Directory -Force .tools,build/classes0110,dist | Out-Null
+New-Item -ItemType Directory -Force .tools,build/classes0120,dist | Out-Null
 function Get-Dependency($url, $path) {
     if (!(Test-Path $path)) {
         Invoke-WebRequest $url -OutFile "$path.part"
@@ -41,8 +41,8 @@ Get-Dependency https://repo.maven.apache.org/maven2/javazoom/jlayer/1.0.1/jlayer
 if ((Get-FileHash .tools/jlayer-src.jar).Hash -ne 'ECDE410FC8940AB5D8D5A1D5C585870A3A194F4001701E66A27B8DD8CB7B75CE') { throw 'Invalid JLayer source' }
 Get-Dependency https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt .tools/lgpl.txt
 if ((Get-FileHash .tools/lgpl.txt).Hash -ne '20E50FE7AAE3E56378EBF0417D9DE904F55A0E61E4DF315333E632A4D3555D95') { throw 'Invalid license' }
-New-Item -ItemType Directory -Force build/classes0110/META-INF/jars,build/jlayer | Out-Null
-$nested = 'build/classes0110/META-INF/jars/jlayer.jar'
+New-Item -ItemType Directory -Force build/classes0120/META-INF/jars,build/jlayer | Out-Null
+$nested = 'build/classes0120/META-INF/jars/jlayer.jar'
 Copy-Item .tools/jlayer.jar $nested -Force
 Copy-Item .tools/lgpl.txt build/jlayer/LICENSE.txt -Force
 Copy-Item .tools/jlayer-src.jar build/jlayer/sources.zip -Force
@@ -50,7 +50,7 @@ Copy-Item .tools/jlayer-src.jar build/jlayer/sources.zip -Force
 & "$bin/jar" --update --file $nested -C build/jlayer .
 if ($LASTEXITCODE) { throw 'JLayer packaging failed' }
 $cp = (Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';'
-& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;$cp" -d build/classes0110 (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
+& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;$cp" -d build/classes0120 (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$bin/jar" --create --file dist/pixelpc-0.11.0.jar -C build/classes0110 . -C src/main/resources .
+& "$bin/jar" --create --file dist/pixelpc-0.12.0.jar -C build/classes0120 . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }

@@ -1,0 +1,96 @@
+package pixelpc.client;
+
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+import pixelpc.VideoFrame;
+
+final class CameraFeeds {
+    private final Minecraft mc;
+    private final Map<UUID,Feed> streams=new LinkedHashMap<>();
+    private boolean hidden;
+    private UUID pinned;
+
+    CameraFeeds(Minecraft mc) { this.mc=mc; }
+
+    private final class Feed {
+        final Identifier texture;
+        DynamicTexture image;
+        byte[] latest;
+        int expires;
+        Feed(UUID player) {
+            texture=Identifier.fromNamespaceAndPath("pixelpc","call/"+player);
+        }
+        void draw(GuiGraphicsExtractor g,int x,int y,int w,int h) {
+            if (image==null) {
+                image=new DynamicTexture("Minecord video",VideoFrame.WIDTH,VideoFrame.HEIGHT,false);
+                mc.getTextureManager().register(texture,image);
+            }
+            if (latest!=null) {
+                var pixels=image.getPixels();
+                for (int i=0;i<VideoFrame.WIDTH*VideoFrame.HEIGHT;i++)
+                    pixels.setPixel(i%VideoFrame.WIDTH,i/VideoFrame.WIDTH,ProfileImages.argb(latest,i));
+                image.upload();
+                latest=null;
+            }
+            g.blit(RenderPipelines.GUI_TEXTURED,texture,x,y,0f,0f,w,h,w,h);
+        }
+    }
+
+    void add(VideoFrame packet,int tick) {
+        if (streams.size()>=4 && !streams.containsKey(packet.sender())) return;
+        var feed=streams.computeIfAbsent(packet.sender(),Feed::new);
+        feed.latest=packet.pixels();
+        feed.expires=tick+24;
+    }
+    void remove(UUID id) {
+        var feed=streams.remove(id);
+        if (feed!=null && feed.image!=null) mc.getTextureManager().release(feed.texture);
+        if (id.equals(pinned)) pinned=null;
+        if (streams.isEmpty()) hidden=false;
+    }
+    void clear() {
+        for (var id:List.copyOf(streams.keySet())) remove(id);
+    }
+    void expire(int tick) {
+        for (var id:List.copyOf(streams.keySet())) if (streams.get(id).expires<=tick) remove(id);
+    }
+    boolean any() { return !streams.isEmpty(); }
+    boolean showing() { return any() && !hidden; }
+    void toggle() { hidden=!hidden; }
+    void reveal() { hidden=false; pinned=null; }
+
+    private record Tile(int x,int y,int w,int h) {}
+    private Tile tile(int n) {
+        if (pinned!=null || streams.size()==1) return new Tile(134,45,162,91);
+        return new Tile(122+n%2*94,(streams.size()==2?69:45)+n/2*50,92,49);
+    }
+    void click(double x,double y) {
+        if (pinned!=null || streams.size()==1) { pinned=null; return; }
+        int i=0;
+        for (var id:streams.keySet()) {
+            var t=tile(i++);
+            if (x>=t.x && x<t.x+t.w && y>=t.y && y<t.y+t.h) { pinned=id; return; }
+        }
+    }
+    void render(GuiGraphicsExtractor g) {
+        g.fill(120,44,311,146,0xff101420);
+        int i=0;
+        for (var entry:streams.entrySet()) {
+            UUID id=entry.getKey();
+            if (pinned!=null && !pinned.equals(id)) continue;
+            var t=tile(i++);
+            entry.getValue().draw(g,t.x,t.y,t.w,t.h);
+            var info=mc.getConnection().getPlayerInfo(id);
+            String name=info==null?"...":info.getProfile().name();
+            boolean self=id.equals(mc.player.getUUID());
+            int y=t.y+t.h-(t.h>60?1:11);
+            g.fill(t.x,y,t.x+t.w,y+11,0xca101420);
+            g.fill(t.x+3,y+3,t.x+8,y+8,self?0xffff526c:0xff53edb9);
+            g.text(mc.font,mc.font.plainSubstrByWidth(name,t.w-13),t.x+11,y+1,0xffffffff,false);
+        }
+    }
+}

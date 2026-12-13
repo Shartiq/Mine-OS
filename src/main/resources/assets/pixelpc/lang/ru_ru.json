@@ -75,5 +75,10 @@
   "gui.pixelpc.profile.offline": "Не в сети",
   "gui.pixelpc.profile.custom": "Свой статус",
   "gui.pixelpc.profile.imageError": "Проверь размер и формат",
-  "item.pixelpc.webcam": "Веб-камера"
+  "item.pixelpc.webcam": "Веб-камера",
+  "gui.pixelpc.camMissing": "Прикрепи вебку к монитору",
+  "gui.pixelpc.camError": "Ошибка веб-камеры",
+  "gui.pixelpc.camFull": "Уже включены 4 камеры",
+  "gui.pixelpc.camChat": "Чат",
+  "gui.pixelpc.camView": "Видео"
 }

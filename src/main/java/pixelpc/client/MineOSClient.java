@@ -29,6 +29,9 @@ public final class MineOSClient implements ClientModInitializer {
             }
             if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(packet);
         });
+        ClientPlayNetworking.registerGlobalReceiver(pixelpc.VideoFrame.TYPE, (packet, context) -> {
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(packet);
+        });
         ClientPlayNetworking.registerGlobalReceiver(Voice.TYPE, (packet, context) -> {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(packet);
         });
