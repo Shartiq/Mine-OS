@@ -19,7 +19,7 @@ public final class MineOSClient implements ClientModInitializer {
             (handler,mc)->Minetify.INSTANCE.disconnect());
         EntityRendererRegistry.register(Seat.TYPE,NoopRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(Minecord.Message.TYPE, (line, context) -> {
-            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.receive(line);
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(line);
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.MusicFrame.TYPE,
             (packet,context)->Minetify.INSTANCE.receive(context.client(),packet));
@@ -28,15 +28,15 @@ public final class MineOSClient implements ClientModInitializer {
                 Minetify.INSTANCE.output(packet.target());
                 return;
             }
-            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.receive(packet);
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.VideoFrame.TYPE, (packet, context) -> {
-            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.receive(packet);
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Voice.TYPE, (packet, context) -> {
-            if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.receive(packet);
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(OpenComputer.TYPE, (packet, context) ->
-            context.client().setScreen(new DesktopScreen(packet.pos(),packet.coldBoot(),packet.device(),packet.account())));
+            context.client().setScreen(new DesktopScreen(packet.pos(),packet.coldBoot(),packet.device(),packet.session())));
     }
 }

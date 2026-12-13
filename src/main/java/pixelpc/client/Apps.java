@@ -10,21 +10,18 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import pixelpc.Control;
-import pixelpc.Minecord;
 import pixelpc.client.apps.minetify.Minetify;
 
 final class Apps {
     private static final int WHITE=0xffffffff, FIRST=9, ROW=32;
-    final DesktopPreferences prefs=new DesktopPreferences(net.fabricmc.loader.api.FabricLoader
-            .getInstance().getConfigDir().resolve("mine-os-desktop.properties"));
-    private final Minecraft mc;
+    private final DesktopPreferences prefs;
     private final Font font;
     private final AppSession session;
     private final AppTabs<DesktopApp> tabs;
     private final List<DesktopApp> catalog;
 
-    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account) {
-        this.mc=mc;
+    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs) {
+        this.prefs=prefs;
         font=mc.font;
         catalog=AppCatalog.create(new DesktopApp.Context(mc,pos,device,account));
         session=new AppSession(catalog,view->{
@@ -40,8 +37,6 @@ final class Apps {
     }
     void removed() {
         session.dispose();
-        if (mc.getConnection()!=null && ClientPlayNetworking.canSend(Minecord.Request.TYPE))
-            ClientPlayNetworking.send(new Minecord.Request(true,""));
     }
     void showDesktop() { session.open(null); }
     void launch(int row) { session.launch(row); }

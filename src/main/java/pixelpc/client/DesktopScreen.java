@@ -13,6 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import java.util.UUID;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import pixelpc.Control;
 import pixelpc.Hardware;
 
 final class DesktopScreen extends Screen {
@@ -23,15 +26,38 @@ final class DesktopScreen extends Screen {
     private static final int WHITE = 0xffffffff, INK = 0xff123669, MINT = 0xff78ffd1;
     private static final int READY = 88;
     private final BlockPos pos;
-    final Apps apps;
+    private final UUID device;
+    private final LoginPanel login;
+    private final DesktopPreferences prefs;
+    private Apps apps;
+    private String identity="";
     private int age;
     private boolean menu, about, settings;
 
-    DesktopScreen(BlockPos pos, boolean coldBoot, java.util.UUID device, java.util.UUID account) {
+    DesktopScreen(BlockPos pos, boolean coldBoot, UUID device, UUID session) {
         super(Component.literal("Mine-OS"));
         this.pos = pos;
-        apps = new Apps(minecraft,pos,device,account);
+        this.device=device;
+        login=new LoginPanel(minecraft.font,session);
+        prefs=new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
+            .getConfigDir().resolve("mine-os-desktop.properties"));
         age = coldBoot ? 0 : READY;
+    }
+
+    void receive(CustomPacketPayload packet) {
+        if (packet instanceof Control cmd && cmd.action().equals("mineid")) {
+            if (apps!=null || !login.token.toString().equals(cmd.target())) return;
+            String[] reply=cmd.value().split("\\|",-1);
+            if (reply.length!=3 || !reply[0].equals("ok")) {
+                login.fail(reply[0]);
+                return;
+            }
+            UUID account;
+            try { account=UUID.fromString(reply[1]); }
+            catch (IllegalArgumentException bad) { login.fail("storage"); return; }
+            identity=reply[2].isEmpty()?LoginPanel.tr("offline"):reply[2];
+            apps=new Apps(minecraft,pos,device,account,prefs);
+        } else if (apps!=null) apps.receive(packet);
     }
 
     @Override
@@ -49,7 +75,7 @@ final class DesktopScreen extends Screen {
             onClose();
             return;
         }
-        apps.tick();
+        if (apps!=null) apps.tick(); else login.tick();
         if (age < READY) {
             age++;
             float pitch = switch (age) {
@@ -140,7 +166,8 @@ final class DesktopScreen extends Screen {
     }
 
     private void desktop(GuiGraphicsExtractor g, int mx, int my) {
-        g.blit(RenderPipelines.GUI_TEXTURED,WALLS.get(apps.prefs.wallpaper),0,0,0f,0f,W,H,W,H);
+        g.blit(RenderPipelines.GUI_TEXTURED,WALLS.get(prefs.wallpaper),0,0,0f,0f,W,H,W,H);
+        if (apps==null) { login.render(g,mx,my); return; }
         g.fill(0,BAR,W,H,0xff12182a);
         g.fill(0,BAR,W,BAR+2,0xff373f59);
         g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff5360bc : 0xff262f52);
@@ -162,12 +189,17 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.15.0",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.16.0",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
         if (menu) {
-            g.fill(0,52,142,BAR,0xff12182a);
+            g.fill(0,30,142,BAR,0xff12182a);
+            boolean switchHover=mx>=2 && mx<140 && my>=32 && my<52;
+            g.fill(2,32,140,52,switchHover?0xff47578b:0xff283351);
+            String action=LoginPanel.tr("switch");
+            g.text(font,font.plainSubstrByWidth(identity,120-font.width(action)),7,38,MINT,false);
+            g.text(font,action,134-font.width(action),38,WHITE,false);
             g.text(font,"Mine-OS",8,59,WHITE);
             apps.launcher(g,mx,my);
             for (int i=0;i<3;i++) {
@@ -194,7 +226,6 @@ final class DesktopScreen extends Screen {
     }
 
     private void renderSettings(GuiGraphicsExtractor g,int mx,int my) {
-        var prefs=apps.prefs;
         int hover=settingAt(mx,my);
         g.fill(75,8,355,216,0x66050914);
         g.fill(72,5,352,213,0xff141a2b);
@@ -221,14 +252,18 @@ final class DesktopScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (age<READY) return false;
         double x=(event.x()-width/2.0)/scale()+W/2.0, y=(event.y()-height/2.0)/scale()+120;
+        if (apps==null) {
+            if (event.button()==0) login.click(x,y);
+            return true;
+        }
         if (settings) {
             if (event.button()!=0) return true;
             int action=settingAt(x,y);
             if (action==CLOSE) settings=false;
             else if (action==SHORTCUTS || action>=0) {
-                if (action==SHORTCUTS) apps.prefs.shortcuts=!apps.prefs.shortcuts;
-                else apps.prefs.wallpaper=action;
-                apps.prefs.save();
+                if (action==SHORTCUTS) prefs.shortcuts=!prefs.shortcuts;
+                else prefs.wallpaper=action;
+                prefs.save();
             }
             return true;
         }
@@ -241,7 +276,11 @@ final class DesktopScreen extends Screen {
         else if (menu) {
             if (apps.menuPageClick(x,y)) return true;
             menu=false;
-            if (x>=2 && x<140 && y>=72 && y<156) apps.launch((int)(y-72)/14);
+            if (x>=2 && x<140 && y>=32 && y<52) {
+                apps.removed();
+                apps=null;
+                login.send("switch");
+            } else if (x>=2 && x<140 && y>=72 && y<156) apps.launch((int)(y-72)/14);
             else if (x>=2 && x<140 && y>=158 && y<218) {
                 if (y<178) {
                     apps.showDesktop();
@@ -257,44 +296,54 @@ final class DesktopScreen extends Screen {
 
     @Override
     public void mouseMoved(double x,double y) {
-        if (!menu && !about && !settings) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
+        if (apps!=null && !menu && !about && !settings) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
     }
 
     @Override
     public boolean keyReleased(KeyEvent e) {
-        return apps.keyUp(e) || super.keyReleased(e);
+        return (apps!=null && apps.keyUp(e)) || super.keyReleased(e);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (apps==null && event.key()!=256) {
+            if (age>=READY) login.key(event);
+            return true;
+        }
         if (event.key()==256 && (menu || about || settings)) {
             menu=about=settings=false;
             return true;
         }
-        if (age>=READY && !menu && !about && !settings && apps.key(event)) return true;
+        if (apps!=null && age>=READY && !menu && !about && !settings && apps.key(event)) return true;
         return super.keyPressed(event);
     }
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (apps==null) {
+            if (age>=READY) login.type(event.codepointAsString());
+            return true;
+        }
         return age>=READY && !menu && !about && !settings && apps.type(event.codepointAsString());
     }
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
+        if (apps==null) return true;
         if (menu) return apps.pageScroll(vertical);
         return !about && !settings && apps.scroll((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120,vertical);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        apps.release((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120,event.button());
+        if (apps!=null) apps.release((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120,event.button());
         return super.mouseReleased(event);
     }
 
     @Override
     public void removed() {
-        apps.removed();
+        if (apps!=null) apps.removed();
+        if (minecraft.getConnection()!=null) login.send("close");
         super.removed();
     }
 }

@@ -28,6 +28,7 @@ public final class Minecord {
     private static final Map<UUID,MineProfile> profiles=new HashMap<>();
     // Routing follows the last account opened in Minecord. Old messages keep their original author.
     private static final Map<UUID,UUID> current=new HashMap<>(), owners=new HashMap<>();
+    private static MineIdStore identities;
     private static Rooms rooms=new Rooms();
     private static java.nio.file.Path directoryFile;
     private static final System.Logger LOG=System.getLogger("Minecord");
@@ -106,17 +107,20 @@ public final class Minecord {
         }
         long nextPost, nextProfile;
 
-        final UUID account;
+        final UUID token=UUID.randomUUID();
+        final UUID local;
+        UUID account;
+        String login="";
+        boolean pending;
 
         Session(ServerPlayer user, BlockPos pos, UUID account) {
-            this.account=account;
+            this.local=account;
             level = user.level();
             this.pos = pos.immutable();
         }
 
         boolean active(ServerPlayer user) {
             if (user.level()!=level || !user.isAlive() || user.isRemoved() || !user.mayBuild()
-                    || user.getChatVisibility()!=ChatVisiblity.FULL
                     || !user.isWithinBlockInteractionRange(pos,1.0)) return false;
             var state = level.getBlockState(pos);
             return Hardware.usable(state);
@@ -124,6 +128,8 @@ public final class Minecord {
     }
 
     static void register() {
+        PayloadTypeRegistry.serverboundPlay().register(MineIdRequest.TYPE,MineIdRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(MineIdRequest.TYPE,(packet,ctx)->login(ctx.player(),packet));
         PayloadTypeRegistry.serverboundPlay().register(Request.TYPE, Request.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Message.TYPE, Message.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE, (packet, ctx) -> receive(ctx.player(),packet));
@@ -160,6 +166,7 @@ public final class Minecord {
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             profileDir=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("minecord-profiles");
+            identities=new MineIdStore(profileDir.resolveSibling("mineid"));
             var path=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("minecord-rooms.txt");
             try {
                 rooms=Rooms.load(path);
@@ -169,6 +176,8 @@ public final class Minecord {
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            if (identities!=null) identities.close();
+            identities=null;
             profiles.clear();
             current.clear();
             owners.clear();
@@ -185,12 +194,50 @@ public final class Minecord {
         close(user);
         try {
             var login=Workstation.resolve(profileDir,user.getUUID(),user.level().dimension().toString(),pos.asLong());
-            sessions.put(user,new Session(user,pos,login.account()));
-            ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),login.account()));
+            var session=new Session(user,pos,login.account());
+            sessions.put(user,session);
+            ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token));
         } catch (java.io.IOException | IllegalArgumentException e) {
             LOG.log(System.Logger.Level.WARNING,"Could not open workstation",e);
             user.sendSystemMessage(net.minecraft.network.chat.Component.translatable("gui.pixelpc.error"),true);
         }
+    }
+
+    private static void login(ServerPlayer player,MineIdRequest request) {
+        var s=sessions.get(player);
+        if (s==null || !s.token.equals(request.session())) return;
+        if (request.action().equals("close")) { close(player); return; }
+        if (!s.active(player) || s.pending) return;
+        if (s.account!=null) {
+            if (request.action().equals("switch")) open(player,s.pos,false);
+            return;
+        }
+        if (!s.allow(false)) { reply(player,"mineid",s.token.toString(),"wait"); return; }
+        if (request.action().equals("local")) {
+            unlock(player,s,s.local,"");
+            return;
+        }
+        boolean register=request.action().equals("register");
+        if (!register && !request.action().equals("login")) return;
+        var server=s.level.getServer();
+        s.pending=true;
+        identities.submit(player.getUUID(),register,request.name(),request.pin()).whenComplete((result,error)->
+            server.execute(()->{
+                // A delayed reply must never unlock another monitor or a replacement session.
+                if (sessions.get(player)!=s || !s.active(player)) return;
+                s.pending=false;
+                if (error!=null || result.account()==null) {
+                    reply(player,"mineid",s.token.toString(),error==null?result.status():"storage");
+                    return;
+                }
+                unlock(player,s,result.account(),result.name());
+            }));
+    }
+
+    private static void unlock(ServerPlayer player,Session s,UUID account,String name) {
+        s.account=account;
+        s.login=name;
+        reply(player,"mineid",s.token.toString(),"ok|"+account+"|"+name);
     }
 
     public static int station(BlockPos pos) {
@@ -218,7 +265,7 @@ public final class Minecord {
     }
 
     private static boolean chat(ServerPlayer user,Session s) {
-        return s!=null && s.active(user) && user.getChatVisibility()==ChatVisiblity.FULL
+        return s!=null && s.account!=null && s.active(user) && user.getChatVisibility()==ChatVisiblity.FULL
             && ServerPlayNetworking.canSend(user,Control.TYPE);
     }
 
@@ -263,7 +310,7 @@ public final class Minecord {
         var player=viewer.level().getServer().getPlayerList().getPlayer(owner);
         var source=sessions.get(player);
         if (!session.known.containsKey(id)) reply(viewer,"owner",id.toString(),owner.toString());
-        boolean active=source!=null && source.account.equals(id) && source.present;
+        boolean active=source!=null && id.equals(source.account) && source.present;
         var value=profile(id).forViewer(session.account.equals(id) || active);
         if (!value.equals(session.known.put(id,value))) reply(viewer,"profile",id.toString(),value.encode());
     }
@@ -314,7 +361,7 @@ public final class Minecord {
 
     private static void control(ServerPlayer p,Control cmd) {
         var s=sessions.get(p);
-        if (s==null || !s.active(p) || !s.allow(false)) return;
+        if (s==null || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
         if (cmd.action().equals("speakers")) {
             output(p,s,id.equals("on"));
@@ -446,7 +493,7 @@ public final class Minecord {
                 current.put(owner,s.account);
                 owners.put(s.account,owner);
                 if (!owner.equals(s.account) && profile(s.account)==MineProfile.DEFAULT)
-                    profiles.put(s.account,new MineProfile("PC-"+station(s.pos),"",Math.floorMod(s.account.hashCode(),MineProfile.COLORS)));
+                    profiles.put(s.account,new MineProfile(s.login.isEmpty()?"PC-"+station(s.pos):s.login,"",Math.floorMod(s.account.hashCode(),MineProfile.COLORS)));
                 for (var online:user.level().getServer().getPlayerList().getPlayers())
                     contact(user,online.getUUID());
                 for (UUID peer:owners.keySet()) {
