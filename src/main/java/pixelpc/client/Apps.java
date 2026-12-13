@@ -16,10 +16,14 @@ import pixelpc.Control;
 final class Apps {
     private static final int WHITE=0xffffffff, BLUE=0xff293150, INK=0xff183659, VIOLET=0xff5865ed;
     private enum App {
-        CHAT(1), NOTES(2), CALC(3), MINE(5); // View 4 is the boot screen.
+        CHAT(1), NOTES(2), CALC(3), MINE(5), MUSIC(6), WEB(7); // View 4 is the boot screen.
         final String preview;
         App(int id) { preview=Integer.toString(id); }
     }
+    private static final int FIRST=2, ROW=36;
+    private static final int[] BARS={6,12,16,8,12};
+    private final Minetify music;
+    private final Mineium web;
     private final Minecraft mc;
     private final Font font;
     final MinecordPanel panel;
@@ -32,6 +36,8 @@ final class Apps {
     Apps(Minecraft mc, BlockPos pos) {
         this.mc=mc;
         font=mc.font;
+        web=new Mineium(mc);
+        music=new Minetify(mc);
         mine=new MinePanel(mc);
         panel=new MinecordPanel(mc,Minecord.station(pos));
     }
@@ -43,6 +49,8 @@ final class Apps {
     void tick() {
         ticks++;
         panel.tick();
+        music.tick();
+        if (current==App.WEB) web.tick();
         if (current==App.MINE) mine.tick();
         if (saveDelay>0 && --saveDelay==0) notes.save();
     }
@@ -68,6 +76,8 @@ final class Apps {
 
     private String title(App app) {
         return switch(app) {
+            case MUSIC -> "Minetify";
+            case WEB -> "Mineium";
             case CHAT -> "Minecord";
             case NOTES -> tr("notes");
             case MINE -> tr("mine.title");
@@ -77,12 +87,12 @@ final class Apps {
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
         for (App app:App.values()) {
-            int y=10+app.ordinal()*46;
-            if (mx>=1 && mx<62 && my>=y && my<y+40 || current==app)
-                g.fill(1,y,62,y+40,0x662755b7);
-            icon(g,app,y+3);
+            int y=FIRST+app.ordinal()*ROW;
+            if (mx>=1 && mx<62 && my>=y && my<y+ROW-1 || current==app)
+                g.fill(1,y,62,y+ROW-1,0x662755b7);
+            icon(g,app,y+1);
             String label=title(app);
-            g.text(font,label,31-font.width(label)/2,y+28,WHITE);
+            g.text(font,label,31-font.width(label)/2,y+25,WHITE);
         }
         if (current==null) return;
         if (current==App.CHAT) {
@@ -102,6 +112,8 @@ final class Apps {
         g.fill(64,25,311,211,0xffebebdf);
         switch(current) {
 
+            case MUSIC -> music.render(g,mx,my);
+            case WEB -> web.render(g,mx,my);
             case NOTES -> paper(g);
             case MINE -> mine.render(g,mx,my);
             case CALC -> keypad(g,mx,my);
@@ -122,6 +134,21 @@ final class Apps {
                 g.fill(22,y,40,y+21,0xffffed9c);
                 g.fill(22,y,40,y+4,0xffed9d32);
                 for (int h=7;h<19;h+=4) g.fill(25,y+h,37,y+h+1,0xffa49364);
+            }
+            case MUSIC -> {
+                g.fill(20,y,42,y+21,0xff132f29);
+                for(int i=0;i<5;i++) {
+                    int h=BARS[i];
+                    g.fill(22+i*4,y+11-h/2,24+i*4,y+11+h/2,0xff56ed9f);
+                }
+            }
+            case WEB -> {
+                g.fill(21,y+2,41,y+19,0xff4369de);
+                g.fill(24,y,38,y+21,0xff4369de);
+                g.fill(25,y+4,37,y+16,0xff77dbff);
+                g.fill(22,y+9,40,y+11,WHITE);
+                g.fill(30,y+2,32,y+19,WHITE);
+                g.fill(34,y+13,40,y+19,0xfffcd762);
             }
             case MINE -> MinePanel.icon(g,20,y);
             case CALC -> {
@@ -185,7 +212,10 @@ final class Apps {
     void click(double x,double y) {
         if (x>=295 && x<310 && y>=10 && y<23) open(null);
         else if (current==App.CHAT) panel.click(x,y);
-        else if (x>=1 && x<62 && y>=10 && y<10+App.values().length*46 && (y-10)%46<40) open(App.values()[(int)(y-10)/46]);
+        else if (x>=1 && x<62 && y>=FIRST && y<FIRST+App.values().length*ROW)
+            open(App.values()[(int)(y-FIRST)/ROW]);
+        else if (current==App.MUSIC) music.click(x,y);
+        else if (current==App.WEB) web.click(x,y);
         else if (current==App.MINE) mine.click(x,y);
         else if (current==App.CALC && x>=72 && x<304 && y>=66 && y<206) {
             String keys=Calculator.KEYS[(int)(y-66)/28];
@@ -204,7 +234,8 @@ final class Apps {
 
     boolean type(String input) {
         if (current==null) return false;
-        if (current==App.MINE) return false;
+        if (current==App.WEB) return web.type(input);
+        if (current==App.MINE || current==App.MUSIC) return false;
         if (current==App.CALC) {
             if (input.length()==1) calc.press(input.replace('*','×').replace('/','÷').replace(',','.').charAt(0));
             return true;
@@ -235,9 +266,10 @@ final class Apps {
 
     boolean key(KeyEvent e) {
         if (current==null) return false;
+        if (current==App.WEB && web.key(e)) return true;
         int k=e.key();
         if (k==256) { if (current!=App.CHAT || !panel.cancel()) open(null); return true; }
-        if (current==App.MINE) return false;
+        if (current==App.MINE || current==App.WEB || current==App.MUSIC) return false;
         if (k==257 || k==335) {
             if (current==App.CHAT) panel.send();
             else if (current==App.CALC) calc.press('=');

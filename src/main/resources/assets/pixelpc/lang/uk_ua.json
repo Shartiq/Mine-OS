@@ -45,5 +45,17 @@
   "gui.pixelpc.mine.error": "Помилка збереження",
   "block.pixelpc.microphone": "Студійний мікрофон",
   "block.pixelpc.console": "Ігрова приставка",
-  "block.pixelpc.disc": "Ігровий диск"
+  "block.pixelpc.disc": "Ігровий диск",
+  "gui.pixelpc.web.home": "Путівник Mine-OS",
+  "gui.pixelpc.web.setup": "Сетап",
+  "gui.pixelpc.web.discs": "Диски",
+  "gui.pixelpc.web.music": "Музика",
+  "gui.pixelpc.web.mine": "Шахта",
+  "gui.pixelpc.web.offline": "Локальні сторінки Mine-OS",
+  "gui.pixelpc.web.missing": "Сторінку не знайдено",
+  "gui.pixelpc.web.missing.body": "Введи mine://home або натисни на будинок. Зовнішні сайти поки недоступні.",
+  "gui.pixelpc.web.setup.body": "Постав корпус поруч із монітором. Натисни ПКМ по корпусу, потім по екрану. Натисни на монітор із клавіатурою в руці, щоб додати килимок.",
+  "gui.pixelpc.web.discs.body": "Став диски один на один, до чотирьох штук. Shift + ПКМ порожньою рукою знімає верхній диск.",
+  "gui.pixelpc.web.music.body": "У Minetify натисни на назву мелодії. Музика звучить і в інших застосунках, доки відкрито робочий стіл.",
+  "gui.pixelpc.web.mine.body": "Натискай на руду. Кожен десятий удар дає вп’ятеро більше монет. Купи вагонетку для автоматичного видобутку."
 }

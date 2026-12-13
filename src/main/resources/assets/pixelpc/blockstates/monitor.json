@@ -307,6 +307,94 @@
     {
       "when": {
         "facing": "north",
+        "lit": "true",
+        "view": "6"
+      },
+      "apply": {
+        "model": "pixelpc:block/monitor_on6",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "true",
+        "view": "6"
+      },
+      "apply": {
+        "model": "pixelpc:block/monitor_on6",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "true",
+        "view": "6"
+      },
+      "apply": {
+        "model": "pixelpc:block/monitor_on6",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "true",
+        "view": "6"
+      },
+      "apply": {
+        "model": "pixelpc:block/monitor_on6",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lit": "true",
+        "view": "7"
+      },
+      "apply": {
+        "model": "pixelpc:block/monitor_on7",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "true",
+        "view": "7"
+      },
+      "apply": {
+        "model": "pixelpc:block/monitor_on7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "true",
+        "view": "7"
+      },
+      "apply": {
+        "model": "pixelpc:block/monitor_on7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "true",
+        "view": "7"
+      },
+      "apply": {
+        "model": "pixelpc:block/monitor_on7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
         "keyboard": "true"
       },
       "apply": {

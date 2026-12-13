@@ -180,7 +180,7 @@ public final class Minecord {
         if (s==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
         if (cmd.action().equals("view")) {
-            if (id.matches("[0-35]")) preview(s,Integer.parseInt(id));
+            if (id.matches("[0-35-7]")) preview(s,Integer.parseInt(id));
             return;
         }
         if (!s.joined || !chat(p,s)) return;

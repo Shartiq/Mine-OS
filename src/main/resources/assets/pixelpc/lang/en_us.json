@@ -45,5 +45,17 @@
   "gui.pixelpc.mine.error": "Save error",
   "block.pixelpc.microphone": "Studio microphone",
   "block.pixelpc.console": "Game console",
-  "block.pixelpc.disc": "Game disc"
+  "block.pixelpc.disc": "Game disc",
+  "gui.pixelpc.web.home": "Explore Mine-OS",
+  "gui.pixelpc.web.setup": "Setup",
+  "gui.pixelpc.web.discs": "Discs",
+  "gui.pixelpc.web.music": "Music",
+  "gui.pixelpc.web.mine": "Deep Dig",
+  "gui.pixelpc.web.offline": "Local Mine-OS pages",
+  "gui.pixelpc.web.missing": "Page not found",
+  "gui.pixelpc.web.missing.body": "Try mine://home or click the house. External websites are unavailable.",
+  "gui.pixelpc.web.setup.body": "Place the tower next to the monitor. Right-click the tower, then the screen. Use the keyboard on the monitor to dock the mat.",
+  "gui.pixelpc.web.discs.body": "Use a disc on another disc to stack up to four. Sneak and right-click with an empty hand to remove the top disc.",
+  "gui.pixelpc.web.music.body": "Select a track in Minetify. Music keeps playing across apps while the desktop is open.",
+  "gui.pixelpc.web.mine.body": "Click ore to earn coins. Every tenth strike pays five times as much. Buy a minecart to automate mining."
 }

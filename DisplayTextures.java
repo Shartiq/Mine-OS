@@ -12,7 +12,7 @@ class DisplayTextures {
     }
     public static void main(String[] args) throws Exception {
         var wall=ImageIO.read(new File(root,"gui/bliss.png"));
-        for (int view=0;view<=5;view++) {
+        for (int view=0;view<=7;view++) {
             var img=new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
             var g=img.createGraphics();
             g.scale(0.8,256.0/240);
@@ -23,9 +23,9 @@ class DisplayTextures {
             box(g,0x252d46,274,220,46,20);
             g.setColor(Color.WHITE);
             g.drawString("Start",12,234);
-            for (int i=0;i<4;i++) {
-                int y=13+46*i;
-                box(g,new int[]{0x5865ed,0xffed9c,0x183659,0x318a82}[i],20,y,22,21);
+            for (int i=0;i<6;i++) {
+                int y=3+36*i;
+                box(g,new int[]{0x5865ed,0xffed9c,0x183659,0x318a82,0x56ed9f,0x4369de}[i],20,y,22,21);
                 box(g,i==1?0xff9530:0xffffff,23,y+4,16,7);
                 box(g,0xffffff,11,y+26,40,3);
             }
@@ -46,6 +46,34 @@ class DisplayTextures {
                 } else {
                     box(g,0xb2d5b5,71,32,233,28);
                     for (int i=0;i<20;i++) box(g,i==15?0x191e32:0xced6df,72+i%4*58,66+i/4*28,54,24);
+                }
+            } else if (view==6 || view==7) {
+                boolean music=view==6;
+                box(g,0x293150,62,7,251,206);
+                box(g,0xeb482d,295,10,15,13);
+                g.setColor(Color.WHITE);
+                g.drawString(music?"Minetify":"Mineium",69,20);
+                box(g,music?0x101d1b:0xedf2fc,64,25,247,186);
+                if (music) {
+                    box(g,0x183b34,64,25,247,53);
+                    box(g,0x55dbc2,73,32,39,39);
+                    for(int i=0;i<3;i++) {
+                        box(g,new int[]{0x55dbc2,0xba99ff,0xffba73}[i],75,85+i*25,18,18);
+                        box(g,0xa4bdb4,101,90+i*25,84,4);
+                    }
+                    box(g,0x56ed9f,75,166,225,3);
+                    box(g,0x56ed9f,174,178,27,24);
+                } else {
+                    box(g,0xd6dff4,64,25,247,28);
+                    box(g,0xffffff,109,30,171,18);
+                    g.setColor(new Color(0x4158cc));
+                    g.drawString("Mineium",162,84);
+                    for(int i=0;i<4;i++) {
+                        int x=78+(i%2)*112, y=113+i/2*36;
+                        box(g,0xffffff,x,y,108,32);
+                        box(g,0x4158cc,x,y,4,32);
+                        box(g,0x7387ac,x+8,y+9,55,4);
+                    }
                 }
             } else if (view==5) {
                 box(g,0x111726,62,7,251,206);
