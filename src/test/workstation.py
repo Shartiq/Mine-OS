@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.6.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.7.0.jar") as jar:
     assert jar.testzip() is None
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
@@ -30,7 +30,7 @@ with ZipFile("dist/pixelpc-0.6.0.jar") as jar:
         assert parts.count("desk_top") == 1
         assert parts.count("desk_trim") == sides.count("false")
         assert parts.count("desk_leg") == sum(sides[i] == sides[i-1] == "false" for i in range(4))
-    for d, lit, view, keyboard in itertools.product(directions, boolean, range(6), boolean):
+    for d, lit, view, keyboard in itertools.product(directions, boolean, range(8), boolean):
         state = dict(facing=d, lit=lit, view=str(view), keyboard=keyboard)
         parts = list(models("monitor", state))
         assert parts == (["monitor_on"+str(view) if lit == "true" else "monitor"]
@@ -38,8 +38,19 @@ with ZipFile("dist/pixelpc-0.6.0.jar") as jar:
     for kind in ("keyboard", "keyboard_docked"):
         parts = data[f"{prefix}models/block/{kind}.json"]["elements"]
         assert [p["faces"]["up"].get("rotation", 0) for p in parts] == [180, 180, 0]
+    discs = data[prefix+"blockstates/disc.json"]["variants"]
+    pools = data["data/pixelpc/loot_table/blocks/disc.json"]["pools"]
+    for n in range(1, 5):
+        for d in directions:
+            path = discs[f"facing={d},discs={n}"]["model"].split(":")[1]
+            parts = data[prefix+"models/"+path+".json"]["elements"]
+            assert len(parts) == 4*n and max(part["to"][1] for part in parts) == 1.25*n
+        drops = [entry for pool in pools for entry in pool["entries"]
+                 if any(c.get("properties", {}).get("discs") == str(n) for c in pool["conditions"])]
+        assert len(drops) == 1 and drops[0]["name"] == "pixelpc:disc"
+        assert drops[0]["functions"] == [{"function":"minecraft:set_count", "count":n}]
     chair = data[prefix+"blockstates/chair.json"]["variants"]
     assert len(chair) == 8
     for d, half in itertools.product(directions, ["lower", "upper"]):
         assert chair[f"facing={d},half={half}"]["model"].endswith("chair_"+half)
-print("Verified desk joins, monitor accessories, mouse orientation and chair halves.")
+print("Verified desk joins, monitor accessories, mouse orientation, discs and chair halves.")
