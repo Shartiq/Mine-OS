@@ -58,5 +58,10 @@
   "gui.pixelpc.web.discs.body": "Поставь диск на стол и нажимай по нему другими дисками. В стопке помещается четыре. Shift + ПКМ пустой рукой снимает верхний.",
   "gui.pixelpc.web.music.body": "В Minetify нажми Folder, добавь MP3, WAV, FLAC, OGG, M4A, AAC, Opus и нажми [R]. Поставь колонки в пределах 3 блоков от монитора и нажми Speakers для трансляции.",
   "gui.pixelpc.web.mine.body": "Нажимай на руду. Каждый десятый удар даёт в пять раз больше монет. Купи вагонетку, чтобы начать автоматическую добычу.",
-  "block.pixelpc.speaker": "Колонки"
+  "block.pixelpc.speaker": "Колонки",
+  "gui.pixelpc.profile.title": "Профиль",
+  "gui.pixelpc.profile.name": "Имя в Minecord",
+  "gui.pixelpc.profile.bio": "О себе",
+  "gui.pixelpc.profile.save": "Сохранить",
+  "gui.pixelpc.profile.error": "Ошибка записи"
 }

@@ -21,12 +21,22 @@ final class MinecordPanel {
     private boolean joined, active, visible, pending, newMessage;
     private int rail, list, scroll, ticks, cooldown, errorUntil;
     private record Entry(String id,String label,boolean voice) {}
-    private record Row(String text,int color) {}
+    private record Row(String text,int color,Minecord.Message author) {}
+    private final Map<UUID,MineProfile> profiles=new HashMap<>();
+    private final Map<Integer,Minecord.Message> authors=new HashMap<>();
+    private final ProfileCard card;
+    private MineProfile profile(UUID id) { return profiles.getOrDefault(id,MineProfile.DEFAULT); }
+    boolean nextField() {
+        if (!card.open()) return false;
+        card.next();
+        return true;
+    }
 
     MinecordPanel(Minecraft mc,int station) {
         this.mc=mc;
         this.font=mc.font;
         this.station=station;
+        card=new ProfileCard(font,data->command("profile","",data));
     }
 
     private String tr(String key) { return Component.translatable("gui.pixelpc."+key).getString(); }
@@ -40,9 +50,9 @@ final class MinecordPanel {
             ClientPlayNetworking.send(new Control(action,target,value));
     }
     boolean unread() { return newMessage || !unread.isEmpty(); }
-    String text() { return draft; }
-    void text(String value) { draft=value; }
-    int limit() { return create.isEmpty()?Minecord.LIMIT:16; }
+    String text() { return card.open()?card.text():draft; }
+    void text(String value) { if (card.open()) card.text(value); else draft=value; }
+    int limit() { return card.open()?card.limit():create.isEmpty()?Minecord.LIMIT:16; }
 
     void focus(boolean show) {
         visible=show;
@@ -53,6 +63,7 @@ final class MinecordPanel {
     void open(boolean show) {
         active=show;
         if (!active) {
+            card.close();
             if (!voice.isEmpty()) command("voice","","");
             voice="";
             audio.close();
@@ -67,6 +78,7 @@ final class MinecordPanel {
 
     void tick() {
         ticks++;
+        card.tick();
         if (cooldown>0) cooldown--;
         if (!active || voice.isEmpty()) return;
         if (!mc.isWindowActive() || !available()) {
@@ -93,6 +105,12 @@ final class MinecordPanel {
     void receive(Control packet) {
         String id=packet.target(), value=packet.value();
         switch (packet.action()) {
+            case "profile" -> {
+                try { profiles.put(UUID.fromString(id),MineProfile.decode(value)); }
+                catch (IllegalArgumentException ignored) {}
+            }
+            case "profileSaved" -> { if (card.open() && mc.player.getUUID().equals(card.id)) card.close(); }
+            case "profileError" -> { if (card.open()) card.error(); }
             case "directory" -> {
                 guilds.clear();
                 for (String raw:value.split(";")) {
@@ -182,6 +200,7 @@ final class MinecordPanel {
     }
 
     void send() {
+        if (card.open()) { card.save(); return; }
         String text=Minecord.clean(draft);
         if (pending || !available() || cooldown>0 || text.isEmpty()) return;
         if (!create.isEmpty()) command(create,guild,text);
@@ -236,17 +255,29 @@ final class MinecordPanel {
             label(g,"+ >",87,192,24,GREEN);
         } else label(g,"PC-"+station,43,192,72,GREY);
         g.fill(119,25,311,44,0xff2e3243);
-        label(g,heading,126,31,178,WHITE);
+        if (selected.startsWith("@") && !heading.isEmpty()) {
+            var peer=profile(UUID.fromString(selected.substring(1)));
+            if (!peer.name().isEmpty()) heading="@"+heading+"  "+peer.name();
+        }
+        label(g,heading,126,31,115,WHITE);
+        int accent=ProfileCard.COLORS[profile(mc.player.getUUID()).color()];
+        g.fill(245,27,308,42,0xff181d30);
+        g.fill(248,30,257,39,accent);
+        label(g,ProfileCard.label("title"),261,31,46,WHITE);
+        authors.clear();
         boolean inCall=!voice.isEmpty();
         int bottom=inCall?147:183;
         List<Row> rows=new ArrayList<>();
         for (var message:messages) {
-            rows.add(new Row(message.name()+"  /  PC-"+message.station(),0xffa6afff));
+            var p=profile(message.sender());
+            String author=p.name().isBlank()?message.name()+"  /  PC-"+message.station():
+                font.plainSubstrByWidth(p.name(),66)+"  @"+message.name();
+            rows.add(new Row(author,ProfileCard.COLORS[p.color()],message));
             String rest=message.text();
             while (!rest.isEmpty()) {
                 String piece=font.plainSubstrByWidth(rest,174);
                 if (piece.isEmpty()) break;
-                rows.add(new Row(piece,WHITE));
+                rows.add(new Row(piece,WHITE,null));
                 rest=rest.substring(piece.length());
             }
         }
@@ -257,7 +288,12 @@ final class MinecordPanel {
         int y=48;
         for (int i=Math.max(0,end-visible);i<end;i++,y+=10) {
             var row=rows.get(i);
-            label(g,row.text,126,y,179,row.color);
+            if (row.author!=null) {
+                authors.put(y,row.author);
+                if (mx>=124 && mx<306 && my>=y && my<y+10) g.fill(124,y-1,306,y+9,0xff393f55);
+                g.fill(126,y+1,132,y+7,row.color);
+            }
+            label(g,row.text,row.author==null?126:136,y,row.author==null?179:170,row.color);
         }
         if (scroll>0) g.fill(307,48,309,60,ACCENT);
         if (inCall) {
@@ -278,10 +314,23 @@ final class MinecordPanel {
             g.fill(120,45,311,65,0xff34395c);
             label(g,ticks<errorUntil?error:tr("new"+create),126,51,181,WHITE);
         }
+        if (card.open()) card.render(g,ticks);
     }
 
     void click(double x,double y) {
         if (!available()) return;
+        if (card.open()) { card.click(x,y); return; }
+        UUID self=mc.player.getUUID();
+        if (x>=245 && x<308 && y>=27 && y<42) {
+            card.show(self,mc.player.getGameProfile().name(),profile(self),true);
+            return;
+        }
+        if (x>=124 && x<306 && y>=48 && y<(voice.isEmpty()?183:146)
+                && (y>=65 || create.isEmpty() && ticks>=errorUntil)) {
+            var message=authors.get(48+((int)y-48)/10*10);
+            if (message!=null) card.show(message.sender(),message.name(),profile(message.sender()),self.equals(message.sender()));
+            return;
+        }
         if (x>=12 && x<35) {
             if (y>=29 && y<48) chooseGuild(null);
             else if (y>=52 && y<182) {
@@ -314,12 +363,14 @@ final class MinecordPanel {
     }
 
     void scroll(double x,int delta) {
+        if (card.open()) return;
         if (x<37) rail=Math.clamp(rail+delta,0,Math.max(0,guilds.size()-5));
         else if (x<119) list=Math.clamp(list+delta,0,Math.max(0,entries().size()-8));
         else scroll+=delta*3;
     }
 
     boolean cancel() {
+        if (card.open()) { card.close(); return true; }
         if (create.isEmpty()) return false;
         create=draft="";
         return true;

@@ -24,6 +24,8 @@ import net.minecraft.world.entity.player.ChatVisiblity;
 public final class Minecord {
     public static final int LIMIT = 160, HISTORY = 32;
     private static final Map<ServerPlayer, Session> sessions = new HashMap<>();
+    private static java.nio.file.Path profileDir;
+    private static final Map<UUID,MineProfile> profiles=new HashMap<>();
     private static Rooms rooms=new Rooms();
     private static java.nio.file.Path directoryFile;
     private static final System.Logger LOG=System.getLogger("Minecord");
@@ -95,7 +97,7 @@ public final class Minecord {
             if (second!=window) { frames=commands=0; window=second; }
             return audio ? ++frames<=25 : ++commands<=24;
         }
-        long nextPost;
+        long nextPost, nextProfile;
 
         Session(ServerPlayer user, BlockPos pos) {
             level = user.level();
@@ -139,6 +141,7 @@ public final class Minecord {
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            profileDir=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("minecord-profiles");
             var path=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("minecord-rooms.txt");
             try {
                 rooms=Rooms.load(path);
@@ -148,6 +151,8 @@ public final class Minecord {
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            profiles.clear();
+            profileDir=null;
             directoryFile=null;
             rooms=new Rooms();
             sessions.clear();
@@ -212,12 +217,51 @@ public final class Minecord {
         });
     }
 
+    private static MineProfile profile(UUID id) {
+        return profiles.computeIfAbsent(id,key->{
+            try { return MineProfile.load(profileDir,key); }
+            catch (java.io.IOException | IllegalArgumentException e) {
+                LOG.log(System.Logger.Level.WARNING,"Cannot load Minecord profile "+key,e);
+                return MineProfile.DEFAULT;
+            }
+        });
+    }
+
+    private static void sendProfile(ServerPlayer viewer,UUID id) {
+        reply(viewer,"profile",id.toString(),profile(id).encode());
+    }
+
+    private static void updateProfile(ServerPlayer player,Session session,String data) {
+        long now=session.level.getGameTime();
+        if (now<session.nextProfile || data.length()>96) {
+            reply(player,"profileError","","");
+            return;
+        }
+        session.nextProfile=now+20;
+        UUID id=player.getUUID();
+        try {
+            var value=MineProfile.decode(data);
+            value.save(profileDir,id);
+            profiles.put(id,value);
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            reply(player,"profileError","","");
+            return;
+        }
+        sessions.forEach((viewer,s)->{
+            if (s.joined && chat(viewer,s)) sendProfile(viewer,id);
+        });
+        reply(player,"profileSaved","","");
+    }
+
     private static void select(ServerPlayer p,Session s,String key,UUID peer,String display) {
         s.room=key;
         s.peer=peer;
         reply(p,"selected",display,"");
         var lines=history.get(key);
-        if (lines!=null) for (var line:lines) ServerPlayNetworking.send(p,line);
+        if (lines!=null) {
+            lines.stream().map(Message::sender).distinct().forEach(id->sendProfile(p,id));
+            for (var line:lines) ServerPlayNetworking.send(p,line);
+        }
     }
 
     private static void control(ServerPlayer p,Control cmd) {
@@ -233,6 +277,10 @@ public final class Minecord {
             return;
         }
         if (!s.joined || !chat(p,s)) return;
+        if (cmd.action().equals("profile")) {
+            updateProfile(p,s,cmd.value());
+            return;
+        }
         if (cmd.action().equals("post")) {
             String target=s.peer==null ? s.room : "@"+s.peer;
             if (target.equals(id) && cmd.value().length()<=LIMIT) post(p,s,cmd.value());
@@ -295,6 +343,14 @@ public final class Minecord {
             if (!s.joined) {
                 s.joined=true;
                 directory(user);
+                sendProfile(user,user.getUUID());
+                for (var online:user.level().getServer().getPlayerList().getPlayers()) {
+                    if (online!=user && !profile(online.getUUID()).equals(MineProfile.DEFAULT))
+                        sendProfile(user,online.getUUID());
+                }
+                sessions.forEach((viewer,target)->{
+                    if (viewer!=user && target.joined && chat(viewer,target)) sendProfile(viewer,user.getUUID());
+                });
                 var first=rooms.all().iterator().next().channels().getFirst();
                 select(user,s,first.id(),null,first.id());
             }

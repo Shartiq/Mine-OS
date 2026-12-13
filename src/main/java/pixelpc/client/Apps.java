@@ -332,6 +332,7 @@ final class Apps {
         if (tabs.selected==null) return false;
         if (tabs.selected==App.WEB && web.key(e)) return true;
         int k=e.key();
+        if (k==258 && tabs.selected==App.CHAT && panel.nextField()) return true;
         if (k==256) { if (tabs.selected!=App.CHAT || !panel.cancel()) open(null); return true; }
         if (tabs.selected==App.MINE || tabs.selected==App.WEB || tabs.selected==App.MUSIC) return false;
         if (k==257 || k==335) {

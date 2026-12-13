@@ -58,5 +58,10 @@
   "gui.pixelpc.web.discs.body": "Use a disc on another disc to stack up to four. Sneak and right-click with an empty hand to remove the top disc.",
   "gui.pixelpc.web.music.body": "Open Folder in Minetify, add MP3, WAV, FLAC, OGG, M4A, AAC, Opus files and press [R]. Place speakers within 3 blocks of the monitor and press Speakers to share audio.",
   "gui.pixelpc.web.mine.body": "Click ore to earn coins. Every tenth strike pays five times as much. Buy a minecart to automate mining.",
-  "block.pixelpc.speaker": "Desktop speakers"
+  "block.pixelpc.speaker": "Desktop speakers",
+  "gui.pixelpc.profile.title": "Profile",
+  "gui.pixelpc.profile.name": "Display name",
+  "gui.pixelpc.profile.bio": "About me",
+  "gui.pixelpc.profile.save": "Save",
+  "gui.pixelpc.profile.error": "Save failed"
 }
