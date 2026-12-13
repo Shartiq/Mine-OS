@@ -35,11 +35,18 @@ with ZipFile("dist/pixelpc-0.11.0.jar") as jar:
         assert parts.count("desk_top") == 1
         assert parts.count("desk_trim") == sides.count("false")
         assert parts.count("desk_leg") == sum(sides[i] == sides[i-1] == "false" for i in range(4))
-    for d, lit, view, keyboard in itertools.product(directions, boolean, range(8), boolean):
-        state = dict(facing=d, lit=lit, view=str(view), keyboard=keyboard)
+    for d, lit, view, keyboard, webcam in itertools.product(directions, boolean, range(8), boolean, boolean):
+        state = dict(facing=d, lit=lit, view=str(view), keyboard=keyboard, webcam=webcam)
         parts = list(models("monitor", state))
         assert parts == (["monitor_on"+str(view) if lit == "true" else "monitor"]
-                         + (["keyboard_docked"] if keyboard == "true" else []))
+                         + (["keyboard_docked"] if keyboard == "true" else [])
+                         + (["webcam_docked"] if webcam == "true" else []))
+    monitor = data["data/pixelpc/loot_table/blocks/monitor.json"]["pools"][0]["entries"][0]
+    copy = monitor["functions"][0]
+    assert copy["function"] == "minecraft:copy_state" and copy["properties"] == ["webcam"]
+    assert copy["conditions"][0]["properties"] == {"webcam":"true"}
+    assert data[prefix+"items/monitor.json"]["model"]["cases"][0]["model"]["model"].endswith("/monitor_webcam")
+    assert data["data/pixelpc/recipe/webcam.json"]["result"]["id"] == "pixelpc:webcam"
     for kind in ("keyboard", "keyboard_docked"):
         parts = data[f"{prefix}models/block/{kind}.json"]["elements"]
         assert [p["faces"]["up"].get("rotation", 0) for p in parts] == [180, 180, 0]
@@ -77,4 +84,4 @@ with ZipFile("dist/pixelpc-0.11.0.jar") as jar:
     assert len(chair) == 8
     for d, half in itertools.product(directions, ["lower", "upper"]):
         assert chair[f"facing={d},half={half}"]["model"].endswith("chair_"+half)
-print("Verified desk joins, monitor accessories, mouse orientation, speakers, discs and chair halves.")
+print("Verified desk joins, webcam and keyboard combinations, eight microphone angles, mouse orientation, speakers, discs and chair halves.")

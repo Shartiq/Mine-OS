@@ -404,11 +404,31 @@
     },
     {
       "when": {
+        "facing": "north",
+        "webcam": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/webcam_docked",
+        "y": 0
+      }
+    },
+    {
+      "when": {
         "facing": "east",
         "keyboard": "true"
       },
       "apply": {
         "model": "pixelpc:block/keyboard_docked",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "webcam": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/webcam_docked",
         "y": 90
       }
     },
@@ -424,11 +444,31 @@
     },
     {
       "when": {
+        "facing": "south",
+        "webcam": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/webcam_docked",
+        "y": 180
+      }
+    },
+    {
+      "when": {
         "facing": "west",
         "keyboard": "true"
       },
       "apply": {
         "model": "pixelpc:block/keyboard_docked",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "webcam": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/webcam_docked",
         "y": 270
       }
     }

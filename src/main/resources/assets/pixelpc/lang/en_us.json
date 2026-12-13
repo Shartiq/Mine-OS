@@ -74,5 +74,6 @@
   "gui.pixelpc.profile.state3": "Invisible",
   "gui.pixelpc.profile.offline": "Offline",
   "gui.pixelpc.profile.custom": "Set a custom status",
-  "gui.pixelpc.profile.imageError": "Check image size or type"
+  "gui.pixelpc.profile.imageError": "Check image size or type",
+  "item.pixelpc.webcam": "Webcam"
 }

@@ -74,5 +74,6 @@
   "gui.pixelpc.profile.state3": "Невидимый",
   "gui.pixelpc.profile.offline": "Не в сети",
   "gui.pixelpc.profile.custom": "Свой статус",
-  "gui.pixelpc.profile.imageError": "Проверь размер и формат"
+  "gui.pixelpc.profile.imageError": "Проверь размер и формат",
+  "item.pixelpc.webcam": "Веб-камера"
 }

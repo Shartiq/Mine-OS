@@ -363,9 +363,14 @@ layers=[{'when':dict(pair.split('=') for pair in key.split(',')),'apply':model}
         for key,model in json.loads(path.read_text())['variants'].items()]
 for i,d in enumerate(directions):
     layers.append({'when':{'facing':d,'keyboard':'true'},'apply':{'model':'pixelpc:block/keyboard_docked','y':90*i}})
+    layers.append({'when':{'facing':d,'webcam':'true'},'apply':{'model':'pixelpc:block/webcam_docked','y':90*i}})
 write(path,{'multipart':layers})
 path=data/'loot_table/blocks/monitor.json'
 loot=json.loads(path.read_text())
+# Only a fitted monitor carries the component, so plain monitors still stack with crafted ones.
+loot['pools'][0]['entries'][0]['functions']=[{'function':'minecraft:copy_state','block':'pixelpc:monitor',
+    'properties':['webcam'],'conditions':[{'condition':'minecraft:block_state_property',
+    'block':'pixelpc:monitor','properties':{'webcam':'true'}}]}]
 loot['pools'].append({'rolls':1,'entries':[{'type':'minecraft:item','name':'pixelpc:keyboard'}],
         'conditions':[{'condition':'minecraft:survives_explosion'},
             {'condition':'minecraft:block_state_property','block':'pixelpc:monitor','properties':{'keyboard':'true'}}]})
@@ -513,3 +518,48 @@ write(assets/'blockstates/speaker.json',{'variants':{
     'facing='+d:{'model':'pixelpc:block/speaker','y':90*i} for i,d in enumerate(directions)}})
 furnish_item('speaker',['Desktop speakers','Колонки','Колонки'],['WWW','RIR','WWW'],
              {'W':'black_wool','R':'redstone','I':'iron_ingot'})
+
+# Clip-on webcam with a blue glass lens, a grille and a turquoise accent.
+bevel(0,0,64,64,'121622','454d66','060a10')
+for y in range(64):
+    for x in range(64):
+        r=(x-31.5)**2+(y-31.5)**2
+        if r>31**2: continue
+        c=('6c7e9e' if r>27**2 else '151a2b' if r>23**2 else '5375dc' if r>20**2
+           else '233263' if r>13**2 else '090d24')
+        if (x-23)**2+(y-21)**2<5**2: c='a4f4ff'
+        rect(x,y,1,1,c)
+save('webcam_lens')
+camera=[
+    part([7.15,15,6.45],[8.85,15.2,7.7],'rubber'),
+    part([7.2,14.9,7.51],[8.8,15,7.69],'graphite'),
+    part([6.5,15.2,6.25],[9.5,16,7.35],'graphite'),
+    part([6.59,15.26,6.18],[9.41,15.94,6.25],'rubber'),
+    part([7.65,15.25,6],[8.35,15.95,6.18],'metal',north='webcam_lens'),
+    part([8.65,15.4,6.16],[9.23,15.8,6.18],'mesh'),
+    part([6.91,15.54,6.16],[7.22,15.66,6.18],'aqua')]
+furniture('webcam_docked',camera)
+monitor=json.loads((assets/'models/block/monitor.json').read_text())['elements']
+furniture('monitor_webcam',monitor+camera)
+loose=json.loads(json.dumps(camera))
+for el in loose:
+    for corner in ('from','to'):
+        el[corner]=[round(8+(v-c)*4.5,4) for v,c in zip(el[corner],[8,15.45,6.85])]
+furniture('webcam',loose,{'gui':{'rotation':[20,205,0],'scale':[1.02]*3},
+    'ground':{'scale':[0.55]*3},'fixed':{'rotation':[0,180,0]},
+    'firstperson_righthand':{'rotation':[0,165,0],'scale':[0.6]*3},
+    'thirdperson_righthand':{'rotation':[60,180,0],'scale':[0.4]*3}})
+def model_ref(name):
+    return {'type':'minecraft:model','model':'pixelpc:block/'+name}
+write(assets/'items/webcam.json',{'model':model_ref('webcam')})
+write(assets/'items/monitor.json',{'model':{'type':'minecraft:select','property':'minecraft:block_state',
+    'block_state_property':'webcam','cases':[{'when':'true','model':model_ref('monitor_webcam')}],
+    'fallback':model_ref('monitor')}})
+write(data/'recipe/webcam.json',{'type':'minecraft:crafting_shaped','category':'misc',
+    'pattern':['IGI',' R '],'key':{'I':'minecraft:iron_nugget','G':'minecraft:glass_pane','R':'minecraft:redstone'},
+    'result':{'id':'pixelpc:webcam','count':1}})
+for lang,title in [('en_us','Webcam'),('ru_ru','Веб-камера'),('uk_ua','Вебкамера')]:
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj['item.pixelpc.webcam']=title
+    write(path,obj)

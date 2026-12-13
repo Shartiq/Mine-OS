@@ -16,12 +16,17 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class PixelPC implements ModInitializer {
     static Block keyboard;
+    static Item webcam;
 
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
         Minecord.register();
         Seat.register();
+        var cameraKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","webcam"));
+        webcam=Registry.register(BuiltInRegistries.ITEM,cameraKey,new Item(new Item.Properties().setId(cameraKey)));
+        var tab=ResourceKey.create(Registries.CREATIVE_MODE_TAB,Identifier.withDefaultNamespace("functional_blocks"));
+        CreativeModeTabEvents.modifyOutputEvent(tab).register(output->output.accept(webcam));
         register("speaker",AccessoryBlock.Speaker::new);
         register("microphone",AccessoryBlock.Microphone::new);
         register("console",AccessoryBlock.Console::new);
@@ -30,7 +35,7 @@ public final class PixelPC implements ModInitializer {
         register("computer",ComputerBlock::new);
         register("desk",DeskBlock::new);
         for (var kind : Hardware.Kind.values()) {
-            var hardware=register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> new Hardware(p,kind));
+            var hardware=register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> kind==Hardware.Kind.MONITOR?new Hardware.Monitor(p):new Hardware(p,kind));
             if (kind==Hardware.Kind.KEYBOARD) keyboard=hardware;
         }
     }

@@ -6,7 +6,25 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "pixelpc:monitor"
+          "name": "pixelpc:monitor",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "pixelpc:monitor",
+              "properties": [
+                "webcam"
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "pixelpc:monitor",
+                  "properties": {
+                    "webcam": "true"
+                  }
+                }
+              ]
+            }
+          ]
         }
       ],
       "conditions": [
