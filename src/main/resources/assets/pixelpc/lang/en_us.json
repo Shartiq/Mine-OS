@@ -93,8 +93,15 @@
   "gui.pixelpc.voiceCreated": "Voice channel created",
   "gui.pixelpc.settings": "Settings",
   "gui.pixelpc.wallpaper": "Desktop wallpaper",
-  "gui.pixelpc.bliss": "Hills",
   "gui.pixelpc.aurora": "Northern lights",
   "gui.pixelpc.shortcuts": "Show desktop icons",
-  "gui.pixelpc.save_failed": "Could not save settings"
+  "gui.pixelpc.save_failed": "Could not save settings",
+  "gui.pixelpc.frontier": "Biome border",
+  "gui.pixelpc.campfire": "Campfire",
+  "gui.pixelpc.outpost": "Winter outpost",
+  "gui.pixelpc.crescent": "Crescent",
+  "gui.pixelpc.spire": "Moonlit spire",
+  "gui.pixelpc.mesa": "Mesa",
+  "gui.pixelpc.portal": "Portal",
+  "gui.pixelpc.village": "Village"
 }

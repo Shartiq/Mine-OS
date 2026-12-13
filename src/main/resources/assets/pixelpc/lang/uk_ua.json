@@ -93,8 +93,15 @@
   "gui.pixelpc.voiceCreated": "Голосовий канал створено",
   "gui.pixelpc.settings": "Налаштування",
   "gui.pixelpc.wallpaper": "Шпалери робочого столу",
-  "gui.pixelpc.bliss": "Пагорби",
   "gui.pixelpc.aurora": "Північне сяйво",
   "gui.pixelpc.shortcuts": "Показувати ярлики",
-  "gui.pixelpc.save_failed": "Не вдалося зберегти налаштування"
+  "gui.pixelpc.save_failed": "Не вдалося зберегти налаштування",
+  "gui.pixelpc.frontier": "Межа біомів",
+  "gui.pixelpc.campfire": "Біля багаття",
+  "gui.pixelpc.outpost": "Зимова застава",
+  "gui.pixelpc.crescent": "Півмісяць",
+  "gui.pixelpc.spire": "Місячна вежа",
+  "gui.pixelpc.mesa": "Меза",
+  "gui.pixelpc.portal": "Портал",
+  "gui.pixelpc.village": "Село"
 }

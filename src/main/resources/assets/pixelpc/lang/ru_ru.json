@@ -93,8 +93,15 @@
   "gui.pixelpc.voiceCreated": "Голосовой канал создан",
   "gui.pixelpc.settings": "Настройки",
   "gui.pixelpc.wallpaper": "Обои рабочего стола",
-  "gui.pixelpc.bliss": "Холмы",
   "gui.pixelpc.aurora": "Северное сияние",
   "gui.pixelpc.shortcuts": "Показывать ярлыки",
-  "gui.pixelpc.save_failed": "Не удалось сохранить настройки"
+  "gui.pixelpc.save_failed": "Не удалось сохранить настройки",
+  "gui.pixelpc.frontier": "Граница биомов",
+  "gui.pixelpc.campfire": "У костра",
+  "gui.pixelpc.outpost": "Зимний форпост",
+  "gui.pixelpc.crescent": "Полумесяц",
+  "gui.pixelpc.spire": "Лунная башня",
+  "gui.pixelpc.mesa": "Меза",
+  "gui.pixelpc.portal": "Портал",
+  "gui.pixelpc.village": "Деревня"
 }

@@ -11,7 +11,7 @@ class DisplayTextures {
         g.fillRect(x,y,w,h);
     }
     public static void main(String[] args) throws Exception {
-        var wall=ImageIO.read(new File(root,"gui/bliss.png"));
+        var wall=ImageIO.read(new File(root,"gui/aurora.png"));
         for (int view=0;view<=7;view++) {
             var img=new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
             var g=img.createGraphics();

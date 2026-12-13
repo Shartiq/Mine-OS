@@ -16,8 +16,8 @@ import net.minecraft.sounds.SoundEvents;
 import pixelpc.Hardware;
 
 final class DesktopScreen extends Screen {
-    private static final Identifier WALL = Identifier.fromNamespaceAndPath("pixelpc", "textures/gui/bliss.png");
-    private static final Identifier AURORA = Identifier.fromNamespaceAndPath("pixelpc", "textures/gui/aurora.png");
+    private static final java.util.List<Identifier> WALLS=DesktopPreferences.BACKGROUNDS.stream()
+        .map(id->Identifier.fromNamespaceAndPath("pixelpc","textures/gui/"+id+".png")).toList();
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final int W = 424, H = 240, BAR = 220;
     private static final int WHITE = 0xffffffff, INK = 0xff123669, MINT = 0xff78ffd1;
@@ -140,7 +140,7 @@ final class DesktopScreen extends Screen {
     }
 
     private void desktop(GuiGraphicsExtractor g, int mx, int my) {
-        g.blit(RenderPipelines.GUI_TEXTURED,apps.prefs.aurora?AURORA:WALL,0,0,0f,0f,W,H,W,H);
+        g.blit(RenderPipelines.GUI_TEXTURED,WALLS.get(apps.prefs.wallpaper),0,0,0f,0f,W,H,W,H);
         g.fill(0,BAR,W,H,0xff12182a);
         g.fill(0,BAR,W,BAR+2,0xff373f59);
         g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff5360bc : 0xff262f52);
@@ -162,7 +162,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.14",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.14.1",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
@@ -179,12 +179,16 @@ final class DesktopScreen extends Screen {
         }
     }
 
+    private static final int CLOSE=-2, SHORTCUTS=-3;
+    private static int tileX(int index) { return 86+86*(index%3); }
+    private static int tileY(int index) { return 31+51*(index/3); }
+
     private static int settingAt(double x,double y) {
-        if (x>=339 && x<355 && y>=29 && y<45) return 3;
-        if (x>=80 && x<344 && y>=166 && y<186) return 2;
-        if (y>=69 && y<158) {
-            if (x>=80 && x<208) return 0;
-            if (x>=216 && x<344) return 1;
+        if (x>=334 && x<350 && y>=8 && y<24) return CLOSE;
+        if (x>=86 && x<338 && y>=186 && y<206) return SHORTCUTS;
+        for (int i=0;i<WALLS.size();i++) {
+            int left=tileX(i), top=tileY(i);
+            if (x>=left && x<left+80 && y>=top && y<top+47) return i;
         }
         return -1;
     }
@@ -192,28 +196,25 @@ final class DesktopScreen extends Screen {
     private void renderSettings(GuiGraphicsExtractor g,int mx,int my) {
         var prefs=apps.prefs;
         int hover=settingAt(mx,my);
-        g.fill(69,29,361,199,0x66050914);
-        g.fill(66,26,358,196,0xff141a2b);
-        g.fill(66,26,358,48,0xff242c45);
-        g.text(font,label("settings"),80,33,WHITE,false);
-        g.fill(339,29,355,45,hover==3?0xffce435d:0xff39425f);
-        g.text(font,"x",344,32,WHITE,false);
-        g.text(font,label("wallpaper"),80,55,0xffc5ceef,false);
-        for (int i=0;i<2;i++) {
-            int x=80+136*i;
-            boolean active=prefs.aurora==(i==1);
-            g.fill(x,69,x+128,158,active?0xff8493ff:hover==i?0xff626f96:0xff343d57);
-            g.fill(x+2,71,x+126,156,active?0xff323e74:0xff242c45);
-            g.blit(RenderPipelines.GUI_TEXTURED,i==0?WALL:AURORA,x+2,71,0f,0f,124,70,124,70);
-            g.text(font,label(i==0?"bliss":"aurora"),x+6,144,WHITE,false);
-            if (active) g.fill(x+116,146,x+121,151,MINT);
+        g.fill(75,8,355,216,0x66050914);
+        g.fill(72,5,352,213,0xff141a2b);
+        g.fill(72,5,352,26,0xff242c45);
+        g.text(font,label("wallpaper"),86,12,WHITE,false);
+        String name=label(DesktopPreferences.BACKGROUNDS.get(hover>=0?hover:prefs.wallpaper));
+        g.text(font,name,325-font.width(name),12,MINT,false);
+        g.fill(334,8,350,24,hover==CLOSE?0xffce435d:0xff39425f);
+        g.text(font,"x",339,11,WHITE,false);
+        for (int i=0;i<WALLS.size();i++) {
+            int x=tileX(i), y=tileY(i);
+            g.fill(x,y,x+80,y+47,i==prefs.wallpaper?MINT:hover==i?0xff97a5ff:0xff343d57);
+            g.blit(RenderPipelines.GUI_TEXTURED,WALLS.get(i),x+2,y+2,0f,0f,76,43,76,43);
         }
-        g.fill(80,166,344,186,hover==2?0xff343e60:0xff222a40);
-        g.text(font,label("shortcuts"),87,172,WHITE,false);
-        g.fill(313,170,337,182,prefs.shortcuts?0xff5964db:0xff505973);
-        int knob=prefs.shortcuts?327:315;
-        g.fill(knob,172,knob+8,180,WHITE);
-        if (prefs.saveFailed) g.text(font,label("save_failed"),80,199,0xffff9d9d);
+        g.fill(86,186,338,206,hover==SHORTCUTS?0xff343e60:0xff222a40);
+        g.text(font,label("shortcuts"),93,192,WHITE,false);
+        g.fill(307,190,331,202,prefs.shortcuts?0xff5964db:0xff505973);
+        int knob=prefs.shortcuts?321:309;
+        g.fill(knob,192,knob+8,200,WHITE);
+        if (prefs.saveFailed) g.text(font,label("save_failed"),86,209,0xffff9d9d);
     }
 
     @Override
@@ -223,10 +224,10 @@ final class DesktopScreen extends Screen {
         if (settings) {
             if (event.button()!=0) return true;
             int action=settingAt(x,y);
-            if (action==3) settings=false;
-            else if (action>=0) {
-                if (action==2) apps.prefs.shortcuts=!apps.prefs.shortcuts;
-                else apps.prefs.aurora=action==1;
+            if (action==CLOSE) settings=false;
+            else if (action==SHORTCUTS || action>=0) {
+                if (action==SHORTCUTS) apps.prefs.shortcuts=!apps.prefs.shortcuts;
+                else apps.prefs.wallpaper=action;
                 apps.prefs.save();
             }
             return true;
