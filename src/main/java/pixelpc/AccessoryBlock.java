@@ -47,15 +47,58 @@ abstract class AccessoryBlock extends HorizontalDirectionalBlock {
     }
 
     static final class Microphone extends AccessoryBlock {
+        private static final net.minecraft.world.level.block.state.properties.BooleanProperty DIAGONAL=
+            net.minecraft.world.level.block.state.properties.BooleanProperty.create("diagonal");
         private static final MapCodec<Microphone> CODEC=simpleCodec(Microphone::new);
         private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(Shapes.or(
             box(5.5,0,5.5,10.5,0.75,10.5),box(7.2,0.75,7.2,8.8,3.1,8.8),
             box(5.65,3.1,7.45,10.35,6,8.55),box(6.65,3.75,6.5,9.35,8.75,9.35)));
 
-        Microphone(Properties properties) { super(properties); }
+        private static final Map<Direction,VoxelShape> ANGLED=Shapes.rotateHorizontal(Shapes.or(
+            box(4.5,0,7,11.5,0.75,9),box(5.5,0,6,10.5,0.75,10),box(6,0,5.5,10,0.75,10.5),
+            box(7,0,4.5,9,0.75,11.5),box(7,0.75,7,9,3.1,9),
+            box(6,3.1,6,7.5,6,7.5),box(8.5,3.1,8.5,10,6,10),
+            box(7,3.1,7,9,4,9),box(6.1,3.75,7,9.9,8.75,9),box(7,3.75,6.1,9,8.75,9.9)));
+
+        Microphone(Properties properties) {
+            super(properties);
+            registerDefaultState(defaultBlockState().setValue(DIAGONAL,false));
+        }
+
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> builder) {
+            super.createBlockStateDefinition(builder);
+            builder.add(DIAGONAL);
+        }
+
+        @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+            int step=Math.floorMod(Math.round(context.getRotation()/45F),8);
+            return defaultBlockState().setValue(FACING,Direction.from2DDataValue(step/2).getOpposite())
+                .setValue(DIAGONAL,step%2==1);
+        }
+
+        @Override protected BlockState mirror(BlockState s,net.minecraft.world.level.block.Mirror mirror) {
+            var facing=mirror.mirror(s.getValue(FACING));
+            if (s.getValue(DIAGONAL) && mirror!=net.minecraft.world.level.block.Mirror.NONE)
+                facing=facing.getCounterClockWise();
+            return s.setValue(FACING,facing);
+        }
+
+        @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
+                                                            Player player,BlockHitResult hit) {
+            if (!player.mayBuild() || !player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
+            if (!level.isClientSide()) {
+                var facing=state.getValue(FACING);
+                boolean reverse=player.isShiftKeyDown();
+                if (state.getValue(DIAGONAL)!=reverse)
+                    facing=reverse?facing.getCounterClockWise():facing.getClockWise();
+                level.setBlockAndUpdate(pos,state.cycle(DIAGONAL).setValue(FACING,facing));
+            }
+            return InteractionResult.SUCCESS;
+        }
+
         @Override protected MapCodec<Microphone> codec() { return CODEC; }
         @Override protected VoxelShape getShape(BlockState s,BlockGetter level,BlockPos p,CollisionContext ctx) {
-            return SHAPES.get(s.getValue(FACING));
+            return (s.getValue(DIAGONAL)?ANGLED:SHAPES).get(s.getValue(FACING));
         }
     }
 

@@ -440,6 +440,14 @@ for name,parts in [('microphone',mic),('console',console)]:
         furniture(name,parts)
     write(assets/f'blockstates/{name}.json',{'variants':{
         'facing='+d:{'model':'pixelpc:block/'+name,'y':90*i} for i,d in enumerate(directions)}})
+# Variant rotations accept quarter turns. Rotate the model elements around the stand for half steps.
+diagonal=tabletop(mic,0.625)
+for element in diagonal:
+    element['rotation']={'origin':[8,0,8],'axis':'y','angle':-45}
+furniture('microphone_diagonal',diagonal)
+write(assets/'blockstates/microphone.json',{'variants':{
+    f'facing={d},diagonal={flag}':{'model':'pixelpc:block/microphone'+suffix,'y':90*i}
+    for i,d in enumerate(directions) for flag,suffix in [('false',''),('true','_diagonal')]}})
 furnish_item('microphone',['Studio microphone','Студийный микрофон','Студійний мікрофон'],
              [' W ','IRI',' I '],{'W':'black_wool','R':'redstone','I':'iron_nugget'})
 furnish_item('console',['Game console','Игровая приставка','Ігрова приставка'],

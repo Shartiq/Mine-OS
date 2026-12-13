@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.10.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.11.0.jar") as jar:
     assert jar.testzip() is None
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
@@ -53,6 +53,14 @@ with ZipFile("dist/pixelpc-0.10.0.jar") as jar:
                     assert abs(a[side][axis]-b[side][axis]) > 1e-6, (a["from"], b["from"], side, axis)
     mic = data[prefix+"models/block/microphone.json"]["elements"]
     assert max(p["to"][1] for p in mic)==8.75 and min(p["from"][1] for p in mic)==0
+    for i, facing in enumerate(directions):
+        for flag in boolean:
+            variant = data[prefix+"blockstates/microphone.json"]["variants"][f"facing={facing},diagonal={flag}"]
+            assert variant["y"] == i*90
+            model = data[prefix+"models/"+variant["model"].split(":")[1]+".json"]
+            assert len(model["elements"]) == len(mic)
+            for element in model["elements"]:
+                assert element.get("rotation") == (dict(axis="y", angle=-45, origin=[8,0,8]) if flag=="true" else None)
     discs = data[prefix+"blockstates/disc.json"]["variants"]
     pools = data["data/pixelpc/loot_table/blocks/disc.json"]["pools"]
     for n in range(1, 5):
