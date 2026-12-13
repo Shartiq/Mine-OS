@@ -91,6 +91,18 @@ final class Mine {
         return balance-before;
     }
 
+    private static final class InvalidSave extends IOException {
+        InvalidSave(String message) { super(message); }
+        InvalidSave(Throwable cause) { super("Invalid mine save",cause); }
+    }
+
+    private boolean recovered;
+    boolean recovered() { return recovered; }
+
+    static Path backup(Path file) {
+        return file.resolveSibling(file.getFileName()+".bak");
+    }
+
     void save(Path file) throws IOException {
         var data=new Properties();
         data.setProperty("strikes",Long.toString(strikes));
@@ -102,16 +114,27 @@ final class Mine {
         data.setProperty("streak",Integer.toString(streak));
         data.setProperty("shaft",Integer.toString(shaft));
         for(int i=0;i<levels.length;i++) data.setProperty("level"+i,Integer.toString(levels[i]));
+        data.setProperty("statsVersion","1");
+        // Commit the primary first. A failed write must never damage both copies.
+        write(file,data);
+        write(backup(file),data);
+    }
+
+    private static void write(Path file,Properties data) throws IOException {
         Path temp=Files.createTempFile(file.getParent(),"mine-os-",".tmp");
         try {
             try(var out=Files.newOutputStream(temp)) { data.store(out,"Mine-OS"); }
-            Files.move(temp,file,StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(temp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException | FileAlreadyExistsException e) {
+                Files.move(temp,file,StandardCopyOption.REPLACE_EXISTING);
+            }
         } finally { Files.deleteIfExists(temp); }
     }
 
     private static long read(Properties data,String key,long max) throws IOException {
         long n=Long.parseLong(data.getProperty(key));
-        if (n<0 || n>max) throw new IOException("Invalid mine progress");
+        if (n<0 || n>max) throw new InvalidSave("Invalid mine progress");
         return n;
     }
 
@@ -121,10 +144,28 @@ final class Mine {
     }
 
     static Mine load(Path file,long now) throws IOException {
-        if (Files.notExists(file)) return new Mine(now);
+        Path copy=backup(file);
+        if (Files.notExists(file) && Files.notExists(copy)) return new Mine(now);
+        try {
+            return readSave(file,now);
+        } catch (NoSuchFileException | InvalidSave primary) {
+            try {
+                Mine restored=readSave(copy,now);
+                restored.recovered=true;
+                return restored;
+            } catch (IOException secondary) {
+                primary.addSuppressed(secondary);
+                throw primary;
+            }
+        }
+    }
+
+    private static Mine readSave(Path file,long now) throws IOException {
         var data=new Properties();
         try (var in=Files.newInputStream(file)) {
             data.load(in);
+            if (data.containsKey("statsVersion") && !"1".equals(data.getProperty("statsVersion")))
+                throw new IOException("Unsupported mine statistics version");
             Mine m=new Mine(read(data,"last",now+86400000));
             m.total=read(data,"total",CAP);
             m.balance=read(data,"balance",m.total);
@@ -132,10 +173,18 @@ final class Mine {
             m.shaft=(int)read(data,"shaft",MAX_SHAFT);
             for(int i=0;i<m.levels.length;i++) m.levels[i]=(int)read(data,"level"+i,MAX_LEVEL);
             // Old saves only record the current shaft. Never guess past clicks.
+            if ("1".equals(data.getProperty("statsVersion"))) {
+                m.strikes=read(data,"strikes",CAP);
+                m.mined=read(data,"mined",CAP);
+                m.upgrades=read(data,"upgrades",CAP);
+                if (m.mined<m.total || m.upgrades<Arrays.stream(m.levels).sum())
+                    throw new InvalidSave("Inconsistent mine totals");
+                return m;
+            }
             m.strikes=counter(data,"strikes",0);
             m.mined=counter(data,"mined",m.total);
             m.upgrades=counter(data,"upgrades",Arrays.stream(m.levels).sum());
             return m;
-        } catch (IllegalArgumentException e) { throw new IOException("Invalid mine save",e); }
+        } catch (IllegalArgumentException e) { throw new InvalidSave(e); }
     }
 }

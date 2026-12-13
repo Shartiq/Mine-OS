@@ -74,6 +74,7 @@
   "gui.pixelpc.mine.confirm": "Скинути монети й техніку? Ще клік",
   "gui.pixelpc.mine.next": "Нова шахта • база x2",
   "gui.pixelpc.mine.offline": "За час відсутності",
+  "gui.pixelpc.mine.restored": "Прогрес відновлено з копії",
   "gui.pixelpc.mine.error": "Помилка збереження",
   "block.pixelpc.microphone": "Студійний мікрофон",
   "block.pixelpc.console": "Ігрова приставка",

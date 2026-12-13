@@ -25,6 +25,7 @@ final class MinePanel {
     private int ticks, hit, notice, confirm, bought=-1, glow;
     private long lastHit, offline;
     private boolean failed;
+    private int restoredTicks;
 
     MinePanel(Minecraft client) {
         mc=client;
@@ -43,6 +44,7 @@ final class MinePanel {
         try {
             if (game==null) {
                 game=Mine.load(path,now);
+                if (game.recovered()) restoredTicks=80;
                 medals=new MedalNotices(game.stats());
             }
             offline=game.advance(now);
@@ -66,7 +68,8 @@ final class MinePanel {
         medals.tick(visible);
         game.advance(System.currentTimeMillis());
         if (hit>0) hit--;
-        if (notice>0) notice--;
+        if (notice>0 && visible) notice--;
+        else if (visible && restoredTicks>0 && confirm==0) restoredTicks--;
         if (confirm>0) confirm--;
         if (glow>0) glow--;
         if (medals.update(game.stats()) || ticks%200==0) save();
@@ -220,6 +223,7 @@ final class MinePanel {
         if (game.shaft()==Mine.MAX_SHAFT) status=tr("max");
         if (ready) status=tr(confirm>0?"confirm":"next");
         if (notice>0) status=tr("offline")+" +"+number(offline);
+        if (restoredTicks>0 && notice==0 && confirm==0) status=tr("restored");
         if (failed) status=tr("error");
         centered(g,status,188,189,230,failed?0xffff9087:WHITE);
     }
