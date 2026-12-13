@@ -31,18 +31,19 @@ final class Apps {
     final MinecordPanel panel;
     private final Calculator calc=new Calculator();
     private final MinePanel mine;
-    private final Notes notes=new Notes();
+    private final Notes notes;
     private final AppTabs<App> tabs=new AppTabs<>();
     private int ticks, noteScroll, saveDelay;
 
-    Apps(Minecraft mc, BlockPos pos) {
+    Apps(Minecraft mc, BlockPos pos, java.util.UUID device, java.util.UUID account) {
+        notes=new Notes(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir(),device);
         this.mc=mc;
         font=mc.font;
         web=new Mineium(mc);
         music=Minetify.INSTANCE;
         music.desktop(pos);
         mine=new MinePanel(mc);
-        panel=new MinecordPanel(mc,pos);
+        panel=new MinecordPanel(mc,pos,account);
     }
 
     private static String tr(String key) {

@@ -151,8 +151,7 @@ public class Hardware extends HorizontalDirectionalBlock {
             } else if (!state.getValue(LIT)) {
                 user.sendSystemMessage(Component.translatable("gui.pixelpc.connect"),true);
             } else if (ServerPlayNetworking.canSend(user,OpenComputer.TYPE)) {
-                Minecord.open(user,pos);
-                ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),state.getValue(VIEW)==4));
+                Minecord.open(user,pos,state.getValue(VIEW)==4);
             }
         }
         return InteractionResult.SUCCESS;

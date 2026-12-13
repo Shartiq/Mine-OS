@@ -36,6 +36,6 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(OpenComputer.TYPE, (packet, context) ->
-            context.client().setScreen(new DesktopScreen(packet.pos(), packet.coldBoot())));
+            context.client().setScreen(new DesktopScreen(packet.pos(),packet.coldBoot(),packet.device(),packet.account())));
     }
 }

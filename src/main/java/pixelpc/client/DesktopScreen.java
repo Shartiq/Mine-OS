@@ -27,10 +27,10 @@ final class DesktopScreen extends Screen {
     private int age;
     private boolean menu, about, settings;
 
-    DesktopScreen(BlockPos pos, boolean coldBoot) {
+    DesktopScreen(BlockPos pos, boolean coldBoot, java.util.UUID device, java.util.UUID account) {
         super(Component.literal("Mine-OS"));
         this.pos = pos;
-        apps = new Apps(minecraft,pos);
+        apps = new Apps(minecraft,pos,device,account);
         age = coldBoot ? 0 : READY;
     }
 

@@ -4,11 +4,16 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import net.fabricmc.loader.api.FabricLoader;
+import java.util.UUID;
 
 final class Notes {
     static final int LIMIT = 1024;
-    private final Path file = FabricLoader.getInstance().getConfigDir().resolve("mine-os-notes.txt");
+    private final Path file,legacy;
+
+    Notes(Path config,UUID device) {
+        file=config.resolve("mine-os-notes").resolve(device+".txt");
+        legacy=config.resolve("mine-os-notes.txt");
+    }
     String text = "";
     boolean dirty, failed;
     private boolean loaded;
@@ -16,6 +21,12 @@ final class Notes {
     void load() {
         if (loaded) return;
         try {
+            Files.createDirectories(file.getParent());
+            if (Files.notExists(file) && Files.exists(legacy)) {
+                Path first=file.getParent().resolve("legacy-device");
+                if (Files.notExists(first)) Files.writeString(first,file.getFileName().toString(),java.nio.file.StandardOpenOption.CREATE_NEW);
+                if (Files.readString(first).equals(file.getFileName().toString())) Files.copy(legacy,file);
+            }
             if (Files.exists(file)) text = Files.readString(file);
             loaded = true;
             failed = false;

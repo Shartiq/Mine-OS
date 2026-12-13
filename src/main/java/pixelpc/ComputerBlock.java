@@ -67,8 +67,7 @@ public final class ComputerBlock extends HorizontalDirectionalBlock {
                     0.45F, shutdown ? 0.65F : 1.1F);
             }
             if (!shutdown && ServerPlayNetworking.canSend(user, OpenComputer.TYPE)) {
-                Minecord.open(user, pos);
-                ServerPlayNetworking.send(user, new OpenComputer(pos.immutable(), !powered));
+                Minecord.open(user,pos,!powered);
             }
         }
         return InteractionResult.SUCCESS;

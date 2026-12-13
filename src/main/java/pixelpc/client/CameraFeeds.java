@@ -76,7 +76,7 @@ final class CameraFeeds {
             if (x>=t.x && x<t.x+t.w && y>=t.y && y<t.y+t.h) { pinned=id; return; }
         }
     }
-    void render(GuiGraphicsExtractor g) {
+    void render(GuiGraphicsExtractor g, java.util.function.BiFunction<UUID,String,String> display) {
         g.fill(151,44,420,176,0xff101420);
         int i=0;
         for (var entry:streams.entrySet()) {
@@ -85,7 +85,7 @@ final class CameraFeeds {
             var t=tile(i++);
             entry.getValue().draw(g,t.x,t.y,t.w,t.h);
             var info=mc.getConnection().getPlayerInfo(id);
-            String name=info==null?"...":info.getProfile().name();
+            String name=info==null?"...":display.apply(id,info.getProfile().name());
             boolean self=id.equals(mc.player.getUUID());
             int y=t.y+t.h-11;
             g.fill(t.x,y,t.x+t.w,y+11,0xca101420);

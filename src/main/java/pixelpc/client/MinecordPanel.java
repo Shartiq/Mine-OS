@@ -32,7 +32,7 @@ final class MinecordPanel {
     void dispose() { feeds.clear(); textures.trim(0); }
     private static final MineProfile OFFLINE=MineProfile.DEFAULT.forViewer(false);
     private MineProfile profile(UUID id) {
-        return profiles.getOrDefault(id,mc.player!=null && mc.player.getUUID().equals(id)?MineProfile.DEFAULT:OFFLINE);
+        return profiles.getOrDefault(id,mc.player!=null && accountId.equals(id)?MineProfile.DEFAULT:OFFLINE);
     }
     boolean nextField() {
         if (!card.open()) return false;
@@ -40,7 +40,12 @@ final class MinecordPanel {
         return true;
     }
 
-    MinecordPanel(Minecraft mc,net.minecraft.core.BlockPos pos) {
+    private final Map<UUID,UUID> owners=new HashMap<>(), contacts=new HashMap<>();
+    private UUID owner(UUID id) { return owners.getOrDefault(id,id); }
+    private final Set<UUID> conversations=new HashSet<>();
+    private final UUID accountId;
+    MinecordPanel(Minecraft mc,net.minecraft.core.BlockPos pos,UUID account) {
+        accountId=account;
         this.mc=mc;
         this.font=mc.font;
         monitor=pos.immutable();
@@ -59,7 +64,7 @@ final class MinecordPanel {
             ClientPlayNetworking.send(new Control(action,target,value));
     }
     boolean unread() {
-        return mc.player!=null && profile(mc.player.getUUID()).presence()!=MineProfile.DND
+        return mc.player!=null && profile(accountId).presence()!=MineProfile.DND
             && (newMessage || !unread.isEmpty());
     }
     String text() { return card.open()?card.text():draft; }
@@ -162,7 +167,7 @@ final class MinecordPanel {
     }
 
     void receive(Minecord.Message msg) {
-        if (!joined || !available() || mc.isBlocked(msg.sender())) return;
+        if (!joined || !available() || mc.isBlocked(owner(msg.sender()))) return;
         if (messages.size()==Minecord.HISTORY) messages.removeFirst();
         messages.add(msg);
         newMessage=!visible;
@@ -171,16 +176,23 @@ final class MinecordPanel {
     void receive(Control packet) {
         String id=packet.target(), value=packet.value();
         switch (packet.action()) {
+            case "owner", "account" -> {
+                try {
+                    UUID key=UUID.fromString(id), mapped=UUID.fromString(value);
+                    if (packet.action().equals("owner")) owners.put(key,mapped);
+                    else contacts.put(key,mapped);
+                } catch (IllegalArgumentException ignored) {}
+            }
             case "profile" -> {
                 try {
                     UUID who=UUID.fromString(id);
                     var updated=MineProfile.decode(value);
                     profiles.put(who,updated);
-                    if (who.equals(card.id) && !who.equals(mc.player.getUUID())) card.refresh(updated);
+                    if (who.equals(card.id) && !who.equals(accountId)) card.refresh(updated);
                 }
                 catch (IllegalArgumentException ignored) {}
             }
-            case "profileSaved" -> { if (card.open() && mc.player.getUUID().equals(card.id)) card.close(); }
+            case "profileSaved" -> { if (card.open() && accountId.equals(card.id)) card.close(); }
             case "profileError" -> { if (card.open()) card.error(); }
             case "directory" -> {
                 guilds.clear();
@@ -194,12 +206,17 @@ final class MinecordPanel {
                         if (sound) sep=parts[i].indexOf(':');
                         if (sep>0) channels.add(new Rooms.Channel(parts[i].substring(0,sep),parts[i].substring(sep+1),sound));
                     }
-                    guilds.add(new Rooms.Guild(parts[0],parts[1],parts[2].equals("1")?mc.player.getUUID():null,channels));
+                    guilds.add(new Rooms.Guild(parts[0],parts[1],parts[2].equals("1")?accountId:null,channels));
                 }
                 if (selected.isEmpty() && !guilds.isEmpty()) guild=guilds.getFirst().id();
             }
+            case "past" -> {
+                try { conversations.add(UUID.fromString(id)); }
+                catch (IllegalArgumentException ignored) {}
+            }
             case "selected" -> {
                 selected=id;
+                if (id.startsWith("@")) conversations.add(UUID.fromString(id.substring(1)));
                 var items=navigation();
                 for (int i=0;i<items.size();i++) if (items.get(i).id.equals(id)) {
                     if (i<list || i>=list+COUNT) list=Math.max(0,i-COUNT+1);
@@ -212,7 +229,7 @@ final class MinecordPanel {
                 scroll=0;
             }
             case "unread" -> {
-                try { if (!mc.isBlocked(UUID.fromString(id))) unread.add("@"+id); }
+                try { if (!mc.isBlocked(owner(UUID.fromString(id)))) unread.add("@"+id); }
                 catch (IllegalArgumentException ignored) {}
             }
             case "camera" -> {
@@ -275,7 +292,16 @@ final class MinecordPanel {
         else if (mc.getConnection()!=null) {
             for (var p:mc.getConnection().getOnlinePlayers()) {
                 var profile=p.getProfile();
-                if (!mc.isBlocked(profile.id())) out.add(new Entry("@"+profile.id(),profile.name(),false));
+                if (mc.isBlocked(profile.id())) continue;
+                UUID account=contacts.getOrDefault(profile.id(),profile.id());
+                out.add(new Entry("@"+account,profile(account).display(profile.name()),false));
+            }
+            // Keep an open conversation addressed to its original account after a PC switch.
+            for (UUID peer:conversations) {
+                UUID playerId=owner(peer);
+                if (peer.equals(contacts.getOrDefault(playerId,playerId)) || mc.isBlocked(playerId)) continue;
+                var player=mc.getConnection().getPlayerInfo(playerId);
+                if (player!=null) out.add(new Entry("@"+peer,profile(peer).display(player.getProfile().name()),false));
             }
             out.sort(Comparator.comparing(Entry::label));
         }
@@ -411,7 +437,7 @@ final class MinecordPanel {
             int top=FIRST+110*list/(options.size()-COUNT);
             g.fill(148,top,150,top+24,0xff657093);
         }
-        UUID self=mc.player.getUUID();
+        UUID self=accountId;
         String account=mc.player.getGameProfile().name();
         g.fill(39,184,SIDE,216,mx>=39 && mx<SIDE && my>=184?0xff303953:0xff121725);
         avatar(g,self,account,46,190,19);
@@ -422,8 +448,9 @@ final class MinecordPanel {
     private String heading() {
         for (var entry:entries()) if (entry.id.equals(selected)) {
             if (!selected.startsWith("@")) return entry.label;
-            var peer=profile(UUID.fromString(selected.substring(1)));
-            return "@"+entry.label+(peer.name().isEmpty()?"":"   "+peer.name());
+            var player=mc.getConnection().getPlayerInfo(owner(UUID.fromString(selected.substring(1))));
+            String name=player==null?"":player.getProfile().name();
+            return "@"+entry.label+(entry.label.equals(name)?"":"   "+name);
         }
         return tr("dm");
     }
@@ -513,7 +540,7 @@ final class MinecordPanel {
             centered(g,tr(feeds.showing()?"camChat":"camView"),357,413,29,WHITE);
         }
         authors.clear();
-        if (feeds.showing()) feeds.render(g);
+        if (feeds.showing()) feeds.render(g,(id,name)->profile(contacts.getOrDefault(id,id)).display(name));
         else history(g,mx,my,heading,voice.isEmpty()?185:146);
         if (!voice.isEmpty()) call(g);
         if (!feeds.showing()) {
@@ -549,7 +576,7 @@ final class MinecordPanel {
     void click(double x,double y) {
         if (!available()) return;
         if (card.open()) { card.click(x-PROFILE_X,y-PROFILE_Y); return; }
-        UUID self=mc.player.getUUID();
+        UUID self=accountId;
         if (x>=39 && x<SIDE && y>=184 && y<216) {
             card.show(self,mc.player.getGameProfile().name(),profile(self),true);
             return;
@@ -557,7 +584,7 @@ final class MinecordPanel {
         if (feeds.any() && x>=357 && x<413 && y>=24 && y<41) { feeds.toggle(); return; }
         if (x>=SIDE && x<420 && y>=21 && y<HEADER && selected.startsWith("@")) {
             UUID peer=UUID.fromString(selected.substring(1));
-            var online=mc.getConnection().getPlayerInfo(peer);
+            var online=mc.getConnection().getPlayerInfo(owner(peer));
             if (online!=null) card.show(peer,online.getProfile().name(),profile(peer),self.equals(peer));
             return;
         }
