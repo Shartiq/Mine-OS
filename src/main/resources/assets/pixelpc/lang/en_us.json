@@ -80,5 +80,15 @@
   "gui.pixelpc.camError": "Webcam unavailable",
   "gui.pixelpc.camFull": "Four cameras already active",
   "gui.pixelpc.camChat": "Chat",
-  "gui.pixelpc.camView": "Video"
+  "gui.pixelpc.camView": "Video",
+  "gui.pixelpc.directShort": "DM",
+  "gui.pixelpc.texts": "Text channels",
+  "gui.pixelpc.voices": "Voice channels",
+  "gui.pixelpc.send": "Send",
+  "gui.pixelpc.message": "Message",
+  "gui.pixelpc.startCam": "Camera",
+  "gui.pixelpc.stopCam": "Stop video",
+  "gui.pixelpc.leaveCall": "Leave",
+  "gui.pixelpc.addServer": "Create server",
+  "gui.pixelpc.voiceCreated": "Voice channel created"
 }

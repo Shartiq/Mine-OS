@@ -18,16 +18,16 @@ class DisplayTextures {
             g.scale(0.8,256.0/240);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.drawImage(wall,0,0,320,240,null);
-            box(g,0x191e32,0,220,320,20);
-            box(g,0x363e76,0,220,58,20);
-            box(g,0x252d46,274,220,46,20);
+            box(g,0x12182a,0,220,320,20);
+            box(g,0x262f52,0,220,44,20);
+            box(g,0x1e263b,284,220,36,20);
             g.setColor(Color.WHITE);
-            g.drawString("Start",12,234);
+            g.drawString("Start",6,234);
             for (int i=0;i<6;i++) {
-                int y=3+36*i;
-                box(g,new int[]{0x5865ed,0xffed9c,0x183659,0x318a82,0x56ed9f,0x4369de}[i],20,y,22,21);
-                box(g,i==1?0xff9530:0xffffff,23,y+4,16,7);
-                box(g,0xffffff,11,y+26,40,3);
+                int y=9+32*i;
+                box(g,new int[]{0x5865ed,0xffed9c,0x183659,0x318a82,0x56ed9f,0x4369de}[i],16,y,14,15);
+                box(g,i==1?0xff9530:0xffffff,18,y+3,10,5);
+                box(g,0xffffff,8,y+19,30,3);
             }
             if (view>0 && view<4) {
                 box(g,0x191e32,62,7,251,206);
@@ -36,11 +36,19 @@ class DisplayTextures {
                 g.drawString(new String[]{"","Minecord","Notepad","Calc"}[view],69,20);
                 box(g,view==1?0x30313e:0xfffbe2,64,25,247,186);
                 if (view==1) {
-                    box(g,0x1b1d28,64,25,84,186);
-                    box(g,0x5865ed,68,32,20,20);
-                    for (int i=0;i<5;i++) box(g,0x767b94,94,42+18*i,44,4);
-                    box(g,0x464957,154,185,150,20);
-                    box(g,0x8993ff,154,32,72,7);
+                    box(g,0x121624,3,4,314,212);
+                    box(g,0x101422,3,21,26,195);
+                    box(g,0x181d2d,29,21,85,195);
+                    box(g,0x202536,114,21,203,195);
+                    box(g,0x272d41,114,21,203,23);
+                    box(g,0x6975f6,8,52,17,22);
+                    box(g,0x363d65,33,63,77,16);
+                    for (int i=0;i<5;i++) box(g,i==4?0x60dfb4:0x949fba,40,51+17*i,43,4);
+                    box(g,0x333b51,120,188,144,22);
+                    box(g,0x6975f6,266,188,45,22);
+                    box(g,0x8993ff,122,30,50,6);
+                    g.setColor(Color.WHITE);
+                    g.drawString("Minecord",12,17);
                 } else if (view==2) {
                     for (int i=0;i<14;i++) box(g,0xd7d6bd,70,40+i*11,234,1);
                 } else {

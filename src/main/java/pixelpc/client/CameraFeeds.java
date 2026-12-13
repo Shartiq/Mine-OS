@@ -65,8 +65,8 @@ final class CameraFeeds {
 
     private record Tile(int x,int y,int w,int h) {}
     private Tile tile(int n) {
-        if (pinned!=null || streams.size()==1) return new Tile(134,45,162,91);
-        return new Tile(122+n%2*94,(streams.size()==2?69:45)+n/2*50,92,49);
+        if (pinned!=null || streams.size()==1) return new Tile(171,45,228,129);
+        return new Tile(170+n%2*117,(streams.size()==2?78:45)+n/2*65,114,64);
     }
     void click(double x,double y) {
         if (pinned!=null || streams.size()==1) { pinned=null; return; }
@@ -77,7 +77,7 @@ final class CameraFeeds {
         }
     }
     void render(GuiGraphicsExtractor g) {
-        g.fill(120,44,311,146,0xff101420);
+        g.fill(151,44,420,176,0xff101420);
         int i=0;
         for (var entry:streams.entrySet()) {
             UUID id=entry.getKey();
@@ -87,7 +87,7 @@ final class CameraFeeds {
             var info=mc.getConnection().getPlayerInfo(id);
             String name=info==null?"...":info.getProfile().name();
             boolean self=id.equals(mc.player.getUUID());
-            int y=t.y+t.h-(t.h>60?1:11);
+            int y=t.y+t.h-11;
             g.fill(t.x,y,t.x+t.w,y+11,0xca101420);
             g.fill(t.x+3,y+3,t.x+8,y+8,self?0xffff526c:0xff53edb9);
             g.text(mc.font,mc.font.plainSubstrByWidth(name,t.w-13),t.x+11,y+1,0xffffffff,false);

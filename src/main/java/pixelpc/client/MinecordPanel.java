@@ -16,7 +16,6 @@ final class MinecordPanel {
     private final List<Rooms.Guild> guilds=new ArrayList<>();
     private final List<Minecord.Message> messages=new ArrayList<>();
     private final Set<String> unread=new HashSet<>();
-    private final int station;
     private final net.minecraft.core.BlockPos monitor;
     private final CameraFeeds feeds;
     private MonitorCamera camera;
@@ -45,7 +44,6 @@ final class MinecordPanel {
         this.mc=mc;
         this.font=mc.font;
         monitor=pos.immutable();
-        station=Minecord.station(pos);
         feeds=new CameraFeeds(mc);
         card=new ProfileCard(font,textures,data->command("profile","",data));
     }
@@ -65,7 +63,13 @@ final class MinecordPanel {
             && (newMessage || !unread.isEmpty());
     }
     String text() { return card.open()?card.text():draft; }
-    void text(String value) { if (card.open()) card.text(value); else draft=value; }
+    void text(String value) {
+        if (card.open()) card.text(value);
+        else {
+            if (feeds.showing()) feeds.toggle();
+            draft=value;
+        }
+    }
     int limit() { return card.open()?card.limit():create.isEmpty()?Minecord.LIMIT:16; }
 
     void focus(boolean show) {
@@ -196,6 +200,11 @@ final class MinecordPanel {
             }
             case "selected" -> {
                 selected=id;
+                var items=navigation();
+                for (int i=0;i<items.size();i++) if (items.get(i).id.equals(id)) {
+                    if (i<list || i>=list+COUNT) list=Math.max(0,i-COUNT+1);
+                    break;
+                }
                 pending=false;
                 unread.remove(id);
                 messages.clear();
@@ -243,8 +252,11 @@ final class MinecordPanel {
                 } else {
                     var group=group();
                     if (group!=null) {
-                        list=Math.max(0,group.channels().size()-8);
-                        for (var c:group.channels()) if (c.name().equals(value) && !c.voice()) select(c.id());
+                        list=Math.max(0,navigation().size()-COUNT);
+                        for (var c:group.channels()) if (c.name().equals(value)) {
+                            if (!c.voice()) select(c.id());
+                            else notice("voiceCreated");
+                        }
                     }
                 }
             }
@@ -271,6 +283,7 @@ final class MinecordPanel {
     }
 
     private void select(String id) {
+        if (feeds.showing()) feeds.toggle();
         create=draft="";
         pending=true;
         selected="";
@@ -289,6 +302,7 @@ final class MinecordPanel {
 
     void send() {
         if (card.open()) { card.save(); return; }
+        if (feeds.showing()) { feeds.toggle(); return; }
         String text=Minecord.clean(draft);
         if (pending || !available() || cooldown>0 || text.isEmpty()) return;
         if (!create.isEmpty()) command(create,guild,text);
@@ -305,186 +319,295 @@ final class MinecordPanel {
         g.text(font,font.plainSubstrByWidth(s,width),x,y,color,false);
     }
 
-    void render(GuiGraphicsExtractor g,int mx,int my) {
-        g.fill(9,25,311,211,0xff242735);
-        g.fill(9,25,37,211,0xff141622);
-        g.fill(37,25,119,211,0xff1b1e2c);
-        if (!available()) { label(g,tr("offline"),17,45,286,WHITE); return; }
-        g.fill(12,29,34,48,guild.isEmpty()?ACCENT:0xff363b52);
-        label(g,"DM",16,35,18,WHITE);
-        if (!unread.isEmpty()) g.fill(29,27,35,33,0xffff6979);
+    private static final int SIDE=151, HEADER=44, ROW=17, FIRST=46, COUNT=8;
+    private static final int BASE=0xff202536, MUTED=0xff949fba, LIGHT=0xffced6ec;
+    private static final int PROFILE_X=52;
+    private static final int PROFILE_Y=0;
+
+    private List<Entry> navigation() {
+        var options=entries();
+        if (group()==null) return options;
+        var nav=new ArrayList<Entry>();
+        for (boolean sound:new boolean[]{false,true}) {
+            nav.add(new Entry("",tr(sound?"voices":"texts"),sound));
+            for (var entry:options) if (entry.voice==sound) nav.add(entry);
+        }
+        return nav;
+    }
+
+    private void centered(GuiGraphicsExtractor g,String text,int left,int right,int y,int color) {
+        String fit=font.plainSubstrByWidth(text,right-left-4);
+        g.text(font,fit,(left+right-font.width(fit))/2,y,color,false);
+    }
+    private void avatar(GuiGraphicsExtractor g,UUID id,String name,int x,int y,int size) {
+        var p=profile(id);
+        g.fill(x,y,x+size,y+size,ProfileCard.COLORS[p.color()]);
+        if (p.avatar().isEmpty()) {
+            String display=p.display(name);
+            if (!display.isEmpty()) centered(g,display.substring(0,display.offsetByCodePoints(0,1)),x,x+size,y+(size-8)/2,0xff181e30);
+        } else textures.draw(g,p.avatar(),x,y,size,size);
+        g.fill(x+size-5,y+size-5,x+size+2,y+size+2,0xff161b29);
+        g.fill(x+size-4,y+size-4,x+size+1,y+size+1,ProfileCard.DOT[p.presence()]);
+    }
+
+    private void sidebar(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(4,21,39,216,0xff101422);
+        g.fill(39,21,SIDE,216,0xff181d2d);
+        g.fill(10,25,33,44,guild.isEmpty()?ACCENT:0xff303851);
+        centered(g,tr("directShort"),10,33,31,WHITE);
+        if (!unread.isEmpty()) g.fill(29,24,35,30,0xffff6979);
+        g.fill(12,47,31,48,0xff343a52);
+        rail=Math.clamp(rail,0,Math.max(0,guilds.size()-5));
         for (int i=0;i<5 && rail+i<guilds.size();i++) {
             var item=guilds.get(rail+i);
             int y=52+i*26;
-            g.fill(12,y,34,y+22,item.id().equals(guild)?ACCENT:0xff33384b);
-            label(g,item.name(),17,y+7,13,WHITE);
+            boolean activeGuild=item.id().equals(guild);
+            boolean hover=mx>=6 && mx<37 && my>=y && my<y+23;
+            if (activeGuild) g.fill(4,y+4,6,y+18,0xffadb3ff);
+            g.fill(10,y,33,y+22,activeGuild?ACCENT:hover?0xff465071:0xff272f45);
+            String[] words=item.name().strip().split("[- _]+");
+            String mark=item.name().substring(0,1);
+            if (words.length>1 && !words[words.length-1].isEmpty()) mark+=words[words.length-1].substring(0,1);
+            centered(g,mark.toUpperCase(Locale.ROOT),10,33,y+7,WHITE);
         }
-        g.fill(12,185,34,206,0xff24463f);
-        label(g,"+",20,191,12,GREEN);
+        g.fill(10,188,33,210,0xff1e4144);
+        centered(g,"+",10,33,195,GREEN);
         var group=group();
-        label(g,group==null?tr("dm"):group.name(),42,32,74,WHITE);
-        var options=entries();
-        list=Math.clamp(list,0,Math.max(0,options.size()-8));
-        String heading="";
-        for (var entry:options) if (entry.id.equals(selected)) heading=entry.label;
-        for (int i=0;i<8 && i+list<options.size();i++) {
+        label(g,group==null?tr("dm"):group.name(),47,29,99,WHITE);
+        g.fill(39,43,SIDE,44,0xff2b3146);
+        var options=navigation();
+        list=Math.clamp(list,0,Math.max(0,options.size()-COUNT));
+        for (int i=0;i<COUNT && i+list<options.size();i++) {
             var entry=options.get(i+list);
-            int y=46+i*17;
-            boolean chosen=entry.id.equals(selected) || entry.id.equals(voice);
-            if (chosen || mx>=39 && mx<118 && my>=y && my<y+17)
-                g.fill(39,y,117,y+16,chosen?0xff414965:0xff30364d);
+            int y=FIRST+i*ROW;
+            boolean hover=mx>=42 && mx<148 && my>=y && my<y+ROW;
+            if (entry.id.isEmpty()) {
+                label(g,entry.label,47,y+5,84,MUTED);
+                if (group!=null && group.owner()!=null) {
+                    if (hover) g.fill(130,y+1,147,y+16,0xff434c67);
+                    label(g,"+",135,y+4,10,WHITE);
+                }
+                continue;
+            }
+            boolean chosen=entry.id.equals(selected), connected=entry.id.equals(voice);
+            if (chosen || connected || hover)
+                g.fill(43,y,147,y+16,connected?0xff1c4041:chosen?0xff363d65:0xff292f45);
+            if (chosen || connected) g.fill(43,y+3,45,y+13,connected?GREEN:0xffa2adff);
             if (entry.id.startsWith("@")) {
-                var contact=profile(UUID.fromString(entry.id.substring(1)));
-                g.fill(41,y+2,53,y+14,ProfileCard.COLORS[contact.color()]);
-                textures.draw(g,contact.avatar(),41,y+2,12,12);
-                g.fill(49,y+10,55,y+16,0xff141622);
-                g.fill(50,y+11,54,y+15,ProfileCard.DOT[contact.presence()]);
-                label(g,entry.label,57,y+4,54,chosen?WHITE:GREY);
-            } else label(g,entry.label,43,y+4,70,entry.voice?GREEN:chosen?WHITE:GREY);
-            if (unread.contains(entry.id)) g.fill(111,y+4,116,y+9,0xfffa6178);
+                UUID id=UUID.fromString(entry.id.substring(1));
+                avatar(g,id,entry.label,48,y+2,12);
+                label(g,entry.label,65,y+4,75,chosen?WHITE:LIGHT);
+            } else {
+                if (entry.voice) {
+                    g.fill(49,y+6,52,y+11,GREEN);
+                    g.fill(52,y+4,55,y+13,GREEN);
+                    g.fill(57,y+6,58,y+11,GREEN);
+                } else label(g,"#",49,y+4,10,chosen?WHITE:MUTED);
+                label(g,entry.label.substring(2),63,y+4,81,connected?GREEN:chosen?WHITE:LIGHT);
+            }
+            if (unread.contains(entry.id)) g.fill(140,y+5,145,y+10,0xffff677f);
         }
-        if (group!=null && group.owner()!=null) {
-            g.fill(40,186,76,206,0xff343853);
-            g.fill(78,186,116,206,0xff24463f);
-            label(g,"+ #",48,192,24,WHITE);
-            label(g,"+ >",87,192,24,GREEN);
-        } else label(g,"PC-"+station,43,192,72,GREY);
-        g.fill(119,25,311,44,0xff2e3243);
-        if (selected.startsWith("@") && !heading.isEmpty()) {
+        if (options.size()>COUNT) {
+            int top=FIRST+110*list/(options.size()-COUNT);
+            g.fill(148,top,150,top+24,0xff657093);
+        }
+        UUID self=mc.player.getUUID();
+        String account=mc.player.getGameProfile().name();
+        g.fill(39,184,SIDE,216,mx>=39 && mx<SIDE && my>=184?0xff303953:0xff121725);
+        avatar(g,self,account,46,190,19);
+        label(g,profile(self).display(account),71,189,76,WHITE);
+        label(g,ProfileCard.label("title"),71,201,73,MUTED);
+    }
+
+    private String heading() {
+        for (var entry:entries()) if (entry.id.equals(selected)) {
+            if (!selected.startsWith("@")) return entry.label;
             var peer=profile(UUID.fromString(selected.substring(1)));
-            if (!peer.name().isEmpty()) heading="@"+heading+"  "+peer.name();
+            return "@"+entry.label+(peer.name().isEmpty()?"":"   "+peer.name());
         }
-        label(g,heading,126,31,feeds.any()?73:115,WHITE);
-        if (feeds.any()) {
-            g.fill(201,27,243,42,0xff414965);
-            label(g,tr(feeds.showing()?"camChat":"camView"),204,31,37,WHITE);
-        }
-        int accent=ProfileCard.COLORS[profile(mc.player.getUUID()).color()];
-        g.fill(245,27,308,42,0xff181d30);
-        g.fill(248,30,257,39,accent);
-        textures.draw(g,profile(mc.player.getUUID()).avatar(),248,30,9,9);
-        label(g,ProfileCard.label("title"),261,31,46,WHITE);
-        authors.clear();
-        boolean inCall=!voice.isEmpty();
-        int bottom=inCall?147:183;
+        return tr("dm");
+    }
+
+    private void history(GuiGraphicsExtractor g,int mx,int my,String heading,int bottom) {
         List<Row> rows=new ArrayList<>();
         for (var message:messages) {
             var p=profile(message.sender());
-            String author=p.name().isBlank()?message.name()+"  /  PC-"+message.station():
-                font.plainSubstrByWidth(p.name(),66)+"  @"+message.name();
-            rows.add(new Row(author,ProfileCard.COLORS[p.color()],message));
+            rows.add(new Row(p.display(message.name()),ProfileCard.COLORS[p.color()],message));
             String rest=message.text();
             while (!rest.isEmpty()) {
-                String piece=font.plainSubstrByWidth(rest,174);
+                String piece=font.plainSubstrByWidth(rest,228);
                 if (piece.isEmpty()) break;
                 rows.add(new Row(piece,WHITE,null));
                 rest=rest.substring(piece.length());
             }
         }
-        if (rows.isEmpty()) label(g,tr("empty"),126,55,177,GREY);
-        int visible=(bottom-48)/10;
+        if (rows.isEmpty()) {
+            int mid=(bottom+HEADER)/2;
+            g.fill(272,mid-30,299,mid-6,0xff384267);
+            centered(g,selected.startsWith("@")?"@":"#",272,299,mid-22,0xffc0c8ff);
+            centered(g,heading,161,411,mid+2,WHITE);
+            centered(g,tr("empty"),161,411,mid+17,MUTED);
+            return;
+        }
+        int visible=(bottom-49)/12;
         scroll=Math.clamp(scroll,0,Math.max(0,rows.size()-visible));
         int end=rows.size()-scroll;
-        int y=48;
-        for (int i=Math.max(0,end-visible);i<end;i++,y+=10) {
+        int y=49;
+        for (int i=Math.max(0,end-visible);i<end;i++,y+=12) {
             var row=rows.get(i);
-            if (row.author!=null) {
-                authors.put(y,row.author);
-                if (mx>=124 && mx<306 && my>=y && my<y+10) g.fill(124,y-1,306,y+9,0xff393f55);
-                var author=profile(row.author.sender());
-                g.fill(125,y,134,y+9,row.color);
-                textures.draw(g,author.avatar(),125,y,9,9);
-                g.fill(131,y+6,135,y+10,ProfileCard.DOT[author.presence()]);
+            if (row.author==null) {
+                label(g,row.text,184,y,228,WHITE);
+                continue;
             }
-            label(g,row.text,row.author==null?126:136,y,row.author==null?179:170,row.color);
+            authors.put(y,row.author);
+            if (mx>=156 && mx<416 && my>=y && my<y+12) g.fill(156,y-2,416,y+10,0xff333b56);
+            avatar(g,row.author.sender(),row.author.name(),160,y,17);
+            String name=font.plainSubstrByWidth(row.text,101);
+            label(g,name,184,y,101,row.color);
+            String detail=row.text.equals(row.author.name())?"":"@"+row.author.name();
+            if (mx>=156 && mx<416 && my>=y && my<y+12) detail+="  PC-"+row.author.station();
+            label(g,detail,191+font.width(name),y,221-font.width(name),MUTED);
         }
-        if (scroll>0) g.fill(307,48,309,60,ACCENT);
+        if (rows.size()>visible) {
+            int top=49+(bottom-69)*(rows.size()-visible-scroll)/(rows.size()-visible);
+            g.fill(416,top,418,top+18,0xff5d6886);
+        }
+    }
+
+    private int controlsY() { return feeds.showing()?190:160; }
+
+    private void call(GuiGraphicsExtractor g) {
+        int y=controlsY();
+        g.fill(SIDE,y-14,420,y+25,0xff162e34);
+        String room="";
+        for (var server:guilds) for (var c:server.channels()) if (voice.equals(c.id())) room=c.name();
+        for (int i=0;i<3;i++) g.fill(160+i*3,y-6-2*i,162+i*3,y-3,GREEN);
+        label(g,audio.failed?tr("audioError"):room+"   /   "+roster,174,y-11,238,GREEN);
+        g.fill(159,y,279,y+20,audio.talking()?0xff168768:0xff285457);
+        centered(g,audio.talking()?tr("talking"):tr("hold"),159,279,y+6,WHITE);
+        g.fill(283,y,362,y+20,camera!=null?0xff995072:0xff384769);
+        centered(g,camera!=null?tr("stopCam"):cameraWait>0?"...":tr("startCam"),283,362,y+6,WHITE);
+        g.fill(366,y,412,y+20,0xffa33956);
+        centered(g,tr("leaveCall"),366,412,y+6,WHITE);
+    }
+
+    void render(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(4,21,420,216,BASE);
+        if (!available()) { centered(g,tr("offline"),4,420,110,WHITE); return; }
+        sidebar(g,mx,my);
+        String heading=heading();
+        g.fill(SIDE,21,420,HEADER,0xff272d41);
+        label(g,heading,161,29,feeds.any()?189:248,WHITE);
+        if (feeds.any()) {
+            g.fill(357,24,413,41,0xff414965);
+            centered(g,tr(feeds.showing()?"camChat":"camView"),357,413,29,WHITE);
+        }
+        authors.clear();
         if (feeds.showing()) feeds.render(g);
-        if (inCall) {
-            g.fill(120,146,311,184,0xff172d30);
-            String room="";
-            for (var server:guilds) for (var c:server.channels()) if (voice.equals(c.id())) room=c.name();
-            label(g,audio.failed?tr("audioError"):room+" / "+roster,126,149,180,GREEN);
-            g.fill(124,161,236,181,audio.talking()?0xff229a79:0xff385255);
-            label(g,audio.talking()?tr("talking"):tr("hold"),127,167,106,WHITE);
-            g.fill(239,161,279,181,camera!=null?0xffb44054:0xff39466d);
-            label(g,camera!=null?"CAM -":cameraWait>0?"...":"CAM +",244,167,33,WHITE);
-            g.fill(282,161,306,181,0xffb44054);
-            label(g,"x",291,167,10,WHITE);
+        else history(g,mx,my,heading,voice.isEmpty()?185:146);
+        if (!voice.isEmpty()) call(g);
+        if (!feeds.showing()) {
+            g.fill(159,188,350,210,0xff333b51);
+            g.fill(353,188,412,210,cooldown>0?0xff414864:ACCENT);
+            centered(g,tr("send"),353,412,195,WHITE);
+            String placeholder=create.isEmpty()?tr("message")+" "+heading:tr("new"+create);
+            String input=font.plainSubstrByWidth(draft,171,true)+(ticks%20<12?"_":" ");
+            label(g,draft.isEmpty()?placeholder:input,166,195,179,draft.isEmpty()?GREY:WHITE);
         }
-        g.fill(124,186,265,206,0xff40455a);
-        g.fill(267,186,307,206,cooldown>0?0xff43465b:ACCENT);
-        label(g,"Enter",273,192,32,WHITE);
-        label(g,font.plainSubstrByWidth(draft,121,true)+(ticks%20<12?"_":" "),129,192,134,WHITE);
         if (!create.isEmpty() || ticks<errorUntil) {
-            g.fill(120,45,311,65,0xff34395c);
-            label(g,ticks<errorUntil?error:tr("new"+create),126,51,181,WHITE);
+            g.fill(155,47,416,65,0xff394571);
+            label(g,ticks<errorUntil?error:tr("new"+create),162,52,249,WHITE);
         }
-        if (card.open()) card.render(g,ticks);
+        if (!card.open() && mx>=6 && mx<37) {
+            int index=rail+(my-52)/26;
+            String hint=my>=188 && my<210?tr("addServer"):my>=25 && my<44?tr("dm"):
+                my>=52 && my<182 && index<guilds.size()?guilds.get(index).name():"";
+            if (!hint.isEmpty()) {
+                g.fill(38,my-7,49+font.width(hint),my+9,0xff080b15);
+                label(g,hint,43,my-3,125,WHITE);
+            }
+        }
+        if (card.open()) {
+            g.fill(4,21,420,216,0xbb080b15);
+            g.pose().pushMatrix();
+            g.pose().translate(PROFILE_X,PROFILE_Y);
+            card.render(g,ticks);
+            g.pose().popMatrix();
+        }
     }
 
     void click(double x,double y) {
         if (!available()) return;
-        if (card.open()) { card.click(x,y); return; }
+        if (card.open()) { card.click(x-PROFILE_X,y-PROFILE_Y); return; }
         UUID self=mc.player.getUUID();
-        if (x>=245 && x<308 && y>=27 && y<42) {
+        if (x>=39 && x<SIDE && y>=184 && y<216) {
             card.show(self,mc.player.getGameProfile().name(),profile(self),true);
             return;
         }
-        if (feeds.any() && x>=201 && x<243 && y>=27 && y<42) { feeds.toggle(); return; }
-        if (feeds.showing() && x>=120 && x<311 && y>=44 && y<146) { feeds.click(x,y); return; }
-        if (x>=120 && x<245 && y>=25 && y<44 && selected.startsWith("@")) {
+        if (feeds.any() && x>=357 && x<413 && y>=24 && y<41) { feeds.toggle(); return; }
+        if (x>=SIDE && x<420 && y>=21 && y<HEADER && selected.startsWith("@")) {
             UUID peer=UUID.fromString(selected.substring(1));
             var online=mc.getConnection().getPlayerInfo(peer);
             if (online!=null) card.show(peer,online.getProfile().name(),profile(peer),self.equals(peer));
             return;
         }
-        if (x>=124 && x<306 && y>=48 && y<(voice.isEmpty()?183:146)
-                && (y>=65 || create.isEmpty() && ticks>=errorUntil)) {
-            var message=authors.get(48+((int)y-48)/10*10);
-            if (message!=null) card.show(message.sender(),message.name(),profile(message.sender()),self.equals(message.sender()));
-            return;
-        }
-        if (x>=12 && x<35) {
-            if (y>=29 && y<48) chooseGuild(null);
+        if (x>=6 && x<37) {
+            if (y>=25 && y<44) chooseGuild(null);
             else if (y>=52 && y<182) {
                 int index=rail+(int)(y-52)/26;
                 if (index<guilds.size()) chooseGuild(guilds.get(index));
-            } else if (y>=185 && y<207) { create="guild"; draft=""; }
-        } else if (x>=39 && x<118) {
-            if (y>=46 && y<182) {
-                int index=list+(int)(y-46)/17;
-                var items=entries();
-                if (index>=items.size()) return;
-                var entry=items.get(index);
-                if (entry.voice) {
-                    stopCamera();
-                    feeds.clear();
-                    audio.close();
-                    command("voice",entry.id.equals(voice)?"":entry.id,"");
-                } else select(entry.id);
-            } else if (y>=186 && y<206 && group()!=null && group().owner()!=null) {
-                create=x<77?"text":"audio";
-                draft="";
-            }
-        } else if (x>=267 && x<307 && y>=186 && y<206) send();
-        else if (!voice.isEmpty() && y>=161 && y<181) {
-            if (x>=124 && x<236 && mc.isWindowActive()) audio.press();
-            if (x>=239 && x<279) toggleCamera();
-            if (x>=282 && x<306) {
+            } else if (y>=188 && y<210) { create="guild"; draft=""; if (feeds.showing()) feeds.toggle(); }
+            return;
+        }
+        if (x>=42 && x<148 && y>=FIRST && y<FIRST+COUNT*ROW) {
+            int index=list+(int)(y-FIRST)/ROW;
+            var options=navigation();
+            if (index>=options.size()) return;
+            var entry=options.get(index);
+            if (entry.id.isEmpty()) {
+                if (group()!=null && group().owner()!=null && x>=130) {
+                    create=entry.voice?"audio":"text";
+                    draft="";
+                    if (feeds.showing()) feeds.toggle();
+                }
+            } else if (entry.voice) {
+                stopCamera();
+                feeds.clear();
+                audio.close();
+                command("voice",entry.id.equals(voice)?"":entry.id,"");
+            } else select(entry.id);
+            return;
+        }
+        int yCall=controlsY();
+        if (!voice.isEmpty() && y>=yCall && y<yCall+20) {
+            if (x>=159 && x<279 && mc.isWindowActive()) audio.press();
+            if (x>=283 && x<362) toggleCamera();
+            if (x>=366 && x<412) {
                 stopCamera();
                 feeds.clear();
                 audio.close();
                 voice="";
                 command("voice","","");
             }
+            return;
+        }
+        if (feeds.showing()) {
+            if (x>=SIDE && x<420 && y>=HEADER && y<176) feeds.click(x,y);
+            return;
+        }
+        if (x>=353 && x<412 && y>=188 && y<210) { send(); return; }
+        if (x>=156 && x<416 && y>=49 && y<(voice.isEmpty()?185:146)
+                && (y>=65 || create.isEmpty() && ticks>=errorUntil)) {
+            var message=authors.get(49+((int)y-49)/12*12);
+            if (message!=null) card.show(message.sender(),message.name(),profile(message.sender()),self.equals(message.sender()));
         }
     }
 
+
     void scroll(double x,int delta) {
         if (card.open()) return;
-        if (x<37) rail=Math.clamp(rail+delta,0,Math.max(0,guilds.size()-5));
-        else if (x<119) list=Math.clamp(list+delta,0,Math.max(0,entries().size()-8));
+        if (x<39) rail=Math.clamp(rail+delta,0,Math.max(0,guilds.size()-5));
+        else if (x<SIDE) list=Math.clamp(list+delta,0,Math.max(0,navigation().size()-COUNT));
         else scroll+=delta*3;
     }
 

@@ -80,5 +80,15 @@
   "gui.pixelpc.camError": "Помилка вебкамери",
   "gui.pixelpc.camFull": "Уже увімкнено 4 камери",
   "gui.pixelpc.camChat": "Чат",
-  "gui.pixelpc.camView": "Відео"
+  "gui.pixelpc.camView": "Відео",
+  "gui.pixelpc.directShort": "ПП",
+  "gui.pixelpc.texts": "Текстові",
+  "gui.pixelpc.voices": "Голосові",
+  "gui.pixelpc.send": "Надіслати",
+  "gui.pixelpc.message": "Написати в",
+  "gui.pixelpc.startCam": "Камера",
+  "gui.pixelpc.stopCam": "Вимк. камеру",
+  "gui.pixelpc.leaveCall": "Вийти",
+  "gui.pixelpc.addServer": "Створити сервер",
+  "gui.pixelpc.voiceCreated": "Голосовий канал створено"
 }

@@ -131,7 +131,7 @@ final class ProfileCard {
             g.text(font,lines.get(i),x,y,fg,false);
     }
     void render(GuiGraphicsExtractor g,int ticks) {
-        g.fill(9,25,311,211,0xbb080b15);
+
         g.fill(40,29,280,208,BG);
         int accent=COLORS[color];
         g.fill(40,29,280,93,accent);
