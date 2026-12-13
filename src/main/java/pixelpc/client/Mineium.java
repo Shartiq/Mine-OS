@@ -44,7 +44,7 @@ final class Mineium {
     // Keep the optional Chromium classes out of the desktop's class loading path.
     private static final class Tab {
         final RinkuBrowser browser;
-        Tab(String url) { browser=Rinku.createBrowser(url,false,988,632); }
+        Tab(String url) { browser=Rinku.createBrowser(url,false,1408,644); }
     }
 
     static boolean http(String s) {
@@ -96,7 +96,7 @@ final class Mineium {
     private static int px(double x) { return (int)((x-64)*4); }
     private static int py(double y) { return (int)((y-53)*4); }
     private boolean inside(double x,double y) {
-        return tab!=null && !bookmarks && x>=64 && x<311 && y>=53 && y<211;
+        return tab!=null && !bookmarks && x>=64 && x<416 && y>=53 && y<214;
     }
     void move(double x,double y) {
         if (inside(x,y)) tab.browser.sendMouseMove(px(x),py(y));
@@ -171,21 +171,21 @@ final class Mineium {
     }
 
     void click(double x,double y) {
-        if (y>=30 && y<48 && x>=229 && x<308) {
-            if (x>=282) bookmarks=!bookmarks;
+        if (y>=30 && y<48 && x>=334 && x<413) {
+            if (x>=387) bookmarks=!bookmarks;
             else if (tab!=null) {
-                if (x>=262) saveLink();
-                else if (x>=246) tab.browser.reload();
+                if (x>=367) saveLink();
+                else if (x>=351) tab.browser.reload();
                 else tab.browser.goForward();
             }
             return;
         }
-        if (y>=30 && y<48 && x>=109 && x<205) {
+        if (y>=30 && y<48 && x>=109 && x<310) {
             if (!editing) input="";
             editing=true;
             return;
         }
-        if (y>=30 && y<48 && x>=206 && x<228 && editing) { navigate(); return; }
+        if (y>=30 && y<48 && x>=311 && x<333 && editing) { navigate(); return; }
         editing=false;
         if (y>=30 && y<48) {
             if (x>=88 && x<108) { close(); visit(0); return; }
@@ -197,58 +197,58 @@ final class Mineium {
         }
         if (bookmarks) {
             int index=(int)(y-70)/14;
-            if (x>=70 && x<305 && y>=70 && index<links.size()) browse(links.get(index));
+            if (x>=70 && x<414 && y>=70 && index<links.size()) browse(links.get(index));
             return;
         }
         if (tab!=null) { press(x,y,0); return; }
-        if (page==0 && y>=113 && y<181 && (y-113)%36<32 && x>=78 && x<298 && (x-78)%112<108)
-            visit(1+(int)(x-78)/112+2*((int)(y-113)/36));
+        if (page==0 && y>=113 && y<181 && (y-113)%36<32 && x>=78 && x<402 && (x-78)%164<160)
+            visit(1+(int)(x-78)/164+2*((int)(y-113)/36));
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
         var f=mc.font;
-        g.fill(64,25,311,211,0xffedf2fc);
-        g.fill(64,25,311,53,0xffd6dff4);
+        g.fill(64,21,416,214,0xffedf2fc);
+        g.fill(64,21,416,53,0xffd6dff4);
         g.text(f,"<",74,35,tab==null && history.isEmpty()?0xff8495b3:INK,false);
         g.fill(93,37,102,44,BLUE);
         for(int i=0;i<5;i++) g.fill(97-i,32+i,98+i,33+i,BLUE);
-        g.fill(109,30,205,48,WHITE);
+        g.fill(109,30,310,48,WHITE);
         String value=editing?input+(ticks%20<10?"_":""):tab!=null?java.util.Objects.toString(tab.browser.getURL(),""):"mine://"+PAGES[page];
-        g.text(f,f.plainSubstrByWidth(value,86,editing),114,35,INK,false);
-        g.fill(206,30,228,48,BLUE);
-        g.text(f,">",214,35,WHITE,false);
-        g.text(f,">",234,35,INK,false);
-        g.text(f,"R",251,35,INK,false);
-        g.text(f,"★",266,35,tab!=null && links.contains(value)?0xffc47800:INK,false);
-        g.text(f,"List",284,35,INK,false);
+        g.text(f,f.plainSubstrByWidth(value,191,editing),114,35,INK,false);
+        g.fill(311,30,333,48,BLUE);
+        g.text(f,">",319,35,WHITE,false);
+        g.text(f,">",339,35,INK,false);
+        g.text(f,"R",356,35,INK,false);
+        g.text(f,"★",371,35,tab!=null && links.contains(value)?0xffc47800:INK,false);
+        g.text(f,"List",389,35,INK,false);
         if (bookmarks) {
             g.text(f,"Bookmarks  /  ★",74,57,BLUE,false);
             for (int i=0;i<links.size();i++)
-                g.text(f,f.plainSubstrByWidth(links.get(i),222),74,72+i*14,INK,false);
+                g.text(f,f.plainSubstrByWidth(links.get(i),330),74,72+i*14,INK,false);
             return;
         }
         if (tab!=null) {
             if (tab.browser.isTextureReady() && tab.browser.getTextureIdentifier()!=null)
-                g.blit(RenderPipelines.GUI_TEXTURED,tab.browser.getTextureIdentifier(),64,53,0f,0f,247,158,247,158);
-            else g.text(f,"Chromium...",154,124,BLUE,false);
+                g.blit(RenderPipelines.GUI_TEXTURED,tab.browser.getTextureIdentifier(),64,53,0f,0f,352,161,352,161);
+            else g.text(f,"Chromium...",207,124,BLUE,false);
             return;
         }
         if (page==0) {
-            g.text(f,"Mineium",188-f.width("Mineium")/2,75,BLUE,false);
+            g.text(f,"Mineium",240-f.width("Mineium")/2,75,BLUE,false);
             String title=tr("home");
-            g.text(f,title,188-f.width(title)/2,91,INK,false);
+            g.text(f,title,240-f.width(title)/2,91,INK,false);
             for(int i=0;i<4;i++) {
-                int x=78+i%2*112,y=113+i/2*36;
-                g.fill(x,y,x+108,y+32,mx>=x && mx<x+108 && my>=y && my<y+32?0xffdce4ff:WHITE);
+                int x=78+i%2*164,y=113+i/2*36;
+                g.fill(x,y,x+160,y+32,mx>=x && mx<x+160 && my>=y && my<y+32?0xffdce4ff:WHITE);
                 g.fill(x,y,x+3,y+32,COLORS[i+1]);
-                g.text(f,f.plainSubstrByWidth(tr(PAGES[i+1]),94),x+8,y+6,INK,false);
+                g.text(f,f.plainSubstrByWidth(tr(PAGES[i+1]),144),x+8,y+6,INK,false);
                 g.text(f,"mine://"+PAGES[i+1],x+8,y+18,0xff597498,false);
             }
         } else {
             String name=page<0?"missing":PAGES[page];
             g.text(f,tr(name),78,72,BLUE,false);
             int y=95;
-            for(var line:f.split(Component.literal(tr(name+".body")),215)) {
+            for(var line:f.split(Component.literal(tr(name+".body")),320)) {
                 if (y>177) break;
                 g.text(f,line,78,y,INK,false);
                 y+=12;

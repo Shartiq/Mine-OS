@@ -205,7 +205,9 @@ final class Minetify {
     void taskbarClick() { if (song!=null) toggle(); }
     void taskbar(GuiGraphicsExtractor g) {
         if (song==null) return;
-        g.fill(247,222,272,238,0xff163732);
+        g.fill(247,222,374,238,0xff163732);
+        var font=Minecraft.getInstance().font;
+        g.text(font,font.plainSubstrByWidth(song.title(),96),272,226,0xffd6fff0,false);
         g.text(Minecraft.getInstance().font,playing?"II":">",256,226,GREEN,false);
         if (sharing) g.fill(266,224,269,227,GREEN);
     }
