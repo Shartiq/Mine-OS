@@ -6,6 +6,18 @@ import static pixelpc.client.apps.mine.MineStats.Medal.*;
 
 public class MineStatsTest {
     public static void main(String[] args) throws Exception {
+        var notices=new MedalNotices(new MineStats(1,0,0,0));
+        var unlocked=new MineStats(100,10000,0,0);
+        assert notices.current()==null;
+        assert notices.update(unlocked) && notices.current()==RHYTHM;
+        assert !notices.update(unlocked);
+        for(int i=0;i<100;i++) notices.tick(false);
+        assert notices.remaining()==MedalNotices.DURATION;
+        for(int i=0;i<MedalNotices.DURATION;i++) notices.tick(true);
+        assert notices.current()==GOLD;
+        for(int i=0;i<MedalNotices.DURATION;i++) notices.tick(true);
+        assert notices.current()==null && !notices.update(unlocked);
+        assert new MedalNotices(unlocked).current()==null;
         var dir=Files.createTempDirectory("steamine-test");
         var file=dir.resolve("mine.properties");
         try {
