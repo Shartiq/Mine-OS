@@ -34,6 +34,18 @@ abstract class AccessoryBlock extends HorizontalDirectionalBlock {
         return defaultBlockState().setValue(FACING,context.getHorizontalDirection().getOpposite());
     }
 
+    static final class Speaker extends AccessoryBlock {
+        private static final MapCodec<Speaker> CODEC=simpleCodec(Speaker::new);
+        private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(Shapes.or(
+            box(1,0,5,6.5,9,11),box(9.5,0,5,15,9,11)));
+
+        Speaker(Properties properties) { super(properties); }
+        @Override protected MapCodec<Speaker> codec() { return CODEC; }
+        @Override protected VoxelShape getShape(BlockState s,BlockGetter level,BlockPos p,CollisionContext ctx) {
+            return SHAPES.get(s.getValue(FACING));
+        }
+    }
+
     static final class Microphone extends AccessoryBlock {
         private static final MapCodec<Microphone> CODEC=simpleCodec(Microphone::new);
         private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(Shapes.or(

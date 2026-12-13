@@ -9,6 +9,7 @@
     "pixelpc:chair",
     "pixelpc:microphone",
     "pixelpc:console",
-    "pixelpc:disc"
+    "pixelpc:disc",
+    "pixelpc:speaker"
   ]
 }

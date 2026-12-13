@@ -15,12 +15,18 @@ public final class MineOSClient implements ClientModInitializer {
     public void onInitializeClient() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(Minetify.INSTANCE::tick);
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-            (handler,mc)->Minetify.INSTANCE.stop());
+            (handler,mc)->Minetify.INSTANCE.disconnect());
         EntityRendererRegistry.register(Seat.TYPE,NoopRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(Minecord.Message.TYPE, (line, context) -> {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(line);
         });
+        ClientPlayNetworking.registerGlobalReceiver(pixelpc.MusicFrame.TYPE,
+            (packet,context)->Minetify.INSTANCE.receive(context.client(),packet));
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
+            if (packet.action().equals("speakers")) {
+                Minetify.INSTANCE.output(packet.target());
+                return;
+            }
             if (context.client().screen instanceof DesktopScreen desktop) desktop.apps.panel.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Voice.TYPE, (packet, context) -> {

@@ -25,6 +25,11 @@ with ZipFile("dist/pixelpc-0.8.0.jar") as jar:
             for face in element["faces"].values():
                 texture = model["textures"][face["texture"][1:]].split(":")[1]
                 assert prefix+"textures/"+texture+".png" in jar.namelist()
+    speakers = data[prefix+"blockstates/speaker.json"]["variants"]
+    for index, direction in enumerate(directions):
+        assert speakers["facing="+direction] == {"model":"pixelpc:block/speaker","y":index*90}
+    assert data["data/pixelpc/recipe/speaker.json"]["result"]["id"] == "pixelpc:speaker"
+    assert "META-INF/jars/jlayer.jar" in jar.namelist()
     for sides in itertools.product(boolean, repeat=4):
         parts = list(models("desk", dict(zip(directions, sides))))
         assert parts.count("desk_top") == 1
@@ -64,4 +69,4 @@ with ZipFile("dist/pixelpc-0.8.0.jar") as jar:
     assert len(chair) == 8
     for d, half in itertools.product(directions, ["lower", "upper"]):
         assert chair[f"facing={d},half={half}"]["model"].endswith("chair_"+half)
-print("Verified desk joins, monitor accessories, mouse orientation, discs and chair halves.")
+print("Verified desk joins, monitor accessories, mouse orientation, speakers, discs and chair halves.")

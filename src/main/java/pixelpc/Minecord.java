@@ -45,6 +45,42 @@ public final class Minecord {
         public Type<Message> type() { return TYPE; }
     }
 
+    private record Broadcast(Session pc,BlockPos speaker) {
+        boolean valid(ServerPlayer p) {
+            return p.level()==pc.level && p.isAlive() && !p.isRemoved() && p.mayBuild()
+                && p.getChatVisibility()==ChatVisiblity.FULL
+                && speaker.closerToCenterThan(p.position(),16)
+                && Hardware.usable(pc.level.getBlockState(pc.pos))
+                && pc.level.getBlockState(speaker).getBlock() instanceof AccessoryBlock.Speaker;
+        }
+    }
+    private static final Map<ServerPlayer,Broadcast> broadcasts=new HashMap<>();
+
+    private static void output(ServerPlayer p,Session s,boolean enable) {
+        broadcasts.remove(p);
+        if (enable) {
+            for (var pos:BlockPos.withinManhattan(s.pos,3,2,3)) {
+                if (pos.distSqr(s.pos)>9 || !s.level.hasChunkAt(pos)) continue;
+                if (s.level.getBlockState(pos).getBlock() instanceof AccessoryBlock.Speaker) {
+                    broadcasts.put(p,new Broadcast(s,pos.immutable()));
+                    break;
+                }
+            }
+        }
+        reply(p,"speakers",broadcasts.containsKey(p)?"on":enable?"missing":"off","");
+    }
+
+    private static void music(ServerPlayer p,MusicFrame frame) {
+        var stream=broadcasts.get(p);
+        if (stream==null || frame.pcm().length!=MusicFrame.SIZE || !stream.pc.allow(true) || !stream.valid(p)) return;
+        // Both identity and position are chosen by the server.
+        var packet=new MusicFrame(p.getUUID(),stream.speaker,frame.pcm());
+        for (var viewer:p.level().players()) {
+            if (stream.speaker.closerToCenterThan(viewer.position(),16)
+                    && ServerPlayNetworking.canSend(viewer,MusicFrame.TYPE)) ServerPlayNetworking.send(viewer,packet);
+        }
+    }
+
     private static final class Session {
         final ServerLevel level;
         final BlockPos pos;
@@ -81,13 +117,21 @@ public final class Minecord {
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE, (packet, ctx) -> receive(ctx.player(),packet));
         PayloadTypeRegistry.serverboundPlay().register(Control.TYPE,Control.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Control.TYPE,Control.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(MusicFrame.TYPE,MusicFrame.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MusicFrame.TYPE,MusicFrame.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(MusicFrame.TYPE,(packet,ctx)->music(ctx.player(),packet));
         PayloadTypeRegistry.serverboundPlay().register(Voice.TYPE,Voice.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Voice.TYPE,Voice.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Control.TYPE,(packet,ctx) -> control(ctx.player(),packet));
         ServerPlayNetworking.registerGlobalReceiver(Voice.TYPE,(packet,ctx) -> voice(ctx.player(),packet));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> close(handler.player));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { close(handler.player); broadcasts.remove(handler.player); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount()%20==0) {
+                for (var p:java.util.List.copyOf(broadcasts.keySet()))
+                    if (!broadcasts.get(p).valid(p)) {
+                        broadcasts.remove(p);
+                        reply(p,"speakers","lost","");
+                    }
                 for (var player:java.util.List.copyOf(sessions.keySet())) {
                     var session=sessions.get(player);
                     if (!session.active(player)) close(player);
@@ -107,6 +151,7 @@ public final class Minecord {
             directoryFile=null;
             rooms=new Rooms();
             sessions.clear();
+            broadcasts.clear();
             history.clear();
         });
     }
@@ -179,6 +224,10 @@ public final class Minecord {
         var s=sessions.get(p);
         if (s==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
+        if (cmd.action().equals("speakers")) {
+            output(p,s,id.equals("on"));
+            return;
+        }
         if (cmd.action().equals("view")) {
             if (id.matches("[0-35-7]")) preview(s,Integer.parseInt(id));
             return;

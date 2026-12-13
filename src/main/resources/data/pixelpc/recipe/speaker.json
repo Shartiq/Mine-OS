@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "RIR",
+    "WWW"
+  ],
+  "key": {
+    "W": "minecraft:black_wool",
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "pixelpc:speaker",
+    "count": 1
+  }
+}

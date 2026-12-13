@@ -479,3 +479,29 @@ write(data/'loot_table/blocks/disc.json',{'type':'minecraft:block','pools':[
         'functions':[{'function':'minecraft:set_count','count':n}]}],
      'conditions':[{'condition':'minecraft:block_state_property','block':'pixelpc:disc','properties':{'discs':str(n)}},
                    {'condition':'minecraft:survives_explosion'}]} for n in range(1,5)]})
+
+# Matched near-field monitors with recessed cones and contrasting LED rings.
+speakers=[]
+for x,led,rim in [(1,'aqua','52f7df'),(9.5,'violet','b890ff')]:
+    bevel(0,0,64,64,'151925','38435c','080b16')
+    for y in range(64):
+        for u in range(64):
+            r=((u-31.5)**2+(y-31.5)**2)**0.5
+            if r>30: continue
+            color=('070911' if r>28 else rim if r>25 else '121420' if r>21 else
+                   '252f45' if r>18 else '38435c' if r>11 and u+y<63 else
+                   '222838' if r>11 else '090e1b' if r>8 else '585e76' if u+y<60 else '2d3245')
+            rect(u,y,1,1,color)
+    save('driver_'+led)
+    speakers.extend([
+        part([x+.3,0,5.5],[x+5.2,.5,10.5],'rubber'),
+        part([x,.5,5.25],[x+5.5,9,11],'graphite'),
+        part([x+.25,.75,5.1],[x+5.25,8.75,5.25],'rubber'),
+        part([x+.5,1.25,5],[x+5,5.75,5.1],'metal',north='driver_'+led),
+        part([x+1.5,6,5],[x+4,8.5,5.1],'metal',north='driver_'+led),
+        part([x+2,.8,5],[x+3.5,1,5.1],led)])
+furniture('speaker',speakers)
+write(assets/'blockstates/speaker.json',{'variants':{
+    'facing='+d:{'model':'pixelpc:block/speaker','y':90*i} for i,d in enumerate(directions)}})
+furnish_item('speaker',['Desktop speakers','Колонки','Колонки'],['WWW','RIR','WWW'],
+             {'W':'black_wool','R':'redstone','I':'iron_ingot'})

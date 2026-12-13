@@ -22,6 +22,7 @@ public final class PixelPC implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
         Minecord.register();
         Seat.register();
+        register("speaker",AccessoryBlock.Speaker::new);
         register("microphone",AccessoryBlock.Microphone::new);
         register("console",AccessoryBlock.Console::new);
         register("disc",AccessoryBlock.Discs::new);
