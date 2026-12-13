@@ -67,6 +67,21 @@ public class AppSessionTest {
             var fake=(Fake)app;
             assert fake.opened==1 && fake.closed==1 && fake.disposed==1;
         }
+        var store=new pixelpc.client.apps.steamine.App(null);
+        var apps=new ArrayList<DesktopApp>(catalog.subList(0,6));
+        apps.add(store);
+        var desktop=new AppSession(apps,n->{});
+        desktop.turn(1);
+        assert desktop.rows()==1 && desktop.at(0)==store;
+        desktop.launch(0);
+        var bar=desktop.tabs;
+        assert bar.size()==1 && bar.selected==store;
+        desktop.open(null);
+        assert bar.selected==null && bar.contains(store);
+        desktop.open(bar.at(bar.hit(bar.left(0)+14)));
+        assert bar.selected==store && bar.size()==1;
+        desktop.close(store);
+        assert bar.size()==0;
         System.out.println("App lifecycle, 13 apps, overflow tabs and paging passed");
     }
 }

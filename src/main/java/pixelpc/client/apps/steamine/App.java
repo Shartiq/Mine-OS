@@ -3,6 +3,8 @@ package pixelpc.client.apps.steamine;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.input.KeyEvent;
+
 import pixelpc.client.DesktopApp;
 
 public final class App implements DesktopApp {
@@ -17,6 +19,8 @@ public final class App implements DesktopApp {
         }
     }
 
+    private static final int LEFT=263, RIGHT=262, ENTER=257, KP_ENTER=335;
+    private static final int CTRL=2, ALT=4, SUPER=8;
     private final Context context;
     private boolean library, added;
 
@@ -34,10 +38,25 @@ public final class App implements DesktopApp {
     public void click(double x,double y) {
         if (STORE.contains(x,y)) library=false;
         else if (LIBRARY.contains(x,y)) library=true;
-        else if (!added && ACTION.contains(x,y)) {
-            if (library) library=false;
-            else added=true;
+        else if (ACTION.contains(x,y)) activate();
+    }
+
+    private void activate() {
+        if (library) {
+            if (!added) library=false;
+        } else if (added) library=true;
+        else added=true;
+    }
+
+    public boolean key(KeyEvent event) {
+        if ((event.modifiers() & (CTRL | ALT | SUPER))!=0) return false;
+        switch (event.key()) {
+            case LEFT -> library=false;
+            case RIGHT -> library=true;
+            case ENTER, KP_ENTER -> activate();
+            default -> { return false; }
         }
+        return true;
     }
 
     public void icon(GuiGraphicsExtractor g) {
@@ -79,12 +98,15 @@ public final class App implements DesktopApp {
         g.text(font,font.plainSubstrByWidth(game,173),217,101,WHITE,false);
         String detail=label(empty?"hint":library?"launch":"description");
         g.text(font,font.plainSubstrByWidth(detail,173),217,118,MUTED,false);
-        if (added) {
+        if (library && added) {
             g.fill(217,141,390,166,0xff164442);
             g.text(font,label("owned"),228,149,MINT,false);
-        } else button(g,ACTION,label(empty?"browse":"add"),false,mx,my);
+        } else button(g,ACTION,label(empty?"browse":added?"view":"add"),false,mx,my);
         g.fill(76,190,405,191,0xff294259);
+        String hint=label("keys");
+        int left=404-font.width(hint);
         g.text(font,label("temporary"),77,198,MUTED,false);
+        g.text(font,hint,left,198,BLUE,false);
     }
 
     private static void cover(GuiGraphicsExtractor g,boolean empty) {
