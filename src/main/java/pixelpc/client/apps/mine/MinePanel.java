@@ -31,6 +31,12 @@ final class MinePanel {
         path=FabricLoader.getInstance().getConfigDir().resolve("mine-os-shaft.properties");
     }
 
+    MineStats stats() {
+        if (game!=null) return game.stats();
+        try { return Mine.load(path,System.currentTimeMillis()).stats(); }
+        catch (IOException e) { return null; }
+    }
+
     void open() {
         long now=System.currentTimeMillis();
         try {

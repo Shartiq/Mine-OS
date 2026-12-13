@@ -14,6 +14,9 @@ final class Mine {
     private final int[] levels=new int[4];
     private long last, balance, total;
     private int streak, shaft;
+    private long strikes, mined, upgrades;
+
+    MineStats stats() { return new MineStats(strikes,mined,upgrades,shaft); }
 
     Mine(long now) { last=now; }
 
@@ -42,10 +45,13 @@ final class Mine {
 
     private void earn(long amount) {
         balance=Math.min(CAP,balance+amount);
+        long previous=total;
         total=Math.min(CAP,total+amount);
+        mined=Math.min(CAP,mined+total-previous);
     }
 
     long strike() {
+        strikes=Math.min(CAP,strikes+1);
         streak=(streak+1)%10;
         long amount=perClick()*(streak==0?5:1);
         earn(amount);
@@ -56,6 +62,7 @@ final class Mine {
         if (levels[i]>=MAX_LEVEL || balance<price(i)) return false;
         balance-=price(i);
         levels[i]++;
+        upgrades=Math.min(CAP,upgrades+1);
         return true;
     }
 
@@ -86,6 +93,9 @@ final class Mine {
 
     void save(Path file) throws IOException {
         var data=new Properties();
+        data.setProperty("strikes",Long.toString(strikes));
+        data.setProperty("mined",Long.toString(mined));
+        data.setProperty("upgrades",Long.toString(upgrades));
         data.setProperty("last",Long.toString(last));
         data.setProperty("balance",Long.toString(balance));
         data.setProperty("total",Long.toString(total));
@@ -105,6 +115,11 @@ final class Mine {
         return n;
     }
 
+    private static long counter(Properties data,String key,long minimum) {
+        try { return Math.clamp(Long.parseLong(data.getProperty(key)),minimum,CAP); }
+        catch (NumberFormatException ignored) { return minimum; }
+    }
+
     static Mine load(Path file,long now) throws IOException {
         if (Files.notExists(file)) return new Mine(now);
         var data=new Properties();
@@ -116,6 +131,10 @@ final class Mine {
             m.streak=(int)read(data,"streak",9);
             m.shaft=(int)read(data,"shaft",MAX_SHAFT);
             for(int i=0;i<m.levels.length;i++) m.levels[i]=(int)read(data,"level"+i,MAX_LEVEL);
+            // Old saves only record the current shaft. Never guess past clicks.
+            m.strikes=counter(data,"strikes",0);
+            m.mined=counter(data,"mined",m.total);
+            m.upgrades=counter(data,"upgrades",Arrays.stream(m.levels).sum());
             return m;
         } catch (IllegalArgumentException e) { throw new IOException("Invalid mine save",e); }
     }

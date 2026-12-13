@@ -37,6 +37,27 @@ public final class SteamineTest {
         assert app.key(new KeyEvent(257,0,0)) && app.inLibrary();
         assert app.key(new KeyEvent(335,0,0)) && app.showingLibrary();
         assert app.key(new KeyEvent(257,0,0)) && app.inLibrary();
+        int[] launches={0}, reads={0};
+        app.bindMine(()->launches[0]++,()->{ reads[0]++; return null; },()->true);
+        app.click(280,150);
+        assert launches[0]==1;
+        app.click(365,38);
+        assert app.showingStats() && reads[0]==1;
+        for(int i=0;i<20;i++) app.tick(false);
+        assert reads[0]==1;
+        for(int i=0;i<20;i++) app.tick(true);
+        assert reads[0]==2;
+        app.click(280,150);
+        assert launches[0]==1;
+        app.key(new KeyEvent(263,0,0));
+        assert app.showingLibrary() && app.inLibrary();
+        app.key(new KeyEvent(257,0,0));
+        assert launches[0]==2;
+        app.close();
+        app.open();
+        app.click(280,38);
+        app.click(280,150);
+        assert launches[0]==2 && !app.inLibrary();
         System.out.println("Steamine OK");
     }
 }

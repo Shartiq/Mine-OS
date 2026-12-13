@@ -13,6 +13,13 @@ final class AppSession {
     AppSession(List<DesktopApp> catalog,IntConsumer preview) {
         this.catalog=catalog;
         this.preview=preview;
+        for (var entry:catalog) {
+            if (!(entry instanceof pixelpc.client.apps.steamine.App store)) continue;
+            for (var game:catalog) {
+                if (game instanceof pixelpc.client.apps.mine.App mine)
+                    store.bindMine(()->open(mine),mine::stats,()->tabs.contains(mine));
+            }
+        }
     }
 
     int pages() { return Math.max(1,Math.ceilDiv(catalog.size(),PAGE_SIZE)); }

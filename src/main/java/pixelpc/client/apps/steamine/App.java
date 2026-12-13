@@ -5,12 +5,17 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.input.KeyEvent;
 
+import java.util.function.Supplier;
+import java.util.function.BooleanSupplier;
 import pixelpc.client.DesktopApp;
+import pixelpc.client.apps.mine.MineStats;
+import pixelpc.client.apps.mine.MineStats.Medal;
 
 public final class App implements DesktopApp {
     private static final int INK=0xff0c1525, PANEL=0xff192e46, WHITE=0xfff0f7ff,
         MUTED=0xffb3c9df, MINT=0xff63ebc6, BLUE=0xff68c9ff;
-    private static final Box STORE=new Box(158,27,246,51), LIBRARY=new Box(251,27,405,51),
+    private static final Box STORE=new Box(145,27,218,51), LIBRARY=new Box(222,27,315,51),
+        STATS=new Box(319,27,409,51),
         ACTION=new Box(217,141,390,166);
 
     private record Box(int left,int top,int right,int bottom) {
@@ -22,7 +27,38 @@ public final class App implements DesktopApp {
     private static final int LEFT=263, RIGHT=262, ENTER=257, KP_ENTER=335;
     private static final int CTRL=2, ALT=4, SUPER=8;
     private final Context context;
-    private boolean library, added;
+    private boolean library, added, stats;
+    private Runnable launch;
+    private Supplier<MineStats> readStats;
+    private MineStats snapshot;
+    private BooleanSupplier mineOpen;
+    private int refreshTicks;
+
+    public void bindMine(Runnable launch,Supplier<MineStats> readStats,BooleanSupplier mineOpen) {
+        this.mineOpen=mineOpen;
+        this.launch=launch;
+        this.readStats=readStats;
+    }
+
+    private void page(int index) {
+        library=index==1;
+        stats=index==2;
+        if (stats) focus(true);
+    }
+
+    public void focus(boolean visible) {
+        if (visible && stats && readStats!=null) snapshot=readStats.get();
+    }
+
+    public void tick(boolean visible) {
+        // Only poll the open game. A closed game's save is read once on focus.
+        if (visible && stats && mineOpen!=null && mineOpen.getAsBoolean() && ++refreshTicks>=20) {
+            refreshTicks=0;
+            snapshot=readStats.get();
+        }
+    }
+
+    boolean showingStats() { return stats; }
 
     public App(Context context) { this.context=context; }
     public String title() { return "Steamine"; }
@@ -31,19 +67,23 @@ public final class App implements DesktopApp {
     boolean showingLibrary() { return library; }
 
     public void close() {
-        library=false;
+        page(0);
+        snapshot=null;
         added=false;
     }
 
     public void click(double x,double y) {
-        if (STORE.contains(x,y)) library=false;
-        else if (LIBRARY.contains(x,y)) library=true;
+        if (STORE.contains(x,y)) page(0);
+        else if (LIBRARY.contains(x,y)) page(1);
+        else if (STATS.contains(x,y)) page(2);
         else if (ACTION.contains(x,y)) activate();
     }
 
     private void activate() {
+        if (stats) return;
         if (library) {
             if (!added) library=false;
+            else if (launch!=null) launch.run();
         } else if (added) library=true;
         else added=true;
     }
@@ -51,8 +91,8 @@ public final class App implements DesktopApp {
     public boolean key(KeyEvent event) {
         if ((event.modifiers() & (CTRL | ALT | SUPER))!=0) return false;
         switch (event.key()) {
-            case LEFT -> library=false;
-            case RIGHT -> library=true;
+            case LEFT -> page(stats?1:0);
+            case RIGHT -> page(library || stats?2:1);
             case ENTER, KP_ENTER -> activate();
             default -> { return false; }
         }
@@ -87,26 +127,65 @@ public final class App implements DesktopApp {
         g.fill(64,21,416,56,0xff112238);
         g.fill(76,34,79,44,MINT);
         g.text(font,title(),85,35,WHITE,false);
-        button(g,STORE,label("store"),!library,mx,my);
+        button(g,STORE,label("store"),!library && !stats,mx,my);
         button(g,LIBRARY,label("library")+"  "+(added?1:0),library,mx,my);
 
+        button(g,STATS,label("stats"),stats,mx,my);
+        if (stats) {
+            drawStats(g,font);
+            return;
+        }
         boolean empty=library && !added;
         g.fill(76,66,405,180,PANEL);
         cover(g,empty);
         g.text(font,label(empty?"collection":"genre"),217,81,BLUE,false);
         String game=empty?label("empty"):Component.translatable("gui.pixelpc.mine.title").getString();
         g.text(font,font.plainSubstrByWidth(game,173),217,101,WHITE,false);
-        String detail=label(empty?"hint":library?"launch":"description");
+        String detail=label(empty?"hint":library?"owned":"description");
         g.text(font,font.plainSubstrByWidth(detail,173),217,118,MUTED,false);
         if (library && added) {
-            g.fill(217,141,390,166,0xff164442);
-            g.text(font,label("owned"),228,149,MINT,false);
+            if (launch==null) g.text(font,label("launch"),220,149,MUTED,false);
+            else {
+                g.fill(217,141,390,166,ACTION.contains(mx,my)?0xff88ffda:MINT);
+                String play=label("play");
+                g.text(font,play,303-font.width(play)/2,149,INK,false);
+            }
         } else button(g,ACTION,label(empty?"browse":added?"view":"add"),false,mx,my);
         g.fill(76,190,405,191,0xff294259);
         String hint=label("keys");
         int left=404-font.width(hint);
         g.text(font,label("temporary"),77,198,MUTED,false);
         g.text(font,hint,left,198,BLUE,false);
+    }
+
+    private void drawStats(GuiGraphicsExtractor g,Font font) {
+        if (snapshot==null) {
+            g.text(font,label("unavailable"),78,85,MUTED,false);
+            return;
+        }
+        int count=0;
+        Medal[] medals=Medal.values();
+        for (int i=0;i<medals.length;i++) {
+            Medal medal=medals[i];
+            boolean earned=snapshot.earned(medal);
+            if (earned) count++;
+            int x=76+i%2*168,y=80+i/2*36;
+            int color=earned?MINT:BLUE;
+            g.fill(x,y,x+161,y+32,earned?0xff143c40:PANEL);
+            g.fill(x,y,x+2,y+32,color);
+            String name=label(medal.key);
+            g.text(font,font.plainSubstrByWidth(name,148),x+7,y+4,WHITE,false);
+            long value=snapshot.progress(medal);
+            String score=earned?"+  "+value:value+" / "+medal.target;
+            g.text(font,score,x+7,y+15,color,false);
+            int pixels=(int)(147*Math.min(value,medal.target)/medal.target);
+            g.fill(x+7,y+26,x+154,y+28,INK);
+            if (pixels>0) g.fill(x+7,y+26,x+7+pixels,y+28,color);
+        }
+        g.text(font,Component.translatable("gui.pixelpc.mine.title").getString(),76,64,WHITE,false);
+        String score=label("medals")+"   "+count+" / "+medals.length;
+        g.text(font,score,405-font.width(score),64,MINT,false);
+        g.text(font,label("local"),76,197,MUTED,false);
     }
 
     private static void cover(GuiGraphicsExtractor g,boolean empty) {
