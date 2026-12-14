@@ -1,0 +1,284 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "step": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_bench",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_bench",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_bench",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "step": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_bench",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_case",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "step": "2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_board",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_board",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_board",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "step": "2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_board",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_cpu",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_cpu",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_cpu",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_cpu",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "step": "4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_ram",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_ram",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_ram",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "step": "4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_ram",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "step": "5|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_second",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "5|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_second",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "5|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_second",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "step": "5|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_second",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_gpu",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_gpu",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_gpu",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/assembly_gpu",
+        "y": 270
+      }
+    }
+  ]
+}

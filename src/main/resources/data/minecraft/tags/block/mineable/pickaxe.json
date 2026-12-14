@@ -11,6 +11,7 @@
     "pixelpc:console",
     "pixelpc:disc",
     "pixelpc:speaker",
-    "pixelpc:atm"
+    "pixelpc:atm",
+    "pixelpc:assembly_bench"
   ]
 }

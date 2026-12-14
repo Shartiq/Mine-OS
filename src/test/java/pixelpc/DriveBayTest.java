@@ -21,7 +21,7 @@ public class DriveBayTest implements ModInitializer {
             try (var report = new java.io.PrintWriter("drive-check.txt")) {
                 try {
                     verify();
-                    report.println("Drive bay registration, insert, save/load and transfer passed");
+                    report.println("PC assembly, upgrades, GPU, RAM, drive bay save/load and transfer passed");
                 } catch (Throwable failure) {
                     failure.printStackTrace(report);
                 }
@@ -30,11 +30,49 @@ public class DriveBayTest implements ModInitializer {
             }
         },"Drive bay test"));
     }
+    private static ItemStack item(String name) {
+        var stack=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("pixelpc",name)));
+        if (stack.isEmpty()) throw new AssertionError(name);
+        return stack;
+    }
+    private static void add(Rig rig,String... ids) {
+        for (var id:ids) if (!rig.insert(item(id)).isEmpty()) throw new AssertionError(id);
+    }
+    private static DriveBay reload(DriveBay bay,RegistryAccess access) {
+        return (DriveBay)BlockEntity.loadStatic(BlockPos.ZERO,bay.getBlockState(),bay.saveWithFullMetadata(access),access);
+    }
+    private static void assembly(RegistryAccess access) {
+        for (var gpu:new int[]{4,8,16}) {
+            var bench=create("assembly_bench");
+            if (!bench.rig.insert(item("ram_8")).equals("case")) throw new AssertionError("Missing tower");
+            add(bench.rig,"tower","board_mini","cpu_m1");
+            if (!bench.rig.insert(item("ram_32")).equals("mini")) throw new AssertionError("Mini limit");
+            add(bench.rig,"ram_16");
+            if (!bench.rig.insert(item("ram_8")).equals("full")) throw new AssertionError("Slots");
+            if (!bench.rig.finish().isEmpty()) throw new AssertionError("No GPU");
+            bench=reload(bench,access);
+            add(bench.rig,"gpu_"+gpu);
+            if (bench.rig.stage()!=6) throw new AssertionError("One DIMM");
+            var pc=bench.rig.finish();
+            if (!bench.rig.empty() || !bench.rig.insert(pc).isEmpty()) throw new AssertionError("Reassembly");
+            for (var id:new String[]{"gpu_"+gpu,"ram_16","cpu_m1","board_mini"})
+                if (!bench.rig.undo().is(item(id).getItem())) throw new AssertionError("Removal "+id);
+            add(bench.rig,"board_pro","cpu_m1","ram_32","ram_32","gpu_"+gpu);
+            if (bench.rig.stage()!=7 || bench.rig.memory()!=64) throw new AssertionError("Pro limit");
+            var tower=create("tower");
+            if (!tower.rig.insert(bench.rig.finish()).isEmpty()) throw new AssertionError("Placement");
+            tower.install(item("ssd_256"));
+            var copy=reload(tower,access);
+            if (copy.rig.memory()!=64 || copy.rig.gpu()!=gpu || !tower.mounted().equals(copy.mounted()))
+                throw new AssertionError("Tower reload");
+        }
+    }
     private static void verify() {
         // Settings-only startup skips world loading, so bind the vanilla item defaults here.
         var lookup=net.minecraft.data.registries.VanillaRegistries.createLookup();
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(batch -> batch.apply());
         var access=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        assembly(access);
         var cpu=BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("pixelpc","cpu_m1"));
         if (cpu==null || new ItemStack(cpu).isEmpty() || DriveBay.models.containsKey(cpu)
                 || !cpu.getDescriptionId().equals("item.pixelpc.cpu_m1"))

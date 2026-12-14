@@ -40,6 +40,17 @@ public class Hardware extends HorizontalDirectionalBlock {
 
     static final class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
         Tower(Properties properties) { super(properties,Kind.TOWER); }
+        @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
+                                         net.minecraft.world.entity.LivingEntity placer,ItemStack item) {
+            super.setPlacedBy(level,pos,state,placer,item);
+            if (!level.isClientSide() && item.has(net.minecraft.core.component.DataComponents.CONTAINER)
+                    && level.getBlockEntity(pos) instanceof DriveBay bay && bay.rig.empty()
+                    && bay.rig.insert(item).isEmpty()) {
+                bay.setChanged();
+                int variant=switch (bay.rig.gpu()) { case 4 -> 1; case 8 -> 2; default -> 3; };
+                level.setBlockAndUpdate(pos,state.setValue(VIEW,variant));
+            }
+        }
         @Override protected MapCodec<Hardware> codec() { return simpleCodec(Tower::new); }
         @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
     }
@@ -124,6 +135,13 @@ public class Hardware extends HorizontalDirectionalBlock {
 
     @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
                                                     Player player,InteractionHand hand,BlockHitResult hit) {
+        if (kind==Kind.TOWER && PcPart.of(stack.getItem())!=null) {
+            if (player instanceof ServerPlayer user && level.getBlockEntity(pos) instanceof DriveBay bay)
+                user.sendSystemMessage(bay.rig.ready()
+                    ?Component.literal("PixelCore M1  /  RAM "+bay.rig.memory()+" GB  /  Prism G"+bay.rig.gpu())
+                    :Component.translatable("gui.pixelpc.pc.bench"),true);
+            return InteractionResult.SUCCESS;
+        }
         if (kind==Kind.TOWER && DriveBay.models.containsKey(stack.getItem()))
             return DriveBay.insert(level,pos,player,stack);
         if (kind==Kind.MONITOR && player.mayBuild() && (stack.is(PixelPC.webcam) || stack.is(PixelPC.keyboard.asItem()))) {

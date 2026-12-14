@@ -11,7 +11,7 @@ boolean = ["false", "true"]
 def models(kind, state):
     root = data[f"{prefix}blockstates/{kind}.json"]
     for part in root["multipart"]:
-        if all(state.get(k) == v for k, v in part.get("when", {}).items()):
+        if all(state.get(k) in v.split("|") for k, v in part.get("when", {}).items()):
             yield part["apply"]["model"].split("/")[-1]
 
 
@@ -40,6 +40,21 @@ with ZipFile("dist/pixelpc-0.30.0.jar") as jar:
     assert all(0<=a<b<=16 for part in cpu["elements"] for a,b in zip(part["from"],part["to"]))
     assert len(cpu["elements"])>=3
     print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures, recipes and translations.")
+    for face in directions:
+        for step in range(8):
+            layers=list(models("assembly_bench",dict(facing=face,step=str(step))))
+            assert len(layers)==[1,2,3,4,5,6,6,7][step]
+            assert ("assembly_second" in layers)==(step in (5,7))
+            assert ("assembly_gpu" in layers)==(step>=6)
+            assert all(prefix+"models/block/"+name+".json" in data for name in layers)
+        for view,lit in itertools.product(range(8),boolean):
+            layers=list(models("tower",dict(facing=face,view=str(view),lit=lit)))
+            assert layers[0]==("tower_on0" if lit=="true" else "tower")
+            assert layers[1:]==(["pc_graphics"+str(view-1)] if 1<=view<=3 else [])
+    assert data["data/pixelpc/recipe/assembly_bench.json"]["result"]["id"]=="pixelpc:assembly_bench"
+    assert data["data/pixelpc/loot_table/blocks/assembly_bench.json"]["pools"][0]["entries"][0]["name"]=="pixelpc:assembly_bench"
+    assert "pixelpc:assembly_bench" in data["data/minecraft/tags/block/mineable/pickaxe.json"]["values"]
+    print("Verified assembly steps and installed GPU models across all tower states.")
     atm = data[prefix+"blockstates/atm.json"]["variants"]
     for i,d in enumerate(directions):
         assert atm["facing="+d] == {"model":"pixelpc:block/atm","y":90*i}

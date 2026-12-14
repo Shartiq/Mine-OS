@@ -23,22 +23,36 @@ final class DriveBay extends BlockEntity {
     static final Map<Item,Medium> models=new LinkedHashMap<>();
     private ItemStack disk=ItemStack.EMPTY;
 
-    static void register(Block computer,Block tower) {
+    Rig rig=new Rig();
+
+    static void register(Block computer,Block tower,Block bench) {
         type=Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
             Identifier.fromNamespaceAndPath("pixelpc","drive_bay"),
-            FabricBlockEntityTypeBuilder.create(DriveBay::new,computer,tower).build());
+            FabricBlockEntityTypeBuilder.create(DriveBay::new,computer,tower,bench).build());
     }
     DriveBay(BlockPos pos,BlockState state) { super(type,pos,state); }
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        if (!rig.empty()) out.store("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC,rig.contents());
         if (!disk.isEmpty()) out.store("Disk",ItemStack.CODEC,disk);
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        rig=in.read("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC)
+            .map(Rig::load).orElseGet(Rig::new);
         disk=in.read("Disk",ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
     @Override public void preRemoveSideEffects(BlockPos pos,BlockState replacement) {
+        if (replacement.getBlock()==getBlockState().getBlock()) return;
+        if (getLevel()!=null && !getLevel().isClientSide()) {
+            boolean bench=getBlockState().getBlock() instanceof AssemblyBlock;
+            while (!rig.empty()) {
+                var part=rig.undo();
+                // A placed tower already drops its chassis via the normal loot table.
+                if (bench || !rig.empty()) Block.popResource(getLevel(),getBlockPos(),part);
+            }
+        }
         if (getLevel()!=null && !getLevel().isClientSide() && !disk.isEmpty()) {
             Block.popResource(getLevel(),getBlockPos(),disk);
             disk=ItemStack.EMPTY;

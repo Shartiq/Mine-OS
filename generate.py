@@ -680,3 +680,75 @@ for pro in (False,True):
     for x in ([10,12] if pro else [11]): board.append(part([x,6,6.6],[x+1,14,7.5],'pc_trim2' if pro else 'pc_trim0'))
     component(key,[f'{s} {title} {u}' for s,u in [('Board','GB'),('Плата','ГБ'),('Плата','ГБ')]],
               ['CRC','QDQ' if pro else 'QIQ','GLG'],board)
+
+# PC-02. The eight steps share a base and add one model per installed slot.
+# ATM resources are maintained outside this generator.
+pickaxe=root/'data/minecraft/tags/block/mineable/pickaxe.json'
+tag=json.loads(pickaxe.read_text())
+if 'pixelpc:atm' not in tag['values']:
+    tag['values'].append('pixelpc:atm')
+    write(pickaxe,tag)
+furnish_item('assembly_bench',['PC assembly bench','Верстак для сборки ПК','Верстак для складання ПК'],
+    ['ICI','RWR','I I'],dict(I='iron_ingot',C='copper_ingot',R='redstone',W='crafting_table'))
+bench=[part([0,11,0],[16,13,16],'graphite',up='mat'),
+       part([0,10,0],[16,11,16],'pc_trim0'),part([1,2,1],[15,3,15],'carbon'),
+       part([2,4,1],[14,10,15],'rubber'),part([2,4,0.8],[14,6.8,1],'metal'),
+       part([2,7,0.8],[14,9.8,1],'metal')]
+for y in [5,8]: bench.append(part([6,y,0.45],[10,y+0.6,0.8],'silver'))
+for x in [0,14]:
+    for z in [0,14]: bench.append(part([x,0,z],[x+2,10,z+2],'graphite'))
+    bench.append(part([x,13,14],[x+2,16,16],'metal'))
+bench.extend([part([2,13,14],[14,16,16],'carbon'),part([3,14,13.8],[13,15,14],'pc_trim0')])
+furniture('assembly_bench',bench)
+steps={'assembly_bench':range(8),'assembly_case':range(1,8),'assembly_board':range(2,8),
+       'assembly_cpu':range(3,8),'assembly_ram':range(4,8),'assembly_second':[5,7],'assembly_gpu':[6,7]}
+furniture('assembly_case',[part([1,13,1],[15,13.5,13],'metal'),
+    part([1,13.5,1],[2,15,13],'rubber'),part([14,13.5,1],[15,15,13],'rubber'),
+    part([2,13.5,12],[14,15,13],'rubber')])
+furniture('assembly_board',[part([2,13.5,2],[14,13.8,12],'cpu_board'),
+    part([4,13.8,6],[9,14,11],'cpu_contacts')])
+furniture('assembly_cpu',[part([4,14,6],[9,14.6,11],'metal',up='cpu_lid')])
+for name,x in [('ram',10),('second',12)]:
+    furniture('assembly_'+name,[part([x,13.8,5],[x+0.8,15.6,11],'graphite',up='pc_trim0')])
+furniture('assembly_gpu',[part([3,13.8,2],[13,16,4],'graphite',up='pc_trim2'),
+    part([4,13.9,1.8],[6,15.9,2],'metal',north='pc_fan'),part([10,13.9,1.8],[12,15.9,2],'metal',north='pc_fan')])
+facings=['north','east','south','west']
+write(assets/'blockstates/assembly_bench.json',{'multipart':[
+    {'when':{'facing':face,'step':'|'.join(map(str,values))},'apply':{'model':'pixelpc:block/'+key,'y':i*90}}
+    for key,values in steps.items() for i,face in enumerate(facings)]})
+
+tower=[]
+for i,face in enumerate(facings):
+    for lit,suffix in [('false',''),('true','_on0')]:
+        tower.append({'when':{'facing':face,'lit':lit},'apply':{'model':'pixelpc:block/tower'+suffix,'y':i*90}})
+    for tier in range(3):
+        key='pc_graphics'+str(tier)
+        tower.append({'when':{'facing':face,'view':str(tier+1)},'apply':{'model':'pixelpc:block/'+key,'y':i*90}})
+        if i: continue
+        trim='pc_trim'+str(tier)
+        card=[part([12,3,3],[12.2,7.5,14],'graphite'),part([12.2,7,3],[12.4,7.5,14],trim),
+              part([4.5,2,0.85],[11.5,2.6,1],trim)]
+        for j in range(tier+1):
+            z=8.5+(j-tier/2)*3.5
+            card.append(part([12.2,3.4,z-1.5],[12.45,6.4,z+1.5],'metal',east='pc_fan'))
+        furniture(key,card)
+write(assets/'blockstates/tower.json',{'multipart':tower})
+
+hints={
+ 'case':['Insert a PC tower','Установи системный блок','Встанови системний блок'],
+ 'board':['Insert an Orbit board','Добавь плату Orbit','Додай плату Orbit'],
+ 'cpu':['Insert PixelCore M1','Установи PixelCore M1','Встанови PixelCore M1'],
+ 'mini':['Mini: one RAM stick, 8 or 16 GB','Mini · одна планка на 8 или 16 ГБ','Mini · одна планка на 8 або 16 ГБ'],
+ 'ram':['Insert RAM (8–32 GB)','Установи ОЗУ (8–32 ГБ)','Встанови ОЗП (8–32 ГБ)'],
+ 'more':['Add RAM or a GPU','Добавь вторую планку или видеокарту','Додай другу планку або відеокарту'],
+ 'gpu':['Insert a GPU','Установи видеокарту','Встанови відеокарту'],
+ 'full':['RAM slots full','Нет свободных слотов ОЗУ','Немає вільних слотів ОЗП'],
+ 'ready':['Empty hand: take PC · Sneak: undo','Пустая рука · ПКМ забрать ПК, Shift+ПКМ снять деталь','Порожня рука · ПКМ забрати ПК, Shift+ПКМ зняти деталь'],
+ 'invalid':['Invalid assembly','Сборка повреждена','Збірку пошкоджено'],
+ 'done':['PC assembled','ПК собран','ПК зібрано'],
+ 'bench':['Use a PC assembly bench','Используй верстак для сборки ПК','Використай верстак для складання ПК']}
+for i,lang in enumerate(('en_us','ru_ru','uk_ua')):
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj.update({'gui.pixelpc.pc.'+key:names[i] for key,names in hints.items()})
+    write(path,obj)

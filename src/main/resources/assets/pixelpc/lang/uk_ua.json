@@ -773,5 +773,18 @@
   "item.pixelpc.gpu_16": "Відеокарта Prism G16 · 16 ГБ",
   "item.pixelpc.ram_32": "ОЗП Pulse · 32 ГБ",
   "item.pixelpc.board_mini": "Плата Orbit Mini · 1×16 ГБ",
-  "item.pixelpc.board_pro": "Плата Orbit Pro · 2×32 ГБ"
+  "item.pixelpc.board_pro": "Плата Orbit Pro · 2×32 ГБ",
+  "block.pixelpc.assembly_bench": "Верстак для складання ПК",
+  "gui.pixelpc.pc.case": "Встанови системний блок",
+  "gui.pixelpc.pc.board": "Додай плату Orbit",
+  "gui.pixelpc.pc.cpu": "Встанови PixelCore M1",
+  "gui.pixelpc.pc.mini": "Mini · одна планка на 8 або 16 ГБ",
+  "gui.pixelpc.pc.ram": "Встанови ОЗП (8–32 ГБ)",
+  "gui.pixelpc.pc.more": "Додай другу планку або відеокарту",
+  "gui.pixelpc.pc.gpu": "Встанови відеокарту",
+  "gui.pixelpc.pc.full": "Немає вільних слотів ОЗП",
+  "gui.pixelpc.pc.ready": "Порожня рука · ПКМ забрати ПК, Shift+ПКМ зняти деталь",
+  "gui.pixelpc.pc.invalid": "Збірку пошкоджено",
+  "gui.pixelpc.pc.done": "ПК зібрано",
+  "gui.pixelpc.pc.bench": "Використай верстак для складання ПК"
 }
