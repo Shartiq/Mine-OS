@@ -92,30 +92,31 @@ public class AppSessionTest {
             shell.open(mine);
             assert shell.tabs.size()==0;
             shell.launch(0);
-            client.click(90,166);
+            client.click(62,166);
             client.type("tester");
-            client.click(220,108);
+            client.click(192,108);
             client.type("112233");
-            client.click(220,140);
+            client.click(192,140);
             client.type("112233");
-            client.click(220,170);
+            client.click(222,170);
             for (int i=0;i<2000 && !client.signedIn();i++) {
                 shell.tick();
                 Thread.sleep(5);
             }
             assert client.signedIn();
-            client.click(260,150);
-            client.click(290,145);
+            client.click(330,185);
+            client.click(250,135);
             assert shell.rows()==1;
-            client.click(260,150);
+            client.click(150,136);
             for(int i=0;i<99;i++) shell.tick();
             assert shell.rows()==1;
             shell.tick();
             assert shell.rows()==2 && shell.at(0)==mine;
-            client.click(260,150);
+            client.click(150,136);
             assert shell.tabs.selected==mine;
             shell.open(client);
-            client.click(360,199);
+            client.click(350,32);
+            client.click(340,114);
             assert shell.rows()==1 && !shell.tabs.contains(mine);
             assert mine.closed==1;
         } finally {
