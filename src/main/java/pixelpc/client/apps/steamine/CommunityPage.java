@@ -33,8 +33,32 @@ final class CommunityPage {
     private final App app;
     int view=FRIENDS;
     final Scroll scroll=new Scroll();
-    String query="", code="", codeMessage="", codeName="";
-    boolean searching, typingCode, copied;
+    String query="", code="", codeMessage="", codeName="", friendQuery="";
+    boolean searching, typingCode, copied, searchingFriends;
+    static final int FRIEND_LIMIT=250;
+    static final Box FIND_FRIENDS=new Box(314,47,412,59), FRIEND_SEARCH=new Box(118,64,300,77);
+
+    // "Your friends" page: tiles in two columns, online first, like the Steam friends page.
+    record Tile(int x,int y,App.Friend friend,String header) {
+        Box box() { return new Box(x,y,x+146,y+22); }
+    }
+
+    List<Tile> friendTiles() {
+        var out=new ArrayList<Tile>();
+        String q=friendQuery.strip().toLowerCase(Locale.ROOT);
+        var friends=withState("friend").stream().filter(f->q.isEmpty() || f.card().name().toLowerCase(Locale.ROOT).contains(q)
+            || f.card().display().toLowerCase(Locale.ROOT).contains(q)).toList();
+        int y=84;
+        for (boolean online:new boolean[]{true,false}) {
+            var list=friends.stream().filter(f->f.online()==online).toList();
+            if (list.isEmpty()) continue;
+            out.add(new Tile(120,y,null,online?"friendsOnlineCaps":"friendsOfflineCaps"));
+            y+=12;
+            for (int i=0;i<list.size();i++) out.add(new Tile(118+i%2*150,y+i/2*26,list.get(i),null));
+            y+=(list.size()+1)/2*26+6;
+        }
+        return out;
+    }
 
     CommunityPage(App app) { this.app=app; }
 
@@ -109,6 +133,7 @@ final class CommunityPage {
     void click(double x,double y) {
         searching=false;
         typingCode=false;
+        searchingFriends=false;
         if (view==CHAT) { clickChat(x,y); return; }
         for (int i:new int[]{FRIENDS,FIND,INVITES,BLOCKED,CHAT,MARKET}) if (tab(i).contains(x,y)) {
             if (i==CHAT && app.chat.with.isEmpty() && !app.chat.tabs.isEmpty()) app.chat.open(app.chat.tabs.iterator().next());
@@ -125,6 +150,12 @@ final class CommunityPage {
     }
 
     private void clickPeople(double x,double y) {
+        if (view==FRIENDS) {
+            if (FIND_FRIENDS.contains(x,y)) { open(FIND); return; }
+            if (FRIEND_SEARCH.contains(x,y)) { searchingFriends=true; return; }
+            for (Tile t:friendTiles()) if (t.friend()!=null && t.box().contains(x,y)) { app.openProfile(t.friend().card()); return; }
+            return;
+        }
         if (view==INVITES && !withState("received").isEmpty() && DECLINE_ALL.contains(x,y)) {
             for (App.Friend f:withState("received")) friend(f.card().name(),"decline");
             return;
@@ -223,6 +254,12 @@ final class CommunityPage {
     boolean type(String input) {
         if (view==CHAT) return app.chat.type(input);
         if (view==MARKET) return app.market.type(input);
+        if (searchingFriends) {
+            StringBuilder text=new StringBuilder(friendQuery);
+            input.codePoints().filter(cp->!Character.isISOControl(cp)).limit(Math.max(0,20-friendQuery.length())).forEach(text::appendCodePoint);
+            friendQuery=text.toString();
+            return true;
+        }
         if (typingCode) {
             for (char c:input.toCharArray()) if (c>='0' && c<='9' && code.length()<10) code+=c;
             return true;
@@ -237,6 +274,15 @@ final class CommunityPage {
     boolean key(int key) {
         if (view==CHAT) return app.chat.key(key);
         if (view==MARKET) return app.market.key(key);
+        if (searchingFriends) {
+            switch (key) {
+                case 259 -> { if (!friendQuery.isEmpty()) friendQuery=friendQuery.substring(0,friendQuery.offsetByCodePoints(friendQuery.length(),-1)); }
+                case 256 -> { searchingFriends=false; friendQuery=""; }
+                case 257, 335 -> searchingFriends=false;
+                default -> { return false; }
+            }
+            return true;
+        }
         if (typingCode) {
             switch (key) {
                 case 259 -> { if (!code.isEmpty()) code=code.substring(0,code.length()-1); }
@@ -326,7 +372,39 @@ final class CommunityPage {
         text(g,status,b.left()+26,b.top()+12,statusColor,160);
     }
 
+    private int drawFriendGrid(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(114,46,418,60,0xff1d6f93);
+        String title=caps(label("yourFriends"))+" ";
+        g.text(font(),title,120,49,WHITE,false);
+        String count=String.valueOf(withState("friend").size());
+        g.text(font(),count,120+font().width(title),49,WHITE,false);
+        g.text(font()," / "+FRIEND_LIMIT,120+font().width(title+count),49,0xffb8d8e8,false);
+        greenButton(g,FIND_FRIENDS,"+ "+label("findFriends"),FIND_FRIENDS.contains(mx,my));
+        field(g,FRIEND_SEARCH,friendQuery,label("searchFriendsHint"),searchingFriends);
+        magnifier(g,FRIEND_SEARCH.right()-11,FRIEND_SEARCH.top()+3,MUTED);
+        var tiles=friendTiles();
+        if (tiles.isEmpty()) return 84+10*wrap(g,label(friendQuery.isBlank()?"noFriendsYet":"noFriendsFound"),120,84,280,MUTED);
+        int bottom=84;
+        for (Tile t:tiles) {
+            if (t.friend()==null) { g.text(font(),label(t.header()),t.x(),t.y(),MUTED,false); continue; }
+            App.Friend f=t.friend();
+            Box b=t.box();
+            g.fill(b.left(),b.top(),b.right(),b.bottom(),b.contains(mx,my)?0xff2a3442:0xff1a1f27);
+            avatar(g,f.card(),b.left(),b.top(),22);
+            g.fill(b.left()+22,b.top(),b.left()+24,b.bottom(),f.online()?0xff53a4c4:0xff555b63);
+            boolean on=f.online();
+            if (on) text(g,f.card().display(),b.left()+28,b.top()+7,0xff6dcff6,114);
+            else {
+                text(g,f.card().display(),b.left()+28,b.top()+2,0xff8f98a0,114);
+                text(g,FriendsPanel.seen(f.seen()),b.left()+28,b.top()+12,0xff6b7178,114);
+            }
+            bottom=b.bottom();
+        }
+        return bottom;
+    }
+
     private int drawPeople(GuiGraphicsExtractor g,int mx,int my) {
+        if (view==FRIENDS) return drawFriendGrid(g,mx,my);
         String key=switch (view) { case INVITES -> "invites"; case BLOCKED -> "blocked"; default -> "yourFriends"; };
         title(g,label(key));
         var rows=friendRows();

@@ -184,6 +184,18 @@ public final class Preview extends Screen {
         add("43-add-friend",()->app.openCommunity(CommunityPage.FIND));
         add("44-your-friends",()->app.openCommunity(CommunityPage.FRIENDS));
         add("45-dropdown",()->app.hover(150,30));
+        add("45b-dropdown-store",()->app.hover(20,30));
+        add("45c-dropdown-profile",()->app.hover(220,30));
+        add("46-notifications",()->{
+            app.hoverTab=-1;
+            app.notes.add("noteAccepted",Notifications.FRIENDS,"Шахтёр Вася");
+            app.notes.add("noteSold",Notifications.MARKET,Items.frame(2).key(),"Friend","1000");
+            app.notes.seen=0;
+            app.click(Notifications.BELL.left()+2,Notifications.BELL.top()+2);
+        });
+        add("47-notifications-page",()->app.click(Notifications.SHOW_ALL.left()+2,Notifications.SHOW_ALL.top()+2));
+        add("48-coming-soon",()->{ app.hover(150,30); app.click(App.dropRow(App.COMMUNITY_TAB,2).left()+2,App.dropRow(App.COMMUNITY_TAB,2).top()+2); });
+        add("49-downloads",()->{ app.hover(80,30); app.click(App.dropRow(App.LIBRARY_TAB,2).left()+2,App.dropRow(App.LIBRARY_TAB,2).top()+2); });
     }
 
     @Override

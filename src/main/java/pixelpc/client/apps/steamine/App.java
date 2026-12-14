@@ -34,16 +34,19 @@ public final class App implements DesktopApp {
 
     // Header.
     private static final Box STORE=new Box(10,23,60,42), LIBRARY=new Box(62,23,132,42),
-        COMMUNITY=new Box(134,23,206,42), STATS=new Box(208,23,270,42), ACCOUNT=new Box(274,24,414,41);
+        COMMUNITY=new Box(134,23,206,42), STATS=new Box(208,23,270,42), ACCOUNT=new Box(292,24,414,41);
     // Account menu rows under the account button.
     static Box menuRow(int i) { return new Box(276,44+i*15+(i>=3?5:0),414,59+i*15+(i>=3?5:0)); }
     private static final int MENU_ROWS=5;
     // Dropdowns under the header tabs, shown while the mouse is over a tab, like in Steam.
-    static final String[][] DROPDOWN={{"dropStoreHome","dropWishlist","dropPointsShop"},{"dropLibraryHome","dropDownloads"},
-        {"yourFriends","addFriendPage","invites","chatTab","market"},{"dropProfile","yourFriends","dropGames","dropInventory","dropEditProfile"}};
+    static final String[][] DROPDOWN={
+        {"dropPopular","dropRecommended","dropWishlist","dropCalendar","dropPointsShop","dropNews","dropCharts"},
+        {"dropLibraryHome","dropCollections","dropDownloads"},
+        {"dropCommunityHome","dropDiscussions","dropWorkshop","market","dropBroadcasts"},
+        {"dropActivity","dropProfile","dropFriends","dropGroups","dropContent","dropBadges","dropInventory","dropYearReview"}};
     private static Box tabBox(int t) { return switch (t) { case STORE_TAB -> STORE; case LIBRARY_TAB -> LIBRARY; case COMMUNITY_TAB -> COMMUNITY; default -> STATS; }; }
-    static Box dropRow(int t,int i) { int x=tabBox(t).left(); return new Box(x,43+i*13,x+112,56+i*13); }
-    private static Box dropArea(int t) { int x=tabBox(t).left(); return new Box(x,40,x+112,44+DROPDOWN[t].length*13); }
+    static Box dropRow(int t,int i) { int x=tabBox(t).left(); return new Box(x,43+i*13,x+96,56+i*13); }
+    private static Box dropArea(int t) { int x=tabBox(t).left(); return new Box(x,40,x+96,44+DROPDOWN[t].length*13); }
     int hoverTab=-1;
     // Store navigation and the featured capsule.
     private static final Box ALL=new Box(12,46,84,62), SEARCH=new Box(186,48,296,61),
@@ -57,7 +60,7 @@ public final class App implements DesktopApp {
     // Profile.
     private static final Box EDIT=new Box(254,80,390,96), PAGE=new Box(6,44,418,200);
     // Status bar: friends and chat opens the community page.
-    private static final Box FRIENDS=new Box(330,201,414,214);
+    private static final Box FRIENDS=new Box(330,201,414,214), DOWNLOADS_BAR=new Box(150,201,290,214);
     // Purchase dialog.
     private static final Box CANCEL=new Box(120,128,206,146), CONFIRM=new Box(218,128,304,146);
 
@@ -242,6 +245,10 @@ public final class App implements DesktopApp {
     }
 
     void page(int index) {
+        soon=null;
+        downloads=false;
+        notes.page=false;
+        notes.open=false;
         game=null;
         sub=null;
         menu=false;
@@ -360,6 +367,8 @@ public final class App implements DesktopApp {
             }
             case "friends" -> {
                 // Relations missing from the new list are gone.
+                var before=new java.util.HashMap<String,String>();
+                for (Friend f:friendList) before.put(f.card().name().toLowerCase(Locale.ROOT),f.state());
                 for (Friend f:friendList) playerState.remove(f.card().name().toLowerCase(Locale.ROOT));
                 var list=new java.util.ArrayList<Friend>();
                 for (var row:m.rows()) {
@@ -368,11 +377,18 @@ public final class App implements DesktopApp {
                     list.add(new Friend(c,Wire.get(row,"state"),Wire.get(row,"online").equals("1"),Wire.big(row,"seen",0),Wire.get(row,"fav").equals("1")));
                     playerState.put(c.name().toLowerCase(Locale.ROOT),Wire.get(row,"state"));
                 }
+                for (Friend f:list)
+                    if (f.friend() && "sent".equals(before.get(f.card().name().toLowerCase(Locale.ROOT))))
+                        notes.add("noteAccepted",Notifications.FRIENDS,f.card().display());
                 friendList=List.copyOf(list);
             }
             case "chat", "message" -> chat.handle(op,m);
             case "codeSent" -> { community.codeMessage="codeSent"; community.codeName=m.get("name"); community.code=""; }
-            case "market", "sold" -> market.handle(op,m);
+            case "market", "sold" -> {
+                market.handle(op,m);
+                pixelpc.steamine.Items.Item sold=op.equals("sold")?pixelpc.steamine.Items.item(m.get("item")):null;
+                if (sold!=null) notes.add("noteSold",Notifications.MARKET,sold.key(),m.get("buyer"),Long.toString(m.big("price",0)));
+            }
             case "saved" -> { if (editor!=null) editor.saved(); }
             case "bought" -> { if (editor!=null) editor.bought(m.flag("ok")); }
             case "error" -> {
@@ -542,6 +558,8 @@ public final class App implements DesktopApp {
             else if (CONFIRM.contains(x,y)) buy();
             return;
         }
+        if (notes.open) { if (notes.click(x,y)) return; }
+        else if (Notifications.BELL.contains(x,y)) { menu=false; notes.toggle(); return; }
         if (panel.open) {
             if (panel.click(x,y)) return;
             panel.close();
@@ -560,6 +578,7 @@ public final class App implements DesktopApp {
         }
         if (ACCOUNT.contains(x,y)) { menu=true; return; }
         if (FRIENDS.contains(x,y)) { panel.toggle(); return; }
+        if (DOWNLOADS_BAR.contains(x,y) && error.isEmpty()) { page(LIBRARY_TAB); downloads=true; return; }
         if (STORE.contains(x,y)) page(STORE_TAB);
         else if (LIBRARY.contains(x,y)) page(LIBRARY_TAB);
         else if (COMMUNITY.contains(x,y)) {
@@ -567,6 +586,8 @@ public final class App implements DesktopApp {
             page(COMMUNITY_TAB);
         }
         else if (STATS.contains(x,y)) page(PROFILE_TAB);
+        else if (soon!=null || downloads) {}
+        else if (notes.page) notes.clickPage(x,y);
         else if (editor!=null) {
             if (editor.click(x,y,Math.max(0,earnedCount()),snapshot)==Editor.CLOSE) editor=null;
         }
@@ -603,40 +624,79 @@ public final class App implements DesktopApp {
 
     // Follows the mouse: a header tab opens its dropdown, which stays while the mouse is on it.
     void hover(double x,double y) {
-        if (menu || confirming || profile==null) { hoverTab=-1; return; }
+        if (menu || confirming || profile==null || notes.open) { hoverTab=-1; return; }
         for (int t=STORE_TAB;t<=PROFILE_TAB;t++) if (tabBox(t).contains(x,y)) { hoverTab=t; return; }
         if (hoverTab>=0 && dropArea(hoverTab).contains(x,y)) return;
         hoverTab=-1;
     }
 
+    // Sections that do not exist yet open a "Coming soon" page under the right tab.
+    private static final java.util.Set<String> SOON=java.util.Set.of("dropRecommended","dropCalendar","dropNews","dropCharts",
+        "dropCollections","dropDiscussions","dropWorkshop","dropBroadcasts","dropActivity","dropGroups","dropContent","dropBadges","dropYearReview");
+
     private void dropAction(int t,int row) {
         hoverTab=-1;
-        switch (t) {
-            case STORE_TAB -> {
-                page(STORE_TAB);
-                if (row==1) favoritesOnly=true;
-                if (row==2) { page(PROFILE_TAB); editor=new Editor(this,Editor.SHOP); }
-            }
-            case LIBRARY_TAB -> {
-                page(LIBRARY_TAB);
-                if (row==1) for (Catalog.Entry e:Catalog.ALL)
-                    if (owns(e) && (!installedGame(e) || loadingGame.equals(e.id()) && download>0)) { pick=e; break; }
-            }
-            case COMMUNITY_TAB -> {
-                int[] views={CommunityPage.FRIENDS,CommunityPage.FIND,CommunityPage.INVITES,CommunityPage.CHAT,CommunityPage.MARKET};
-                if (views[row]==CommunityPage.CHAT && chat.with.isEmpty() && !chat.tabs.isEmpty()) chat.open(chat.tabs.iterator().next());
-                openCommunity(views[row]);
-            }
-            default -> {
-                switch (row) {
-                    case 1 -> openCommunity(CommunityPage.FRIENDS);
-                    case 2 -> { page(PROFILE_TAB); openSub(ProfilePages.GAMES,0); }
-                    case 3 -> { page(PROFILE_TAB); openSub(ProfilePages.INVENTORY,0); }
-                    case 4 -> { page(PROFILE_TAB); editor=new Editor(this,Editor.BASIC); }
-                    default -> page(PROFILE_TAB);
-                }
-            }
+        String key=DROPDOWN[t][row];
+        if (SOON.contains(key)) { page(t); soon=key; return; }
+        switch (key) {
+            case "dropWishlist" -> { page(STORE_TAB); favoritesOnly=true; }
+            case "dropPointsShop" -> { page(PROFILE_TAB); editor=new Editor(this,Editor.SHOP); }
+            case "dropDownloads" -> { page(LIBRARY_TAB); downloads=true; }
+            case "dropLibraryHome" -> page(LIBRARY_TAB);
+            case "dropCommunityHome", "dropFriends" -> openCommunity(CommunityPage.FRIENDS);
+            case "market" -> openCommunity(CommunityPage.MARKET);
+            case "dropInventory" -> { page(PROFILE_TAB); openSub(ProfilePages.INVENTORY,0); }
+            case "dropProfile" -> page(PROFILE_TAB);
+            default -> page(STORE_TAB);
         }
+    }
+
+    // Placeholder title of a section that is not ready, or null.
+    String soon;
+    boolean downloads;
+    final Notifications notes=new Notifications(this);
+
+    void showNotifications() { page(tab); notes.page=true; }
+
+    private void drawSoon(GuiGraphicsExtractor g) {
+        vertical(g,6,44,418,200,0xff1f3a52,0xff131b25);
+        g.fill(30,48,394,62,0xff1d6f93);
+        g.text(font(),caps(label(soon)),36,51,WHITE,false);
+        scaled(g,"Coming soon",212-(int)(font().width("Coming soon")*1.5f/2),104,1.5f,WHITE,false);
+        centered(g,label("soonText"),212,124,MUTED);
+    }
+
+    private void drawDownloads(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(6,44,418,200,0xff1d2026);
+        horizontal(g,6,44,418,96,0xff0e3a6b,0xff0c1118);
+        boolean active=download>0;
+        String speed=active?"2,4 "+label("mbps"):"0 "+label("bps");
+        String[][] stats={{"statNet",speed},{"statMax",active?"3,1 "+label("mbps"):"0 "+label("bps")},{"statDisk",active?"1,8 "+label("mbps"):"0 "+label("bps")}};
+        for (int i=0;i<3;i++) {
+            int x=222+i*64;
+            g.fill(x,50,x+2,56,i<2?ACCENT:GREEN);
+            g.text(font(),caps(label(stats[i][0])),x+5,49,TEXT,false);
+            g.text(font(),stats[i][1],x+5,59,WHITE,false);
+        }
+        String next=label("downloadsNext");
+        scaled(g,next,12,102,1.25f,WHITE,false);
+        int nx=14+(int)(font().width(next)*1.25f);
+        g.text(font(),"("+(active?1:0)+")",nx+4,104,MUTED,false);
+        g.fill(nx+24,107,300,108,0xff3a3e46);
+        right(g,label("autoUpdates"),410,104,MUTED);
+        if (!active) { g.text(font(),label("noDownloads"),18,122,TEXT,false); return; }
+        Catalog.Entry e=Catalog.get(loadingGame);
+        if (e==null) return;
+        g.fill(12,118,410,152,0xff2a2f38);
+        g.enableScissor(14,120,60,150);
+        Covers.cover(g,e.id(),14,120,46f/Covers.W);
+        g.disableScissor();
+        text(g,e.name(),66,123,WHITE,200);
+        int pct=100-download;
+        g.fill(66,138,330,142,0xff1a1d23);
+        g.fill(66,138,66+264*pct/100,142,ACCENT);
+        right(g,pct+"%",404,136,TEXT);
+        text(g,label("downloading"),66,145,MUTED,200);
     }
 
     private void drawDropdown(GuiGraphicsExtractor g,int mx,int my) {
@@ -722,6 +782,8 @@ public final class App implements DesktopApp {
         }
         if (menu && key==256) { menu=false; return true; }
         if (panel.open && panel.key(key)) return true;
+        if (notes.open && key==256) { notes.open=false; return true; }
+        if ((soon!=null || downloads || notes.page) && key==256) { page(tab); return true; }
         if (editor!=null) {
             if (editor.key(key)) return true;
             if (key==256) { editor=null; return true; }
@@ -780,7 +842,10 @@ public final class App implements DesktopApp {
         if (profile==null) { drawLogin(g,font(),mx,my); return; }
         if (mx>=0) hover(mx,my);
         drawHeader(g,mx,my);
-        if (editor!=null) editor.render(g,mx,my,Math.max(0,earnedCount()),snapshot,textures);
+        if (soon!=null) drawSoon(g);
+        else if (notes.page) notes.drawPage(g,mx,my);
+        else if (downloads) drawDownloads(g,mx,my);
+        else if (editor!=null) editor.render(g,mx,my,Math.max(0,earnedCount()),snapshot,textures);
         else if (tab==PROFILE_TAB && sub!=null) sub.render(g,mx,my,viewing!=null?viewing:profile.card(),viewing==null);
         else if (tab==PROFILE_TAB) drawProfile(g,mx,my);
         else if (tab==COMMUNITY_TAB) community.render(g,mx,my);
@@ -790,6 +855,7 @@ public final class App implements DesktopApp {
         drawStatusBar(g,mx,my);
         if (panel.open) panel.render(g,mx,my);
         if (hoverTab>=0) drawDropdown(g,mx,my);
+        if (notes.open) notes.drawDropdown(g,mx,my);
         if (menu) drawMenu(g,mx,my);
         if (confirming) drawConfirm(g,mx,my);
     }
@@ -801,6 +867,7 @@ public final class App implements DesktopApp {
         tab(g,LIBRARY,caps(label("library")),tab==LIBRARY_TAB,mx,my);
         tab(g,COMMUNITY,caps(label("community")),tab==COMMUNITY_TAB,mx,my);
         tab(g,STATS,caps(me.display()),tab==PROFILE_TAB,mx,my);
+        notes.drawBell(g,mx,my);
         boolean hover=ACCOUNT.contains(mx,my) || menu;
         g.fill(ACCOUNT.left(),ACCOUNT.top(),ACCOUNT.right(),ACCOUNT.bottom(),hover?0xff3d4450:0xff2a2f38);
         Looks.avatar(g,textures,image(me,"av"),me.face(),ACCOUNT.left()+3,ACCOUNT.top()+3,11);
