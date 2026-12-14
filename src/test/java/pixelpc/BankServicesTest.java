@@ -17,7 +17,7 @@ public class BankServicesTest {
         String request=command.equals("sync")?command:command.replace("#",Long.toString(rev));
         var result=bank.execute(owner,user,request,n->null,now);
         header=result.message().lines().findFirst().orElseThrow().split(" ");
-        assert header.length==22;
+        assert header.length==19+Career.values().length;
         assert header[0].equals(expected):request+" -> "+header[0];
         assert Long.parseLong(header[3])==rev+(expected.equals("done")?1:0);
         if (!expected.equals("done")) assert balance==result.wallet().balance();
@@ -63,25 +63,27 @@ public class BankServicesTest {
         assert Career.logistics.answer(23,3,0).equals("5");
         assert Career.developer.answer(45,0,0).equals("0054");
         for (var career:Career.values()) {
-            for (int i=0;i<=20;i++) {
+            for (int i=0;i<=45;i++) {
                 int a=Integer.parseInt(header[6]),b=Integer.parseInt(header[7]);
                 long previous=balance;
-                run("job # "+career+" "+career.answer(a,b,i),"done");
+                if (career.interactive()) run("job # "+career+" zzzzz","wrong");
+                String proof=career.interactive()?WorkShiftTest.solve(new WorkShift(career,a,b,i)):career.answer(a,b,i);
+                run("job # "+career+" "+proof,"done");
                 assert balance==previous+career.pay(i);
                 assert header[19+career.ordinal()].equals(""+(i+1));
                 run("job # accountant 0","wait");
                 now+=60;
             }
-            assert career.level(20)==5 && career.pay(20)==career.pay(0)+200;
+            assert career.level(45)==10 && career.pay(45)==career.pay(0)+450;
         }
         run("pay # 0 gold","done");
         bank=new MineBank(root);
         run("sync","ok");
-        assert header[17].equals("1") && header[18].equals("1") && header[21].equals("21");
+        assert header[17].equals("1") && header[18].equals("1") && header[21].equals("46") && header[header.length-1].equals("46");
         assert bank.library(user.id(),false).balance()==balance;
         var other=bank.execute(owner,new MineBank.User(UUID.randomUUID(),"Other"),"sync",n->null,now);
         assert other.message().startsWith("ok Other 0 0 ");
-        assert other.message().trim().endsWith(" 0".repeat(14));
+        assert other.message().trim().endsWith(" 0".repeat(11+Career.values().length));
     }
 
     public static void main(String[] args) throws Exception {

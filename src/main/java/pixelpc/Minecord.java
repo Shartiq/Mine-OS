@@ -291,7 +291,7 @@ public final class Minecord {
     }
 
     private static void bank(ServerPlayer player,Session s,String request) {
-        if (s.bankPending || s.login.isEmpty() || request.length()>80) return;
+        if (s.bankPending || s.login.isEmpty() || request.length()>256) return;
         s.bankPending=true;
         var server=s.level.getServer();
         identities.banking(player.getUUID(),s.account,request).whenComplete((result,error)->server.execute(()->{

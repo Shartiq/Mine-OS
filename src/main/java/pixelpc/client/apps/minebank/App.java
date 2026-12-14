@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import pixelpc.Control;
 import pixelpc.BankRules;
+import pixelpc.WorkShift;
 import pixelpc.BankRules.*;
 import pixelpc.client.DesktopApp;
 
@@ -29,6 +30,16 @@ public final class App implements DesktopApp {
     private final long[] cards=new long[2],limits=new long[2],counts=new long[Career.values().length];
     private final boolean[] frozen=new boolean[2],owned=new boolean[Product.values().length];
     private int slot,role;
+    private ShiftPanel shift;
+    private boolean directory;
+    private void startShift() {
+        shift=new ShiftPanel(new WorkShift(Career.values()[role],a,b,counts[role]),context==null?null:context.mc());
+        status="";
+    }
+    private void leaveShift() { shift=null; directory=false; }
+    private void submitShift() {
+        if (shift.game.won() && left(job)==0) request("job "+rev+" "+shift.game.role+" "+shift.game.trace());
+    }
     private long savings,principal,maturity;
     private boolean term;
     private Product product;
@@ -37,6 +48,7 @@ public final class App implements DesktopApp {
     public boolean owns(Product item) { return owned[item.ordinal()]; }
     public void checkout(Product item) {
         if (send==null || openBank==null || pending>0 || owns(item)) return;
+        leaveShift();
         product=item;
         confirm=false;
         tab=5;
@@ -63,6 +75,7 @@ public final class App implements DesktopApp {
         if (visible && send!=null && pending==0 && !confirm) request("sync");
     }
     public void close() {
+        leaveShift();
         tab=field=offset=0;
         confirm=false;
         recipient=amount=answer="";
@@ -75,7 +88,8 @@ public final class App implements DesktopApp {
         send.accept(command);
     }
     public void tick(boolean visible) {
-        if (pending>0 && --pending==0) { ready=false; status="error"; }
+        if (visible && shift!=null && pending==0) shift.tick();
+        if (pending>0 && --pending==0) { leaveShift(); ready=false; status="error"; }
         if (visible && dirty && pending==0 && !confirm) request("sync");
     }
     public void receive(CustomPacketPayload packet) {
@@ -87,11 +101,13 @@ public final class App implements DesktopApp {
         pending=0;
         confirm=false;
         ready=false;
+        int oldA=a,oldB=b;
+        long previous=counts[role];
         status="error";
         try {
             String[] lines=value.split("\n");
             String[] h=lines[0].split(" ");
-            if (h.length!=22 || lines.length>51 || !h[1].matches("[a-zA-Z0-9_]{3,16}")) return;
+            if (h.length!=19+counts.length || lines.length>51 || !h[1].matches("[a-zA-Z0-9_]{3,16}")) return;
             var list=new ArrayList<Row>();
             for (int i=1;i<lines.length;i++) {
                 String[] r=lines[i].split(" ");
@@ -111,12 +127,17 @@ public final class App implements DesktopApp {
             }
             for (var item:Product.values()) owned[item.ordinal()]=h[17+item.ordinal()].equals("1");
             for (int i=0;i<counts.length;i++) counts[i]=Long.parseLong(h[19+i]);
+            if (oldA!=a || oldB!=b || counts[role]!=previous) shift=null;
             rows=List.copyOf(list);
             offset=Math.min(offset,Math.max(0,rows.size()-6));
             received=System.nanoTime();
             status=h[0].equals("ok")?"":h[0];
             ready=true;
             if (status.equals("done")) {
+                if (counts[role]>previous) {
+                    var career=Career.values()[role];
+                    status=career.level(previous)<career.level(counts[role])?"promotion":"paid";
+                }
                 answer=recipient=amount="";
                 field=offset=0;
                 if (tab==1 || tab==5) tab=0;
@@ -144,13 +165,14 @@ public final class App implements DesktopApp {
         else request("send "+rev+" "+recipient+" "+sum);
     }
     private void solve() {
+        if (Career.values()[role].interactive()) { startShift(); return; }
         if (left(job)==0 && !answer.isEmpty()) request("job "+rev+" "+Career.values()[role]+" "+answer);
     }
     public boolean type(String input) {
-        if (!ready || confirm || pending>0) return false;
+        if (!ready || confirm || pending>0 || shift!=null || directory) return false;
         if (tab==1 && field==0 && (recipient+input).matches("[A-Za-z0-9_]{1,16}")) recipient+=input;
         else if ((tab==1 && field==1 || tab==4 && (!term || principal==0)) && (amount+input).matches("[0-9]{1,8}([.,][0-9]{0,2})?")) amount+=input;
-        else if (tab==2 && (answer+input).matches("[0-9]{1,5}")) answer+=input;
+        else if (tab==2 && !Career.values()[role].interactive() && (answer+input).matches("[0-9]{1,5}")) answer+=input;
         else return false;
         status="";
         return true;
@@ -158,6 +180,14 @@ public final class App implements DesktopApp {
     private String trim(String s) { return s.isEmpty()?"":s.substring(0,s.length()-1); }
     public boolean key(KeyEvent e) {
         if (!ready || pending>0) return false;
+        if (directory || shift!=null) {
+            if (e.key()==256) leaveShift();
+            else if (shift!=null) {
+                if (e.key()==257 || e.key()==335) submitShift();
+                else shift.key(e.key());
+            }
+            return true;
+        }
         if (confirm && e.key()==256) { confirm=false; return true; }
         if (confirm) return false;
         if (e.key()==258 && tab==1) field=1-field;
@@ -181,6 +211,22 @@ public final class App implements DesktopApp {
     }
     public void click(double x,double y) {
         if (send==null || pending>0) return;
+        if (ready && directory) {
+            if (hit(x,y,323,27,83,18)) directory=false;
+            for (int i=0;i<counts.length;i++) if (hit(x,y,16+i%2*200,50+i/2*31,192,28)) {
+                role=i; directory=false; answer=status="";
+            }
+            return;
+        }
+        if (ready && shift!=null) {
+            if (hit(x,y,244,181,72,23)) leaveShift();
+            else if (hit(x,y,321,181,86,23)) {
+                if (shift.game.won()) submitShift();
+                else startShift();
+            } else shift.click(x,y);
+            return;
+        }
+        if (!ready) leaveShift();
         if (hit(x,y,15,183,121,22)) { confirm=false; request("sync"); return; }
         if (!ready) return;
         for (int i=0;i<5;i++) if (hit(x,y,15,85+i*19,121,18)) {
@@ -195,6 +241,7 @@ public final class App implements DesktopApp {
             else if (!confirm && hit(x,y,158,67,247,25)) field=0;
             else if (!confirm && hit(x,y,158,115,247,25)) field=1;
         } else if (tab==2) {
+            if (hit(x,y,309,27,96,19)) { directory=true; return; }
             if (hit(x,y,158,50,247,20) && left(daily)==0) request("daily "+rev);
             if (hit(x,y,158,76,24,20) || hit(x,y,381,76,24,20)) {
                 role=Math.floorMod(role+(x<182?-1:1),counts.length);
@@ -244,6 +291,8 @@ public final class App implements DesktopApp {
     }
     public void render(GuiGraphicsExtractor g,int mx,int my) {
         g.fill(6,21,418,214,PAPER);
+        if (ready && directory) { drawDirectory(g,mx,my); return; }
+        if (ready && shift!=null) { drawShift(g,mx,my); return; }
         g.fill(6,21,145,214,NAVY);
         text(g,"MineBank 2.0",19,29,113,MINT);
         if (send==null) { text(g,tr("login"),158,100,250,INK); return; }
@@ -258,7 +307,11 @@ public final class App implements DesktopApp {
         }
         button(g,tr("refresh"),15,183,121,22,mx,my,pending==0);
         boolean enabled=pending==0;
-        if (!status.isEmpty()) text(g,tr(status),158,196,251,status.equals("done")?TEAL:enabled?RED:MUTED);
+        if (!status.isEmpty()) {
+            boolean paid=status.equals("paid") || status.equals("promotion");
+            String receipt=paid && !rows.isEmpty()?"  +"+money(rows.getFirst().delta):"";
+            text(g,tr(status)+receipt,158,196,251,paid || status.equals("done")?TEAL:enabled?RED:MUTED);
+        }
         if (!ready) return;
         text(g,tr(confirm?(tab==4?"term": "confirm"):TABS[tab]),158,35,198,INK);
         if (tab==0) {
@@ -283,6 +336,7 @@ public final class App implements DesktopApp {
             if (confirm) button(g,tr("cancel"),158,153,105,25,mx,my,enabled);
             button(g,tr(confirm?"send":"review"),268,153,137,25,mx,my,enabled);
         } else if (tab==2) {
+            button(g,tr("allJobs"),309,27,96,19,mx,my,enabled);
             String dailyText=tr("daily")+" +10 MC   "+(left(daily)>0?timer(left(daily)):tr("claim"));
             button(g,dailyText,158,50,247,20,mx,my,enabled && left(daily)==0);
             var career=Career.values()[role];
@@ -292,9 +346,15 @@ public final class App implements DesktopApp {
             button(g,">",381,76,24,20,mx,my,enabled);
             text(g,tr(career.name())+"  /  "+tr("level")+" "+level,190,82,188,INK);
             g.fill(158,100,405,103,0xffccdad8);
-            g.fill(158,100,158+(level==5?247:(int)(count%5)*49),103,TEAL);
+            g.fill(158,100,158+(level==Career.TOP?247:(int)(count%5)*49),103,TEAL);
             text(g,tr("completed")+" "+count+"   +"+money(career.pay(count)),158,109,247,TEAL);
             text(g,tr(career+"Hint"),158,125,247,MUTED);
+            if (career.interactive()) {
+                text(g,level==Career.TOP?tr("maxLevel"):tr("nextLevel")+" "+(5-count%5)+"   +0.50 MC",158,140,246,INK);
+                text(g,left(job)>0?timer(left(job)):tr("ready"),158,166,103,MUTED);
+                button(g,tr("start"),268,158,137,25,mx,my,enabled);
+                return;
+            }
             text(g,career.question(a,b,count),158,140,240,INK);
             input(g,answer,158,104,left(job)==0);
             button(g,left(job)>0?timer(left(job)):tr("check"),268,158,137,25,mx,my,enabled && left(job)==0);
@@ -335,6 +395,39 @@ public final class App implements DesktopApp {
             String action=!term?"withdraw":principal>0?"redeem":confirm?"deposit":"review";
             button(g,tr(action),284,158,121,25,mx,my,enabled && (!term || principal==0 || left(maturity)==0));
         }
+    }
+    private void drawDirectory(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(6,21,418,214,NAVY);
+        text(g,tr("allJobs")+"   /   "+counts.length,18,32,280,MINT);
+        button(g,tr("back"),323,27,83,18,mx,my,true);
+        for (var career:Career.values()) {
+            int i=career.ordinal(),x=16+i%2*200,y=50+i/2*31;
+            boolean over=hit(mx,my,x,y,192,28);
+            g.fill(x,y,x+192,y+28,over?0xffd2f7e9:WHITE);
+            g.fill(x,y,x+3,y+28,i==role?MINT:career.interactive()?0xff4081aa:0xffcd935a);
+            text(g,tr(career.name()),x+8,y+4,114,INK);
+            text(g,money(career.pay(counts[i])),x+121,y+4,69,TEAL);
+            text(g,tr("level")+" "+career.level(counts[i])+"    "+tr("completed")+" "+counts[i],x+8,y+16,180,MUTED);
+        }
+    }
+    private void drawShift(GuiGraphicsExtractor g,int mx,int my) {
+        var game=shift.game;
+        shift.render(g,mx,my);
+        text(g,tr(game.role.name())+"   /   "+tr("level")+" "+game.level,244,30,165,INK);
+        text(g,"+"+money(game.role.pay(counts[role])),244,45,162,TEAL);
+        text(g,tr(game.role+"Hint"),244,64,166,INK);
+        text(g,tr(game.role+"Help"),244,78,166,MUTED);
+        if (game.role!=Career.artist && game.role!=Career.sorter) {
+            String msg=shift.listening()?tr("listen"):tr("moves")+" "+game.used()+" / "+game.limit;
+            text(g,msg,244,113,165,INK);
+            g.fill(244,132,405,136,0xffcad9d9);
+            g.fill(244,132,244+161*game.used()/game.limit,136,TEAL);
+        }
+        String msg=game.won()?left(job)>0?timer(left(job)):tr("finished"):shift.failed()?tr("lost"):"";
+        if (!status.isEmpty() && !status.equals("wait")) msg=tr(status);
+        text(g,msg,244,162,164,shift.failed()?RED:TEAL);
+        button(g,tr("back"),244,181,72,23,mx,my,pending==0);
+        button(g,tr(game.won()?"submit":"retry"),321,181,86,23,mx,my,pending==0 && (!game.won() || left(job)==0));
     }
     public void icon(GuiGraphicsExtractor g) {
         g.fill(1,1,21,20,NAVY);

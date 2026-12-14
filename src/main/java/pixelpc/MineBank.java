@@ -115,7 +115,9 @@ final class MineBank {
                     .filter(r->r.name().equals(args.length==3?"accountant":args[2])).findFirst().orElse(null);
                 if (role==null) status="invalid";
                 else if (now<number(data,work)) status="wait";
-                else if (!role.answer(a,b,services.count(role)).equals(args[args.length-1])) status="wrong";
+                else if (role.interactive()
+                        ? !new WorkShift(role,a,b,services.count(role)).verify(args[3])
+                        : !role.answer(a,b,services.count(role)).equals(args[args.length-1])) status="wrong";
                 else {
                     delta=role.pay(services.count(role));
                     history=role.name();

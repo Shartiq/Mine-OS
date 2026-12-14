@@ -8,7 +8,8 @@ public class BankAppTest {
         var app=new App(null);
         var sent=new ArrayList<String>();
         app.bind(UUID.randomUUID(),sent::add);
-        String empty=" 0 0 0 0 0 0 0 0 0 0 0 0 0 0";
+        String extra=" 0".repeat(7);
+        String empty=" 0".repeat(14)+extra;
         app.focus(true);
         assert sent.equals(List.of("sync"));
         app.response("ok Alex 1250 9 0 0 18 15"+empty);
@@ -43,12 +44,12 @@ public class BankAppTest {
         app.click(300,167);
         app.click(180,158);
         assert sent.getLast().equals("card 11 0 issue");
-        String issued=" 0 0 0 1234 0 2000 0 0 0 0 0 0 0 0";
+        String issued=" 0 0 0 1234 0 2000 0 0 0 0 0 0 0 0"+extra;
         app.response("done Alex 1325 12 0 60 22 33"+issued);
         app.click(210,181);
         app.click(300,167);
         assert sent.getLast().equals("pay 12 0 gold");
-        app.response("done Alex 525 13 0 60 22 33 0 0 0 1234 0 2000 0 0 0 0 1 0 0 0");
+        app.response("done Alex 525 13 0 60 22 33 0 0 0 1234 0 2000 0 0 0 0 1 0 0 0"+extra);
         assert app.owns(pixelpc.BankRules.Product.gold);
         app.click(45,168);
         app.click(333,60);
@@ -58,6 +59,19 @@ public class BankAppTest {
         assert sent.size()==before;
         app.click(305,170);
         assert sent.getLast().equals("term 13 220");
+        app.response("done Alex 305 14 0 0 22 33"+empty);
+        app.click(45,130);
+        app.click(350,34);
+        app.click(250,180);
+        app.click(310,168);
+        var sorter=new pixelpc.WorkShift(pixelpc.BankRules.Career.sorter,22,33,0);
+        String proof=pixelpc.WorkShiftTest.solve(sorter);
+        for (char pad:proof.toCharArray()) {
+            int key=pad-'0';
+            app.click(75+88*(key%2),73+88*(key/2));
+        }
+        app.click(352,190);
+        assert sent.getLast().equals("job 14 sorter "+proof):sent;
         System.out.println("MineBank review, cancel, double click, earnings and timeout passed");
     }
 }
