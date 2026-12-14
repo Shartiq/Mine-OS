@@ -16,6 +16,8 @@ public final class VoiceAudio {
     private final Map<UUID,Speaker> speakers=new HashMap<>();
     private final VoiceLevels levels=new VoiceLevels();
     public int volume(UUID sender) { return levels.get(sender); }
+    public void toggleVolume(UUID sender) { levels.toggle(sender); }
+    public void stepVolume(UUID sender,int direction) { levels.step(sender,direction); }
     public void volume(UUID sender,int percent) { levels.set(sender,percent); }
     private volatile int generation;
     private volatile boolean talking;

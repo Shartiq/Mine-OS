@@ -23,6 +23,26 @@ public final class VoiceLevelsTest {
         DesktopAudio.set(100);
         local.set(a,101);
         assert local.get(a)==100 && local.mix(a,pcm)==pcm;
+        local.step(a,1);
+        assert local.get(a)==100;
+        local.step(a,-1);
+        assert local.get(a)==95;
+        local.set(b,32);
+        local.toggle(a);
+        local.toggle(b);
+        local.step(a,-1);
+        assert local.get(a)==0 && local.get(b)==0 && other.get(a)==100;
+        local.toggle(a);
+        assert local.get(a)==95 && local.get(b)==0;
+        local.toggle(b);
+        assert local.get(b)==32;
+        local.toggle(b);
+        local.step(b,1);
+        assert local.get(b)==5;
+        local.set(a,100);
+        local.toggle(a);
+        local.toggle(a);
+        assert local.get(a)==100;
         assert Arrays.equals(pcm,new byte[]{0,-128,-2,127});
         System.out.println("VoiceLevelsTest OK");
     }
