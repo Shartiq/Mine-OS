@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.30.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.33.0-pc03.jar") as jar:
     assert jar.testzip() is None
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
@@ -25,7 +25,7 @@ with ZipFile("dist/pixelpc-0.30.0.jar") as jar:
             for face in element["faces"].values():
                 texture = model["textures"][face["texture"][1:]].split(":")[1]
                 assert prefix+"textures/"+texture+".png" in jar.namelist()
-    for disk in ("board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","hdd_128","hdd_512","ssd_256","ssd_1024"):
+    for disk in ("board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
         assert data[prefix+"items/"+disk+".json"]["model"]["model"]=="pixelpc:item/"+disk
         shape=data[prefix+"models/item/"+disk+".json"]
         for element in shape["elements"]:

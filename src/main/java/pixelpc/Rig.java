@@ -17,6 +17,7 @@ final class Rig {
     boolean empty() { return slots.isEmpty(); }
     boolean ready() { return last()!=null && last().gpu(); }
     int stage() { return ready()?slots.size()+1:slots.size(); }
+    int cpu() { return ready()?part(2).size:0; }
     int gpu() { return ready()?last().size:0; }
     int memory() { return slots.stream().map(s->PcPart.of(s.getItem())).filter(p->p!=null && p.ram()).mapToInt(p->p.size).sum(); }
     String hint() {
@@ -53,7 +54,7 @@ final class Rig {
             if (slots.size()==1) {
                 if (!p.board()) return "board";
             } else if (slots.size()==2) {
-                if (p!=PcPart.cpu_m1) return "cpu";
+                if (!p.cpu()) return "cpu";
             } else if (p.ram()) {
                 if (slots.size()-3>=part(1).size) return "full";
                 if (part(1)==PcPart.board_mini && p.size>16) return "mini";

@@ -21,7 +21,7 @@ public class DriveBayTest implements ModInitializer {
             try (var report = new java.io.PrintWriter("drive-check.txt")) {
                 try {
                     verify();
-                    report.println("PC assembly, upgrades, GPU, RAM, drive bay save/load and transfer passed");
+                    report.println("PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
                 } catch (Throwable failure) {
                     failure.printStackTrace(report);
                 }
@@ -42,7 +42,7 @@ public class DriveBayTest implements ModInitializer {
         return (DriveBay)BlockEntity.loadStatic(BlockPos.ZERO,bay.getBlockState(),bay.saveWithFullMetadata(access),access);
     }
     private static void assembly(RegistryAccess access) {
-        for (var gpu:new int[]{4,8,16}) {
+        for (int processor=1;processor<=3;processor++) for (var gpu:new int[]{4,8,16}) {
             var bench=create("assembly_bench");
             if (!bench.rig.insert(item("ram_8")).equals("case")) throw new AssertionError("Missing tower");
             add(bench.rig,"tower","board_mini","cpu_m1");
@@ -57,12 +57,14 @@ public class DriveBayTest implements ModInitializer {
             if (!bench.rig.empty() || !bench.rig.insert(pc).isEmpty()) throw new AssertionError("Reassembly");
             for (var id:new String[]{"gpu_"+gpu,"ram_16","cpu_m1","board_mini"})
                 if (!bench.rig.undo().is(item(id).getItem())) throw new AssertionError("Removal "+id);
-            add(bench.rig,"board_pro","cpu_m1","ram_32","ram_32","gpu_"+gpu);
+            add(bench.rig,"board_pro","cpu_m"+processor,"ram_32","ram_32","gpu_"+gpu);
             if (bench.rig.stage()!=7 || bench.rig.memory()!=64) throw new AssertionError("Pro limit");
             var tower=create("tower");
             if (!tower.rig.insert(bench.rig.finish()).isEmpty()) throw new AssertionError("Placement");
             tower.install(item("ssd_256"));
             var copy=reload(tower,access);
+            var actual=PcSpecs.unpack(copy.specs().pack());
+            if (!actual.equals(new PcSpecs(processor,64,gpu,Medium.ssd_256))) throw new AssertionError(actual);
             if (copy.rig.memory()!=64 || copy.rig.gpu()!=gpu || !tower.mounted().equals(copy.mounted()))
                 throw new AssertionError("Tower reload");
         }

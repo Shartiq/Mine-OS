@@ -126,7 +126,7 @@ public class Hardware extends HorizontalDirectionalBlock {
         boolean on=powered(level,pos);
         if (on==state.getValue(LIT)) return;
         level.setBlockAndUpdate(pos,state.setValue(LIT,on).setValue(VIEW,on ? 4 : 0));
-        if (on) level.scheduleTick(pos,this,88);
+        if (on) level.scheduleTick(pos,this,DriveBay.specs(level,pos).bootTicks());
     }
 
     @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random) {
@@ -138,7 +138,7 @@ public class Hardware extends HorizontalDirectionalBlock {
         if (kind==Kind.TOWER && PcPart.of(stack.getItem())!=null) {
             if (player instanceof ServerPlayer user && level.getBlockEntity(pos) instanceof DriveBay bay)
                 user.sendSystemMessage(bay.rig.ready()
-                    ?Component.literal("PixelCore M1  /  RAM "+bay.rig.memory()+" GB  /  Prism G"+bay.rig.gpu())
+                    ?Component.literal("PixelCore M"+bay.rig.cpu()+"  /  RAM "+bay.rig.memory()+" GB  /  Prism G"+bay.rig.gpu())
                     :Component.translatable("gui.pixelpc.pc.bench"),true);
             return InteractionResult.SUCCESS;
         }

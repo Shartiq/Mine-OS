@@ -148,6 +148,39 @@ public class AppSessionTest {
             }
             java.nio.file.Files.delete(root);
         }
+        var fast=new pixelpc.PcSpecs(3,64,16,pixelpc.Medium.ssd_1024);
+        var slow=new pixelpc.PcSpecs(1,8,4,pixelpc.Medium.hdd_128);
+        assert pixelpc.PcSpecs.unpack(fast.pack()).equals(fast);
+        assert slow.bootTicks()>fast.bootTicks() && slow.installTicks()>fast.installTicks();
+        assert slow.launch(true,2,6).limit().equals("GPU");
+        assert slow.launch(true,10,6).limit().equals("RAM");
+        for (int cpu=1;cpu<=3;cpu++) for (var disk:pixelpc.Medium.values()) {
+            var pc=new pixelpc.PcSpecs(cpu,8,4,disk);
+            assert pc.equals(pixelpc.PcSpecs.unpack(pc.pack()));
+            var gpu=new pixelpc.PcSpecs(cpu,8,16,disk);
+            assert gpu.launch(true,2,6).ticks()<pc.launch(true,2,6).ticks();
+            assert gpu.launch(false,2,1).equals(pc.launch(false,2,1));
+            assert pc.launch(true,8,6).ticks()>pc.launch(true,2,6).ticks();
+            if (cpu<3) assert pc.bootTicks()>new pixelpc.PcSpecs(cpu+1,8,4,disk).bootTicks();
+        }
+        var target=new Fake();
+        var timed=new AppSession(java.util.List.of(target),v->{});
+        timed.hardware(slow);
+        timed.open(target);
+        timed.tick();
+        assert timed.progress()>0 && timed.cancelLaunch() && target.opened==0;
+        timed.hardware(fast);
+        timed.open(target);
+        for (int i=1;i<fast.launch(false,2,1).ticks();i++) timed.tick();
+        assert target.opened==0;
+        timed.tick();
+        assert target.opened==1 && timed.memory()==3;
+        timed.minimize();
+        timed.open(target);
+        assert timed.loading()==null && target.focused;
+        timed.close(target);
+        assert timed.memory()==2;
+        System.out.println("PC-03: hardware profiles, memory pressure and cold vs warm launches passed");
         System.out.println("App lifecycle, 13 apps, overflow tabs and paging passed");
     }
 }

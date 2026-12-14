@@ -38,11 +38,13 @@ final class DesktopScreen extends Screen {
     private final IdentityPanel profile;
     private boolean signed,guest;
     private String identity="";
-    private int age;
+    private int age,bootElapsed;
+    private final pixelpc.PcSpecs specs;
     private boolean menu, about, settings;
 
-    DesktopScreen(BlockPos pos, boolean coldBoot, UUID device, UUID session) {
+    DesktopScreen(BlockPos pos, boolean coldBoot, UUID device, UUID session,pixelpc.PcSpecs specs) {
         super(Component.literal("Mine-OS"));
+        this.specs=specs;
         this.pos = pos;
         this.device=device;
         login=new LoginPanel(minecraft.font,session);
@@ -79,7 +81,7 @@ final class DesktopScreen extends Screen {
             identity=signed?reply[2]:LoginPanel.tr(guest?"guest":"offline");
             profile.name=identity;
             if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
-            apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token);
+            apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token,specs);
             tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
         } else if (apps!=null) {
             apps.receive(packet);
@@ -105,15 +107,13 @@ final class DesktopScreen extends Screen {
         }
         if (apps!=null) { apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
         if (age < READY) {
-            age++;
-            float pitch = switch (age) {
-                case 9 -> 1.8F;
-                case 71 -> 0.75F;
-                case 75 -> 1.0F;
-                case 79 -> 1.25F;
-                case 85 -> 1.5F;
-                default -> 0;
-            };
+            int previous=age;
+            age=Math.min(READY,++bootElapsed*READY/specs.bootTicks());
+            float pitch = previous<9 && age>=9?1.8F:
+                previous<71 && age>=71?0.75F:
+                previous<75 && age>=75?1.0F:
+                previous<79 && age>=79?1.25F:
+                previous<85 && age>=85?1.5F:0;
             if (pitch > 0 && !DesktopAudio.muted()) minecraft.getSoundManager().play(
                 SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), pitch, 0.32F*DesktopAudio.gain()));
         }
@@ -155,7 +155,7 @@ final class DesktopScreen extends Screen {
         } else if (t < 38) {
             g.text(font, "PIXEL PC   /   POST  1.0", 16, 20, MINT, false);
             g.fill(16,34,304,35,0xff226359);
-            String[] tests = {"REDSTONE BUS", "64 MB RAM", "BLOCK DISPLAY", "DISK 0   MINE-OS"};
+            String[] tests = {specs.processor(), specs.ram()+" GB RAM", specs.graphics(), specs.storage()};
             for (int i=0; i<tests.length; i++) {
                 int y = 48+i*14;
                 float elapsed = t-10-5*i;
@@ -193,6 +193,38 @@ final class DesktopScreen extends Screen {
         return Component.translatable("gui.pixelpc."+key).getString();
     }
 
+    private void drawHardware(GuiGraphicsExtractor g) {
+        int used=apps.memory(),total=specs.ram();
+        var game=specs.launch(true,used,6);
+        g.fill(0,0,W,BAR,0x88051023);
+        g.fill(55,18,369,205,0xff132139);
+        g.fill(55,18,369,20,MINT);
+        g.text(font,"Mine-OS 0.33.0-pc03    /    "+label("about"),68,28,WHITE,false);
+        g.fill(345,24,361,39,0xffb64552);
+        g.text(font,"×",350,27,WHITE,false);
+        String[] keys={"CPU","GPU","RAM",label("pc.drive")};
+        String[] values={specs.processor(),specs.graphics(),used+" / "+total+" GB",specs.storage()};
+        for (int i=0;i<keys.length;i++) {
+            int y=47+i*18;
+            g.fill(66,y,358,y+16,0xff1e3251);
+            g.text(font,keys[i],73,y+4,0xffb8cbea,false);
+            g.text(font,values[i],157,y+4,WHITE,false);
+            if (i==2) {
+                g.fill(252,y+6,348,y+10,0xff415575);
+                g.fill(252,y+6,252+Math.min(96,96*used/total),y+10,used>total?0xffff9b66:MINT);
+            }
+        }
+        String[] names={"boot","install","game"};
+        int[] times={specs.bootTicks(),specs.installTicks(),game.ticks()};
+        for (int i=0;i<3;i++) {
+            int y=126+15*i;
+            g.text(font,label("pc."+names[i]),70,y,WHITE,false);
+            g.text(font,String.format(java.util.Locale.ROOT,"%.2f s",times[i]/20.0),299,y,MINT,false);
+        }
+        g.text(font,label("pc.limit")+" "+game.limit(),70,174,0xffffd381,false);
+        g.text(font,font.plainSubstrByWidth(label("pc.tip"+game.limit().replace("/","")),286),70,188,0xffc8d9f2,false);
+    }
+
     private void desktop(GuiGraphicsExtractor g, int mx, int my) {
         g.blit(RenderPipelines.GUI_TEXTURED,WALLS.get(prefs.wallpaper),0,0,0f,0f,W,H,W,H);
         if (apps==null) { login.render(g,mx,my); return; }
@@ -219,16 +251,7 @@ final class DesktopScreen extends Screen {
         if (profile.open) { profile.render(g,mx,my); return; }
         if (settings) renderSettings(g,mx,my);
         if (about) {
-            g.pose().pushMatrix();
-            g.pose().translate(52,0);
-            g.fill(62,82,258,152,0xff12182a);
-            g.fill(64,98,256,150,0xfff4f2e7);
-            g.text(font,"Mine-OS",68,86,WHITE);
-            g.fill(242,84,255,96,0xffd7482e);
-            g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.30.0",108,INK);
-            centered(g,label("power"),129,INK);
-            g.pose().popMatrix();
+            drawHardware(g);
         }
         if (menu) {
             g.fill(0,signed?8:30,142,BAR,0xff12182a);
@@ -392,7 +415,7 @@ final class DesktopScreen extends Screen {
                 else onClose();
             }
         } else if (about) {
-            if (x>=294 && x<307 && y>=84 && y<96) about=false;
+            if (x>=345 && x<361 && y>=24 && y<39) about=false;
         } else apps.click(x,y,doubleClick);
         return true;
     }

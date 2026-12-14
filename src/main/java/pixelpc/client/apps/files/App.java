@@ -12,6 +12,20 @@ public final class App extends TextApp {
     private Runnable editor,toggle;
     private Drive next;
     private Drive.Entry clipboard;
+    private pixelpc.PcSpecs specs;
+    private int copying,copyTotal;
+    public void hardware(pixelpc.PcSpecs specs) { this.specs=specs; }
+    public void tick(boolean visible) {
+        if (copying>0 && --copying==0) completeCopy();
+    }
+    private void completeCopy() {
+        error=drive.copy(dir,clipboard);
+        if (error.isEmpty()) {
+            selected=drive.list(dir).stream().mapToInt(Drive.Entry::id).max().orElse(0);
+            clipboard=null;
+            reveal();
+        }
+    }
     public void volume(Drive disk,Runnable toggle,Drive next) {
         this.next=next;
         this.toggle=toggle;
@@ -56,7 +70,7 @@ public final class App extends TextApp {
         if (replace) { input=""; replace=false; }
         return super.type(s);
     }
-    private void reset() { dialog=input=error=""; replace=false; }
+    private void reset() { copying=0; dialog=input=error=""; replace=false; }
     private void visit(int folder) { dir=folder; selected=offset=0; reset(); }
     private void launch() {
         var e=drive.get(selected);
@@ -95,12 +109,8 @@ public final class App extends TextApp {
             case "file","folder" -> dialog=key;
             case "paste" -> {
                 if (clipboard!=null) {
-                    error=drive.copy(dir,clipboard);
-                    if (error.isEmpty()) {
-                        selected=drive.list(dir).stream().mapToInt(Drive.Entry::id).max().orElse(0);
-                        clipboard=null;
-                        reveal();
-                    }
+                    if (specs==null) completeCopy();
+                    else copying=copyTotal=specs.copyTicks(clipboard.body().length());
                     return;
                 }
                 var item=drive.get(cut);
@@ -143,6 +153,10 @@ public final class App extends TextApp {
     }
     public boolean key(KeyEvent e) {
         int k=e.key();
+        if (copying>0) {
+            if (k==256) reset();
+            return true;
+        }
         if (k==256) {
             if (!dialog.isEmpty()) reset();
             else if (cut!=0) cut=0;
@@ -185,6 +199,7 @@ public final class App extends TextApp {
     private static final String[] BUTTONS={"file","folder","open","rename","cut","paste","delete"};
     private static final String[] BIN_BUTTONS={"restore","delete","clear"};
     public void click(double x,double y) {
+        if (copying>0) return;
         if (!dialog.isEmpty()) {
             if (y>=137 && y<155) {
                 if (x>=253 && x<340) enter();
@@ -283,6 +298,12 @@ public final class App extends TextApp {
         if (bin() && drive.medium()==null) msg=tr("binHint");
         if (drive.readOnly()) msg=tr("readonly");
         if (clipboard!=null && !bin()) msg="Ctrl+V · "+clipboard.name();
+        if (copying>0) {
+            int percent=100-100*copying/copyTotal;
+            msg=tr("copy")+"  "+percent+"%  ·  Esc";
+            g.fill(162,190,409,193,0xff516486);
+            g.fill(162,190,162+247*percent/100,193,0xff73e3ff);
+        }
         if (drive.failed() && error.isEmpty()) msg=tr("error");
         if (toggle!=null) button(g,69,194,86,diskLabel(next),0xff405fbb,px,my);
         label(g,error.isEmpty()?msg:tr(error),toggle==null?72:162,199,toggle==null?297:210,drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);

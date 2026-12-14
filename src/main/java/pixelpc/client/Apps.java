@@ -41,7 +41,7 @@ final class Apps {
     private String[] actions={};
     private static final String BIN="@bin";
 
-    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,boolean signed,UUID token) {
+    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,boolean signed,UUID token,pixelpc.PcSpecs specs) {
         this.token=token;
         var layouts=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mine-os-layout");
         grid=new ShortcutGrid(guest?null:layouts.resolve(device+".properties"));
@@ -65,9 +65,11 @@ final class Apps {
             find(pixelpc.client.apps.calculator.App.class).bindBank(bank);
             find(pixelpc.client.apps.steamine.App.class).bindBank(bank);
         }
+        session.hardware(specs);
         tabs=session.tabs;
         notes=find(pixelpc.client.apps.notes.App.class);
         files=find(pixelpc.client.apps.files.App.class);
+        files.hardware(specs);
         personal=notes.drive();
         if (!guest) {
             var cord=find(pixelpc.client.apps.minecord.App.class);
@@ -82,6 +84,7 @@ final class Apps {
     }
 
     void tick() { session.tick(); if (notifications.ticks>0) notifications.ticks--; }
+    int memory() { return session.memory(); }
     Drive currentVolume() { return notes.drive(); }
     Drive nextVolume(Drive d) {
         if (guest) return personal;
@@ -402,6 +405,15 @@ final class Apps {
             g.fill(b.x(),b.y(),b.right(),b.y()+2,0xff80cbff);
         }
         strip(g,mx,my);
+        if (session.loading()!=null) {
+            int progress=session.progress();
+            g.fill(94,180,330,211,0xff122039);
+            g.fill(100,203,324,206,0xff405273);
+            g.fill(100,203,100+224*progress/100,206,0xff78ffd1);
+            g.text(font,font.plainSubstrByWidth(session.loading().title(),116),101,188,WHITE,false);
+            String label=progress+"%  ·  "+session.limit()+"  ·  Esc";
+            g.text(font,label,323-font.width(label),188,0xff9ce4ff,false);
+        }
         if (grid.dragging && grid.held!=null) shortcut(g,grid.held,mx-29,my-10);
         if (menuX>=0) desktopMenu(g,mx,my);
         if (diskError || grid.failed || session.layout.failed) g.text(font,tr("error"),70,205,0xffffa3a3);
@@ -600,6 +612,7 @@ final class Apps {
     boolean keyUp(KeyEvent e) { return tabs.selected!=null && tabs.selected.keyUp(e); }
 
     boolean key(KeyEvent e) {
+        if (e.key()==256 && session.cancelLaunch()) return true;
         if (e.key()==256 && (menuX>=0 || grid.held!=null || dragging!=null)) { cancelDrag(); return true; }
         menuX=-1;
         if ((e.modifiers()&2)!=0) {

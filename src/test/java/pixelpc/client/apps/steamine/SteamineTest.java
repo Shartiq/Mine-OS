@@ -132,8 +132,10 @@ public final class SteamineTest {
         assert app.downloading();
         app.click(150,136);
         assert !app.downloading() && !app.canPlay();
+        var fastInstall=new pixelpc.PcSpecs(3,64,16,pixelpc.Medium.ssd_1024);
+        app.installTime(fastInstall.installTicks());
         app.click(150,136);
-        for(int i=0;i<99;i++) app.tick(false);
+        for(int i=1;i<fastInstall.installTicks();i++) app.tick(false);
         assert !app.canPlay();
         app.tick(false);
         assert app.canPlay();

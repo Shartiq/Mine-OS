@@ -224,7 +224,7 @@ public final class Minecord {
             var login=Workstation.resolve(profileDir,user.getUUID(),user.level().dimension().toString(),pos.asLong());
             var session=new Session(user,pos,login.account(),login.device());
             sessions.put(user,session);
-            ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token));
+            ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,DriveBay.specs(user.level(),pos).pack()));
             var server=session.level.getServer();
             identities.saved(user.getUUID(),login.device(),locked).thenAccept(list->server.execute(()->{
                 if (sessions.get(user)!=session || session.account!=null) return;

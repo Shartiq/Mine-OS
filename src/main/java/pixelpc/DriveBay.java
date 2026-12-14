@@ -88,17 +88,32 @@ final class DriveBay extends BlockEntity {
         return id==null?null:new Medium.Disk(model,id);
     }
     static Medium.Disk find(Level level,BlockPos pos) {
-        if (level.getBlockEntity(pos) instanceof DriveBay bay) return bay.mounted();
+        var bay=resolve(level,pos);
+        return bay==null?null:bay.mounted();
+    }
+    PcSpecs specs() {
+        var mounted=mounted();
+        return new PcSpecs(rig.cpu(),rig.ready()?rig.memory():8,rig.gpu(),mounted==null?null:mounted.model());
+    }
+    static PcSpecs specs(Level level,BlockPos pos) {
+        var bay=resolve(level,pos);
+        return bay==null?PcSpecs.LEGACY:bay.specs();
+    }
+    private static DriveBay resolve(Level level,BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof DriveBay bay) return bay;
+        DriveBay fallback=null;
         if (Hardware.monitor(level.getBlockState(pos))) {
             for (var dir:Direction.values()) {
                 var p=pos.relative(dir);
                 if (level.getBlockState(p).getBlock() instanceof Hardware.Tower
                         && level.getBlockState(p).getValue(ComputerBlock.LIT)
-                        && level.getBlockEntity(p) instanceof DriveBay bay && !bay.disk.isEmpty())
-                    return bay.mounted();
+                        && level.getBlockEntity(p) instanceof DriveBay bay) {
+                    if (!bay.disk.isEmpty()) return bay;
+                    if (fallback==null || !fallback.rig.ready() && bay.rig.ready()) fallback=bay;
+                }
             }
         }
-        return null;
+        return fallback;
     }
     static InteractionResult insert(Level level,BlockPos pos,Player player,ItemStack stack) {
         if (player instanceof ServerPlayer user && user.mayBuild()) {

@@ -752,3 +752,36 @@ for i,lang in enumerate(('en_us','ru_ru','uk_ua')):
     obj=json.loads(path.read_text(encoding='utf8'))
     obj.update({'gui.pixelpc.pc.'+key:names[i] for key,names in hints.items()})
     write(path,obj)
+
+# PC-03: retain the M1 footprint and mark the two faster processors.
+for model,digit,accent,core in [(2,('111','001','111','100','111'),'225ecc','A'),
+                                (3,('111','001','111','001','111'),'8b3bd0','D')]:
+    pixels=[['465675']*64 for _ in range(64)]
+    bevel(0,0,64,64,'a7bdcf','f6ffff','677990')
+    for y in range(3,61):
+        shade=228-y//2+(y%3)*3
+        rect(3,y,58,1,bytes([shade-11,shade,shade+10]).hex())
+    for y,m in enumerate(('10001','11011','10101','10001','10001')):
+        for x,bit in enumerate(m+'0'+digit[y]):
+            if bit=='1': rect(14+x*4,21+y*4,4,4,'253953')
+    rect(14,46,36,4,accent)
+    key='cpu_m'+str(model)
+    save(key)
+    names=[f'PixelCore M{model} Processor',f'Процессор PixelCore M{model}',f'Процесор PixelCore M{model}']
+    component(key,names,['GRG','G'+core+'G','GQG'],cpu_parts[:2]+[part([3,3,6],[13,13,7],'metal',north=key)])
+perf={
+ 'cpu':['Insert PixelCore M1, M2 or M3','Установи PixelCore M1, M2 или M3','Встанови PixelCore M1, M2 або M3'],
+ 'drive':['Storage','Накопитель','Накопичувач'],
+ 'boot':['Cold boot','Включение ПК','Увімкнення ПК'],
+ 'install':['Steamine installation','Установка игры в Steamine','Встановлення гри в Steamine'],
+ 'game':['New game launch','Запуск новой игры','Запуск нової гри'],
+ 'limit':['Game launch limited by','Запуск игры ограничивает','Запуск гри обмежує'],
+ 'tipRAM':['Close apps or install more RAM','Закрой приложения или добавь ОЗУ','Закрий застосунки або додай ОЗП'],
+ 'tipIO':['Use a faster drive for quicker loading','Установи более быстрый накопитель','Встанови швидший накопичувач'],
+ 'tipGPU':['A faster GPU loads graphics sooner','Видеокарта мощнее ускорит загрузку графики','Потужніша відеокарта швидше завантажить графіку'],
+ 'tipCPU':['A faster CPU starts games sooner','Более мощный процессор ускорит запуск','Потужніший процесор прискорить запуск']}
+for i,lang in enumerate(('en_us','ru_ru','uk_ua')):
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj.update({'gui.pixelpc.pc.'+key:names[i] for key,names in perf.items()})
+    write(path,obj)

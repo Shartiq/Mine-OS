@@ -18,6 +18,12 @@ public final class App implements DesktopApp,SteamineGame {
     private final SnakeGame game=new SnakeGame(System.nanoTime());
     private int best;
     private boolean paused;
+    private int frames=1;
+    private int[] previousTail;
+    private long moved;
+    public void graphics(int gpu) {
+        frames=switch(gpu) { case 16 -> 12; case 8 -> 6; case 4 -> 3; default -> 1; };
+    }
 
     public App(Context context) {
         this.context=context;
@@ -53,12 +59,16 @@ public final class App implements DesktopApp,SteamineGame {
 
     public void tick(boolean visible) {
         if (!visible || paused) return;
-        if (game.tick() && game.state()==SnakeGame.State.OVER && game.score()>best) { best=game.score(); save(); }
+        int[] tail=game.body.peekFirst();
+        if (!game.tick()) return;
+        previousTail=tail;
+        moved=System.nanoTime();
+        if (game.state()==SnakeGame.State.OVER && game.score()>best) { best=game.score(); save(); }
     }
 
     public void focus(boolean visible) { if (!visible) paused=game.state()==SnakeGame.State.RUNNING; }
 
-    public void close() { if (game.state()==SnakeGame.State.RUNNING) game.reset(); paused=false; }
+    public void close() { previousTail=null; if (game.state()==SnakeGame.State.RUNNING) game.reset(); paused=false; }
 
     public void click(double x,double y) {
         paused=false;
@@ -107,10 +117,19 @@ public final class App implements DesktopApp,SteamineGame {
         g.fill(fx+1,fy+1,fx+CELL-1,fy+CELL-1,0xff5a606b);
         g.fill(fx+3,fy+3,fx+6,fy+6,ORE[game.foodKind]);
         g.fill(fx+6,fy+6,fx+9,fy+9,ORE[game.foodKind]);
-        // Snake.
+        // Interpolate the last move only. Input, collisions and scores use the same ticks on every PC.
         int i=0;
+        int[] previous=previousTail;
+        float mix=1;
+        if (frames>1 && previous!=null && !paused && game.state()==SnakeGame.State.RUNNING)
+            mix=Math.min(1,(1+(int)((System.nanoTime()-moved)*frames/90000000L))/(float)frames);
         for (int[] c:game.body) {
             int x=X0+c[0]*CELL, y=Y0+c[1]*CELL;
+            if (mix<1) {
+                x+=Math.round((previous[0]-c[0])*CELL*(1-mix));
+                y+=Math.round((previous[1]-c[1])*CELL*(1-mix));
+            }
+            previous=c;
             boolean head=i==game.body.size()-1;
             g.fill(x+1,y+1,x+CELL-1,y+CELL-1,head?0xff6fd35a:i%2==0?0xff4caf3a:0xff3f9a30);
             if (head) {

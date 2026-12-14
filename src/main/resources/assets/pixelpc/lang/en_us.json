@@ -777,7 +777,7 @@
   "block.pixelpc.assembly_bench": "PC assembly bench",
   "gui.pixelpc.pc.case": "Insert a PC tower",
   "gui.pixelpc.pc.board": "Insert an Orbit board",
-  "gui.pixelpc.pc.cpu": "Insert PixelCore M1",
+  "gui.pixelpc.pc.cpu": "Insert PixelCore M1, M2 or M3",
   "gui.pixelpc.pc.mini": "Mini: one RAM stick, 8 or 16 GB",
   "gui.pixelpc.pc.ram": "Insert RAM (8–32 GB)",
   "gui.pixelpc.pc.more": "Add RAM or a GPU",
@@ -786,5 +786,16 @@
   "gui.pixelpc.pc.ready": "Empty hand: take PC · Sneak: undo",
   "gui.pixelpc.pc.invalid": "Invalid assembly",
   "gui.pixelpc.pc.done": "PC assembled",
-  "gui.pixelpc.pc.bench": "Use a PC assembly bench"
+  "gui.pixelpc.pc.bench": "Use a PC assembly bench",
+  "item.pixelpc.cpu_m2": "PixelCore M2 Processor",
+  "item.pixelpc.cpu_m3": "PixelCore M3 Processor",
+  "gui.pixelpc.pc.drive": "Storage",
+  "gui.pixelpc.pc.boot": "Cold boot",
+  "gui.pixelpc.pc.install": "Steamine installation",
+  "gui.pixelpc.pc.game": "New game launch",
+  "gui.pixelpc.pc.limit": "Game launch limited by",
+  "gui.pixelpc.pc.tipRAM": "Close apps or install more RAM",
+  "gui.pixelpc.pc.tipIO": "Use a faster drive for quicker loading",
+  "gui.pixelpc.pc.tipGPU": "A faster GPU loads graphics sooner",
+  "gui.pixelpc.pc.tipCPU": "A faster CPU starts games sooner"
 }

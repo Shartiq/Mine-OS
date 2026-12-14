@@ -90,6 +90,9 @@ public final class App implements DesktopApp {
     private boolean register, confirming;
     boolean installed;
     private int field, download, cooldown;
+    private int installTicks=100;
+    public void installTime(int ticks) { installTicks=Math.max(1,ticks); }
+    private int installedPercent() { return 100-Math.ceilDiv(download*100,installTicks); }
     private String name="", pin="", repeat="";
     String error="";
     private boolean pending;
@@ -685,8 +688,8 @@ public final class App implements DesktopApp {
         g.fill(6,44,418,200,0xff1d2026);
         horizontal(g,6,44,418,96,0xff0e3a6b,0xff0c1118);
         boolean active=download>0;
-        String speed=active?"2,4 "+label("mbps"):"0 "+label("bps");
-        String[][] stats={{"statNet",speed},{"statMax",active?"3,1 "+label("mbps"):"0 "+label("bps")},{"statDisk",active?"1,8 "+label("mbps"):"0 "+label("bps")}};
+        String speed=active?String.format(java.util.Locale.ROOT,"%.1f ",240.0/installTicks)+label("mbps"):"0 "+label("bps");
+        String[][] stats={{"statNet",speed},{"statMax",speed},{"statDisk",speed}};
         for (int i=0;i<3;i++) {
             int x=222+i*64;
             g.fill(x,50,x+2,56,i<2?ACCENT:GREEN);
@@ -707,7 +710,7 @@ public final class App implements DesktopApp {
         Covers.cover(g,e.id(),14,120,46f/Covers.W);
         g.disableScissor();
         text(g,e.name(),66,123,WHITE,200);
-        int pct=100-download;
+        int pct=installedPercent();
         g.fill(66,138,330,142,0xff1a1d23);
         g.fill(66,138,66+264*pct/100,142,ACCENT);
         right(g,pct+"%",404,136,TEXT);
@@ -778,7 +781,7 @@ public final class App implements DesktopApp {
             else if (!installedGame(e)) {
                 // One download at a time; a click on the running one cancels it.
                 if (download>0 && loadingGame.equals(e.id())) download=0;
-                else { loadingGame=e.id(); download=100; }
+                else { loadingGame=e.id(); download=installTicks; }
             } else {
                 Runnable open=e.medals()?launch:launchers.get(e.id());
                 if (open!=null) open.run();
@@ -929,9 +932,9 @@ public final class App implements DesktopApp {
             text(g,offer,12,204,mx>=6 && mx<146 && my>=201?WHITE:GOLD,130);
         } else text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:200);
         if (download>0) {
-            String state=label("loading")+"  "+(100-download)+"%";
+            String state=label("loading")+"  "+installedPercent()+"%";
             g.fill(150,206,220,209,0xff2a3a4a);
-            g.fill(150,206,150+70*(100-download)/100,209,ACCENT);
+            g.fill(150,206,150+70*installedPercent()/100,209,ACCENT);
             text(g,state,226,204,TEXT,136);
         } else if (error.isEmpty() && notice.isEmpty()) {
             String state=fit(label("downloads"),180);
@@ -1111,8 +1114,8 @@ public final class App implements DesktopApp {
         vertical(g,119,122,418,151,0xff23272e,0xff1a1d22);
         if (loading) {
             g.fill(PLAY.left(),PLAY.top(),PLAY.right(),PLAY.bottom(),0xff102134);
-            g.fill(PLAY.left(),PLAY.top(),PLAY.left()+PLAY.width()*(100-download)/100,PLAY.bottom(),0xff146da1);
-            centered(g,(100-download)+"%   "+label("cancel"),PLAY,PLAY.contains(mx,my)?RED:WHITE);
+            g.fill(PLAY.left(),PLAY.top(),PLAY.left()+PLAY.width()*installedPercent()/100,PLAY.bottom(),0xff146da1);
+            centered(g,installedPercent()+"%   "+label("cancel"),PLAY,PLAY.contains(mx,my)?RED:WHITE);
         } else if (ready) greenButton(g,PLAY,"▶  "+caps(label("play")),PLAY.contains(mx,my));
         else blueButton(g,PLAY,label("download"),PLAY.contains(mx,my));
         if (ready && e.medals()) {

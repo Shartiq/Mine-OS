@@ -777,7 +777,7 @@
   "block.pixelpc.assembly_bench": "Верстак для сборки ПК",
   "gui.pixelpc.pc.case": "Установи системный блок",
   "gui.pixelpc.pc.board": "Добавь плату Orbit",
-  "gui.pixelpc.pc.cpu": "Установи PixelCore M1",
+  "gui.pixelpc.pc.cpu": "Установи PixelCore M1, M2 или M3",
   "gui.pixelpc.pc.mini": "Mini · одна планка на 8 или 16 ГБ",
   "gui.pixelpc.pc.ram": "Установи ОЗУ (8–32 ГБ)",
   "gui.pixelpc.pc.more": "Добавь вторую планку или видеокарту",
@@ -786,5 +786,16 @@
   "gui.pixelpc.pc.ready": "Пустая рука · ПКМ забрать ПК, Shift+ПКМ снять деталь",
   "gui.pixelpc.pc.invalid": "Сборка повреждена",
   "gui.pixelpc.pc.done": "ПК собран",
-  "gui.pixelpc.pc.bench": "Используй верстак для сборки ПК"
+  "gui.pixelpc.pc.bench": "Используй верстак для сборки ПК",
+  "item.pixelpc.cpu_m2": "Процессор PixelCore M2",
+  "item.pixelpc.cpu_m3": "Процессор PixelCore M3",
+  "gui.pixelpc.pc.drive": "Накопитель",
+  "gui.pixelpc.pc.boot": "Включение ПК",
+  "gui.pixelpc.pc.install": "Установка игры в Steamine",
+  "gui.pixelpc.pc.game": "Запуск новой игры",
+  "gui.pixelpc.pc.limit": "Запуск игры ограничивает",
+  "gui.pixelpc.pc.tipRAM": "Закрой приложения или добавь ОЗУ",
+  "gui.pixelpc.pc.tipIO": "Установи более быстрый накопитель",
+  "gui.pixelpc.pc.tipGPU": "Видеокарта мощнее ускорит загрузку графики",
+  "gui.pixelpc.pc.tipCPU": "Более мощный процессор ускорит запуск"
 }
