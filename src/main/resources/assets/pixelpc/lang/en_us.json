@@ -58,6 +58,8 @@
   "gui.pixelpc.newguild": "Server name + Enter",
   "gui.pixelpc.newtext": "Text channel name",
   "gui.pixelpc.newaudio": "Voice channel name",
+  "gui.pixelpc.adjustVoice": "Wheel ±5% · Click % to mute",
+  "gui.pixelpc.restoreVoice": "Click % to restore volume",
   "gui.pixelpc.hold": "Hold to talk",
   "gui.pixelpc.talking": "Mic active",
   "gui.pixelpc.audioError": "Audio unavailable",

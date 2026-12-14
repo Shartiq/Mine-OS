@@ -58,6 +58,8 @@
   "gui.pixelpc.newguild": "Назва сервера + Enter",
   "gui.pixelpc.newtext": "Назва текстового каналу",
   "gui.pixelpc.newaudio": "Назва голосового каналу",
+  "gui.pixelpc.adjustVoice": "Колесо ±5% · Клік на % вимкне звук",
+  "gui.pixelpc.restoreVoice": "Клік на % поверне гучність",
   "gui.pixelpc.hold": "Тримай для розмови",
   "gui.pixelpc.talking": "Мікрофон увімкнено",
   "gui.pixelpc.audioError": "Звук недоступний",

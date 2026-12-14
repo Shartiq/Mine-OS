@@ -558,10 +558,13 @@ final class MinecordPanel {
             g.fill(270,y-8,371,y-5,0xff486065);
             g.fill(270,y-8,270+level,y-5,GREEN);
             g.fill(268+level,y-11,272+level,y-2,WHITE);
-            label(g,level+"%",376,y-11,40,GREEN);
+            boolean hover=mx>=373 && mx<416 && my>=y-14 && my<y;
+            g.fill(373,y-13,416,y-1,hover?0xff414965:0xff243f48);
+            centered(g,level+"%",373,416,y-11,level==0?0xffffa4a4:GREEN);
             if (audio.failed() || (mx>=158 && mx<416 && my>=y-14 && my<y && !adjusting)) {
                 g.fill(155,y-29,417,y-14,0xff080b15);
-                label(g,audio.failed()?tr("audioError"):room+" / "+roster,160,y-26,253,GREEN);
+                String hint=mx>=268?tr(level==0?"restoreVoice":"adjustVoice"):room+" / "+roster;
+                label(g,audio.failed()?tr("audioError"):hint,160,y-26,253,GREEN);
             }
         }
         g.fill(159,y,279,y+20,audio.talking()?0xff168768:0xff285457);
@@ -664,6 +667,7 @@ final class MinecordPanel {
             if (x>=158 && x<174) speakerIndex=Math.floorMod(speakerIndex-1,heard.size());
             else if (x>=252 && x<268) speakerIndex=(speakerIndex+1)%heard.size();
             else if (x>=268 && x<373) { adjusting=true; move(x); }
+            else if (x>=373 && x<416) audio.toggleVolume(heard.get(speakerIndex));
             return;
         }
         if (!voice.isEmpty() && y>=yCall && y<yCall+20) {
@@ -694,8 +698,13 @@ final class MinecordPanel {
     }
 
 
-    void scroll(double x,int delta) {
+    void scroll(double x,double y,int delta) {
         if (card.open()) return;
+        int bottom=controlsY();
+        if (!voice.isEmpty() && !heard.isEmpty() && x>=268 && x<416 && y>=bottom-14 && y<bottom) {
+            if (!adjusting) audio.stepVolume(heard.get(speakerIndex),delta);
+            return;
+        }
         if (x<39) rail=Math.clamp(rail+delta,0,Math.max(0,guilds.size()-5));
         else if (x<SIDE) list=Math.clamp(list+delta,0,Math.max(0,navigation().size()-COUNT));
         else scroll+=delta*3;

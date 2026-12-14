@@ -30,7 +30,7 @@ public final class App extends TextApp {
     public void move(double x,double y) { panel.move(x); }
     public void release(double x,double y,int button) { panel.release(); }
     public boolean scroll(double x,double y,double delta) {
-        panel.scroll(x,(int)Math.signum(delta));
+        panel.scroll(x,y,(int)Math.signum(delta));
         return true;
     }
 
