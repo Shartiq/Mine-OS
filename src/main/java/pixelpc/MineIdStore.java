@@ -83,6 +83,10 @@ final class MineIdStore implements AutoCloseable {
         catch (RejectedExecutionException full) { return CompletableFuture.failedFuture(full); }
     }
 
+    long exchange(UUID authenticatedAccount,String item,int count) throws IOException {
+        return bank.exchange(authenticatedAccount,item,count);
+    }
+
     CompletableFuture<GameLibrary> library(UUID account,boolean claim) {
         return run(()->{
             try { return bank.library(account,claim); }

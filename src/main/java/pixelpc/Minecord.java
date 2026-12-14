@@ -23,6 +23,7 @@ import net.minecraft.world.entity.player.ChatVisiblity;
 
 public final class Minecord {
     public static final int LIMIT = 160, HISTORY = 32;
+    private static final Map<ServerPlayer,AtmSession> terminals=new HashMap<>();
     private static final Map<ServerPlayer, Session> sessions = new HashMap<>();
     private static java.nio.file.Path profileDir;
     private static final Map<UUID,MineProfile> profiles=new HashMap<>();
@@ -161,6 +162,7 @@ public final class Minecord {
                 if (s.video && (!chat(entry.getKey(),s) || !s.cameraReady())) stopVideo(entry.getKey(),s);
             }
             if (server.getTickCount()%20==0) {
+                terminals.values().removeIf(atm->!atm.active());
                 for (var p:java.util.List.copyOf(broadcasts.keySet()))
                     if (!broadcasts.get(p).valid(p)) {
                         broadcasts.remove(p);
@@ -193,9 +195,18 @@ public final class Minecord {
             directoryFile=null;
             rooms=new Rooms();
             sessions.clear();
+            terminals.clear();
             broadcasts.clear();
             history.clear();
         });
+    }
+
+    static void openAtm(ServerPlayer user,BlockPos pos) {
+        if (!ServerPlayNetworking.canSend(user,Control.TYPE)) return;
+        close(user);
+        var atm=new AtmSession(user,pos);
+        terminals.put(user,atm);
+        atm.open();
     }
 
     static void open(ServerPlayer user, BlockPos pos,boolean coldBoot) {
@@ -222,6 +233,12 @@ public final class Minecord {
     }
 
     private static void login(ServerPlayer player,MineIdRequest request) {
+        var atm=terminals.get(player);
+        if (atm!=null && atm.token.equals(request.session())) {
+            if (request.action().equals("close")) terminals.remove(player);
+            else atm.login(request,identities,()->terminals.get(player)==atm);
+            return;
+        }
         var s=sessions.get(player);
         if (s==null || !s.token.equals(request.session())) return;
         if (request.action().equals("close")) { close(player); return; }
@@ -361,6 +378,7 @@ public final class Minecord {
     }
 
     private static void close(ServerPlayer user) {
+        terminals.remove(user);
         var s=sessions.remove(user);
         if (s==null) return;
         stopVideo(user,s);
@@ -465,6 +483,11 @@ public final class Minecord {
     }
 
     private static void control(ServerPlayer p,Control cmd) {
+        if (cmd.action().equals("atmSell")) {
+            var atm=terminals.get(p);
+            if (atm!=null) atm.sell(cmd,identities);
+            return;
+        }
         var s=sessions.get(p);
         if (s==null || s.guest || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();

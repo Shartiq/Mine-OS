@@ -68,7 +68,7 @@ final class MineBank {
         return value==null?GameLibrary.legacy(dir.resolve("libraries"),id):GameLibrary.decode(value);
     }
 
-    GameLibrary library(UUID id,boolean claim) throws IOException {
+    synchronized GameLibrary library(UUID id,boolean claim) throws IOException {
         var data=read();
         var before=wallet(data,id);
         var after=claim?before.purchase(GameLibrary.MINE_PRICE):before;
@@ -82,6 +82,20 @@ final class MineBank {
         return after;
     }
 
+    // Inventory exchanges run on the server thread. Serialize them with worker updates.
+    synchronized long exchange(UUID id,String item,int count) throws IOException {
+        long amount=AtmPrices.total(item,count);
+        var data=read();
+        var before=wallet(data,id);
+        if (amount>MAX-before.balance()) return -1;
+        var after=new GameLibrary(before.balance()+amount,before.mine());
+        var next=(Properties)data.clone();
+        next.setProperty("wallet."+id,after.encode());
+        record(next,id,System.currentTimeMillis()/1000,"atm",item+":"+count,amount);
+        commit(next);
+        return after.balance();
+    }
+
     private static void record(Properties data,UUID id,long now,String type,String peer,long delta) {
         String key="history."+id;
         String row=now+" "+type+" "+peer+" "+delta;
@@ -90,7 +104,7 @@ final class MineBank {
         data.setProperty("rev."+id,Long.toString(number(data,"rev."+id)+1));
     }
 
-    Result execute(UUID owner,User user,String request,Function<String,User> lookup,long now) throws IOException {
+    synchronized Result execute(UUID owner,User user,String request,Function<String,User> lookup,long now) throws IOException {
         UUID id=user.id();
         var data=read();
         var current=wallet(data,id);

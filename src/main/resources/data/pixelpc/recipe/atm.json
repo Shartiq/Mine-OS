@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IGI",
+    "RER",
+    "IHI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "E": "minecraft:emerald",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "id": "pixelpc:atm",
+    "count": 1
+  }
+}

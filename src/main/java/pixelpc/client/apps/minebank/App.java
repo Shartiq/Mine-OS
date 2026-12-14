@@ -323,6 +323,14 @@ public final class App implements DesktopApp {
                 int y=53+23*i;
                 g.fill(158,y,405,y+22,WHITE);
                 String label=row.peer.equals("-")?tr(row.type):(row.delta>0?"← ":"→ ")+row.peer;
+                if (row.type.equals("atm")) {
+                    String[] sale=row.peer.split(":");
+                    if (sale.length==2 && pixelpc.AtmPrices.ITEMS.containsKey(sale[0])) {
+                        var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                            net.minecraft.resources.Identifier.withDefaultNamespace(sale[0]));
+                        label="ATM ×"+sale[1]+" "+new net.minecraft.world.item.ItemStack(item).getHoverName().getString();
+                    }
+                }
                 text(g,label,164,y+2,130,INK);
                 text(g,DATE.format(Instant.ofEpochSecond(row.time)),164,y+12,125,MUTED);
                 String sum=(row.delta>0?"+":"-")+money(Math.abs(row.delta));

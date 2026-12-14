@@ -27,6 +27,7 @@ public final class PixelPC implements ModInitializer {
         webcam=Registry.register(BuiltInRegistries.ITEM,cameraKey,new Item(new Item.Properties().setId(cameraKey)));
         var tab=ResourceKey.create(Registries.CREATIVE_MODE_TAB,Identifier.withDefaultNamespace("functional_blocks"));
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output->output.accept(webcam));
+        register("atm",AtmBlock::new);
         register("speaker",AccessoryBlock.Speaker::new);
         register("microphone",AccessoryBlock.Microphone::new);
         register("console",AccessoryBlock.Console::new);

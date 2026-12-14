@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.27.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.28.0.jar") as jar:
     assert jar.testzip() is None
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
@@ -25,6 +25,14 @@ with ZipFile("dist/pixelpc-0.27.0.jar") as jar:
             for face in element["faces"].values():
                 texture = model["textures"][face["texture"][1:]].split(":")[1]
                 assert prefix+"textures/"+texture+".png" in jar.namelist()
+    atm = data[prefix+"blockstates/atm.json"]["variants"]
+    for i,d in enumerate(directions):
+        assert atm["facing="+d] == {"model":"pixelpc:block/atm","y":90*i}
+    assert data[prefix+"items/atm.json"]["model"]["model"]=="pixelpc:block/atm"
+    assert data["data/pixelpc/recipe/atm.json"]["result"]["id"]=="pixelpc:atm"
+    assert data["data/pixelpc/loot_table/blocks/atm.json"]["pools"][0]["entries"][0]["name"]=="pixelpc:atm"
+    assert "pixelpc:atm" in data["data/minecraft/tags/block/mineable/pickaxe.json"]["values"]
+    print("Verified ATM model, facing, recipe, drops and pickaxe tag.")
     speakers = data[prefix+"blockstates/speaker.json"]["variants"]
     for index, direction in enumerate(directions):
         assert speakers["facing="+direction] == {"model":"pixelpc:block/speaker","y":index*90}
