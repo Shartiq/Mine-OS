@@ -80,7 +80,6 @@ public final class Preview extends Screen {
         stranger.customize(new Profile.Look("Новичок","","",1,1,0,"",3,-1));
         Profile.access(data,"Preview","123456",true);
         Profile.comment(data,"Preview","Friend","Привет! Заходи в Шахту, там уже 13 уровней. Длинный комментарий проверяет перенос строк.");
-        Files.write(data.resolve("friends-preview.properties"),java.util.List.of("friend=friend","stranger=received"));
         Files.write(data.resolve("friends-friend.properties"),java.util.List.of("preview=friend"));
         Files.write(data.resolve("friends-stranger.properties"),java.util.List.of("preview=sent"));
         long now=System.currentTimeMillis()/1000;
@@ -88,7 +87,17 @@ public final class Preview extends Screen {
             (now-300)+"\tFriend\tЗдарова! Уже прошёл первый спуск?",
             (now-200)+"\tPreview\tДа, сейчас добиваю 10 000 монет",
             (now-100)+"\tFriend\tКрасава. Я выставил Ретро-волну на торговую площадку, глянь"),java.nio.charset.StandardCharsets.UTF_8);
+        Profile miner=Profile.access(data,"Miner","222222",true);
+        miner.customize(new Profile.Look("Шахтёр Вася","","",2,1,1,"",1,-1));
+        Files.write(data.resolve("friends-preview.properties"),java.util.List.of("friend=friend","miner=friend","stranger=received"));
+        Files.write(data.resolve("friends-miner.properties"),java.util.List.of("preview=friend"));
+        Files.write(data.resolve("seen.properties"),java.util.List.of("friend="+(now-7200),"miner="+(now-3*86400)));
         Files.write(data.resolve("market.txt"),java.util.List.of("a1b2c3d4\tFriend\tbg4\t25000\t"+now));
+    }
+
+    private Profile.Card player(String name) {
+        for (Profile.Card c:app.players()) if (c.name().equals(name)) return c;
+        throw new IllegalStateException("No player "+name);
     }
 
     private void add(String name,Runnable action) { steps.add(new Step(name,action,()->true,6)); }
@@ -119,10 +128,10 @@ public final class Preview extends Screen {
         add("08-profile-middle",()->app.pageScroll().offset=150);
         add("09-profile-bottom",()->app.pageScroll().offset=100000);
         add("10-community-friends",()->app.click(170,30));
-        add("11-find-players",()->app.click(140,53));
-        add("12-friend-profile",()->app.click(100,95));
+        add("11-find-players",()->app.openCommunity(CommunityPage.FIND));
+        add("12-friend-profile",()->app.openProfile(player("Friend")));
         add("12b-friend-bottom",()->app.pageScroll().offset=100000);
-        add("12c-stranger-profile",()->{ app.click(170,30); app.click(140,53); app.click(100,95+52); });
+        add("12c-stranger-profile",()->app.openProfile(player("Stranger")));
         add("13-edit-basic",()->{ app.click(240,30); app.click(300,88); });
         String[] sections={"14-edit-avatar","15-edit-frame","16-edit-background","17-edit-theme","18-edit-badge"};
         for (int i=0;i<sections.length;i++) {
@@ -142,8 +151,8 @@ public final class Preview extends Screen {
         }
         add("29-profile-games",()->{ app.click(240,30); app.openSub(ProfilePages.GAMES,0); });
         add("30-profile-inventory",()->{ app.click(240,30); app.openSub(ProfilePages.INVENTORY,1); });
-        add("31-chat",()->{ app.click(170,30); app.click(216,53); app.click(60,76); app.type("Сейчас гляну!"); });
-        add("32-market",()->app.click(300,53));
+        add("31-chat",()->{ app.openChat("Friend"); app.type("Сейчас гляну!"); });
+        add("32-market",()->app.openCommunity(CommunityPage.MARKET));
         add("33-market-sell",()->app.click(CommunityPage.sellChip(0).left()+5,CommunityPage.sellChip(0).top()+5));
         add("34-store-snake",()->{ app.click(40,30); app.click(244,135); });
         add("35-snake-page",()->app.click(100,120));
@@ -164,6 +173,17 @@ public final class Preview extends Screen {
             blaster.click(160,90);
             blaster.press(103,49,1);
         });
+        add("39-friends-panel",()->{ shown=app; app.click(40,30); app.click(380,205); });
+        add("40-friend-menu",()->{
+            var row=app.panel.rows().stream().filter(r->r.friend()!=null).findFirst().orElseThrow();
+            app.panel.openMenu(row.friend(),300,row.box().top()+10);
+            app.panel.sub=FriendsPanel.MANAGE;
+        });
+        add("41-friend-invites",()->{ app.panel.menu=null; app.panel.sub=-1; app.click(FriendsPanel.INVITES_BTN.left()+2,FriendsPanel.INVITES_BTN.top()+2); });
+        add("42-chat-window",()->{ app.panel.close(); app.openChat("Friend"); app.chat.draft=""; });
+        add("43-add-friend",()->app.openCommunity(CommunityPage.FIND));
+        add("44-your-friends",()->app.openCommunity(CommunityPage.FRIENDS));
+        add("45-dropdown",()->app.hover(150,30));
     }
 
     @Override

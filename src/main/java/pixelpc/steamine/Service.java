@@ -60,7 +60,35 @@ public final class Service {
 
     public boolean isOnline(String name) { return !online(name).isEmpty(); }
 
-    public void leave(UUID player) { sessions.remove(player); }
+    public void leave(UUID player) {
+        Session s=sessions.remove(player);
+        if (s!=null && s.profile!=null) signedOff(s.profile.name());
+    }
+
+    // Last time each account was signed in, for "Online 2 h ago" in friend lists.
+    private Path seenFile() { return root.resolve("seen.properties"); }
+
+    long seen(String name) {
+        for (String line:Text.read(seenFile()))
+            if (line.startsWith(key(name)+"=")) {
+                try { return Long.parseLong(line.substring(line.indexOf('=')+1)); } catch (NumberFormatException e) { return 0; }
+            }
+        return 0;
+    }
+
+    private void signedOff(String name) {
+        if (isOnline(name)) return;
+        var lines=new ArrayList<String>();
+        for (String line:Text.read(seenFile())) if (!line.startsWith(key(name)+"=")) lines.add(line);
+        lines.add(key(name)+"="+System.currentTimeMillis()/1000);
+        try { Text.write(root,seenFile(),lines); } catch (IOException ignored) {}
+        notifyFriends(name);
+    }
+
+    // Friends of an account see its presence change.
+    private void notifyFriends(String name) {
+        for (Session o:sessions.values()) if (o.profile!=null && isFriend(o.profile.name(),name)) friends(o);
+    }
 
     // ---------------------------------------------------------------- dispatch
 
@@ -69,7 +97,12 @@ public final class Service {
         s.client=client;
         try {
             if (op.equals("login")) { login(s,m); return; }
-            if (op.equals("logout")) { s.profile=null; return; }
+            if (op.equals("logout")) {
+                String was=s.profile!=null?s.profile.name():null;
+                s.profile=null;
+                if (was!=null) signedOff(was);
+                return;
+            }
             Profile me=s.profile;
             if (me==null) { client.send("login",Wire.msg().put("status","signedOut")); return; }
             switch (op) {
@@ -109,6 +142,7 @@ public final class Service {
                 }
                 case "friends" -> friends(s);
                 case "friend" -> friend(s,m.get("name"),m.get("action"));
+                case "friendCode" -> friendCode(s,m.get("code"));
                 case "chat" -> chat(s,m.get("with"));
                 case "say" -> say(s,m.get("to"),m.get("text"));
                 case "market" -> market(s);
@@ -301,44 +335,85 @@ public final class Service {
         var data=friendData(s.profile.name());
         var names=new TreeSet<>(data.stringPropertyNames());
         for (String k:names) {
+            if (k.startsWith(FAV)) continue;
             Profile.Card c=Profile.card(root,k);
             if (c==null) continue;
             var row=msg.row();
             Wire.card(row,c,false);
             row.put("state",data.getProperty(k));
             row.put("online",isOnline(c.name())?"1":"0");
+            row.put("seen",Long.toString(seen(c.name())));
+            row.put("fav",data.containsKey(FAV+k)?"1":"0");
         }
         s.client.send("friends",msg);
     }
 
-    private void friend(Session s,String other,String action) throws IOException {
+    // Marks a favorite friend in the owner's file; never a player name.
+    private static final String FAV="*";
+
+    private boolean friend(Session s,String other,String action) throws IOException {
         String me=s.profile.name();
-        if (me.equalsIgnoreCase(other) || account(other)==null) { error(s,"noPlayer"); return; }
+        if (me.equalsIgnoreCase(other) || account(other)==null) { error(s,"noPlayer"); return false; }
         var mine=friendData(me);
         var theirs=friendData(other);
         String state=mine.getProperty(key(other),"");
+        boolean blockedByThem="blocked".equals(theirs.getProperty(key(me)));
         switch (action) {
             case "add", "accept" -> {
                 if (state.equals("received")) {
                     mine.setProperty(key(other),"friend");
                     theirs.setProperty(key(me),"friend");
                 } else if (state.isEmpty()) {
-                    if (!action.equals("add")) return;
+                    if (!action.equals("add")) return false;
+                    if (blockedByThem) { error(s,"blockedBy"); return false; }
                     mine.setProperty(key(other),"sent");
                     theirs.setProperty(key(me),"received");
-                } else return;
+                } else return false;
             }
-            case "remove", "decline" -> {
+            case "remove", "decline", "unblock" -> {
                 mine.remove(key(other));
-                theirs.remove(key(me));
+                mine.remove(FAV+key(other));
+                if (!blockedByThem) theirs.remove(key(me));
+                theirs.remove(FAV+key(me));
             }
-            default -> { error(s,"unknown"); return; }
+            case "block" -> {
+                mine.setProperty(key(other),"blocked");
+                mine.remove(FAV+key(other));
+                if (!blockedByThem) theirs.remove(key(me));
+                theirs.remove(FAV+key(me));
+            }
+            case "favorite", "unfavorite" -> {
+                if (!state.equals("friend")) return false;
+                if (action.equals("favorite")) mine.setProperty(FAV+key(other),"1");
+                else mine.remove(FAV+key(other));
+                saveFriends(me,mine);
+                for (Session o:online(me)) friends(o);
+                return true;
+            }
+            default -> { error(s,"unknown"); return false; }
         }
         saveFriends(me,mine);
         saveFriends(other,theirs);
         friends(s);
         for (Session o:online(other)) friends(o);
         for (Session o:online(me)) if (o!=s) friends(o);
+        return true;
+    }
+
+    // A friend request by the nine-digit code shown on the "Add a friend" page.
+    private void friendCode(Session s,String code) throws IOException {
+        String digits=code.replaceAll("[^0-9]","");
+        if (!digits.isEmpty() && digits.length()<=10) {
+            long value=Long.parseLong(digits);
+            for (Profile.Card c:Profile.cards(root))
+                if (Profile.friendCode(c.name())==value) {
+                    if (c.name().equalsIgnoreCase(s.profile.name())) { error(s,"ownCode"); return; }
+                    if (!friend(s,c.name(),"add")) return;
+                    s.client.send("codeSent",Wire.msg().put("name",c.name()));
+                    return;
+                }
+        }
+        error(s,"noCode");
     }
 
     // ---------------------------------------------------------------- chat

@@ -13,6 +13,8 @@ final class Chat {
 
     private final App app;
     String with="";
+    // Open conversations, shown as tabs of the chat window (lower-case names kept as typed).
+    final java.util.LinkedHashSet<String> tabs=new java.util.LinkedHashSet<>();
     List<Line> lines=List.of();
     String draft="";
     boolean typing;
@@ -26,11 +28,19 @@ final class Chat {
     Chat(App app) { this.app=app; }
 
     void open(String friend) {
+        if (tabs.stream().noneMatch(t->t.equalsIgnoreCase(friend))) tabs.add(friend);
         with=friend;
         lines=List.of();
         typing=true;
         unread.remove(friend.toLowerCase(Locale.ROOT));
         app.send("chat",Wire.msg().put("with",friend));
+    }
+
+    void closeTab(String friend) {
+        tabs.removeIf(t->t.equalsIgnoreCase(friend));
+        if (!friend.equalsIgnoreCase(with)) return;
+        if (tabs.isEmpty()) { with=""; lines=List.of(); typing=false; }
+        else open(tabs.iterator().next());
     }
 
     void send() {
@@ -51,6 +61,7 @@ final class Chat {
         }
         // A new message from a friend.
         String from=m.get("from");
+        if (tabs.stream().noneMatch(t->t.equalsIgnoreCase(from))) tabs.add(from);
         boolean visible=app.showingChat() && from.equalsIgnoreCase(with);
         if (!visible) {
             unread.merge(from.toLowerCase(Locale.ROOT),1,Integer::sum);

@@ -268,9 +268,12 @@ public final class SteamineTest {
         // Find the other player in the community and open the profile.
         app.click(170,30);
         assert app.showingCommunity();
-        app.click(140,53);
+        tabClick(app,CommunityPage.FIND);
         assert app.community.view==CommunityPage.FIND && app.players().size()==2;
-        app.click(100,117);
+        var someoneRow=CommunityPage.playerRow(app.community.found().indexOf(app.players().stream().filter(c->c.name().equals("Someone")).findFirst().orElseThrow()),null,"");
+        app.community.scroll.content=1000;
+        app.community.scroll.offset=Math.max(0,someoneRow.box().top()-120);
+        app.click(150,someoneRow.box().top()+5-app.community.scroll.offset);
         assert app.viewing()!=null && app.viewing().name().equals("Someone") && page.offset==0;
         var theirs0=app.layout(app.viewing(),false,1);
         page.content=2000;
@@ -379,6 +382,7 @@ public final class SteamineTest {
         b.click(170,30);
         assert b.showingCommunity() && b.community.view==CommunityPage.FRIENDS;
         assert b.friendState("Marmello").equals("received");
+        tabClick(b,CommunityPage.INVITES);
         var request=b.community.friendRows().stream().filter(r->r.card()!=null).findFirst().orElseThrow();
         b.click(request.first().left()+5,request.first().top()+5);
         assert b.friendState("Marmello").equals("friend") && a.friendState("Someone").equals("friend");
@@ -390,15 +394,17 @@ public final class SteamineTest {
         b.click(170,30);
         // Chat: Marmello writes, Someone sees an unread message, then reads it.
         a.click(170,30);
-        a.click(216,53);
+        tabClick(a,CommunityPage.CHAT);
         assert a.showingChat() && a.community.chatFriends().size()==1;
-        a.click(60,76);
+        a.click(CommunityPage.chatFriend(0).left()+5,CommunityPage.chatFriend(0).top()+5);
         assert a.chat.with.equals("Someone");
         assert a.type("Привет!");
         a.key(enter);
         assert a.chat.lines.size()==1 && b.chat.unreadTotal()==1;
-        b.click(216,53);
-        b.click(60,76);
+        b.click(170,30);
+        tabClick(b,CommunityPage.CHAT);
+        assert b.chat.with.isEmpty() || b.chat.with.equals("Marmello");
+        if (b.chat.with.isEmpty()) b.click(CommunityPage.chatFriend(0).left()+5,CommunityPage.chatFriend(0).top()+5);
         assert b.chat.lines.size()==1 && b.chat.lines.get(0).author().equals("Marmello") && b.chat.unreadTotal()==0;
         b.type("И тебе");
         b.click(CommunityPage.CHAT_SEND.left()+5,CommunityPage.CHAT_SEND.top()+5);
@@ -408,7 +414,8 @@ public final class SteamineTest {
         b.click(100,120);
         assert b.game.reviews.size()==1 && b.game.reviews.get(0).author().equals("Marmello") && !b.game.canReview();
         // Market: Marmello sells the Fire frame for 10 MC, Someone buys it.
-        a.click(300,53);
+        a.click(170,30);
+        tabClick(a,CommunityPage.MARKET);
         assert a.showingMarket() && a.market.listings.isEmpty();
         var sellable=a.market.sellable();
         int fire=sellable.indexOf(Items.frame(2));
@@ -419,7 +426,7 @@ public final class SteamineTest {
         assert a.market.listings.size()==1 && !a.profile().owns(Items.frame(2)) && a.market.message.equals("listed");
         long walletA=a.profile().wallet(), walletB=b.profile().wallet();
         b.click(170,30);
-        b.click(300,53);
+        tabClick(b,CommunityPage.MARKET);
         assert b.market.listings.size()==1;
         b.click(CommunityPage.listingButton(0).left()+5,CommunityPage.listingButton(0).top()+5);
         assert b.profile().owns(Items.frame(2)) && b.profile().wallet()==walletB-1000;
@@ -427,23 +434,129 @@ public final class SteamineTest {
         // Listing and taking back an item; a price above the balance is refused.
         a.send("buy",Wire.msg().put("item","frame3").put("medals",6));
         assert a.profile().owns(Items.frame(3));
-        a.click(300,53);
+        tabClick(a,CommunityPage.MARKET);
         int emerald=a.market.sellable().indexOf(Items.frame(3));
         assert emerald>=0;
         a.click(CommunityPage.sellChip(emerald).left()+5,CommunityPage.sellChip(emerald).top()+5);
         a.type("999999");
         a.click(CommunityPage.LIST.left()+5,CommunityPage.LIST.top()+5);
         assert !a.profile().owns(Items.frame(3)) && a.market.listings.size()==1;
-        b.click(300,53);
+        tabClick(b,CommunityPage.MARKET);
         b.click(CommunityPage.listingButton(0).left()+5,CommunityPage.listingButton(0).top()+5);
         assert b.market.message.equals("noMoney") && !b.profile().owns(Items.frame(3));
-        a.click(300,53);
+        tabClick(a,CommunityPage.MARKET);
         a.click(CommunityPage.listingButton(0).left()+5,CommunityPage.listingButton(0).top()+5);
         assert a.profile().owns(Items.frame(3)) && a.market.listings.isEmpty();
         // Free starter items cannot be sold.
         a.send("sell",Wire.msg().put("item","frame1").put("price",100));
         assert a.market.listings.isEmpty();
+        checkFriendsPanel(root,a,b);
         System.out.println("Friends, chat, shared comments and reviews, market OK");
+    }
+
+    private static void tabClick(App app,int view) {
+        app.click(CommunityPage.tab(view).left()+5,CommunityPage.tab(view).top()+5);
+    }
+
+    private static void at(App app,Ui.Box box) { app.click(box.left()+2,box.top()+2); }
+
+    // The "Friends & chat" window, its context menu, friend codes, favorites, blocking,
+    // last-seen times and the header dropdowns.
+    private static void checkFriendsPanel(java.nio.file.Path root,App a,App b) throws Exception {
+        a.click(40,30);
+        a.click(380,205);
+        assert a.panel.open;
+        var rows=a.panel.rows();
+        var someone=rows.stream().filter(r->r.friend()!=null).findFirst().orElseThrow();
+        assert someone.friend().card().name().equals("Someone") && someone.friend().online();
+        // Context menu: send a message opens the chat window with a tab.
+        a.click(300,someone.box().top()+5);
+        assert a.panel.menu!=null;
+        at(a,a.panel.menu.row(FriendsPanel.MESSAGE));
+        assert !a.panel.open && a.showingChat() && a.chat.with.equals("Someone") && a.chat.tabs.size()==1;
+        // Favorites through the Manage submenu.
+        a.click(380,205);
+        a.click(300,a.panel.rows().stream().filter(r->r.friend()!=null).findFirst().orElseThrow().box().top()+5);
+        at(a,a.panel.menu.row(FriendsPanel.MANAGE));
+        assert a.panel.sub==FriendsPanel.MANAGE;
+        at(a,a.panel.menu.subRow(FriendsPanel.MANAGE,0));
+        assert a.friendList.get(0).fav() && a.panel.rows().get(0).header().startsWith("favoritesGroup");
+        // Common games opens the friend's games page.
+        a.click(300,a.panel.rows().stream().filter(r->r.friend()!=null).findFirst().orElseThrow().box().top()+5);
+        at(a,a.panel.menu.row(FriendsPanel.COMMON));
+        assert a.viewing()!=null && a.viewing().name().equals("Someone") && a.sub()!=null && a.sub().page==ProfilePages.GAMES;
+        // Search in the panel.
+        a.click(380,205);
+        at(a,FriendsPanel.SEARCH_BTN);
+        assert a.panel.searching && a.type("zzz");
+        assert a.panel.rows().stream().noneMatch(r->r.friend()!=null);
+        a.key(new KeyEvent(256,0,0));
+        assert a.panel.query.isEmpty() && a.panel.open;
+        a.key(new KeyEvent(256,0,0));
+        assert !a.panel.open;
+        // Last seen: Someone signs off, Marmello sees the time.
+        b.click(350,32);
+        b.click(340,App.menuRow(4).top()+5);
+        assert !b.signedIn();
+        var off=a.friendList.stream().filter(f->f.card().name().equals("Someone")).findFirst().orElseThrow();
+        assert !off.online() && off.seen()>0;
+        login(b,"Someone",false,"123456");
+        assert a.online("Someone");
+        // Friend codes: Marmello removes Someone, then adds him back by code.
+        a.send("friend",Wire.msg().put("name","Someone").put("action","remove"));
+        assert a.friendState("Someone").isEmpty();
+        a.click(170,30);
+        tabClick(a,CommunityPage.FIND);
+        at(a,CommunityPage.CODE);
+        a.type("1");
+        a.key(new KeyEvent(257,0,0));
+        assert a.community.codeMessage.equals("noCode");
+        at(a,CommunityPage.CODE);
+        a.key(new KeyEvent(259,0,0));
+        a.type(String.valueOf(Profile.friendCode("Someone")));
+        at(a,CommunityPage.SEND_CODE);
+        assert a.community.codeMessage.equals("codeSent") && a.friendState("Someone").equals("sent");
+        assert b.friendState("Marmello").equals("received");
+        // Invites in the panel: Someone declines all.
+        b.click(380,205);
+        at(b,FriendsPanel.INVITES_BTN);
+        assert b.panel.invites && b.panel.received().size()==1;
+        b.click(300,b.panel.declineAll().top()+5);
+        assert b.friendState("Marmello").isEmpty() && a.friendState("Someone").isEmpty();
+        // Blocking: Someone blocks Marmello, Marmello cannot send a request.
+        b.send("friend",Wire.msg().put("name","Marmello").put("action","block"));
+        assert b.friendState("Marmello").equals("blocked");
+        a.click(170,30);
+        tabClick(a,CommunityPage.FIND);
+        a.community.code=String.valueOf(Profile.friendCode("Someone"));
+        a.community.sendCode();
+        assert a.community.codeMessage.equals("blockedBy") && a.friendState("Someone").isEmpty();
+        b.click(170,30);
+        tabClick(b,CommunityPage.BLOCKED);
+        var blocked=b.community.friendRows().stream().filter(r->r.card()!=null).findFirst().orElseThrow();
+        at(b,blocked.second());
+        assert b.friendState("Marmello").isEmpty();
+        // Restore the friendship for later checks.
+        a.send("friend",Wire.msg().put("name","Someone").put("action","add"));
+        b.send("friend",Wire.msg().put("name","Marmello").put("action","accept"));
+        assert a.friendState("Someone").equals("friend");
+        // Header dropdowns.
+        a.hover(80,30);
+        assert a.hoverTab==App.LIBRARY_TAB;
+        a.hover(80,45);
+        assert a.hoverTab==App.LIBRARY_TAB;
+        a.hover(150,30);
+        at(a,App.dropRow(App.COMMUNITY_TAB,1));
+        assert a.showingCommunity() && a.community.view==CommunityPage.FIND;
+        a.hover(220,30);
+        at(a,App.dropRow(App.PROFILE_TAB,3));
+        assert a.sub()!=null && a.sub().page==ProfilePages.INVENTORY && a.viewing()==null;
+        a.hover(20,30);
+        at(a,App.dropRow(App.STORE_TAB,1));
+        a.hover(300,150);
+        assert a.hoverTab<0;
+        a.click(40,30);
+        System.out.println("Friends window, menu, codes, favorites, blocking, last seen and dropdowns OK");
     }
 
     // Buying a paid game from the store capsule, installing and launching it.

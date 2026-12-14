@@ -51,6 +51,16 @@ public final class Profile {
         this.data=data;
     }
 
+    // Nine-digit friend code derived from the account name, the same on every server.
+    public static long friendCode(String name) {
+        long h=1125899906842597L;
+        for (char c:name.toLowerCase(java.util.Locale.ROOT).toCharArray()) h=31*h+c;
+        h^=h>>>29;
+        h*=0xbf58476d1ce4e5b9L;
+        h^=h>>>32;
+        return 100_000_000L+Math.floorMod(h,900_000_000L);
+    }
+
     public static boolean validName(String name) { return name!=null && name.matches("[A-Za-z0-9_]{3,16}"); }
 
     private static byte[] derive(String pin,byte[] salt) throws GeneralSecurityException {

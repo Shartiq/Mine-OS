@@ -3,65 +3,83 @@ package pixelpc.client.apps.steamine;
 import static pixelpc.client.apps.steamine.Ui.*;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import pixelpc.steamine.Items;
 import pixelpc.steamine.Profile;
 import pixelpc.steamine.Wire;
 
-// Community tab: friends, player search, chat and the market, with a sub-navigation bar.
-// Row positions depend only on data, so clicks work without a font.
+// Community tab laid out like the Steam friends pages: a sidebar (your friends, add a friend,
+// invites, blocked, chat, market) and the chosen page. The chat is a full-width window with
+// a tab per conversation. Row positions depend only on data, so clicks work without a font.
 final class CommunityPage {
-    static final int FRIENDS=0, FIND=1, CHAT=2, MARKET=3;
-    static final Box VIEW=new Box(6,62,418,200);
-    static Box tab(int i) { return new Box(new int[]{12,94,186,248}[i],46,new int[]{92,184,246,368}[i],60); }
-    static final Box SEARCH=new Box(30,66,300,80), CHAT_FIELD=new Box(134,183,338,198), CHAT_SEND=new Box(340,183,410,198),
-        PRICE=new Box(30,122,130,136), LIST=new Box(134,122,214,136);
-    private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("dd.MM HH:mm").withZone(ZoneId.systemDefault());
+    static final int FRIENDS=0, FIND=1, CHAT=2, MARKET=3, INVITES=4, BLOCKED=5;
+    private static final int[] SIDE_Y={58,72,128,142,86,100};
+    static final Box VIEW=new Box(114,44,418,200);
+    static Box tab(int view) { return new Box(10,SIDE_Y[view],110,SIDE_Y[view]+13); }
+    static final Box COPY=new Box(258,77,326,89), CODE=new Box(118,106,330,120), SEND_CODE=new Box(334,106,410,120),
+        SEARCH=new Box(118,148,410,162), DECLINE_ALL=new Box(118,64,226,76),
+        CHAT_BACK=new Box(8,45,22,57), CHAT_FIELD=new Box(10,183,386,198), CHAT_SEND=new Box(388,183,410,198),
+        PRICE=new Box(118,144,218,158), LIST=new Box(222,144,302,158);
+    private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
 
     private final App app;
     int view=FRIENDS;
     final Scroll scroll=new Scroll();
-    String query="";
-    boolean searching;
+    String query="", code="", codeMessage="", codeName="";
+    boolean searching, typingCode, copied;
 
     CommunityPage(App app) { this.app=app; }
 
     void open(int next) {
         view=next;
         scroll.reset();
-        searching=false;
+        searching=typingCode=copied=false;
+        codeMessage="";
         app.chat.typing=view==CHAT && !app.chat.with.isEmpty();
         if (view==MARKET) app.market.reload();
         if (view==FIND) app.send("players",Wire.msg());
-        if (view==FRIENDS || view==CHAT) app.send("friends",Wire.msg());
+        if (view!=MARKET) app.send("friends",Wire.msg());
     }
 
     // ---------------------------------------------------------------- rows
 
-    record Row(int y,Profile.Card card,String state,boolean online,String header) {
-        Box box() { return new Box(30,y,394,y+24); }
-        Box first() { return new Box(286,y+5,340,y+19); }
-        Box second() { return new Box(344,y+5,390,y+19); }
+    record Row(int y,Profile.Card card,String state,boolean online,long seen,String header) {
+        Box box() { return new Box(118,y,414,y+22); }
+        Box first() { return new Box(300,y+4,354,y+18); }
+        Box second() { return new Box(358,y+4,410,y+18); }
     }
 
+    private List<App.Friend> withState(String state) {
+        return app.friendList.stream().filter(f->f.state().equals(state)).toList();
+    }
+
+    // Rows of the friends, invites or blocked page, below the page title.
     List<Row> friendRows() {
         var out=new ArrayList<Row>();
-        int y=66;
-        var requests=app.friendList.stream().filter(f->!f.state().equals("friend")).toList();
-        var on=app.friendList.stream().filter(f->f.state().equals("friend") && f.online()).toList();
-        var off=app.friendList.stream().filter(f->f.state().equals("friend") && !f.online()).toList();
-        Object[][] groups={{"requests",requests},{"friendsOnline",on},{"friendsOffline",off}};
+        int y=view==INVITES?82:68;
+        Object[][] groups=switch (view) {
+            case INVITES -> new Object[][]{{"invitesReceived",withState("received")},{"invitesSent",withState("sent")}};
+            case BLOCKED -> new Object[][]{{"blockedPlayers",withState("blocked")}};
+            default -> {
+                var friends=withState("friend");
+                yield new Object[][]{{"friendsOnlineGroup",friends.stream().filter(App.Friend::online).toList()},
+                    {"friendsOfflineGroup",friends.stream().filter(f->!f.online()).toList()}};
+            }
+        };
         for (Object[] group:groups) {
             @SuppressWarnings("unchecked") var list=(List<App.Friend>)group[1];
             if (list.isEmpty()) continue;
-            out.add(new Row(y,null,"",false,(String)group[0]+":"+list.size()));
+            out.add(new Row(y,null,"",false,0,group[0]+":"+list.size()));
             y+=14;
-            for (App.Friend f:list) { out.add(new Row(y,f.card(),f.state(),f.online(),null)); y+=26; }
+            for (App.Friend f:list) { out.add(new Row(y,f.card(),f.state(),f.online(),f.seen(),null)); y+=24; }
             y+=4;
         }
         return out;
@@ -75,64 +93,116 @@ final class CommunityPage {
         return out;
     }
 
-    static Row playerRow(int i,Profile.Card c,String state) { return new Row(86+i*26,c,state,false,null); }
+    static Row playerRow(int i,Profile.Card c,String state) { return new Row(168+i*24,c,state,false,0,null); }
 
-    static Box chatFriend(int i) { return new Box(12,66+i*22,128,86+i*22); }
-    static Box sellChip(int i) { return new Box(30+i*62,96,88+i*62,116); }
-    static Box listing(int i) { return new Box(30,160+i*30,394,188+i*30); }
-    static Box listingButton(int i) { return new Box(326,167+i*30,390,181+i*30); }
+    static Box chatFriend(int i) { return new Box(140,80+i*22,284,100+i*22); }
+    static Box chatTab(int i) { return new Box(24+i*98,44,120+i*98,58); }
+    static Box chatTabClose(int i) { Box t=chatTab(i); return new Box(t.right()-12,t.top()+2,t.right()-2,t.bottom()-2); }
+    static Box sellChip(int i) { return new Box(118+i%4*74,96+i/4*22,188+i%4*74,116+i/4*22); }
+    static Box listing(int i) { return new Box(118,180+i*30,414,208+i*30); }
+    static Box listingButton(int i) { return new Box(346,187+i*30,410,201+i*30); }
 
-    List<App.Friend> chatFriends() { return app.friendList.stream().filter(f->f.state().equals("friend")).toList(); }
+    List<App.Friend> chatFriends() { return withState("friend"); }
 
     // ---------------------------------------------------------------- input
 
     void click(double x,double y) {
-        for (int i=0;i<4;i++) if (tab(i).contains(x,y)) { open(i); return; }
         searching=false;
+        typingCode=false;
         if (view==CHAT) { clickChat(x,y); return; }
+        for (int i:new int[]{FRIENDS,FIND,INVITES,BLOCKED,CHAT,MARKET}) if (tab(i).contains(x,y)) {
+            if (i==CHAT && app.chat.with.isEmpty() && !app.chat.tabs.isEmpty()) app.chat.open(app.chat.tabs.iterator().next());
+            open(i);
+            return;
+        }
         if (!VIEW.contains(x,y)) return;
         double py=scroll.page(y);
         switch (view) {
-            case FRIENDS -> {
-                for (Row r:friendRows()) {
-                    if (r.card()==null || !r.box().contains(x,py)) continue;
-                    String n=r.card().name();
-                    if (r.state().equals("received") && r.first().contains(x,py)) friend(n,"accept");
-                    else if (!r.state().equals("friend") && r.second().contains(x,py)) friend(n,"remove");
-                    else if (r.state().equals("friend") && r.second().contains(x,py)) { open(CHAT); app.chat.open(n); }
-                    else app.openProfile(r.card());
-                    return;
-                }
-            }
-            case FIND -> {
-                if (SEARCH.contains(x,py)) { searching=true; return; }
-                var list=found();
-                for (int i=0;i<list.size();i++) {
-                    Profile.Card c=list.get(i);
-                    Row r=playerRow(i,c,app.friendState(c.name()));
-                    if (!r.box().contains(x,py)) continue;
-                    if (r.second().contains(x,py)) {
-                        switch (r.state()) {
-                            case "" -> friend(c.name(),"add");
-                            case "received" -> friend(c.name(),"accept");
-                            case "sent" -> friend(c.name(),"remove");
-                            default -> app.openProfile(c);
-                        }
-                    } else app.openProfile(c);
-                    return;
-                }
-            }
+            case FIND -> clickFind(x,py);
             case MARKET -> clickMarket(x,py);
-            default -> {}
+            default -> clickPeople(x,py);
         }
+    }
+
+    private void clickPeople(double x,double y) {
+        if (view==INVITES && !withState("received").isEmpty() && DECLINE_ALL.contains(x,y)) {
+            for (App.Friend f:withState("received")) friend(f.card().name(),"decline");
+            return;
+        }
+        for (Row r:friendRows()) {
+            if (r.card()==null || !r.box().contains(x,y)) continue;
+            String n=r.card().name();
+            switch (r.state()) {
+                case "received" -> {
+                    if (r.first().contains(x,y)) friend(n,"accept");
+                    else if (r.second().contains(x,y)) friend(n,"decline");
+                    else app.openProfile(r.card());
+                }
+                case "sent" -> { if (r.second().contains(x,y)) friend(n,"remove"); else app.openProfile(r.card()); }
+                case "blocked" -> { if (r.second().contains(x,y)) friend(n,"unblock"); else app.openProfile(r.card()); }
+                default -> {
+                    if (r.second().contains(x,y)) app.openChat(n);
+                    else app.openProfile(r.card());
+                }
+            }
+            return;
+        }
+    }
+
+    private void clickFind(double x,double y) {
+        if (COPY.contains(x,y)) { copyCode(); return; }
+        if (CODE.contains(x,y)) { typingCode=true; codeMessage=""; return; }
+        if (SEND_CODE.contains(x,y)) { sendCode(); return; }
+        if (SEARCH.contains(x,y)) { searching=true; return; }
+        var list=found();
+        for (int i=0;i<list.size();i++) {
+            Profile.Card c=list.get(i);
+            Row r=playerRow(i,c,app.friendState(c.name()));
+            if (!r.box().contains(x,y)) continue;
+            if (r.second().contains(x,y)) {
+                switch (r.state()) {
+                    case "" -> friend(c.name(),"add");
+                    case "received" -> friend(c.name(),"accept");
+                    case "sent" -> friend(c.name(),"remove");
+                    default -> app.openProfile(c);
+                }
+            } else app.openProfile(c);
+            return;
+        }
+    }
+
+    String ownCode() { return String.valueOf(Profile.friendCode(app.profile.name())); }
+
+    private void copyCode() {
+        copied=true;
+        try { Minecraft.getInstance().keyboardHandler.setClipboard(ownCode()); } catch (Throwable ignored) {}
+    }
+
+    void sendCode() {
+        if (code.isBlank()) { codeMessage="noCode"; return; }
+        codeMessage="";
+        app.send("friendCode",Wire.msg().put("code",code));
     }
 
     private void friend(String name,String action) { app.send("friend",Wire.msg().put("name",name).put("action",action)); }
 
     private void clickChat(double x,double y) {
-        var friends=chatFriends();
-        for (int i=0;i<friends.size();i++) if (chatFriend(i).contains(x,y)) { app.chat.open(friends.get(i).card().name()); return; }
-        app.chat.typing=CHAT_FIELD.contains(x,y) && !app.chat.with.isEmpty();
+        if (CHAT_BACK.contains(x,y)) { open(FRIENDS); return; }
+        var tabs=new ArrayList<>(app.chat.tabs);
+        for (int i=0;i<tabs.size();i++) {
+            if (chatTabClose(i).contains(x,y)) {
+                app.chat.closeTab(tabs.get(i));
+                if (app.chat.with.isEmpty() && app.chat.tabs.isEmpty()) open(FRIENDS);
+                return;
+            }
+            if (chatTab(i).contains(x,y)) { app.chat.open(tabs.get(i)); return; }
+        }
+        if (app.chat.with.isEmpty()) {
+            var friends=chatFriends();
+            for (int i=0;i<friends.size();i++) if (chatFriend(i).contains(x,y)) { app.chat.open(friends.get(i).card().name()); return; }
+            return;
+        }
+        app.chat.typing=CHAT_FIELD.contains(x,y);
         if (CHAT_SEND.contains(x,y)) { app.chat.send(); app.chat.typing=true; }
     }
 
@@ -153,6 +223,10 @@ final class CommunityPage {
     boolean type(String input) {
         if (view==CHAT) return app.chat.type(input);
         if (view==MARKET) return app.market.type(input);
+        if (typingCode) {
+            for (char c:input.toCharArray()) if (c>='0' && c<='9' && code.length()<10) code+=c;
+            return true;
+        }
         if (!searching) return false;
         StringBuilder text=new StringBuilder(query);
         input.codePoints().filter(cp->!Character.isISOControl(cp)).limit(Math.max(0,24-query.length())).forEach(text::appendCodePoint);
@@ -163,6 +237,15 @@ final class CommunityPage {
     boolean key(int key) {
         if (view==CHAT) return app.chat.key(key);
         if (view==MARKET) return app.market.key(key);
+        if (typingCode) {
+            switch (key) {
+                case 259 -> { if (!code.isEmpty()) code=code.substring(0,code.length()-1); }
+                case 256 -> typingCode=false;
+                case 257, 335 -> sendCode();
+                default -> { return false; }
+            }
+            return true;
+        }
         if (!searching) return false;
         switch (key) {
             case 259 -> { if (!query.isEmpty()) query=query.substring(0,query.offsetByCodePoints(query.length(),-1)); }
@@ -178,29 +261,55 @@ final class CommunityPage {
     // ---------------------------------------------------------------- drawing
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
-        vertical(g,6,44,418,200,0xff1b2838,0xff10161e);
-        if (view==CHAT) drawChat(g,mx,my);
-        else {
-            int py=scroll.mouse(VIEW,mx,my);
-            scroll.begin(g,VIEW);
-            int bottom=switch (view) {
-                case FIND -> drawFind(g,mx,py);
-                case MARKET -> drawMarket(g,mx,py);
-                default -> drawFriends(g,mx,py);
-            };
-            scroll.end(g,VIEW,bottom+6);
-        }
-        // Sub-navigation, painted over the page.
-        vertical(g,10,44,414,62,NAV,NAV_DARK);
-        long requests=app.friendList.stream().filter(f->f.state().equals("received")).count();
-        int unread=app.chat.unreadTotal();
-        String[] names={label("friends")+" ("+app.friendList.stream().filter(f->f.state().equals("friend")).count()+")",
-            label("findPlayers"),label("chatTab")+(unread>0?" ("+unread+")":""),label("market")};
-        for (int i=0;i<4;i++) {
+        if (view==CHAT) { drawChat(g,mx,my); return; }
+        vertical(g,6,44,418,200,0xff1f3a52,0xff131b25);
+        int py=scroll.mouse(VIEW,mx,my);
+        scroll.begin(g,VIEW);
+        int bottom=switch (view) {
+            case FIND -> drawFind(g,mx,py);
+            case MARKET -> drawMarket(g,mx,py);
+            default -> drawPeople(g,mx,py);
+        };
+        scroll.end(g,VIEW,bottom+6);
+        drawSidebar(g,mx,my);
+    }
+
+    private void drawSidebar(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(6,44,112,200,0x55000000);
+        g.text(font(),caps(label("friends")),14,48,MUTED,false);
+        g.text(font(),caps(label("community")),14,118,MUTED,false);
+        g.fill(12,114,108,115,0xff2f3e4d);
+        int requests=withState("received").size(), unread=app.chat.unreadTotal();
+        String[] names=new String[6];
+        names[FRIENDS]=label("yourFriends");
+        names[FIND]=label("sideAddFriend");
+        names[INVITES]=label("invites");
+        names[BLOCKED]=label("sideBlocked");
+        names[CHAT]=label("chatTab");
+        names[MARKET]=label("sideMarket");
+        String[] counts=new String[6];
+        counts[FRIENDS]=String.valueOf(withState("friend").size());
+        counts[BLOCKED]=String.valueOf(withState("blocked").size());
+        counts[INVITES]=requests>0?String.valueOf(requests):"";
+        counts[CHAT]=unread>0?String.valueOf(unread):"";
+        for (int i:new int[]{FRIENDS,FIND,INVITES,BLOCKED,CHAT,MARKET}) {
             Box b=tab(i);
-            if (view==i || b.contains(mx,my)) g.fill(b.left(),b.top(),b.right(),b.bottom(),view==i?0xff3b78a5:0xff35688f);
-            centered(g,names[i],b,(i==0 && requests>0) || (i==2 && unread>0)?GOLD:WHITE);
+            boolean active=view==i;
+            if (active || b.contains(mx,my)) g.fill(b.left(),b.top(),b.right(),b.bottom(),active?0xff2f4c66:0xff263a4e);
+            int countW=counts[i]==null || counts[i].isEmpty()?0:font().width(counts[i])+6;
+            text(g,names[i],b.left()+4,b.top()+3,active?WHITE:TEXT,b.width()-8-countW);
+            if (countW>0) {
+                boolean badge=i==INVITES || i==CHAT;
+                if (badge) g.fill(b.right()-countW-1,b.top()+2,b.right()-1,b.bottom()-2,0xff5c7e10);
+                right(g,counts[i],b.right()-4,b.top()+3,badge?0xffd2efa9:MUTED);
+            }
         }
+    }
+
+    // Teal title bar of a page, like "ADD A FRIEND".
+    private static void title(GuiGraphicsExtractor g,String s) {
+        g.fill(114,46,418,60,0xff1d6f93);
+        g.text(font(),caps(s),120,49,WHITE,false);
     }
 
     private void avatar(GuiGraphicsExtractor g,Profile.Card c,int x,int y,int size) {
@@ -210,38 +319,48 @@ final class CommunityPage {
 
     private void person(GuiGraphicsExtractor g,Row r,int mx,int my,String status,int statusColor) {
         Box b=r.box();
-        g.fill(b.left(),b.top(),b.right(),b.bottom(),b.contains(mx,my)?0xff2a3a4a:0xff1e2a36);
-        avatar(g,r.card(),b.left()+4,b.top()+3,18);
-        if (r.online()) g.fill(b.left()+20,b.top()+17,b.left()+24,b.top()+21,LIGHT);
-        text(g,r.card().display(),b.left()+28,b.top()+4,r.online()?LIGHT:WHITE,220);
-        text(g,status,b.left()+28,b.top()+14,statusColor,220);
+        g.fill(b.left(),b.top(),b.right(),b.bottom(),b.contains(mx,my)?0xff2a3a4a:0x66101820);
+        avatar(g,r.card(),b.left()+3,b.top()+3,16);
+        if (r.online()) g.fill(b.left()+20,b.top()+3,b.left()+21,b.top()+19,LIGHT);
+        text(g,r.card().display(),b.left()+26,b.top()+3,r.online()?0xff6dcff6:WHITE,160);
+        text(g,status,b.left()+26,b.top()+12,statusColor,160);
     }
 
-    private int drawFriends(GuiGraphicsExtractor g,int mx,int my) {
+    private int drawPeople(GuiGraphicsExtractor g,int mx,int my) {
+        String key=switch (view) { case INVITES -> "invites"; case BLOCKED -> "blocked"; default -> "yourFriends"; };
+        title(g,label(key));
         var rows=friendRows();
-        if (rows.isEmpty()) return 66+10*wrap(g,label("noFriendsYet"),30,70,360,MUTED);
-        int bottom=66;
+        int bottom=68;
+        if (view==INVITES && !withState("received").isEmpty()) greyButton(g,DECLINE_ALL,label("declineAll"),DECLINE_ALL.contains(mx,my));
+        if (rows.isEmpty()) {
+            String empty=switch (view) { case INVITES -> "noInvites"; case BLOCKED -> "noBlocked"; default -> "noFriendsYet"; };
+            return bottom+4+10*wrap(g,label(empty),120,bottom+4,280,MUTED);
+        }
         for (Row r:rows) {
             if (r.card()==null) {
                 String[] h=r.header().split(":");
-                g.text(font(),caps(label(h[0]))+" ("+h[1]+")",30,r.y()+2,MUTED,false);
+                g.text(font(),caps(label(h[0]))+" ("+h[1]+")",120,r.y()+3,MUTED,false);
                 continue;
             }
             switch (r.state()) {
                 case "received" -> {
                     person(g,r,mx,my,label("wantsFriend"),GOLD);
                     greenButton(g,r.first(),label("accept"),r.first().contains(mx,my));
-                    greyButton(g,r.second(),"✕",r.second().contains(mx,my));
+                    greyButton(g,r.second(),label("decline"),r.second().contains(mx,my));
                 }
                 case "sent" -> {
                     person(g,r,mx,my,label("requestSent"),MUTED);
                     greyButton(g,r.second(),label("cancel"),r.second().contains(mx,my));
                 }
+                case "blocked" -> {
+                    person(g,r,mx,my,"@"+r.card().name(),MUTED);
+                    greyButton(g,new Box(r.first().left(),r.second().top(),r.second().right(),r.second().bottom()),label("unblock"),r.second().contains(mx,my));
+                }
                 default -> {
-                    person(g,r,mx,my,label(r.online()?"online":"offline"),r.online()?LIGHT:MUTED);
+                    person(g,r,mx,my,r.online()?label("online"):FriendsPanel.seen(r.seen()),r.online()?0xff4c91ac:MUTED);
                     blueButton(g,r.second(),label("chatTab"),r.second().contains(mx,my));
                     int n=app.chat.unread.getOrDefault(r.card().name().toLowerCase(Locale.ROOT),0);
-                    if (n>0) right(g,"● "+n,r.first().right(),r.y()+9,GOLD);
+                    if (n>0) right(g,"✉ "+n,r.first().right(),r.y()+8,GOLD);
                 }
             }
             bottom=r.box().bottom();
@@ -250,80 +369,148 @@ final class CommunityPage {
     }
 
     private int drawFind(GuiGraphicsExtractor g,int mx,int my) {
+        title(g,label("addFriendPage"));
+        g.text(font(),label("yourCode"),120,64,WHITE,false);
+        g.fill(118,74,330,92,0xff10161e);
+        scaled(g,ownCode(),124,78,1.5f,WHITE,false);
+        blueButton(g,COPY,caps(label(copied?"copied":"copy")),COPY.contains(mx,my));
+        text(g,label("codeHint"),120,96,MUTED,290);
+        field(g,CODE,code,label("enterCode"),typingCode);
+        greenButton(g,SEND_CODE,label("sendInvite"),SEND_CODE.contains(mx,my));
+        if (!codeMessage.isEmpty()) {
+            boolean ok=codeMessage.equals("codeSent");
+            text(g,ok?label("codeSent",codeName):label(codeMessage),120,123,ok?GREEN:RED,290);
+        }
+        g.fill(118,133,414,134,0xff2f3e4d);
+        g.text(font(),label("findFriend"),120,137,WHITE,false);
         field(g,SEARCH,query,label("searchPlayers"),searching);
         var list=found();
-        right(g,label("count",list.size()),394,69,MUTED);
-        if (list.isEmpty()) return 90+10*wrap(g,label("noPlayers"),30,90,360,MUTED);
-        int bottom=86;
+        if (list.isEmpty()) return 170+10*wrap(g,label("noPlayers"),120,170,280,MUTED);
+        int bottom=168;
         for (int i=0;i<list.size();i++) {
             Profile.Card c=list.get(i);
             String state=app.friendState(c.name());
-            Row r=new Row(86+i*26,c,state,app.online(c.name()),null);
+            Row r=new Row(168+i*24,c,state,app.online(c.name()),0,null);
             person(g,r,mx,my,"@"+c.name()+" · "+label("hours",hours(c.play())),MUTED);
             Box b=r.second();
+            Box wide=new Box(r.first().left(),b.top(),b.right(),b.bottom());
             boolean hover=b.contains(mx,my);
             switch (state) {
-                case "" -> greenButton(g,new Box(b.left()-40,b.top(),b.right(),b.bottom()),"+ "+label("addFriend"),hover);
-                case "received" -> greenButton(g,new Box(b.left()-40,b.top(),b.right(),b.bottom()),label("accept"),hover);
-                case "sent" -> greyButton(g,new Box(b.left()-40,b.top(),b.right(),b.bottom()),label("requestSent"),hover);
-                case "friend" -> text(g,"✔ "+label("isFriend"),b.left()-36,b.top()+4,GREEN,80);
-                default -> text(g,label("thisIsYou"),b.left()-36,b.top()+4,MUTED,80);
+                case "" -> greenButton(g,wide,"+ "+label("addFriend"),hover);
+                case "received" -> greenButton(g,wide,label("accept"),hover);
+                case "sent" -> greyButton(g,wide,label("requestSent"),hover);
+                case "friend" -> text(g,"✔ "+label("isFriend"),wide.left()+4,b.top()+4,GREEN,100);
+                case "blocked" -> text(g,label("blocked"),wide.left()+4,b.top()+4,RED,100);
+                default -> text(g,label("thisIsYou"),wide.left()+4,b.top()+4,MUTED,100);
             }
             bottom=r.box().bottom();
         }
         return bottom;
     }
 
-    private void drawChat(GuiGraphicsExtractor g,int mx,int my) {
-        var friends=chatFriends();
-        g.fill(10,64,130,198,0xff171d25);
-        if (friends.isEmpty()) wrap(g,label("noFriendsChat"),16,70,108,MUTED);
-        for (int i=0;i<friends.size();i++) {
-            App.Friend f=friends.get(i);
-            Box b=chatFriend(i);
-            boolean active=f.card().name().equalsIgnoreCase(app.chat.with);
-            if (active || b.contains(mx,my)) g.fill(b.left(),b.top(),b.right(),b.bottom(),active?0xff2f4459:0xff232c38);
-            avatar(g,f.card(),b.left()+3,b.top()+3,14);
-            text(g,f.card().display(),b.left()+21,b.top()+2,f.online()?LIGHT:TEXT,b.width()-36);
-            text(g,label(f.online()?"online":"offline"),b.left()+21,b.top()+11,f.online()?LIGHT:MUTED,b.width()-36);
-            int n=app.chat.unread.getOrDefault(f.card().name().toLowerCase(Locale.ROOT),0);
-            if (n>0) right(g,String.valueOf(n),b.right()-3,b.top()+6,GOLD);
-        }
-        g.fill(134,64,410,198,0xff1e2530);
-        if (app.chat.with.isEmpty()) { centered(g,label("pickFriend"),272,120,MUTED); return; }
-        Profile.Card with=null;
-        for (App.Friend f:friends) if (f.card().name().equalsIgnoreCase(app.chat.with)) with=f.card();
-        g.fill(134,64,410,80,0xff2a3442);
-        if (with!=null) avatar(g,with,138,66,12);
-        text(g,with!=null?with.display():app.chat.with,154,68,WHITE,170);
-        right(g,label(app.online(app.chat.with)?"online":"offline"),406,68,app.online(app.chat.with)?LIGHT:MUTED);
-        // Messages, newest at the bottom, clipped to the history area.
-        g.enableScissor(134,81,410,181);
-        int y=178;
-        var lines=app.chat.lines;
-        for (int i=lines.size()-1;i>=0 && y>81;i--) {
-            Chat.Line l=lines.get(i);
-            int n=Ui.lines(l.text(),266);
-            y-=n*10+11;
-            boolean mine=app.profile!=null && l.author().equalsIgnoreCase(app.profile.name());
-            g.text(font(),fit(mine?app.profile.card().display():(with!=null?with.display():l.author()),180),140,y,mine?GREEN:LIGHT,false);
-            right(g,TIME.format(Instant.ofEpochSecond(l.time())),404,y,MUTED);
-            wrap(g,l.text(),140,y+10,266,TEXT);
-            y-=3;
-        }
-        if (lines.isEmpty()) centered(g,label("chatEmpty"),272,124,MUTED);
-        g.disableScissor();
-        field(g,CHAT_FIELD,app.chat.draft,label("writeMessage"),app.chat.typing);
-        blueButton(g,CHAT_SEND,label("post"),CHAT_SEND.contains(mx,my));
+    // ---------------------------------------------------------------- chat window
+
+    private static Locale locale() {
+        try { return Locale.forLanguageTag(Minecraft.getInstance().getLanguageManager().getSelected().replace('_','-')); }
+        catch (Throwable e) { return Locale.getDefault(); }
     }
+
+    private void drawChat(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(6,44,418,200,0xff1e2025);
+        // Conversation tabs.
+        g.fill(6,44,418,58,0xff16181c);
+        g.text(font(),"‹",CHAT_BACK.left()+4,CHAT_BACK.top()+2,CHAT_BACK.contains(mx,my)?WHITE:MUTED,false);
+        var tabs=new ArrayList<>(app.chat.tabs);
+        for (int i=0;i<tabs.size() && chatTab(i).right()<=418;i++) {
+            String name=tabs.get(i);
+            Box t=chatTab(i);
+            boolean active=name.equalsIgnoreCase(app.chat.with);
+            g.fill(t.left(),t.top(),t.right(),t.bottom(),active?0xff2c3038:t.contains(mx,my)?0xff24272e:0xff1b1d22);
+            Profile.Card c=card(name);
+            if (c!=null) avatar(g,c,t.left()+3,t.top()+2,10);
+            int n=app.chat.unread.getOrDefault(name.toLowerCase(Locale.ROOT),0);
+            text(g,(c!=null?c.display():name)+(n>0?" ("+n+")":""),t.left()+16,t.top()+3,active?0xff6dcff6:n>0?GOLD:TEXT,t.width()-30);
+            g.text(font(),"✕",chatTabClose(i).left()+2,chatTabClose(i).top()+1,chatTabClose(i).contains(mx,my)?WHITE:MUTED,false);
+        }
+        if (app.chat.with.isEmpty()) {
+            var friends=chatFriends();
+            centered(g,label(friends.isEmpty()?"noFriendsChat":"pickFriend"),212,66,MUTED);
+            for (int i=0;i<friends.size();i++) {
+                App.Friend f=friends.get(i);
+                Box b=chatFriend(i);
+                g.fill(b.left(),b.top(),b.right(),b.bottom(),b.contains(mx,my)?0xff2c3340:0xff24272e);
+                avatar(g,f.card(),b.left()+3,b.top()+3,14);
+                text(g,f.card().display(),b.left()+21,b.top()+2,f.online()?0xff6dcff6:TEXT,b.width()-24);
+                text(g,f.online()?label("online"):FriendsPanel.seen(f.seen()),b.left()+21,b.top()+11,MUTED,b.width()-24);
+            }
+            return;
+        }
+        // Messages: date separators, then groups of one author with avatar, name and time.
+        record Item(int height,Chat.Line line,boolean head,String date) {}
+        var items=new ArrayList<Item>();
+        var dates=DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale());
+        LocalDate lastDay=null;
+        Chat.Line previous=null;
+        for (Chat.Line l:app.chat.lines) {
+            LocalDate day=Instant.ofEpochSecond(l.time()).atZone(ZoneId.systemDefault()).toLocalDate();
+            if (!day.equals(lastDay)) { items.add(new Item(16,null,false,dates.format(day))); lastDay=day; previous=null; }
+            boolean head=previous==null || !previous.author().equalsIgnoreCase(l.author()) || l.time()-previous.time()>300;
+            items.add(new Item((head?12:0)+Ui.lines(l.text(),370)*10+(head?3:1),l,head,null));
+            previous=l;
+        }
+        int total=items.stream().mapToInt(Item::height).sum();
+        int y=total<=116?62:178-total;
+        g.enableScissor(6,60,418,180);
+        for (Item it:items) {
+            if (y+it.height()<60) { y+=it.height(); continue; }
+            if (it.date()!=null) {
+                int w=font().width(it.date());
+                g.fill(14,y+7,212-w/2-6,y+8,0xff3a3e46);
+                g.fill(212+w/2+6,y+7,410,y+8,0xff3a3e46);
+                centered(g,it.date(),212,y+4,MUTED);
+            } else {
+                Chat.Line l=it.line();
+                boolean mine=app.profile!=null && l.author().equalsIgnoreCase(app.profile.name());
+                int ty=y;
+                if (it.head()) {
+                    Profile.Card c=mine?app.profile.card():card(l.author());
+                    if (c!=null) avatar(g,c,12,y+1,14);
+                    String name=c!=null?c.display():l.author();
+                    g.text(font(),fit(name,200),32,y+1,mine?0xffc4d1dc:0xff6dcff6,false);
+                    g.text(font(),TIME.format(Instant.ofEpochSecond(l.time())),38+font().width(fit(name,200)),y+1,MUTED,false);
+                    ty=y+12;
+                }
+                wrap(g,l.text(),32,ty,370,TEXT);
+            }
+            y+=it.height();
+        }
+        if (app.chat.lines.isEmpty()) centered(g,label("chatEmpty"),212,110,MUTED);
+        g.disableScissor();
+        // Input with a send arrow.
+        g.fill(6,180,418,200,0xff16181c);
+        field(g,CHAT_FIELD,app.chat.draft,label("writeMessage"),app.chat.typing);
+        boolean hover=CHAT_SEND.contains(mx,my);
+        g.fill(CHAT_SEND.left(),CHAT_SEND.top(),CHAT_SEND.right(),CHAT_SEND.bottom(),hover?0xff3a404c:0xff2a2e36);
+        int ax=CHAT_SEND.left()+7, ay=CHAT_SEND.top()+3;
+        for (int i=0;i<5;i++) g.fill(ax+i,ay+i,ax+i+1,ay+9-i,hover?WHITE:TEXT);
+        g.fill(ax+5,ay+4,ax+9,ay+5,hover?WHITE:TEXT);
+    }
+
+    private Profile.Card card(String name) {
+        for (App.Friend f:app.friendList) if (f.card().name().equalsIgnoreCase(name)) return f.card();
+        for (Profile.Card c:app.players()) if (c.name().equalsIgnoreCase(name)) return c;
+        return null;
+    }
+
+    // ---------------------------------------------------------------- market
 
     private int drawMarket(GuiGraphicsExtractor g,int mx,int my) {
         Market m=app.market;
-        scaled(g,label("marketTitle"),30,66,1.25f,WHITE,false);
-        right(g,label("balance")+" "+money(app.profile.wallet()),394,68,LIGHT);
-        g.text(font(),caps(label("sellItem")),30,84,MUTED,false);
+        title(g,label("marketTitle"));
+        right(g,label("balance")+" "+money(app.profile.wallet()),412,49,0xffd2efa9);
+        g.text(font(),caps(label("sellItem")),120,84,MUTED,false);
         var sell=m.sellable();
-        if (sell.isEmpty()) text(g,label("nothingToSell"),30,100,MUTED,360);
+        if (sell.isEmpty()) text(g,label("nothingToSell"),120,100,MUTED,290);
         for (int i=0;i<sell.size();i++) {
             Box b=sellChip(i);
             Items.Item item=sell.get(i);
@@ -337,18 +524,18 @@ final class CommunityPage {
             field(g,PRICE,m.price,label("priceMc"),m.typing);
             greenButton(g,LIST,label("listItem"),LIST.contains(mx,my));
         }
-        if (!m.message.isEmpty()) text(g,label("market_"+m.message),220,126,m.message.equals("listed") || m.message.equals("soldTo")?GREEN:RED,174);
-        else if (m.selling!=null) text(g,label("priceFor",label(m.selling.key())),220,126,MUTED,174);
-        g.text(font(),caps(label("listings"))+" ("+m.listings.size()+")",30,146,MUTED,false);
-        if (m.listings.isEmpty()) return 160+10*wrap(g,label(m.loaded?"noListings":"loading"),30,160,360,MUTED);
-        int bottom=160;
+        if (!m.message.isEmpty()) text(g,label("market_"+m.message),306,148,m.message.equals("listed") || m.message.equals("soldTo")?GREEN:RED,108);
+        else if (m.selling!=null) text(g,label("priceFor",label(m.selling.key())),306,148,MUTED,108);
+        g.text(font(),caps(label("listings"))+" ("+m.listings.size()+")",120,168,MUTED,false);
+        if (m.listings.isEmpty()) return 180+10*wrap(g,label(m.loaded?"noListings":"loading"),120,180,280,MUTED);
+        int bottom=180;
         for (int i=0;i<m.listings.size();i++) {
             Market.Listing l=m.listings.get(i);
             Box b=listing(i);
             g.fill(b.left(),b.top(),b.right(),b.bottom(),0xff1e2a36);
             itemPreview(g,l.item(),b.left()+3,b.top()+3,22);
-            text(g,label(l.item().key()),b.left()+30,b.top()+4,WHITE,150);
-            text(g,label(l.item().kind()==Items.Kind.FRAME?"kindFrame":"kindBackground")+" · "+l.display(),b.left()+30,b.top()+15,MUTED,170);
+            text(g,label(l.item().key()),b.left()+30,b.top()+4,WHITE,130);
+            text(g,label(l.item().kind()==Items.Kind.FRAME?"kindFrame":"kindBackground")+" · "+l.display(),b.left()+30,b.top()+15,MUTED,150);
             right(g,money(l.price()),listingButton(i).left()-6,b.top()+10,GOLD);
             boolean own=l.seller().equalsIgnoreCase(app.profile.name());
             Box button=listingButton(i);
