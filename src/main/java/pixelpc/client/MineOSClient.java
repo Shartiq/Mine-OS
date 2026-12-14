@@ -23,6 +23,9 @@ public final class MineOSClient implements ClientModInitializer {
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.MusicFrame.TYPE,
             (packet,context)->Minetify.INSTANCE.receive(context.client(),packet));
+        ClientPlayNetworking.registerGlobalReceiver(pixelpc.DiskPacket.TYPE,(packet,context)->{
+            if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
+        });
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
             if (packet.action().equals("speakers")) {
                 Minetify.INSTANCE.output(packet.target());
