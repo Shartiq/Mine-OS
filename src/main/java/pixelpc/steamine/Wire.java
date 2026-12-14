@@ -94,7 +94,7 @@ public final class Wire {
         row.put("theme",Integer.toString(c.theme()));
         row.put("badge",Integer.toString(c.badge()));
         row.put("play",Long.toString(c.play()));
-        row.put("owns",c.owns()?"1":"0");
+        row.put("games",String.join(",",c.games()));
         row.put("items",String.join(",",c.items()));
         row.put("medals",Integer.toString(c.medals()));
         // Image versions let clients cache pictures between lists.
@@ -109,16 +109,18 @@ public final class Wire {
     public static Profile.Card card(Map<String,String> row) {
         var items=new LinkedHashSet<String>();
         for (String id:get(row,"items").split(",")) if (Items.item(id)!=null) items.add(id);
+        var games=new LinkedHashSet<String>();
+        for (String id:get(row,"games").split(",")) if (Games.get(id)!=null) games.add(id);
         String avatar=get(row,"avatar"), bgImage=get(row,"bgimg");
         return new Profile.Card(get(row,"name"),get(row,"nick"),get(row,"about"),
             avatar.length()==Profile.AVATAR_B64?avatar:"",num(row,"face",0),num(row,"frame",0),num(row,"bg",0),
             bgImage.length()==Profile.BACKGROUND_B64?bgImage:"",num(row,"theme",0),num(row,"badge",-1),
-            big(row,"play",0),get(row,"owns").equals("1"),Set.copyOf(items),num(row,"medals",0)&63);
+            big(row,"play",0),Set.copyOf(games),Set.copyOf(items),num(row,"medals",0)&63);
     }
 
     public static Profile.Card card(Msg msg) {
         var row=new LinkedHashMap<String,String>();
-        for (String key:new String[]{"name","nick","about","face","frame","bg","theme","badge","play","owns","items","avatar","bgimg","medals"})
+        for (String key:new String[]{"name","nick","about","face","frame","bg","theme","badge","play","games","items","avatar","bgimg","medals"})
             row.put(key,msg.get(key));
         return card(row);
     }

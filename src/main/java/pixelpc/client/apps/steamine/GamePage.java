@@ -54,7 +54,7 @@ final class GamePage {
     }
 
     int reviewsTop() { return REVIEWS; }
-    boolean canReview() { return app.added; }
+    boolean canReview() { return app.owns(game); }
 
     // ---------------------------------------------------------------- input
 
@@ -65,10 +65,10 @@ final class GamePage {
         if (!VIEW.contains(x,y)) return true;
         double py=scroll.page(y);
         if (BACK.contains(x,py)) return false;
-        if (STAR.contains(x,py)) app.toggleFavorite();
-        else if (MEDALS.contains(x,py) || ALL_MEDALS.contains(x,py)) app.page(App.PROFILE_TAB);
-        else if (BUY.contains(x,py)) app.activate();
-        else if (app.added && OWNED.contains(x,py)) app.page(App.LIBRARY_TAB);
+        if (STAR.contains(x,py)) app.toggleFavorite(game);
+        else if (game.medals() && (MEDALS.contains(x,py) || ALL_MEDALS.contains(x,py))) app.page(App.PROFILE_TAB);
+        else if (!app.owns(game) && BUY.contains(x,py)) app.buyFlow(game);
+        else if (app.owns(game) && OWNED.contains(x,py)) app.buyFlow(game);
         else if (canReview()) {
             if (REVIEW.contains(x,py)) writing=true;
             else if (UP.contains(x,py)) { vote=1; writing=typing; }
@@ -150,9 +150,9 @@ final class GamePage {
         // Breadcrumb and title.
         String all=label("allGames");
         g.text(font(),all,BACK.left(),BACK.top(),BACK.contains(mx,py)?WHITE:MUTED,false);
-        g.text(font()," › "+label(game.kind()==Catalog.Kind.GAME?"kindGame":"kindApp")+" › "+gameTitle(),
+        g.text(font()," › "+label(game.kind()==Catalog.Kind.GAME?"kindGame":"kindApp")+" › "+game.name(),
             BACK.left()+font().width(all),BACK.top(),MUTED,false);
-        scaled(g,gameTitle(),12,61,1.5f,WHITE,false);
+        scaled(g,game.name(),12,61,1.5f,WHITE,false);
 
         // Media: large cover on a cave backdrop and four screenshots.
         vertical(g,12,76,262,216,0xff0c1a2b,0xff19324b);
@@ -161,13 +161,13 @@ final class GamePage {
             g.fill(12,76+i*10,12+w,86+i*10,0xff1b3550);
             g.fill(262-w,80+i*10,262,90+i*10,0xff18304a);
         }
-        App.cover(g,67,77,1.42f,false);
+        Covers.cover(g,game.id(),67,77,1.42f);
         int[][] crops={{-4,-6},{-40,-30},{-8,-48},{-36,-56}};
         for (int i=0;i<4;i++) {
             int x=12+i*63, y=220;
             g.fill(x,y,x+59,y+24,0xff0e1c2b);
             g.enableScissor(x,y,x+59,y+24);
-            App.cover(g,x+crops[i][0],y+crops[i][1],1f,false);
+            Covers.cover(g,game.id(),x+crops[i][0],y+crops[i][1],1f);
             g.disableScissor();
             outline(g,x,y,x+59,y+24,i==0?LIGHT:0x40ffffff);
         }
@@ -175,10 +175,11 @@ final class GamePage {
         // Summary column.
         g.fill(268,76,410,128,0xff0f1e32);
         g.enableScissor(268,76,410,128);
-        App.cover(g,268+(142-117)/2,66,1f,false);
+        Covers.cover(g,game.id(),268+(142-117)/2,66,1f);
         g.disableScissor();
-        int lines=Math.min(3,Ui.lines(label("description"),140));
-        var split=font().split(net.minecraft.network.chat.FormattedText.of(label("description")),140);
+        String summary=label(game.about()[0]);
+        int lines=Math.min(3,Ui.lines(summary,140));
+        var split=font().split(net.minecraft.network.chat.FormattedText.of(summary),140);
         for (int i=0;i<lines;i++) g.text(font(),split.get(i),268,133+i*10,TEXT,false);
         String score=summaryKey();
         int y=168;
@@ -201,33 +202,35 @@ final class GamePage {
         }
 
         // Wishlist and achievements buttons.
-        darkButton(g,STAR,(app.favorite?"★ ":"☆ ")+label(app.favorite?"unstar":"star"),STAR.contains(mx,py),app.favorite?GOLD:LIGHT);
-        darkButton(g,MEDALS,label("medals")+" ›",MEDALS.contains(mx,py),LIGHT);
+        boolean star=app.fav(game);
+        darkButton(g,STAR,(star?"★ ":"☆ ")+label(star?"unstar":"star"),STAR.contains(mx,py),star?GOLD:LIGHT);
+        if (game.medals()) darkButton(g,MEDALS,label("medals")+" ›",MEDALS.contains(mx,py),LIGHT);
 
         // Purchase box or "in library" banner.
-        if (app.added) {
+        if (app.owns(game)) {
             g.fill(12,272,410,288,0xff4c6b22);
             String tag="■ "+caps(label("inLibraryTag"));
             int tw=font().width(tag)+6;
             g.fill(14,275,14+tw,285,0xffa4d007);
             g.text(font(),tag,17,277,0xff1b2838,false);
-            text(g,label("inLibraryText",gameTitle()),20+tw,277,0xffd2efa9,386-tw);
+            text(g,label("inLibraryText",game.name()),20+tw,277,0xffd2efa9,386-tw);
             g.fill(12,288,410,316,0xff2a3f52);
             blueButton(g,OWNED,label("view"),OWNED.contains(mx,py));
-            right(g,label("hoursTotal",hours(app.playTicks())),406,299,TEXT);
+            if (game.medals()) right(g,label("hoursTotal",hours(app.playTicks())),406,299,TEXT);
+            else right(g,label("record")+": "+app.records.getOrDefault(game.id(),"—"),406,299,TEXT);
         } else {
             vertical(g,12,272,410,316,0xff2a475e,0xff1f3346);
-            scaled(g,label("buyTitle")+" «"+gameTitle()+"»",18,278,1.25f,WHITE,false);
+            scaled(g,label("buyTitle")+" «"+game.name()+"»",18,278,1.25f,WHITE,false);
             String price=Catalog.price(game.price());
             int pw=font().width(price)+14;
             g.fill(BUY.left()-pw,BUY.top(),BUY.left(),BUY.bottom(),0xff000000);
             centered(g,price,new Box(BUY.left()-pw,BUY.top(),BUY.left(),BUY.bottom()),WHITE);
-            greenButton(g,BUY,label("add"),BUY.contains(mx,py));
+            greenButton(g,BUY,label(game.price()==0?"add":"confirm"),BUY.contains(mx,py));
         }
 
         // About this game.
         heading(g,label("aboutGame"),12,ABOUT,262);
-        String[] about={"description","rules","bonus","offlineHint","shafts"};
+        String[] about=game.about();
         for (int i=0;i<about.length;i++) text(g,label(about[i]),12,ABOUT+16+i*12,i==0?WHITE:TEXT,250);
 
         // System requirements (games only).
@@ -258,18 +261,23 @@ final class GamePage {
         }
         int ay=sy+game.features().length*14+10;
         g.fill(268,ay,410,ay+48,0x40000000);
-        g.text(font(),label("steamineMedals"),272,ay+4,TEXT,false);
-        for (int i=0;i<4;i++) {
-            int x=272+i*25;
-            g.fill(x,ay+18,x+22,ay+40,0xff2a3f52);
-            Medal m=Medal.values()[i];
-            trophy(g,x+6,ay+24,app.snapshot!=null && app.snapshot.earned(m));
+        if (game.medals()) {
+            g.text(font(),label("steamineMedals"),272,ay+4,TEXT,false);
+            for (int i=0;i<4;i++) {
+                int x=272+i*25;
+                g.fill(x,ay+18,x+22,ay+40,0xff2a3f52);
+                Medal m=Medal.values()[i];
+                trophy(g,x+6,ay+24,app.snapshot!=null && app.snapshot.earned(m));
+            }
+            g.fill(ALL_MEDALS.left(),ALL_MEDALS.top(),ALL_MEDALS.right(),ALL_MEDALS.bottom(),ALL_MEDALS.contains(mx,py)?0xff3d5a73:0xff2a3f52);
+            centered(g,"+"+(Medal.values().length-4),ALL_MEDALS,TEXT);
+        } else {
+            g.text(font(),label("record"),272,ay+4,TEXT,false);
+            scaled(g,app.records.getOrDefault(game.id(),"—"),272,ay+20,1.5f,GOLD,false);
         }
-        g.fill(ALL_MEDALS.left(),ALL_MEDALS.top(),ALL_MEDALS.right(),ALL_MEDALS.bottom(),ALL_MEDALS.contains(mx,py)?0xff3d5a73:0xff2a3f52);
-        centered(g,"+"+(Medal.values().length-4),ALL_MEDALS,TEXT);
         int iy=ay+54;
         g.fill(268,iy,410,iy+66,0x40000000);
-        String[][] info={{"infoName",gameTitle()},{"infoGenre",label(game.genre())},{"developer",game.developer()},
+        String[][] info={{"infoName",game.name()},{"infoGenre",label(game.genre())},{"developer",game.developer()},
             {"publisher",game.publisher()},{"releaseDate",game.release()}};
         for (int i=0;i<info.length;i++) {
             String k=caps(label(info[i][0]))+": ";
@@ -279,7 +287,7 @@ final class GamePage {
 
         // User reviews.
         int ry=REVIEWS;
-        heading(g,label("userReviews")+": "+gameTitle(),12,ry,410);
+        heading(g,label("userReviews")+": "+game.name(),12,ry,410);
         g.fill(12,ry+16,200,ry+48,0xff2a475e);
         centered(g,caps(label("reviewsShort"))+":",106,ry+19,MUTED);
         centered(g,label(score),106,ry+29,summaryColor(score));

@@ -29,6 +29,9 @@ public final class Preview extends Screen {
 
     private final Path out, data;
     private final App app;
+    // The window drawn in the monitor: Steamine, or a game opened from it.
+    private DesktopApp shown;
+    private DesktopApp snake, blaster;
     private final List<Step> steps=new ArrayList<>();
     private final List<String> written=new ArrayList<>();
     private int index=-1, wait, timeout, frames, shownAt;
@@ -43,6 +46,10 @@ public final class Preview extends Screen {
         UUID device=UUID.nameUUIDFromBytes("preview-device".getBytes());
         app=new App(new DesktopApp.Context(Minecraft.getInstance(),BlockPos.ZERO,device,device));
         app.useRoot(data);
+        shown=app;
+        var context=new DesktopApp.Context(Minecraft.getInstance(),BlockPos.ZERO,device,device);
+        snake=new pixelpc.client.apps.snake.App(context);
+        blaster=new pixelpc.client.apps.blaster.App(context);
         app.bindMine(()->{},()->new MineStats(150,12345,4,1),()->false);
         try { seed(device); } catch (Exception e) { throw new IllegalStateException("Preview data",e); }
         script();
@@ -138,6 +145,25 @@ public final class Preview extends Screen {
         add("31-chat",()->{ app.click(170,30); app.click(216,53); app.click(60,76); app.type("Сейчас гляну!"); });
         add("32-market",()->app.click(300,53));
         add("33-market-sell",()->app.click(CommunityPage.sellChip(0).left()+5,CommunityPage.sellChip(0).top()+5));
+        add("34-store-snake",()->{ app.click(40,30); app.click(244,135); });
+        add("35-snake-page",()->app.click(100,120));
+        add("35b-snake-buy",()->{ app.game.scroll.offset=200; app.click(350,GamePage.BUY.top()+5-200); });
+        add("36-library-games",()->{
+            app.click(250,135);
+            app.send("install",pixelpc.steamine.Wire.msg().put("game","snake"));
+            app.send("purchase",pixelpc.steamine.Wire.msg().put("game","blaster"));
+            app.click(100,30);
+        });
+        add("37-snake-game",()->{
+            shown=snake;
+            snake.click(200,100);
+            for (int i=0;i<60;i++) snake.tick(true);
+        });
+        add("38-blaster-game",()->{
+            shown=blaster;
+            blaster.click(160,90);
+            blaster.press(103,49,1);
+        });
     }
 
     @Override
@@ -146,6 +172,7 @@ public final class Preview extends Screen {
     @Override
     public void tick() {
         app.tick(true);
+        if (shown!=app) shown.tick(true);
         if (capturing) return;
         if (index>=0 && wait>0) { wait--; return; }
         if (index>=0 && wait==0) {
@@ -204,6 +231,7 @@ public final class Preview extends Screen {
         g.fill(-4,-4,W+4,H+4,0xff545967);
         g.fill(-2,-2,W+2,H+2,0xff111521);
         g.fill(0,0,W,H,0xff1d2a44);
+        DesktopApp app=shown;
         int l=app.window().left, r=app.window().right;
         g.fill(l,4,r,216,0xff121624);
         g.pose().pushMatrix();

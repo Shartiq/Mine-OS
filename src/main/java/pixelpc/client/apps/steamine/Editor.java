@@ -63,7 +63,7 @@ final class Editor {
 
     Profile.Card draft() {
         Profile.Card c=profile.card();
-        return new Profile.Card(c.name(),nick,about,avatar,face,frame,bg,bgImage,theme,badge,c.play(),c.owns(),c.items(),c.medals());
+        return new Profile.Card(c.name(),nick,about,avatar,face,frame,bg,bgImage,theme,badge,c.play(),c.games(),c.items(),c.medals());
     }
 
     private void note(String key,boolean error) { message=key; failed=error; }

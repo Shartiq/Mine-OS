@@ -42,6 +42,8 @@ final class AppSession {
     }
 
     private DesktopApp gated;
+    // Other games sold through Steamine, hidden until owned and installed on this PC.
+    private final java.util.Map<DesktopApp,String> games=new java.util.IdentityHashMap<>();
     private pixelpc.client.apps.steamine.App steam;
     private final List<DesktopApp> visible=new java.util.ArrayList<>();
 
@@ -49,9 +51,23 @@ final class AppSession {
 
     private void refresh() {
         visible.clear();
-        for (var app:catalog) if (app!=gated || steam.canPlay()) visible.add(app);
+        for (var app:catalog) if (allowed(app)) visible.add(app);
         if (gated!=null && !steam.canPlay()) close(gated);
+        for (var entry:games.entrySet()) if (!steam.canPlay(entry.getValue())) close(entry.getKey());
         page=Math.min(page,pages()-1);
+    }
+
+    private boolean allowed(DesktopApp app) {
+        if (app==gated) return steam.canPlay();
+        String game=games.get(app);
+        return game==null || steam.canPlay(game);
+    }
+
+    void linkGame(pixelpc.client.apps.steamine.App store,DesktopApp app,pixelpc.client.apps.steamine.SteamineGame game) {
+        steam=store;
+        games.put(app,game.steamineId());
+        store.onAccessChanged(this::refresh);
+        store.bindGame(game.steamineId(),()->open(app),game::record);
     }
 
     AppSession(List<DesktopApp> catalog,IntConsumer preview) {
@@ -66,6 +82,8 @@ final class AppSession {
             for (var game:catalog) {
                 if (game instanceof pixelpc.client.apps.mine.App mine) {
                     linkMine(store,mine,mine::stats);
+                } else if (game instanceof pixelpc.client.apps.steamine.SteamineGame sold) {
+                    linkGame(store,game,sold);
                 }
             }
         }
@@ -101,7 +119,7 @@ final class AppSession {
     }
 
     void open(DesktopApp app) {
-        if (app!=null && app==gated && !steam.canPlay()) return;
+        if (app!=null && !allowed(app)) return;
         hidden=List.of();
         if (app==tabs.selected) return;
         if (tabs.selected!=null) tabs.selected.focus(false);

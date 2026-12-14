@@ -41,7 +41,9 @@ public final class App implements DesktopApp {
     // Store navigation and the featured capsule.
     private static final Box ALL=new Box(12,46,84,62), SEARCH=new Box(186,48,296,61),
         CLEAR=new Box(284,48,296,61), FIND=new Box(296,48,312,61), FAVORITES=new Box(318,46,414,62),
-        CAPSULE=new Box(12,78,410,196), PRICE=new Box(326,177,406,193), RESET=new Box(150,132,270,150);
+        CAPSULE=new Box(12,78,410,196), PRICE=new Box(326,177,406,193), RESET=new Box(150,132,270,150),
+        PREV=new Box(14,124,26,150), NEXT=new Box(238,124,250,150), STORE_VIEW=new Box(6,62,418,200);
+    static Box storeRow(int i) { return new Box(12,214+i*40,410,250+i*40); }
     // Library.
     private static final Box PLAY=new Box(126,128,216,145), LIB_STAR=new Box(388,129,407,145),
         LIB_MEDALS=new Box(318,157,407,169), SHOP=new Box(208,132,328,150);
@@ -58,6 +60,13 @@ public final class App implements DesktopApp {
     private final Context context;
     private int tab;
     boolean added, favorite;
+    // Store capsule position, library selection, game being bought and game being downloaded.
+    int featured;
+    Catalog.Entry pick, buying;
+    String loadingGame="";
+    final Scroll storeScroll=new Scroll();
+    final java.util.Map<String,Runnable> launchers=new java.util.HashMap<>();
+    final java.util.Map<String,String> records=new java.util.HashMap<>();
     private boolean searching, favoritesOnly, menu;
     GamePage game;
     ProfilePages sub;
@@ -94,6 +103,17 @@ public final class App implements DesktopApp {
     public Window window() { return Window.FULL; }
     public void onAccessChanged(Runnable callback) { refresh=callback; }
     public boolean canPlay() { return profile!=null && added && installed; }
+    public boolean canPlay(String game) { return profile!=null && profile.owns(game) && profile.installed(game); }
+    boolean owns(Catalog.Entry e) { return profile!=null && profile.owns(e.id()); }
+    boolean installedGame(Catalog.Entry e) { return profile!=null && profile.installed(e.id()); }
+    boolean fav(Catalog.Entry e) { return profile!=null && profile.favorite(e.id()); }
+
+    // Launch callback of a game window on this desktop, and its best result for the library.
+    public void bindGame(String game,Runnable open,java.util.function.Supplier<String> record) {
+        launchers.put(game,open);
+        if (record!=null) recordSources.put(game,record);
+    }
+    private final java.util.Map<String,java.util.function.Supplier<String>> recordSources=new java.util.HashMap<>();
     boolean downloading() { return download>0; }
     public boolean signedIn() { return profile!=null; }
 
@@ -145,18 +165,27 @@ public final class App implements DesktopApp {
 
     boolean showingDetails() { return game!=null; }
 
-    void openGame() {
-        game=new GamePage(this,Catalog.MINE);
+    List<Catalog.Entry> filtered() {
+        var out=new java.util.ArrayList<Catalog.Entry>();
+        for (Catalog.Entry e:Catalog.ALL) if (e.matches(query) && (!favoritesOnly || fav(e))) out.add(e);
+        return out;
+    }
+
+    Catalog.Entry featuredEntry() {
+        var list=filtered();
+        return list.isEmpty()?Catalog.MINE:list.get(Math.floorMod(featured,list.size()));
+    }
+
+    void openGame() { openGame(featuredEntry()); }
+
+    void openGame(Catalog.Entry entry) {
+        game=new GamePage(this,entry);
         // Ask after the page is current, so an immediate reply finds it.
         game.reload();
         if (players.isEmpty()) send("players",Wire.msg());
     }
     boolean favorite() { return favorite; }
-    boolean matches() {
-        if (favoritesOnly && !favorite) return false;
-        String q=query.strip().toLowerCase(Locale.ROOT);
-        return "deep dig".contains(q) || "шахта".contains(q);
-    }
+    boolean matches() { return !filtered().isEmpty(); }
 
     private void resetFilters() {
         query="";
@@ -208,6 +237,7 @@ public final class App implements DesktopApp {
         game=null;
         sub=null;
         menu=false;
+        storeScroll.reset();
         resetFilters();
         editor=null;
         viewing=null;
@@ -381,8 +411,16 @@ public final class App implements DesktopApp {
         return onlineNow.contains(name.toLowerCase(Locale.ROOT));
     }
 
+    private void refreshRecords() {
+        recordSources.forEach((id,source)->{
+            String value=source.get();
+            if (value!=null && !value.isEmpty()) records.put(id,value);
+        });
+    }
+
     public void focus(boolean visible) {
         if (!visible) searching=false;
+        if (visible) refreshRecords();
         if (visible && (tab==LIBRARY_TAB || tab==PROFILE_TAB) && canPlay() && readStats!=null) {
             snapshot=readStats.get();
             reportMedals();
@@ -399,9 +437,7 @@ public final class App implements DesktopApp {
         if (cooldown>0) cooldown--;
         if (editor!=null) editor.tick();
         chat.tick();
-        if (download>0 && --download==0) {
-            send("install",Wire.msg());
-        }
+        if (download>0 && --download==0) send("install",Wire.msg().put("game",loadingGame));
         // Time is counted while the game window is open on this desktop.
         if (profile!=null && mineOpen!=null && mineOpen.getAsBoolean() && ++unsavedPlay>=1200) flushPlay();
         // Only poll the open game. A closed game's save is read once on focus.
@@ -458,12 +494,13 @@ public final class App implements DesktopApp {
         if (editor!=null) return editor.wheel(x,y,delta);
         if (game!=null) return GamePage.VIEW.contains(x,y) && game.scroll.wheel(GamePage.VIEW,delta);
         if (tab==COMMUNITY_TAB && viewing==null) return community.wheel(x,y,delta);
+        if (tab==STORE_TAB && game==null && STORE_VIEW.contains(x,y)) return storeScroll.wheel(STORE_VIEW,delta);
         if (tab==PROFILE_TAB && PAGE.contains(x,y)) return scroll.wheel(PAGE,delta);
         return false;
     }
 
-    void toggleFavorite() {
-        send("favorite",Wire.msg().put("value",favorite?"0":"1"));
+    void toggleFavorite(Catalog.Entry e) {
+        send("favorite",Wire.msg().put("game",e.id()).put("value",fav(e)?"0":"1"));
     }
 
     public void click(double x,double y) {
@@ -511,10 +548,12 @@ public final class App implements DesktopApp {
     }
 
     private void clickLibrary(double x,double y) {
-        if (!added) { if (SHOP.contains(x,y)) page(STORE_TAB); return; }
+        Catalog.Entry e=libraryEntry();
+        if (e==null) { if (SHOP.contains(x,y)) page(STORE_TAB); return; }
+        for (LibRow r:libraryRows()) if (r.entry()!=null && r.box().contains(x,y)) { pick=r.entry(); return; }
         if (PLAY.contains(x,y)) activate();
-        else if (LIB_STAR.contains(x,y)) toggleFavorite();
-        else if (LIB_MEDALS.contains(x,y)) page(PROFILE_TAB);
+        else if (LIB_STAR.contains(x,y)) toggleFavorite(e);
+        else if (e.medals() && LIB_MEDALS.contains(x,y)) page(PROFILE_TAB);
     }
 
     private void menuAction(int row) {
@@ -534,14 +573,30 @@ public final class App implements DesktopApp {
         else if (FIND.contains(x,y)) { if (matches()) openGame(); }
         else if (ALL.contains(x,y)) favoritesOnly=false;
         else if (FAVORITES.contains(x,y)) favoritesOnly=!favoritesOnly;
-        else if (!matches()) { if (RESET.contains(x,y)) resetFilters(); }
-        else if (PRICE.contains(x,y)) activate();
-        else if (CAPSULE.contains(x,y)) openGame();
+        else if (STORE_VIEW.contains(x,y)) {
+            double py=storeScroll.page(y);
+            var list=filtered();
+            if (list.isEmpty()) { if (RESET.contains(x,py)) resetFilters(); return; }
+            if (list.size()>1 && PREV.contains(x,py)) featured=Math.floorMod(featured-1,list.size());
+            else if (list.size()>1 && NEXT.contains(x,py)) featured=Math.floorMod(featured+1,list.size());
+            else if (PRICE.contains(x,py)) activate();
+            else if (CAPSULE.contains(x,py)) openGame();
+            else for (int i=0;i<list.size();i++) if (storeRow(i).contains(x,py)) { openGame(list.get(i)); return; }
+        }
+    }
+
+    // Buy button of a store page: open the library for owned games, else confirm the purchase.
+    void buyFlow(Catalog.Entry e) {
+        if (owns(e)) { pick=e; page(LIBRARY_TAB); }
+        else { buying=e; confirming=true; }
     }
 
     private void buy() {
         confirming=false;
-        send("purchase",Wire.msg());
+        Catalog.Entry e=buying==null?Catalog.MINE:buying;
+        if (profile.wallet()<e.price()) { error="noMoney"; return; }
+        send("purchase",Wire.msg().put("game",e.id()));
+        pick=e;
         page(LIBRARY_TAB);
     }
 
@@ -558,14 +613,18 @@ public final class App implements DesktopApp {
             return;
         }
         if (tab==LIBRARY_TAB) {
-            if (!added) page(STORE_TAB);
-            else if (!installed) download=download==0?100:0;
-            else if (launch!=null) {
-                launch.run();
-                send("launched",Wire.msg());
+            Catalog.Entry e=libraryEntry();
+            if (e==null) page(STORE_TAB);
+            else if (!installedGame(e)) {
+                // One download at a time; a click on the running one cancels it.
+                if (download>0 && loadingGame.equals(e.id())) download=0;
+                else { loadingGame=e.id(); download=100; }
+            } else {
+                Runnable open=e.medals()?launch:launchers.get(e.id());
+                if (open!=null) open.run();
+                if (e.medals()) send("launched",Wire.msg());
             }
-        } else if (added) page(LIBRARY_TAB);
-        else confirming=true;
+        } else buyFlow(featuredEntry());
     }
 
     public boolean key(KeyEvent event) {
@@ -720,10 +779,14 @@ public final class App implements DesktopApp {
 
     private void drawStore(GuiGraphicsExtractor g,int mx,int my) {
         vertical(g,6,44,418,200,0xff1f3a52,BODY);
+        int py=storeScroll.mouse(STORE_VIEW,mx,my);
+        storeScroll.begin(g,STORE_VIEW);
+        int bottom=drawStorePage(g,mx,py);
+        storeScroll.end(g,STORE_VIEW,bottom+6);
+        // Store navigation, painted over the page.
         vertical(g,ALL.left()-2,46,414,62,NAV,NAV_DARK);
         if (!favoritesOnly || ALL.contains(mx,my)) g.fill(ALL.left(),46,ALL.right(),62,0xff3b78a5);
         centered(g,label("allGames"),new Box(ALL.left(),46,ALL.right(),62),WHITE);
-
         g.fill(SEARCH.left(),SEARCH.top(),SEARCH.right(),SEARCH.bottom(),searching?0xff22405a:FIELD);
         String input=query;
         while (font().width(input)>94 && !input.isEmpty()) input=input.substring(input.offsetByCodePoints(0,1));
@@ -732,95 +795,174 @@ public final class App implements DesktopApp {
         if (!query.isEmpty()) g.text(font(),"x",CLEAR.left()+3,CLEAR.top()+3,CLEAR.contains(mx,my)?LIGHT:TEXT,false);
         g.fill(FIND.left(),FIND.top(),FIND.right(),FIND.bottom(),FIND.contains(mx,my)?0xff4db3ff:ACCENT);
         magnifier(g,FIND.left()+4,FIND.top()+2,WHITE);
-
         if (favoritesOnly || FAVORITES.contains(mx,my)) g.fill(FAVORITES.left(),46,FAVORITES.right(),62,0xff3b78a5);
         centered(g,"★ "+label("favorites"),new Box(FAVORITES.left(),46,FAVORITES.right(),62),favoritesOnly?GOLD:WHITE);
+    }
 
+    private int drawStorePage(GuiGraphicsExtractor g,int mx,int my) {
         g.text(font(),label("featured"),12,67,WHITE,false);
-        if (!matches()) {
+        var list=filtered();
+        if (list.isEmpty()) {
             g.fill(12,78,410,196,0xff15212d);
             centered(g,label("noResults"),210,100,WHITE);
             centered(g,label("tryAgain"),210,114,MUTED);
             darkButton(g,RESET,label("reset"),RESET.contains(mx,my),LIGHT);
-            return;
+            return 196;
         }
-        boolean hover=CAPSULE.contains(mx,my) && !PRICE.contains(mx,my);
+        Catalog.Entry e=featuredEntry();
+        if (list.size()>1) right(g,(featured%list.size()+1)+" / "+list.size(),410,67,MUTED);
+        boolean hover=CAPSULE.contains(mx,my) && !PRICE.contains(mx,my) && !PREV.contains(mx,my) && !NEXT.contains(mx,my);
         vertical(g,12,78,252,196,0xff0c1a2b,0xff19324b);
         for (int i=0;i<12;i++) {
             int w=8+(i*17)%30;
             g.fill(12,78+i*10,12+w,88+i*10,0xff1b3550);
             g.fill(252-w,82+i*10,252,92+i*10,0xff18304a);
         }
-        cover(g,62,78,1.2f,false);
+        Covers.cover(g,e.id(),62,78,1.2f);
         if (hover) g.fill(12,78,252,79,LIGHT);
+        if (list.size()>1) {
+            for (Box b:new Box[]{PREV,NEXT}) {
+                g.fill(b.left(),b.top(),b.right(),b.bottom(),b.contains(mx,my)?0xa0000000:0x60000000);
+                centered(g,b==PREV?"‹":"›",b,WHITE);
+            }
+        }
         vertical(g,252,78,410,196,hover?0xff2d5272:0xff24425d,0xff15283a);
-        scaled(g,gameTitle(),260,84,1.25f,WHITE,false);
-        text(g,label("genre")+"  ·  "+label("shafts"),260,98,LIGHT,146);
+        scaled(g,e.name(),260,84,1.25f,WHITE,false);
+        text(g,label(e.genre())+"  ·  "+label(e.tags()[0]),260,98,LIGHT,146);
         int[][] crops={{-4,-6},{-40,-30},{-8,-48},{-36,-56}};
         for (int i=0;i<4;i++) {
             int x=260+i%2*73, y=110+i/2*26;
             g.fill(x,y,x+69,y+22,0xff0e1c2b);
             g.enableScissor(x,y,x+69,y+22);
-            cover(g,x+crops[i][0],y+crops[i][1],1f,false);
+            Covers.cover(g,e.id(),x+crops[i][0],y+crops[i][1],1f);
             g.disableScissor();
             outline(g,x,y,x+69,y+22,0x40ffffff);
         }
-        if (favorite) text(g,"★ "+label("favorites"),260,165,GOLD,140);
-        else text(g,label("offlineHint"),260,165,MUTED,140);
+        if (fav(e)) text(g,"★ "+label("favorites"),260,165,GOLD,140);
+        else text(g,label(e.about()[0]),260,165,MUTED,140);
         boolean priceHover=PRICE.contains(mx,my);
         g.fill(PRICE.left(),PRICE.top(),PRICE.right(),PRICE.bottom(),priceHover?0xff3d4450:0xff1c1f24);
-        centered(g,added?label("owned"):Catalog.price(Catalog.MINE.price()),PRICE,added?LIGHT:WHITE);
+        centered(g,owns(e)?label("owned"):Catalog.price(e.price()),PRICE,owns(e)?LIGHT:WHITE);
+        // Every matching game below the capsule.
+        g.text(font(),caps(label("allGames"))+" ("+list.size()+")",12,204,MUTED,false);
+        for (int i=0;i<list.size();i++) {
+            Catalog.Entry it=list.get(i);
+            Box r=storeRow(i);
+            g.fill(r.left(),r.top(),r.right(),r.bottom(),r.contains(mx,my)?0xff2a4a66:0xff16283a);
+            g.fill(r.left()+3,r.top()+3,r.left()+43,r.top()+33,0xff0f1e32);
+            g.enableScissor(r.left()+3,r.top()+3,r.left()+43,r.top()+33);
+            Covers.cover(g,it.id(),r.left()+3,r.top()+3,40f/Covers.W);
+            g.disableScissor();
+            text(g,it.name(),r.left()+50,r.top()+6,WHITE,220);
+            text(g,label(it.genre())+" · "+label(it.kind()==Catalog.Kind.GAME?"kindGameOne":"kindAppOne")+" · "+label(it.tags()[0]),
+                r.left()+50,r.top()+19,MUTED,220);
+            String price=owns(it)?label("owned"):Catalog.price(it.price());
+            int pw=font().width(price)+10;
+            g.fill(r.right()-6-pw,r.top()+10,r.right()-6,r.top()+26,owns(it)?0xff2f4459:0xff1c1f24);
+            centered(g,price,new Box(r.right()-6-pw,r.top()+10,r.right()-6,r.top()+26),owns(it)?LIGHT:WHITE);
+        }
+        return storeRow(list.size()-1).bottom();
     }
 
     // ---------------------------------------------------------------- library
+
+    // Owned games in sidebar order: favourites first, then the whole collection.
+    record LibRow(Catalog.Entry entry,int y,String header) {
+        Box box() { return new Box(8,y,116,y+13); }
+    }
+
+    List<LibRow> libraryRows() {
+        var out=new java.util.ArrayList<LibRow>();
+        var owned=new java.util.ArrayList<Catalog.Entry>();
+        for (Catalog.Entry e:Catalog.ALL) if (owns(e)) owned.add(e);
+        var stars=owned.stream().filter(this::fav).toList();
+        int y=50;
+        if (!stars.isEmpty()) {
+            out.add(new LibRow(null,y,"favorites:"+stars.size()));
+            y+=10;
+            for (Catalog.Entry e:stars) { out.add(new LibRow(e,y,null)); y+=15; }
+            y+=4;
+        }
+        out.add(new LibRow(null,y,"collection:"+owned.size()));
+        y+=10;
+        for (Catalog.Entry e:owned) { out.add(new LibRow(e,y,null)); y+=15; }
+        return out;
+    }
+
+    // The game shown in the library: the picked one if still owned, else the first owned.
+    Catalog.Entry libraryEntry() {
+        if (pick!=null && owns(pick)) return pick;
+        for (Catalog.Entry e:Catalog.ALL) if (owns(e)) return e;
+        return null;
+    }
 
     private void drawLibrary(GuiGraphicsExtractor g,int mx,int my) {
         g.fill(6,44,418,200,LIB_BG);
         g.fill(6,44,118,200,SIDEBAR);
         g.fill(118,44,119,200,0xff15171b);
-        int y=50;
-        if (added && favorite) {
-            text(g,caps(label("favorites"))+" (1)",12,y,MUTED,104);
-            gameRow(g,y+10);
-            y+=28;
+        Catalog.Entry e=libraryEntry();
+        for (LibRow r:libraryRows()) {
+            if (r.entry()==null) {
+                String[] h=r.header().split(":");
+                text(g,caps(label(h[0]))+" ("+h[1]+")",12,r.y(),MUTED,104);
+                continue;
+            }
+            Box b=r.box();
+            boolean active=e!=null && r.entry()==e;
+            if (active || b.contains(mx,my)) g.fill(b.left(),b.top(),b.right(),b.bottom(),active?0xff3d4450:0xff2d323b);
+            g.fill(11,b.top()+2,20,b.top()+11,0xff0f1e32);
+            g.enableScissor(11,b.top()+2,20,b.top()+11);
+            Covers.cover(g,r.entry().id(),11,b.top()+2,9f/Covers.W*1.3f);
+            g.disableScissor();
+            boolean ready=installedGame(r.entry());
+            text(g,r.entry().name(),24,b.top()+3,ready?WHITE:0xffa0a8b0,90);
         }
-        text(g,caps(label("collection"))+" ("+(added?1:0)+")",12,y,MUTED,104);
-        if (added) gameRow(g,y+10);
-        else text(g,label("empty"),12,y+12,0xff5d656e,104);
-
-        if (!added) {
+        if (e==null) {
+            text(g,label("empty"),12,62,0xff5d656e,104);
             centered(g,label("empty"),268,100,WHITE);
             centered(g,label("hint"),268,114,MUTED);
             blueButton(g,SHOP,label("browse"),SHOP.contains(mx,my));
             return;
         }
+        boolean ready=installedGame(e);
+        boolean loading=download>0 && loadingGame.equals(e.id());
         vertical(g,119,44,418,122,0xff0b1626,0xff1c3550);
         for (int i=0;i<8;i++) {
             int w=10+(i*23)%40;
             g.fill(119,44+i*10,119+w,54+i*10,0xff172c44);
         }
-        cover(g,318,47,.72f,false);
-        scaled(g,gameTitle(),128,96,2f,WHITE,true);
+        Covers.cover(g,e.id(),318,47,.72f);
+        scaled(g,e.name(),128,96,2f,WHITE,true);
         vertical(g,119,122,418,151,0xff23272e,0xff1a1d22);
-        if (download>0) {
+        if (loading) {
             g.fill(PLAY.left(),PLAY.top(),PLAY.right(),PLAY.bottom(),0xff102134);
             g.fill(PLAY.left(),PLAY.top(),PLAY.left()+PLAY.width()*(100-download)/100,PLAY.bottom(),0xff146da1);
             centered(g,(100-download)+"%   "+label("cancel"),PLAY,PLAY.contains(mx,my)?RED:WHITE);
-        } else if (installed) greenButton(g,PLAY,"▶  "+caps(label("play")),PLAY.contains(mx,my));
+        } else if (ready) greenButton(g,PLAY,"▶  "+caps(label("play")),PLAY.contains(mx,my));
         else blueButton(g,PLAY,label("download"),PLAY.contains(mx,my));
-        int earned=earnedCount();
-        if (installed) {
+        if (ready && e.medals()) {
             g.text(font(),caps(label("played")),224,129,MUTED,false);
             g.text(font(),label("hours",hours(playTicks())),224,139,WHITE,false);
+        } else if (ready) {
+            g.text(font(),caps(label("record")),224,129,MUTED,false);
+            g.text(font(),records.getOrDefault(e.id(),"—"),224,139,WHITE,false);
         } else {
             g.text(font(),caps(label("status")),224,129,MUTED,false);
-            text(g,label(download>0?"loading":"notInstalled"),224,139,TEXT,70);
+            text(g,label(loading?"loading":"notInstalled"),224,139,TEXT,70);
         }
-        g.text(font(),caps(label("medals")),300,129,MUTED,false);
-        g.text(font(),earned<0?"—":earned+" / "+MEDALS.length,300,139,WHITE,false);
         boolean starHover=LIB_STAR.contains(mx,my);
         g.fill(LIB_STAR.left(),LIB_STAR.top(),LIB_STAR.right(),LIB_STAR.bottom(),starHover?0xff3d4450:0xff2a2f38);
-        g.text(font(),favorite?"★":"☆",LIB_STAR.left()+6,LIB_STAR.top()+4,favorite?GOLD:starHover?WHITE:MUTED,false);
+        g.text(font(),fav(e)?"★":"☆",LIB_STAR.left()+6,LIB_STAR.top()+4,fav(e)?GOLD:starHover?WHITE:MUTED,false);
+        if (!e.medals()) {
+            g.fill(126,156,410,196,SIDEBAR);
+            g.text(font(),label("aboutGame"),132,160,WHITE,false);
+            text(g,label(e.about()[1]),132,172,TEXT,272);
+            text(g,label(e.about()[2]),132,183,MUTED,272);
+            return;
+        }
+        int earned=earnedCount();
+        g.text(font(),caps(label("medals")),300,129,MUTED,false);
+        g.text(font(),earned<0?"—":earned+" / "+MEDALS.length,300,139,WHITE,false);
         g.fill(126,156,410,196,SIDEBAR);
         g.text(font(),label("medals"),132,160,WHITE,false);
         String all=label("seeAll")+" ›";
@@ -830,12 +972,6 @@ public final class App implements DesktopApp {
         for (int i=0;i<MEDALS.length;i++)
             trophy(g,132+i*14,180,snapshot!=null && snapshot.earned(MEDALS[i]));
         if (earned<0) text(g,label("openProfile"),222,181,MUTED,180);
-    }
-
-    private void gameRow(GuiGraphicsExtractor g,int y) {
-        g.fill(8,y,116,y+13,0xff3d4450);
-        miniIcon(g,11,y+2,.45f);
-        text(g,gameTitle(),24,y+3,installed?WHITE:0xffa0a8b0,90);
     }
 
     private static void miniIcon(GuiGraphicsExtractor g,int x,int y,float scale) {
@@ -1164,8 +1300,11 @@ public final class App implements DesktopApp {
         g.fill(106,76,318,156,BODY);
         g.fill(106,76,318,78,ACCENT);
         g.text(font(),label("purchase"),118,86,WHITE,false);
-        text(g,gameTitle(),118,102,TEXT,190);
-        right(g,label("free"),306,102,LIGHT);
+        Catalog.Entry e=buying==null?Catalog.MINE:buying;
+        String price=Catalog.price(e.price());
+        text(g,e.name(),118,102,TEXT,180-font().width(price));
+        right(g,price,306,102,LIGHT);
+        if (e.price()>0) right(g,label("balance")+" "+money(profile.wallet()),306,120,profile.wallet()>=e.price()?MUTED:RED);
         g.fill(118,114,306,115,0xff2a3f52);
         darkButton(g,CANCEL,label("cancel"),CANCEL.contains(mx,my),TEXT);
         greenButton(g,CONFIRM,label("confirm"),CONFIRM.contains(mx,my));

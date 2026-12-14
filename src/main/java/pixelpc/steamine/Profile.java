@@ -20,7 +20,10 @@ public final class Profile {
 
     // Everything another player may see. Never contains the PIN hash.
     public record Card(String name,String nick,String about,String avatar,int face,int frame,int bg,String bgImage,
-                       int theme,int badge,long play,boolean owns,Set<String> items,int medals) {
+                       int theme,int badge,long play,Set<String> games,Set<String> items,int medals) {
+        // Owns Deep Dig, the first game.
+        public boolean owns() { return games.contains(Games.MINE); }
+        public boolean owns(String game) { return games.contains(game); }
         // Deep Dig achievements reported by the player's client, one bit per medal.
         public boolean earned(int medal) { return (medals>>medal&1)==1; }
         public int level() { return Integer.bitCount(medals); }
@@ -99,20 +102,72 @@ public final class Profile {
     }
 
     public String name() { return data.getProperty("name","?"); }
-    public boolean owns() { return Boolean.parseBoolean(data.getProperty("mine")); }
-    public boolean favorite() { return Boolean.parseBoolean(data.getProperty("star")); }
-    // Installations belong to a workstation (device), licenses to the account.
-    private Path installation(UUID device) { return file.getParent().resolve(device+".mine"); }
-
-    public boolean installed(UUID device) { return owns() && Files.isRegularFile(installation(device)); }
-
-    public void install(UUID device) throws IOException {
-        if (!owns()) throw new IllegalStateException("License required");
-        Files.writeString(installation(device),"mine-v1");
+    // Licenses. Deep Dig keeps its original "mine" flag; other games are listed in "games".
+    private static Set<String> games(Properties p) {
+        var set=new LinkedHashSet<String>();
+        if (Boolean.parseBoolean(p.getProperty("mine"))) set.add(Games.MINE);
+        for (String id:p.getProperty("games","").split(",")) if (Games.get(id)!=null) set.add(id);
+        return set;
     }
 
-    public void purchase() throws IOException { if (!owns()) update(Map.of("mine","true")); }
-    public void favorite(boolean value) throws IOException { update(Map.of("star",Boolean.toString(value))); }
+    private static Set<String> stars(Properties p) {
+        var set=new LinkedHashSet<String>();
+        if (Boolean.parseBoolean(p.getProperty("star"))) set.add(Games.MINE);
+        for (String id:p.getProperty("stars","").split(",")) if (Games.get(id)!=null) set.add(id);
+        return set;
+    }
+
+    public Set<String> games() { return games(data); }
+    public boolean owns() { return owns(Games.MINE); }
+    public boolean owns(String game) { return games(data).contains(game); }
+    public boolean favorite() { return favorite(Games.MINE); }
+    public boolean favorite(String game) { return stars(data).contains(game); }
+    public Set<String> stars() { return stars(data); }
+
+    // Installations belong to a workstation (device), licenses to the account.
+    private Path installation(UUID device,String game) {
+        return file.getParent().resolve(game.equals(Games.MINE)?device+".mine":device+"-"+game+".game");
+    }
+
+    public boolean installed(UUID device) { return installed(device,Games.MINE); }
+    public boolean installed(UUID device,String game) { return owns(game) && Files.isRegularFile(installation(device,game)); }
+
+    public void install(UUID device) throws IOException { install(device,Games.MINE); }
+
+    public void install(UUID device,String game) throws IOException {
+        if (!owns(game)) throw new IllegalStateException("License required");
+        Files.writeString(installation(device,game),game+"-v1");
+    }
+
+    public void purchase() throws IOException { purchase(Games.MINE); }
+
+    // Buys a game license, paying its price from the wallet. Returns false without enough MineCoin.
+    public boolean purchase(String id) throws IOException {
+        Games.Game game=Games.get(id);
+        if (game==null) throw new IllegalStateException("Unknown game");
+        if (owns(id)) return true;
+        if (wallet()<game.price()) return false;
+        if (game.price()>0) addWallet(-game.price());
+        if (id.equals(Games.MINE)) update(Map.of("mine","true"));
+        else {
+            var set=games(data);
+            set.add(id);
+            set.remove(Games.MINE);
+            update(Map.of("games",String.join(",",set)));
+        }
+        return true;
+    }
+
+    public void favorite(boolean value) throws IOException { favorite(Games.MINE,value); }
+
+    public void favorite(String id,boolean value) throws IOException {
+        if (Games.get(id)==null) return;
+        if (id.equals(Games.MINE)) { update(Map.of("star",Boolean.toString(value))); return; }
+        var set=stars(data);
+        set.remove(Games.MINE);
+        if (value) set.add(id); else set.remove(id);
+        update(Map.of("stars",String.join(",",set)));
+    }
 
     // ---------------------------------------------------------------- public card
 
@@ -151,7 +206,7 @@ public final class Profile {
             clean(p.getProperty("about",""),ABOUT),image(p,"avatar",AVATAR_B64),
             number(p,"face",0,Items.AVATARS-1,0),frame,bg,image(p,"bgimg",BACKGROUND_B64),
             number(p,"theme",0,Items.THEMES-1,0),number(p,"badge",-1,5,-1),count(p,"play"),
-            Boolean.parseBoolean(p.getProperty("mine")),Set.copyOf(items),number(p,"medals",0,63,0));
+            Set.copyOf(games(p)),Set.copyOf(items),number(p,"medals",0,63,0));
     }
 
     public Card card() { return card(data); }
@@ -294,7 +349,7 @@ public final class Profile {
     // Writes or replaces the author's review. Only owners of the game may review it.
     public boolean review(Path root,String game,boolean positive,String text) throws IOException {
         String body=clean(text.replace('\t',' '),REVIEW);
-        if (body.isEmpty() || !owns() || !game.matches("[a-z0-9_]+")) return false;
+        if (body.isEmpty() || !game.matches("[a-z0-9_]+") || !owns(game)) return false;
         var lines=new ArrayList<String>();
         for (String line:Text.read(reviewFile(root,game))) {
             String[] p=line.split("\t",3);

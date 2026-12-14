@@ -16,7 +16,7 @@ import pixelpc.client.apps.mine.MineStats.Medal;
 final class ProfilePages {
     static final int GAMES=1, INVENTORY=2;
     static final Box VIEW=new Box(6,44,418,200), BACK=new Box(60,50,300,70),
-        GAME_ROW=new Box(30,106,394,170), EQUIP=new Box(230,184,320,199);
+        EQUIP=new Box(230,184,320,199);
     private static final DateTimeFormatter WHEN=DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZoneId.systemDefault());
 
     static Box tile(int i) { return new Box(36+i%5*36,114+i/5*36,68+i%5*36,146+i/5*36); }
@@ -32,7 +32,9 @@ final class ProfilePages {
         double py=app.pageScroll().page(y);
         if (BACK.contains(x,py)) return false;
         if (page==GAMES) {
-            if (own && c.owns() && GAME_ROW.contains(x,py)) app.page(App.LIBRARY_TAB);
+            var list=owned(c);
+            for (int i=0;i<list.size();i++)
+                if (own && gameRow(i).contains(x,py)) { app.pick=list.get(i); app.page(App.LIBRARY_TAB); }
             return true;
         }
         var items=c.inventory();
@@ -64,30 +66,51 @@ final class ProfilePages {
         app.pageScroll().end(g,VIEW,bottom+6);
     }
 
+    static Box gameRow(int i) { return new Box(30,106+i*70,394,170+i*70); }
+
+    static java.util.List<Catalog.Entry> owned(Profile.Card c) {
+        var out=new java.util.ArrayList<Catalog.Entry>();
+        for (Catalog.Entry e:Catalog.ALL) if (c.owns(e.id())) out.add(e);
+        return out;
+    }
+
     private int games(GuiGraphicsExtractor g,int mx,int my,Profile.Card c,boolean own,Looks.Theme t) {
-        int count=c.owns()?1:0;
-        g.text(font(),label("allGames")+" ("+count+")",34,86,WHITE,false);
-        g.fill(34,96,34+font().width(label("allGames")+" ("+count+")"),97,ACCENT);
-        if (!c.owns()) return 100+10*wrap(g,label("noGames"),34,110,356,MUTED);
-        Box r=GAME_ROW;
-        g.fill(r.left(),r.top(),r.right(),r.bottom(),own && r.contains(mx,my)?0xff2a3f52:0xff1f2d3b);
-        g.fill(34,110,146,166,0xff0f1e32);
-        g.enableScissor(34,110,146,166);
-        App.cover(g,34,96,1f,false);
-        g.disableScissor();
-        scaled(g,gameTitle(),152,110,1.25f,WHITE,false);
-        long play=own?app.playTicks():c.play();
-        g.text(font(),caps(label("totalTime"))+":",152,124,MUTED,false);
-        g.text(font(),label("hours",hours(play)),152,134,TEXT,false);
-        long last=own && app.profile!=null?app.profile.lastLaunch():0;
-        g.text(font(),caps(label("lastLaunch"))+":",262,124,MUTED,false);
-        g.text(font(),last==0?"—":WHEN.format(Instant.ofEpochSecond(last)),262,134,TEXT,false);
-        int earned=Math.max(0,app.earnedCount());
-        g.text(font(),caps(label("medals"))+":",152,148,MUTED,false);
-        right(g,earned+" / "+Medal.values().length,388,148,TEXT);
-        g.fill(152,158,388,161,0xff0f1114);
-        if (earned>0) g.fill(152,158,152+236*earned/Medal.values().length,161,ACCENT);
-        return r.bottom();
+        var list=owned(c);
+        String title=label("allGames")+" ("+list.size()+")";
+        g.text(font(),title,34,86,WHITE,false);
+        g.fill(34,96,34+font().width(title),97,ACCENT);
+        if (list.isEmpty()) return 100+10*wrap(g,label("noGames"),34,110,356,MUTED);
+        int bottom=0;
+        for (int i=0;i<list.size();i++) {
+            Catalog.Entry e=list.get(i);
+            Box r=gameRow(i);
+            int y=r.top();
+            g.fill(r.left(),r.top(),r.right(),r.bottom(),own && r.contains(mx,my)?0xff2a3f52:0xff1f2d3b);
+            g.fill(34,y+4,146,y+60,0xff0f1e32);
+            g.enableScissor(34,y+4,146,y+60);
+            Covers.cover(g,e.id(),34,y-10,1f);
+            g.disableScissor();
+            scaled(g,e.name(),152,y+4,1.25f,WHITE,false);
+            if (e.medals()) {
+                long play=own?app.playTicks():c.play();
+                g.text(font(),caps(label("totalTime"))+":",152,y+18,MUTED,false);
+                g.text(font(),label("hours",hours(play)),152,y+28,TEXT,false);
+                long last=own && app.profile!=null?app.profile.lastLaunch():0;
+                g.text(font(),caps(label("lastLaunch"))+":",262,y+18,MUTED,false);
+                g.text(font(),last==0?"—":WHEN.format(Instant.ofEpochSecond(last)),262,y+28,TEXT,false);
+                int earned=own?Math.max(0,app.earnedCount()):c.level();
+                g.text(font(),caps(label("medals"))+":",152,y+42,MUTED,false);
+                right(g,earned+" / "+Medal.values().length,388,y+42,TEXT);
+                g.fill(152,y+52,388,y+55,0xff0f1114);
+                if (earned>0) g.fill(152,y+52,152+236*earned/Medal.values().length,y+55,ACCENT);
+            } else {
+                g.text(font(),caps(label("record"))+":",152,y+18,MUTED,false);
+                g.text(font(),own?app.records.getOrDefault(e.id(),"—"):"—",152,y+28,TEXT,false);
+                text(g,label(e.about()[0]),152,y+44,MUTED,236);
+            }
+            bottom=r.bottom();
+        }
+        return bottom;
     }
 
     private int inventory(GuiGraphicsExtractor g,int mx,int my,Profile.Card c,boolean own,Looks.Theme t) {

@@ -74,12 +74,18 @@ public final class Service {
             if (me==null) { client.send("login",Wire.msg().put("status","signedOut")); return; }
             switch (op) {
                 case "me" -> me(s);
-                case "purchase" -> { me.purchase(); refresh(me); }
-                case "install" -> {
-                    if (me.owns()) me.install(client.device());
+                case "purchase" -> {
+                    String game=game(m);
+                    if (Games.get(game)==null) { error(s,"unknown"); return; }
+                    if (!me.purchase(game)) error(s,"noMoney");
                     refresh(me);
                 }
-                case "favorite" -> { me.favorite(m.flag("value")); refresh(me); }
+                case "install" -> {
+                    String game=game(m);
+                    if (Games.get(game)!=null && me.owns(game)) me.install(client.device(),game);
+                    refresh(me);
+                }
+                case "favorite" -> { me.favorite(game(m),m.flag("value")); refresh(me); }
                 case "customize" -> customize(s,m);
                 case "buy" -> buyItem(s,m);
                 case "play" -> { me.addPlay(m.big("ticks",0)); refresh(me); }
@@ -117,6 +123,8 @@ public final class Service {
             error(s,"denied");
         }
     }
+
+    private static String game(Wire.Msg m) { return m.get("game").isEmpty()?Games.MINE:m.get("game"); }
 
     private static void error(Session s,String code) { s.client.send("error",Wire.msg().put("code",code)); }
 
@@ -171,6 +179,9 @@ public final class Service {
         var row=new LinkedHashMap<String,String>();
         Wire.card(row,p.card(),true);
         row.forEach(msg::put);
+        var installed=new ArrayList<String>();
+        for (String g:p.games()) if (p.installed(s.client.device(),g)) installed.add(g);
+        msg.put("stars",String.join(",",p.stars())).put("installedGames",String.join(",",installed));
         msg.put("spent",p.spent()).put("star",p.favorite()?"1":"0").put("installed",p.installed(s.client.device())?"1":"0")
             .put("wallet",p.wallet()).put("last",p.lastLaunch());
         s.client.send("me",msg);

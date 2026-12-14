@@ -153,6 +153,7 @@ public final class SteamineTest {
         checkProfile(root,app);
         checkStorePages(root,app);
         checkSocial(root,app);
+        checkGames(app);
         System.out.println("Steamine OK");
     }
 
@@ -443,5 +444,47 @@ public final class SteamineTest {
         a.send("sell",Wire.msg().put("item","frame1").put("price",100));
         assert a.market.listings.isEmpty();
         System.out.println("Friends, chat, shared comments and reviews, market OK");
+    }
+
+    // Buying a paid game from the store capsule, installing and launching it.
+    private static void checkGames(App a) throws Exception {
+        a.click(40,30);
+        assert a.filtered().size()==3 && a.featuredEntry()==Catalog.MINE;
+        a.click(244,135);
+        assert a.featuredEntry()==Catalog.SNAKE;
+        long wallet=a.profile().wallet();
+        a.click(330,185);
+        a.click(150,135);
+        assert !a.owns(Catalog.SNAKE) && a.profile().wallet()==wallet;
+        a.click(330,185);
+        a.click(250,135);
+        assert a.owns(Catalog.SNAKE) && a.profile().wallet()==wallet-Catalog.SNAKE.price();
+        assert a.showingLibrary() && a.libraryEntry()==Catalog.SNAKE && !a.canPlay("snake");
+        int[] opened={0};
+        a.bindGame("snake",()->opened[0]++,()->"42");
+        a.click(150,136);
+        for (int i=0;i<100;i++) a.tick(true);
+        assert a.canPlay("snake") && a.canPlay();
+        a.click(150,136);
+        assert opened[0]==1;
+        // Picking Deep Dig in the library sidebar switches the selected game.
+        var rows=a.libraryRows().stream().filter(r->r.entry()==Catalog.MINE).findFirst().orElseThrow();
+        a.click(50,rows.y()+5);
+        assert a.libraryEntry()==Catalog.MINE;
+        // Search finds the new games in every language; the list opens their store pages.
+        a.click(40,30);
+        a.click(240,54);
+        a.type("подрыв");
+        assert a.filtered().size()==1 && a.featuredEntry()==Catalog.BLASTER;
+        a.key(new KeyEvent(257,0,0));
+        assert a.showingDetails() && a.game.game==Catalog.BLASTER && !a.game.canReview();
+        a.key(new KeyEvent(256,0,0));
+        a.click(290,54);
+        assert a.filtered().size()==3;
+        a.storeScroll.content=1000;
+        a.storeScroll.offset=App.storeRow(1).top()-100;
+        a.click(100,105);
+        assert a.showingDetails() && a.game.game==Catalog.SNAKE && a.game.canReview();
+        System.out.println("Paid games: purchase, install, launch, library and search OK");
     }
 }
