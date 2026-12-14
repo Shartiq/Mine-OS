@@ -16,11 +16,23 @@ final class DesktopTools {
     private final QuickSearch search=new QuickSearch();
     private boolean searching,personal;
     private YearMonth month;
-    DesktopTools(Apps apps,Font font) { this.apps=apps; this.font=font; }
-    boolean active() { return searching || month!=null; }
-    void close() { searching=false; month=null; }
+    final DesktopTray tray;
+    DesktopTools(Apps apps,Font font,DesktopPreferences prefs,boolean guest,Runnable settings) {
+        this.apps=apps;
+        this.font=font;
+        tray=new DesktopTray(apps,font,prefs,guest,settings);
+    }
+    void toggleTray(int panel) {
+        apps.cancelDrag();
+        searching=false;
+        month=null;
+        tray.toggle(panel);
+    }
+    boolean active() { return tray.active() || searching || month!=null; }
+    void close() { tray.close(); searching=false; month=null; }
     private static String tr(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
     void toggleSearch() {
+        tray.close();
         apps.cancelDrag();
         month=null;
         searching=!searching;
@@ -30,7 +42,7 @@ final class DesktopTools {
             apps.index(search,personal);
         }
     }
-    void calendar() { apps.cancelDrag(); searching=false; month=YearMonth.now(); }
+    void calendar() { tray.close(); apps.cancelDrag(); searching=false; month=YearMonth.now(); }
     private void changeDrive() {
         if (apps.hasPersonal()) {
             personal=!personal;
@@ -45,6 +57,7 @@ final class DesktopTools {
     }
     void type(String input) { if (searching) search.type(input); }
     void scroll(double delta) {
+        if (tray.active()) { tray.scroll(delta); return; }
         int step=-(int)Math.signum(delta);
         if (searching) search.move(step);
         else if (month!=null) month=month.plusMonths(step);
@@ -52,6 +65,7 @@ final class DesktopTools {
     void key(KeyEvent e) {
         int k=e.key();
         if (k==256) { close(); return; }
+        if (tray.active()) return;
         if (!searching) {
             if (k==263 || k==262) month=month.plusMonths(k==263?-1:1);
             if (k==268) month=YearMonth.now();
@@ -66,6 +80,7 @@ final class DesktopTools {
         }
     }
     void click(double x,double y) {
+        if (tray.active()) { tray.click(x,y); return; }
         if (searching) {
             if (x<64 || x>=360 || y<16 || y>=205) { close(); return; }
             if (x>=270 && y>=23 && y<45) changeDrive();
@@ -79,7 +94,7 @@ final class DesktopTools {
         }
     }
     void draw(GuiGraphicsExtractor g,int x,int y) {
-        if (!active()) return;
+        if (!active() || tray.active()) return;
         g.nextStratum();
         if (searching) drawSearch(g,x,y); else drawCalendar(g,x,y);
     }

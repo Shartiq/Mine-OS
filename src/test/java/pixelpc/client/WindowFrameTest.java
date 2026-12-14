@@ -4,6 +4,10 @@ public class WindowFrameTest {
     public static void main(String[] args) {
         for (var kind:DesktopApp.Window.values()) {
             var f=new WindowFrame(kind,1);
+            f.show(1);
+            assert f.reveal(1)==0 && f.reveal(80000000)>0 && f.reveal(80000000)<1 && f.reveal(155000001)==1;
+            f.settle();
+            assert f.reveal(2)==1;
             if (f.maximized()) f.toggle();
             var original=f.box;
             f.begin(WindowFrame.MOVE,original.x()+30,original.y()+8);

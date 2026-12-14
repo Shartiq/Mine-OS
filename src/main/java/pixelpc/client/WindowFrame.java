@@ -18,6 +18,14 @@ final class WindowFrame {
     private int mode,snap;
     private double downX,downY;
     private boolean moved;
+    private long opened;
+    void show(long now) { opened=now; }
+    void settle() { opened=0; }
+    float reveal(long now) {
+        if (opened==0) return 1;
+        float remaining=1-Math.clamp((now-opened)/155_000_000f,0f,1f);
+        return 1-remaining*remaining*remaining;
+    }
 
     WindowFrame(DesktopApp.Window kind,int index) {
         origin=kind.left+2;

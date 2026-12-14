@@ -419,8 +419,8 @@ public final class Minecord {
     private static void select(ServerPlayer p,Session s,String key,UUID peer,String display) {
         s.room=key;
         s.peer=peer;
-        reply(p,"selected",display,"");
         var lines=history.get(key);
+        reply(p,"selected",display,Integer.toString(lines==null?0:lines.size()));
         if (lines!=null) {
             lines.stream().map(Message::sender).distinct().forEach(id->sendProfile(p,id));
             for (var line:lines) ServerPlayNetworking.send(p,line);

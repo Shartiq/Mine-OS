@@ -19,6 +19,7 @@ public final class App extends TextApp {
         panel=new MinecordPanel(mc,c.pos(),c.account());
     }
 
+    public void onMessage(Runnable callback) { panel.notifyMessage=callback; }
     public void open() { panel.open(true); }
     public void focus(boolean visible) { panel.focus(visible); }
     public void close() { panel.open(false); }

@@ -44,6 +44,15 @@ final class Mineium {
     // Keep the optional Chromium classes out of the desktop's class loading path.
     private static final class Tab {
         final RinkuBrowser browser;
+        Boolean muted;
+        void syncMute() {
+            boolean value=pixelpc.client.DesktopAudio.muted();
+            if (muted!=null && muted==value || !browser.isTextureReady()) return;
+            try {
+                browser.setAudioMuted(value);
+                muted=value;
+            } catch (RuntimeException | LinkageError unsupported) { muted=value; }
+        }
         Tab(String url) { browser=Rinku.createBrowser(url,false,1408,644); }
     }
 
@@ -121,7 +130,7 @@ final class Mineium {
         return true;
     }
 
-    void tick() { ticks++; }
+    void tick() { ticks++; if (tab!=null) tab.syncMute(); }
     private String tr(String key) { return Component.translatable("gui.pixelpc.web."+key).getString(); }
 
     private void visit(int next) {

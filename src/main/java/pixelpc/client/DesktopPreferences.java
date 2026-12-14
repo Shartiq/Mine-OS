@@ -7,7 +7,15 @@ import java.util.Properties;
 final class DesktopPreferences {
     static final java.util.List<String> BACKGROUNDS=java.util.List.of(
         "aurora","frontier","campfire","outpost","crescent","spire","mesa","portal","village");
-    int wallpaper;
+    static final int[] COLORS={0xff83cbff,0xff78ffd1,0xffffbd68,0xffff8bae,0xffbc9aff,0xffc8f072};
+    int wallpaper,accent,volume=100;
+    boolean animations=true,quiet,muted;
+    int color() { return COLORS[accent]; }
+    int output() { return muted?0:volume; }
+    private static int number(Properties p,String key,int max,int fallback) {
+        try { return Math.clamp(Integer.parseInt(p.getProperty(key)),0,max); }
+        catch (NumberFormatException bad) { return fallback; }
+    }
     boolean shortcuts=true;
     boolean saveFailed;
     private final Path file;
@@ -18,6 +26,11 @@ final class DesktopPreferences {
         try (var in=Files.newInputStream(file)) {
             p.load(in);
             wallpaper=Math.max(0,BACKGROUNDS.indexOf(p.getProperty("wallpaper","aurora")));
+            accent=number(p,"accent",COLORS.length-1,0);
+            volume=number(p,"volume",100,100);
+            animations=!"false".equals(p.getProperty("animations"));
+            quiet=Boolean.parseBoolean(p.getProperty("quiet"));
+            muted=Boolean.parseBoolean(p.getProperty("muted"));
             shortcuts=!"false".equals(p.getProperty("shortcuts"));
         } catch (NoSuchFileException ignored) {
             // First launch.
@@ -29,6 +42,11 @@ final class DesktopPreferences {
     void save() {
         Properties p=new Properties();
         p.setProperty("wallpaper",BACKGROUNDS.get(wallpaper));
+        p.setProperty("accent",Integer.toString(accent));
+        p.setProperty("volume",Integer.toString(volume));
+        p.setProperty("animations",Boolean.toString(animations));
+        p.setProperty("quiet",Boolean.toString(quiet));
+        p.setProperty("muted",Boolean.toString(muted));
         p.setProperty("shortcuts",Boolean.toString(shortcuts));
         try {
             Files.createDirectories(file.getParent());

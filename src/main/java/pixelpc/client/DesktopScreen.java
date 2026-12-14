@@ -1,6 +1,6 @@
 package pixelpc.client;
 
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -28,7 +28,11 @@ final class DesktopScreen extends Screen {
     private final BlockPos pos;
     private final UUID device;
     private final LoginPanel login;
-    private final DesktopPreferences prefs;
+    private DesktopPreferences prefs;
+    private final KeyboardLayout keyboard=new KeyboardLayout();
+    private String language="--";
+    private int refresh;
+    private static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("dd.MM.yy");
     private Apps apps;
     private DesktopTools tools;
     private final IdentityPanel profile;
@@ -76,7 +80,7 @@ final class DesktopScreen extends Screen {
             profile.name=identity;
             if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
             apps=new Apps(minecraft,pos,device,account,prefs,guest,login.token);
-            tools=new DesktopTools(apps,minecraft.font);
+            tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
         } else if (apps!=null) apps.receive(packet);
     }
 
@@ -95,7 +99,7 @@ final class DesktopScreen extends Screen {
             onClose();
             return;
         }
-        if (apps!=null) { apps.tick(); profile.tick(); } else login.tick();
+        if (apps!=null) { apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
         if (age < READY) {
             age++;
             float pitch = switch (age) {
@@ -106,8 +110,8 @@ final class DesktopScreen extends Screen {
                 case 85 -> 1.5F;
                 default -> 0;
             };
-            if (pitch > 0) minecraft.getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), pitch, 0.32F));
+            if (pitch > 0 && !DesktopAudio.muted()) minecraft.getSoundManager().play(
+                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), pitch, 0.32F*DesktopAudio.gain()));
         }
     }
 
@@ -191,15 +195,22 @@ final class DesktopScreen extends Screen {
         g.fill(0,BAR,W,H,0xff12182a);
         g.fill(0,BAR,W,BAR+2,0xff373f59);
         g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff5360bc : 0xff262f52);
-        g.fill(0,BAR,58,BAR+2,0xff858cff);
+        g.fill(0,BAR,58,BAR+2,prefs.color());
         g.fill(6,226,16,235,0xffb57445);
         g.fill(6,225,16,229,0xffadf050);
         g.text(font,label("start"),21,226,WHITE);
         g.fill(W-47,BAR+1,W,H,0xff1e263b);
         g.fill(W-46,BAR+6,W-45,H-5,0xff434f68);
-        g.text(font,LocalTime.now().format(CLOCK),W-38,226,WHITE,false);
+        var now=LocalDateTime.now();
+        g.text(font,now.format(CLOCK),W-37,222,WHITE,false);
+        g.pose().pushMatrix();
+        g.pose().translate(W-42,232);
+        g.pose().scale(.8f,.8f);
+        g.text(font,now.format(DATE),0,0,0xffc5d6ef,false);
+        g.pose().popMatrix();
         boolean overlay=menu || about || settings || profile.open || tools.active();
         apps.render(g,overlay?-1:mx,overlay?-1:my);
+        tools.tray.draw(g,mx,my,!overlay,language);
         tools.draw(g,mx,my);
         if (profile.open) { profile.render(g,mx,my); return; }
         if (settings) renderSettings(g,mx,my);
@@ -211,7 +222,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.21.0",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.22.0",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
@@ -240,13 +251,19 @@ final class DesktopScreen extends Screen {
         }
     }
 
-    private static final int CLOSE=-2, SHORTCUTS=-3;
-    private static int tileX(int index) { return 86+86*(index%3); }
+    private static final int CLOSE=-2, SHORTCUTS=-3, ANIMATIONS=-4, QUIET=-5, COLOR=-10;
+    private static int tileX(int index) { return 153+86*(index%3); }
     private static int tileY(int index) { return 31+51*(index/3); }
 
     private static int settingAt(double x,double y) {
-        if (x>=334 && x<350 && y>=8 && y<24) return CLOSE;
-        if (x>=86 && x<338 && y>=186 && y<206) return SHORTCUTS;
+        if (x>=394 && x<410 && y>=8 && y<24) return CLOSE;
+        if (x>=153 && x<405 && y>=186 && y<206) return SHORTCUTS;
+        if (x>=18 && x<141) {
+            if (y>=104 && y<126) return ANIMATIONS;
+            if (y>=130 && y<152) return QUIET;
+            if (y>=50 && y<98 && (x-18)%41<37 && (y-50)%24<20)
+                return COLOR-(int)((x-18)/41)-3*(int)((y-50)/24);
+        }
         for (int i=0;i<WALLS.size();i++) {
             int left=tileX(i), top=tileY(i);
             if (x>=left && x<left+80 && y>=top && y<top+47) return i;
@@ -256,31 +273,57 @@ final class DesktopScreen extends Screen {
 
     private void renderSettings(GuiGraphicsExtractor g,int mx,int my) {
         int hover=settingAt(mx,my);
-        g.fill(75,8,355,216,0x66050914);
-        g.fill(72,5,352,213,0xff141a2b);
-        g.fill(72,5,352,26,0xff242c45);
-        g.text(font,label("wallpaper"),86,12,WHITE,false);
+        g.fill(8,5,416,213,0xff141a2b);
+        g.fill(8,5,416,26,0xff242c45);
+        g.text(font,label("settings"),18,12,WHITE,false);
+        g.text(font,label("wallpaper"),153,12,WHITE,false);
+        g.text(font,ui("accent"),18,34,prefs.color(),false);
+        for (int i=0;i<DesktopPreferences.COLORS.length;i++) {
+            int x=18+i%3*41,y=50+i/3*24;
+            if (prefs.accent==i || hover==COLOR-i) g.fill(x,y,x+37,y+20,WHITE);
+            g.fill(x+2,y+2,x+35,y+18,DesktopPreferences.COLORS[i]);
+            if (prefs.accent==i) g.fill(x+15,y+7,x+22,y+13,INK);
+        }
+        for (int i=0;i<2;i++) {
+            int y=104+i*26;
+            boolean enabled=i==0?prefs.animations:prefs.quiet;
+            g.fill(18,y,141,y+22,hover==ANIMATIONS-i?0xff343e60:0xff222a40);
+            g.text(font,ui(i==0?"animations":"quiet"),23,y+7,WHITE,false);
+            g.fill(119,y+6,136,y+16,enabled?prefs.color():0xff505973);
+            int left=enabled?128:121;
+            g.fill(left,y+8,left+6,y+14,INK);
+        }
         String name=label(DesktopPreferences.BACKGROUNDS.get(hover>=0?hover:prefs.wallpaper));
-        g.text(font,name,325-font.width(name),12,MINT,false);
-        g.fill(334,8,350,24,hover==CLOSE?0xffce435d:0xff39425f);
-        g.text(font,"x",339,11,WHITE,false);
+        g.text(font,name,387-font.width(name),12,prefs.color(),false);
+        g.fill(394,8,410,24,hover==CLOSE?0xffce435d:0xff39425f);
+        g.text(font,"x",399,11,WHITE,false);
         for (int i=0;i<WALLS.size();i++) {
             int x=tileX(i), y=tileY(i);
-            g.fill(x,y,x+80,y+47,i==prefs.wallpaper?MINT:hover==i?0xff97a5ff:0xff343d57);
+            g.fill(x,y,x+80,y+47,i==prefs.wallpaper?prefs.color():hover==i?0xff97a5ff:0xff343d57);
             g.blit(RenderPipelines.GUI_TEXTURED,WALLS.get(i),x+2,y+2,0f,0f,76,43,76,43);
         }
-        g.fill(86,186,338,206,hover==SHORTCUTS?0xff343e60:0xff222a40);
-        g.text(font,label("shortcuts"),93,192,WHITE,false);
-        g.fill(307,190,331,202,prefs.shortcuts?0xff5964db:0xff505973);
-        int knob=prefs.shortcuts?321:309;
+        g.fill(153,186,405,206,hover==SHORTCUTS?0xff343e60:0xff222a40);
+        g.text(font,label("shortcuts"),160,192,WHITE,false);
+        g.fill(374,190,398,202,prefs.shortcuts?0xff5964db:0xff505973);
+        int knob=prefs.shortcuts?388:376;
         g.fill(knob,192,knob+8,200,WHITE);
         if (prefs.saveFailed) g.text(font,label("save_failed"),86,209,0xffff9d9d);
     }
 
+    private String ui(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
+    private void endSession() {
+        tools.close();
+        apps.removed();
+        if (guest) {
+            prefs=new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
+                .getConfigDir().resolve("mine-os-desktop.properties"));
+            DesktopAudio.set(prefs.output());
+        }
+    }
     private void lock(boolean quick) {
         menu=about=settings=false;
         profile.hide();
-        apps.removed();
+        endSession();
         apps=null;
         login.send(quick && signed?"lock":"switch");
     }
@@ -301,11 +344,19 @@ final class DesktopScreen extends Screen {
             if (event.button()!=0) return true;
             int action=settingAt(x,y);
             if (action==CLOSE) settings=false;
-            else if (action==SHORTCUTS || action>=0) {
+            else if (action!=-1) {
                 if (action==SHORTCUTS) prefs.shortcuts=!prefs.shortcuts;
+                else if (action==ANIMATIONS) prefs.animations=!prefs.animations;
+                else if (action==QUIET) prefs.quiet=!prefs.quiet;
+                else if (action<=COLOR) prefs.accent=COLOR-action;
                 else prefs.wallpaper=action;
                 if (!guest) prefs.save();
             }
+            return true;
+        }
+        if (event.button()==0 && x>=284 && x<377 && y>=BAR && y<H) {
+            menu=about=false;
+            tools.toggleTray(x<310?4:x<330?3:x<353?1:2);
             return true;
         }
         if (tools.active()) {
@@ -344,6 +395,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
+        if (apps!=null && event.button()==0 && tools.tray.drag((event.x()-width/2.0)/scale()+W/2.0)) return true;
         if (apps!=null && !menu && !about && !settings && !profile.open && !tools.active() && event.button()==0
                 && apps.drag((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120)) return true;
         return super.mouseDragged(event,dx,dy);
@@ -375,6 +427,11 @@ final class DesktopScreen extends Screen {
         if (apps!=null && (event.modifiers()&2)!=0 && event.key()==75) {
             menu=about=settings=false;
             tools.toggleSearch();
+            return true;
+        }
+        if (apps!=null && (event.modifiers()&2)!=0 && event.key()==74) {
+            menu=about=settings=false;
+            tools.toggleTray(2);
             return true;
         }
         if (apps!=null && tools.active()) { tools.key(event); return true; }
@@ -416,13 +473,14 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (apps!=null && event.button()==0) tools.tray.release();
         if (apps!=null) apps.release((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120,event.button());
         return super.mouseReleased(event);
     }
 
     @Override
     public void removed() {
-        if (apps!=null) apps.removed();
+        if (apps!=null) endSession();
         if (minecraft.getConnection()!=null) login.send("close");
         login.dispose();
         super.removed();

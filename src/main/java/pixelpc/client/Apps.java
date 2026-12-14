@@ -33,8 +33,7 @@ final class Apps {
     private final Drive personal;
     private Drive desktop;
     private boolean diskError;
-    private String notice="";
-    private int noticeTicks;
+    final NotificationLog notifications=new NotificationLog();
     private int menuX=-1,menuY;
     private WindowFrame dragging;
     private final DesktopApp[] captures=new DesktopApp[3];
@@ -60,6 +59,10 @@ final class Apps {
         notes=find(pixelpc.client.apps.notes.App.class);
         files=find(pixelpc.client.apps.files.App.class);
         personal=notes.drive();
+        if (!guest) {
+            var cord=find(pixelpc.client.apps.minecord.App.class);
+            cord.onMessage(()->notifications.post("Minecord",tr("newMessage"),cord));
+        }
         if (guest) { desktop=personal; desktop.load(); }
         for (var app:catalog) icons.put(app.getClass().getName(),app);
         files.bind(personal,()->{
@@ -68,7 +71,7 @@ final class Apps {
         });
     }
 
-    void tick() { session.tick(); if (noticeTicks>0) noticeTicks--; }
+    void tick() { session.tick(); if (notifications.ticks>0) notifications.ticks--; }
     boolean personalOnly() { return !guest && desktop==null; }
     boolean hasPersonal() { return !guest && desktop!=null; }
     String searchScope() { return guest?"guest":desktop==null?"private":"shared"; }
@@ -93,6 +96,7 @@ final class Apps {
     void receive(CustomPacketPayload packet) {
         if (packet instanceof DiskPacket disk) {
             if (!token.equals(disk.session()) || guest) return;
+            boolean previousError=diskError;
             switch (disk.action()) {
                 case "open","readonly" -> {
                     try {
@@ -104,10 +108,15 @@ final class Apps {
                 case "ok" -> { if (desktop!=null) desktop.acknowledge(); }
                 case "error" -> { diskError=true; if (desktop!=null) desktop.reject(); }
             }
+            if (!previousError && diskError) notifications.post("Mine-OS",tr("error"),files);
+            else if (disk.action().equals("readonly")) notifications.post("Mine-OS",tr("readonly"),files);
             return;
         }
+        if (!guest && packet instanceof Control cmd && cmd.action().equals("speakers"))
+            notifications.post("Minetify",tr("audio_"+cmd.target()),find(pixelpc.client.apps.minetify.App.class));
         for (DesktopApp app:catalog) app.receive(packet);
     }
+    void openNotification(DesktopApp target) { if (target!=null) session.open(target); }
     void removed() {
         session.dispose();
     }
@@ -146,7 +155,7 @@ final class Apps {
             if (active || hover) g.fill(x,221,x+28,240,hover?0xff47578b:0xff394670);
             icon(g,app,x+14,222,.65f);
             int inset=active?4:session.windows.contains(app)?7:11;
-            g.fill(x+inset,237,x+28-inset,239,active?0xff83cbff:0xff818fb8);
+            g.fill(x+inset,237,x+28-inset,239,active?prefs.color():0xff818fb8);
             if (hover) {
                 String title=font.plainSubstrByWidth(app.windowTitle(),190);
                 int w=font.width(title)+12, left=Math.max(2,x+14-w/2);
@@ -154,7 +163,7 @@ final class Apps {
                 g.text(font,title,left+6,205,WHITE,false);
             }
         }
-        if (!guest) Minetify.INSTANCE.taskbar(g);
+        if (!guest) Minetify.INSTANCE.taskbar(g,mx>=247 && mx<284 && my>=220);
     }
 
     boolean tabClick(double x,double y,boolean middle) {
@@ -167,7 +176,7 @@ final class Apps {
             else session.open(app);
         } else if (!middle && tabs.overflow() && x>=61 && x<243) {
             session.open(tabs.cycle(x<77?-1:1));
-        } else if (!guest && !middle && x>=247 && x<374) Minetify.INSTANCE.taskbarClick();
+        } else if (!guest && !middle && x>=247 && x<284) Minetify.INSTANCE.taskbarClick();
         return true;
     }
 
@@ -317,7 +326,15 @@ final class Apps {
         for (int i=first;i<session.windows.size();i++) {
             var app=session.windows.get(i);
             g.nextStratum();
+            var frame=session.frame(app);
+            float progress=prefs.animations?frame.reveal(System.nanoTime()):1f;
+            if (progress<1) {
+                var b=frame.box;
+                int inset=(int)((1-progress)*b.w()/5);
+                g.enableScissor(b.x()+inset,b.y(),b.right()-inset,b.y()+17+(int)((b.h()-17)*progress));
+            }
             window(g,app,app==hover?mx:-1,app==hover?my:-1);
+            if (progress<1) g.disableScissor();
         }
         g.nextStratum();
         if (dragging!=null && dragging.preview()!=null) {
@@ -328,12 +345,6 @@ final class Apps {
         strip(g,mx,my);
         if (grid.dragging && grid.held!=null) shortcut(g,grid.held,mx-29,my-10);
         if (menuX>=0) desktopMenu(g,mx,my);
-        if (noticeTicks>0) {
-            String msg=font.plainSubstrByWidth(notice,280);
-            int half=font.width(msg)/2;
-            g.fill(204-half,190,220+half,210,0xff1b3351);
-            g.text(font,msg,212-half,196,0xffa6edda,false);
-        }
         if (diskError || grid.failed || session.layout.failed) g.text(font,tr("error"),70,205,0xffffa3a3);
         else if (desktop!=null && desktop.shared() && tabs.selected==null) {
             String status=tr(desktop.readOnly()?"readonly":"public");
@@ -348,7 +359,7 @@ final class Apps {
         boolean active=tabs.selected==app;
         if (!frame.maximized()) g.fill(l+2,t+3,Math.min(424,r+2),Math.min(220,bottom+3),0x55030a19);
         g.fill(l,t,r,bottom,active?0xff233658:0xff1a2132);
-        g.fill(l,t,r,t+1,active?0xff83cbff:0xff485674);
+        g.fill(l,t,r,t+1,active?prefs.color():0xff485674);
         icon(g,app,l+12,t+3,.52f);
         g.text(font,font.plainSubstrByWidth(app.windowTitle(),b.w()-88),l+24,t+5,active?WHITE:0xffa8b3ca,false);
         if (frame.title(mx,my) && mx>=r-60) {
@@ -413,6 +424,7 @@ final class Apps {
         if (app==null) return;
         session.open(app);
         var f=session.frame(app);
+        f.settle();
         if (f.title(x,y)) {
             int right=f.box.right();
             if (x>=right-20) session.close(app);
@@ -500,8 +512,7 @@ final class Apps {
                 if (item==null) return;
                 desktop.save();
                 String result=desktop.dirty?"error":desktop.put(id,target.id(),item.name(),item.folder());
-                notice=result.isEmpty()?tr("moved")+" "+target.name():tr(result);
-                noticeTicks=55;
+                notifications.post("Mine-OS",result.isEmpty()?tr("moved")+" "+target.name():tr(result),files);
                 return;
             }
             if (grid.dragging && grid.held.startsWith("#") && BIN.equals(grid.at(grid.hit(x,y)))) {

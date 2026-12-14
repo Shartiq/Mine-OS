@@ -75,8 +75,9 @@ final class AppSession {
         if (tabs.selected!=null) tabs.selected.focus(false);
         if (app==null) windows.clear();
         else {
-            windows.remove(app);
-            frames.computeIfAbsent(app,key->layout.create(key,windows.size()));
+            boolean hiddenBefore=!windows.remove(app);
+            var frame=frames.computeIfAbsent(app,key->layout.create(key,windows.size()));
+            if (hiddenBefore) frame.show(System.nanoTime());
             windows.add(app);
         }
         if (tabs.select(app)) app.open();
