@@ -82,6 +82,13 @@ final class MineIdStore implements AutoCloseable {
         catch (RejectedExecutionException full) { return CompletableFuture.failedFuture(full); }
     }
 
+    CompletableFuture<GameLibrary> library(UUID account,boolean claim) {
+        return run(()->{
+            try { return GameLibrary.access(dir.resolve("libraries"),account,claim); }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
     CompletableFuture<List<Saved>> saved(UUID owner,UUID device,UUID locked) {
         return run(()->{
             try { load(); } catch (IOException e) { throw new CompletionException(e); }

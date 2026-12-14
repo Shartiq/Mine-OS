@@ -13,7 +13,7 @@ final class Catalog {
     record Entry(String id,Kind kind,long price,String genre,String developer,String publisher,
                  String release,String[] tags,String[] features,Requirement[] requirements) {}
 
-    static final Entry MINE=new Entry("mine",Kind.GAME,0,"genre","Mine-OS","Steamine",
+    static final Entry MINE=new Entry("mine",Kind.GAME,pixelpc.GameLibrary.MINE_PRICE,"genre","Mine-OS","Steamine",
         "13.12.2026",
         new String[]{"tagClicker","tagSingle","tagCasual","tagFree"},
         new String[]{"featSingle","featMedals","featSaves","featOffline"},

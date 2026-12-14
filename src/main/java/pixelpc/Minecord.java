@@ -115,7 +115,7 @@ public final class Minecord {
         int diskWrites;
         UUID account;
         String login="";
-        boolean pending;
+        boolean pending,libraryPending;
 
         Session(ServerPlayer user, BlockPos pos, UUID account,UUID device) {
             this.device=device;
@@ -271,7 +271,20 @@ public final class Minecord {
         s.account=account;
         s.login=name;
         reply(player,"mineid",s.token.toString(),"ok|"+account+"|"+name);
+        if (!s.guest && !name.isEmpty()) library(player,s,false);
         if (!s.guest && ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) diskOpen(player,s);
+    }
+
+    private static void library(ServerPlayer player,Session s,boolean claim) {
+        if (s.libraryPending || s.guest || s.login.isEmpty()) return;
+        s.libraryPending=true;
+        var server=s.level.getServer();
+        identities.library(s.account,claim).whenComplete((state,error)->server.execute(()->{
+            if (sessions.get(player)!=s || !s.active(player)) return;
+            s.libraryPending=false;
+            if (error!=null) LOG.log(System.Logger.Level.WARNING,"Cannot access MineID library",error);
+            reply(player,"library",s.token.toString(),error==null?state.encode():"error");
+        }));
     }
 
     private static void diskOpen(ServerPlayer player,Session s) {
@@ -431,6 +444,11 @@ public final class Minecord {
         var s=sessions.get(p);
         if (s==null || s.guest || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
+        if (cmd.action().equals("library")) {
+            if (s.token.toString().equals(id) && (cmd.value().equals("mine") || cmd.value().equals("sync")))
+                library(p,s,cmd.value().equals("mine"));
+            return;
+        }
         if (cmd.action().equals("speakers")) {
             output(p,s,id.equals("on"));
             return;

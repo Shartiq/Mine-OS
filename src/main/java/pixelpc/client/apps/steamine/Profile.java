@@ -37,6 +37,10 @@ final class Profile {
 
     private final Path file, installation;
     private final Properties data;
+    private pixelpc.GameLibrary library;
+
+    // A server snapshot overrides local entitlements without modifying the offline profile.
+    void bindLibrary(pixelpc.GameLibrary state) { library=state; }
 
     private Profile(Path file,Path installation,Properties data) {
         this.file=file;
@@ -80,7 +84,7 @@ final class Profile {
     }
 
     String name() { return data.getProperty("name","?"); }
-    boolean owns() { return Boolean.parseBoolean(data.getProperty("mine")); }
+    boolean owns() { return library!=null?library.mine():Boolean.parseBoolean(data.getProperty("mine")); }
     boolean favorite() { return Boolean.parseBoolean(data.getProperty("star")); }
     boolean installed() { return owns() && Files.isRegularFile(installation); }
 
@@ -89,7 +93,10 @@ final class Profile {
         Files.writeString(installation,"mine-v1");
     }
 
-    void purchase() throws IOException { if (!owns()) update(Map.of("mine","true")); }
+    void purchase() throws IOException {
+        if (library!=null) throw new IllegalStateException("Server purchase required");
+        if (!owns()) update(Map.of("mine","true"));
+    }
     void favorite(boolean value) throws IOException { update(Map.of("star",Boolean.toString(value))); }
 
     // ---------------------------------------------------------------- public card
@@ -132,7 +139,12 @@ final class Profile {
             Boolean.parseBoolean(p.getProperty("mine")),Set.copyOf(items));
     }
 
-    Card card() { return card(data); }
+    Card card() {
+        if (library==null) return card(data);
+        var view=new Properties(data);
+        view.setProperty("mine",Boolean.toString(owns()));
+        return card(view);
+    }
 
     // Every account stored in this Minecraft profile, for the community page.
     static List<Card> cards(Path root) {
@@ -206,8 +218,8 @@ final class Profile {
 
     // ---------------------------------------------------------------- wallet and launches
 
-    // MineCoin balance in cents. Local placeholder until the server economy exists.
-    long wallet() { return count(data,"wallet"); }
+    // MineCoin balance in cents.
+    long wallet() { return library!=null?library.balance():count(data,"wallet"); }
 
     // Seconds since the epoch of the last launch, 0 if never launched.
     long lastLaunch() { return count(data,"last"); }

@@ -62,6 +62,38 @@ public final class SteamineTest {
         }
     }
 
+    private static void checkMineID(java.nio.file.Path root,java.util.UUID device) throws Exception {
+        var token=java.util.UUID.randomUUID();
+        var requests=new java.util.ArrayList<String>();
+        var app=new App(root,device);
+        app.bindLibrary(token,requests::add);
+        login(app,false,"314159");
+        assert !app.inLibrary() && !app.canPlay();
+        app.libraryReply("old","v1 500 1");
+        assert !app.inLibrary();
+        app.libraryReply(token.toString(),"v1 125 0");
+        assert app.profile().wallet()==125 && !app.profile().card().owns();
+        app.click(330,185);
+        app.click(250,135);
+        assert requests.equals(java.util.List.of("mine")) && !app.canPlay();
+        app.libraryReply(token.toString(),"error");
+        assert !app.canPlay();
+        app.click(250,208);
+        assert requests.equals(java.util.List.of("mine","sync"));
+        app.libraryReply(token.toString(),"v1 125 0");
+        app.click(330,185);
+        app.click(250,135);
+        app.libraryReply(token.toString(),"v1 125 1");
+        assert app.canPlay() && app.showingLibrary() && app.profile().card().owns();
+        var pc=new App(root,java.util.UUID.randomUUID());
+        pc.bindLibrary(token,requests::add);
+        pc.libraryReply(token.toString(),"v1 125 1");
+        login(pc,false,"314159");
+        assert pc.inLibrary() && !pc.canPlay();
+        assert Profile.access(root,device,"Marmello","314159",false).wallet()==0;
+        System.out.println("MineID session, delayed confirmation, retry and second PC passed");
+    }
+
     private static void checkAccounts(java.nio.file.Path root) throws Exception {
         var first=java.util.UUID.randomUUID();
         var second=java.util.UUID.randomUUID();
@@ -93,6 +125,7 @@ public final class SteamineTest {
         assert !app.canPlay();
         app.tick(false);
         assert app.canPlay();
+        checkMineID(root,first);
         app.click(395,135);
         assert app.favorite();
         app.close();

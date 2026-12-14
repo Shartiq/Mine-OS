@@ -41,7 +41,7 @@ final class Apps {
     private String[] actions={};
     private static final String BIN="@bin";
 
-    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,UUID token) {
+    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,boolean signed,UUID token) {
         this.token=token;
         var layouts=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mine-os-layout");
         grid=new ShortcutGrid(guest?null:layouts.resolve(device+".properties"));
@@ -51,6 +51,11 @@ final class Apps {
         var context=new DesktopApp.Context(mc,pos,device,account);
         catalog=guest?List.of(new pixelpc.client.apps.files.App(context),new pixelpc.client.apps.notes.App(context,true),
             new pixelpc.client.apps.calculator.App(context)):AppCatalog.create(context);
+        if (signed) {
+            var steam=find(pixelpc.client.apps.steamine.App.class);
+            steam.bindLibrary(token,action->
+                ClientPlayNetworking.send(new Control("library",token.toString(),action)));
+        }
         session=new AppSession(catalog,view->{
             if (ClientPlayNetworking.canSend(Control.TYPE))
                 ClientPlayNetworking.send(new Control("view",Integer.toString(view),""));

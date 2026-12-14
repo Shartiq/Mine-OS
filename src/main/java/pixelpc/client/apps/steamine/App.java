@@ -17,6 +17,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.loader.api.FabricLoader;
+import pixelpc.GameLibrary;
+import pixelpc.Control;
 import pixelpc.client.DesktopApp;
 import pixelpc.client.apps.mine.MineStats;
 import pixelpc.client.apps.mine.MineStats.Medal;
@@ -44,6 +46,7 @@ public final class App implements DesktopApp {
     // Profile.
     private static final Box EDIT=new Box(254,80,390,96), PAGE=new Box(6,44,418,200);
     // Status bar: friends and chat opens the community page.
+    private static final Box SYNC=new Box(198,201,322,214);
     private static final Box FRIENDS=new Box(330,201,414,214);
     // Purchase dialog.
     private static final Box CANCEL=new Box(120,128,206,146), CONFIRM=new Box(218,128,304,146);
@@ -87,6 +90,48 @@ public final class App implements DesktopApp {
     private int mainEnd=200;
     final ProfileTextures textures;
 
+    private UUID libraryToken;
+    private java.util.function.Consumer<String> requestLibrary;
+    private GameLibrary library;
+    private boolean claiming;
+    private int waiting;
+
+    public void bindLibrary(UUID token,java.util.function.Consumer<String> request) {
+        libraryToken=token;
+        requestLibrary=request;
+        library=GameLibrary.EMPTY;
+        waiting=200; // The server pushes a snapshot immediately after MineID login.
+    }
+
+    @Override public void receive(net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
+        if (packet instanceof Control cmd && cmd.action().equals("library"))
+            libraryReply(cmd.target(),cmd.value());
+    }
+
+    void libraryReply(String token,String value) {
+        if (libraryToken==null || !libraryToken.toString().equals(token)) return;
+        waiting=0;
+        boolean bought=claiming;
+        claiming=false;
+        try { library=GameLibrary.decode(value); }
+        catch (IllegalArgumentException invalid) {
+            error="libraryError";
+            return;
+        }
+        if (profile==null) return;
+        error=bought && !library.mine()?"funds":"";
+        applyLibrary();
+        if (bought && added) page(LIBRARY_TAB);
+        refresh.run();
+    }
+
+    private void applyLibrary() {
+        profile.bindLibrary(library);
+        added=profile.owns();
+        installed=profile.installed();
+        if (!added) download=0;
+    }
+
     public Window window() { return Window.FULL; }
     public void onAccessChanged(Runnable callback) { refresh=callback; }
     public boolean canPlay() { return profile!=null && added && installed; }
@@ -129,9 +174,8 @@ public final class App implements DesktopApp {
                 if (++failures>=5) { failures=0; cooldown=600; }
                 return;
             }
-            added=profile.owns();
+            applyLibrary();
             favorite=profile.favorite();
-            installed=profile.installed();
             register=false;
             failures=0;
             refresh.run();
@@ -264,6 +308,10 @@ public final class App implements DesktopApp {
     }
 
     public void tick(boolean visible) {
+        if (waiting>0 && --waiting==0) {
+            claiming=false;
+            error="libraryError";
+        }
         if (cooldown>0) cooldown--;
         if (pending!=null && pending.isDone()) finishLogin();
         if (editor!=null) editor.tick();
@@ -358,6 +406,13 @@ public final class App implements DesktopApp {
             if (!ACCOUNT.contains(x,y)) return;
             return;
         }
+        if (library!=null && download==0 && SYNC.contains(x,y)) {
+            if (waiting==0) {
+                waiting=200;
+                requestLibrary.accept("sync");
+            }
+            return;
+        }
         if (ACCOUNT.contains(x,y)) { menu=true; return; }
         if (FRIENDS.contains(x,y)) { page(COMMUNITY_TAB); return; }
         if (STORE.contains(x,y)) page(STORE_TAB);
@@ -414,6 +469,14 @@ public final class App implements DesktopApp {
 
     private void buy() {
         confirming=false;
+        if (requestLibrary!=null) {
+            if (waiting==0) {
+                claiming=true;
+                waiting=200;
+                requestLibrary.accept("mine");
+            }
+            return;
+        }
         try {
             profile.purchase();
             added=true;
@@ -443,7 +506,7 @@ public final class App implements DesktopApp {
                 try { profile.launched(); } catch (java.io.IOException e) { error="io"; }
             }
         } else if (added) page(LIBRARY_TAB);
-        else confirming=true;
+        else if (waiting==0) confirming=true;
     }
 
     public boolean key(KeyEvent event) {
@@ -568,12 +631,16 @@ public final class App implements DesktopApp {
         g.fill(6,200,418,214,BAR);
         g.fill(6,200,418,201,0xff2a2f38);
         String hint=!error.isEmpty()?label(error):game!=null||editor!=null||viewing!=null||sub!=null?"Esc":label("keys");
-        text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:200);
+        text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:182);
         if (download>0) {
             String state=label("loading")+"  "+(100-download)+"%";
             g.fill(150,206,220,209,0xff2a3a4a);
             g.fill(150,206,150+70*(100-download)/100,209,ACCENT);
             text(g,state,226,204,TEXT,136);
+        } else if (library!=null) {
+            boolean hover=waiting==0 && SYNC.contains(mx,my);
+            if (hover) g.fill(SYNC.left(),SYNC.top(),SYNC.right(),SYNC.bottom(),0xff2a2f38);
+            centered(g,fit(label(waiting>0?"sync":"refreshID"),120),SYNC,waiting>0?MUTED:hover?WHITE:LIGHT);
         } else if (error.isEmpty()) {
             String state=fit(label("downloads"),180);
             int x=218-font().width(state)/2;
@@ -1023,9 +1090,9 @@ public final class App implements DesktopApp {
         g.fill(6,21,418,214,0xb0000000);
         g.fill(106,76,318,156,BODY);
         g.fill(106,76,318,78,ACCENT);
-        g.text(font(),label("purchase"),118,86,WHITE,false);
+        text(g,label("purchase")+(library!=null?" · MineID":""),118,86,WHITE,190);
         text(g,gameTitle(),118,102,TEXT,190);
-        right(g,label("free"),306,102,LIGHT);
+        right(g,Catalog.price(Catalog.MINE.price()),306,102,LIGHT);
         g.fill(118,114,306,115,0xff2a3f52);
         darkButton(g,CANCEL,label("cancel"),CANCEL.contains(mx,my),TEXT);
         greenButton(g,CONFIRM,label("confirm"),CONFIRM.contains(mx,my));
