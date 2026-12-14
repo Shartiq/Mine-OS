@@ -74,7 +74,7 @@ final class DesktopScreen extends Screen {
             identity=signed?reply[2]:LoginPanel.tr(guest?"guest":"offline");
             profile.name=identity;
             if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
-            apps=new Apps(minecraft,pos,device,account,prefs,guest);
+            apps=new Apps(minecraft,pos,device,account,prefs,guest,login.token);
         } else if (apps!=null) apps.receive(packet);
     }
 
@@ -208,7 +208,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.17.0",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.18.0",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
@@ -309,7 +309,7 @@ final class DesktopScreen extends Screen {
             if (event.button()==2 && apps.tabClick(x,y,true)) return true;
             return apps.press(x,y,event.button());
         }
-        if (x>=0 && x<58 && y>=BAR && y<H) { about=false; menu=!menu; }
+        if (x>=0 && x<58 && y>=BAR && y<H) { apps.cancelDrag(); about=false; menu=!menu; }
         else if (menu) {
             if (apps.menuPageClick(x,y)) return true;
             menu=false;
@@ -355,6 +355,7 @@ final class DesktopScreen extends Screen {
             return true;
         }
         if (apps!=null && (event.modifiers()&2)!=0) {
+            apps.cancelDrag();
             switch (event.key()) {
                 case 32 -> { about=settings=false; menu=!menu; return true; }
                 case 68 -> { menu=about=settings=false; apps.showDesktop(); return true; }

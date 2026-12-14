@@ -169,5 +169,9 @@
   "gui.pixelpc.fs.nonempty": "Спочатку звільни папку",
   "gui.pixelpc.fs.duplicate": "Назва вже зайнята",
   "gui.pixelpc.fs.full": "Ліміт у 256 об’єктів",
-  "gui.pixelpc.fs.error": "Помилка диска"
+  "gui.pixelpc.fs.error": "Помилка диска",
+  "gui.pixelpc.fs.shared": "Спільний ПК",
+  "gui.pixelpc.fs.private": "Особисті",
+  "gui.pixelpc.fs.readonly": "Лише читання · ПК зайнятий",
+  "gui.pixelpc.fs.public": "Файли видно всім за цим ПК"
 }

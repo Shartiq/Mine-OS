@@ -24,9 +24,11 @@ try {
     Write-Output "Registered apps: $($actual.Count)"
     $cp = "$jar;.tools/client.jar"
     $tests = 'src/test/java/pixelpc/client'
-    & "$bin/javac" -proc:none -cp $cp -d build/app-tests "$tests/AppSessionTest.java" "$tests/AppTabsTest.java" "$tests/apps/notes/NotesTest.java" "$tests/apps/notes/ExplorerTest.java"
+    & "$bin/javac" -proc:none -cp $cp -d build/app-tests "$tests/AppSessionTest.java" "$tests/AppTabsTest.java" "$tests/ShortcutGridTest.java" "$tests/../SharedDriveTest.java" "$tests/apps/notes/NotesTest.java" "$tests/apps/notes/ExplorerTest.java"
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
-    foreach ($test in 'AppTabsTest','AppSessionTest','apps.notes.NotesTest','apps.notes.ExplorerTest') {
+    & "$bin/java" -ea -cp "build/app-tests;$cp" pixelpc.SharedDriveTest
+    if ($LASTEXITCODE) { throw 'SharedDriveTest failed' }
+    foreach ($test in 'AppTabsTest','ShortcutGridTest','AppSessionTest','apps.notes.NotesTest','apps.notes.ExplorerTest') {
         & "$bin/java" -ea -cp "build/app-tests;$cp" "pixelpc.client.$test"
         if ($LASTEXITCODE) { throw "$test failed" }
     }

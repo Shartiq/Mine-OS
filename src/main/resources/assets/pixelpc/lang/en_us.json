@@ -169,5 +169,9 @@
   "gui.pixelpc.fs.nonempty": "Empty the folder first",
   "gui.pixelpc.fs.duplicate": "Name already in use",
   "gui.pixelpc.fs.full": "Limit of 256 items",
-  "gui.pixelpc.fs.error": "Disk error"
+  "gui.pixelpc.fs.error": "Disk error",
+  "gui.pixelpc.fs.shared": "Shared PC",
+  "gui.pixelpc.fs.private": "Private",
+  "gui.pixelpc.fs.readonly": "Read only · PC in use",
+  "gui.pixelpc.fs.public": "Files shared with users of this PC"
 }

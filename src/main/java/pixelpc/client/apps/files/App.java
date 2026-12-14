@@ -4,17 +4,25 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import pixelpc.client.TextApp;
-import pixelpc.client.apps.notes.Notes;
+import pixelpc.Drive;
 
 public final class App extends TextApp {
     private static final int WHITE=0xfff3f6ff, MUTED=0xffacbdd6, BLUE=0xff405fbb, ROWS=7;
-    private Notes drive;
-    private Runnable editor;
+    private Drive drive;
+    private Runnable editor,toggle;
+    public void volume(Drive disk,Runnable toggle) {
+        this.toggle=toggle;
+        this.drive=disk;
+        cut=0;
+        visit(0);
+    }
+    public void folder(int id) { visit(id); }
+    public void create(boolean folder) { visit(0); action(folder?"folder":"file"); }
     private int dir,selected,cut,offset;
     private String dialog="",input="",error="";
     private boolean replace;
     public App(Context c) { super(c); }
-    public void bind(Notes drive,Runnable editor) { this.drive=drive; this.editor=editor; }
+    public void bind(Drive drive,Runnable editor) { this.drive=drive; this.editor=editor; }
     private String tr(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
     public String title() { return tr("title"); }
     public int order() { return 15; }
@@ -41,6 +49,7 @@ public final class App extends TextApp {
     private void action(String key) {
         var e=drive.get(selected);
         reset();
+        if (drive.readOnly() && !key.equals("open")) { error="readonly"; return; }
         switch (key) {
             case "file","folder" -> dialog=key;
             case "paste" -> {
@@ -75,7 +84,7 @@ public final class App extends TextApp {
             if (cut==selected) cut=0;
             selected=0;
         } else if (!rename) {
-            selected=drive.list(dir).stream().mapToInt(Notes.Entry::id).max().orElse(0);
+            selected=drive.list(dir).stream().mapToInt(Drive.Entry::id).max().orElse(0);
         }
         reset();
         reveal();
@@ -132,6 +141,8 @@ public final class App extends TextApp {
         if (y>=26 && y<44) {
             if (x>=70 && x<153) visit(0);
             if (x>=162 && x<184 && dir!=0) visit(drive.get(dir).parent());
+        } else if (toggle!=null && x>=68 && x<156 && y>=194 && y<213) {
+            toggle.run();
         } else if (x>=70 && x<153 && y>=50 && y<190) {
             if ((y-50)%20<18) action(BUTTONS[(int)(y-50)/20]);
         } else if (x>=162 && x<409 && y>=50 && y<190) {
@@ -159,7 +170,7 @@ public final class App extends TextApp {
     public void render(GuiGraphicsExtractor g,int mx,int my) {
         int px=dialog.isEmpty()?mx:-1;
         g.fill(64,21,158,193,0xff1a2842);
-        button(g,70,26,83,tr(drive.temporary()?"guest":"disk"),0xff34496c,px,my);
+        button(g,70,26,83,tr(drive.temporary()?"guest":drive.shared()?"shared":"disk"),0xff34496c,px,my);
         button(g,162,26,22," ↑",0xff273957,px,my);
         String path="";
         for (int id=dir;id!=0;id=drive.get(id).parent()) path="/"+drive.get(id).name()+path;
@@ -195,8 +206,10 @@ public final class App extends TextApp {
         }
         g.fill(64,193,416,214,0xff243650);
         String msg=cut!=0?tr("cut")+" · "+drive.get(cut).name():tr(drive.temporary()?"temporary":"hint");
+        if (drive.readOnly()) msg=tr("readonly");
         if (drive.failed() && error.isEmpty()) msg=tr("error");
-        label(g,error.isEmpty()?msg:tr(error),72,199,297,drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
+        if (toggle!=null) button(g,69,194,86,tr(drive.shared()?"private":"shared"),0xff405fbb,px,my);
+        label(g,error.isEmpty()?msg:tr(error),toggle==null?72:162,199,toggle==null?297:210,drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
         label(g,"Σ "+list.size(),376,199,38,WHITE);
         if (dialog.isEmpty()) return;
         boolean delete=dialog.equals("delete");

@@ -169,5 +169,9 @@
   "gui.pixelpc.fs.nonempty": "Сначала освободи папку",
   "gui.pixelpc.fs.duplicate": "Имя уже занято",
   "gui.pixelpc.fs.full": "Лимит в 256 объектов",
-  "gui.pixelpc.fs.error": "Ошибка диска"
+  "gui.pixelpc.fs.error": "Ошибка диска",
+  "gui.pixelpc.fs.shared": "Общий ПК",
+  "gui.pixelpc.fs.private": "Личные",
+  "gui.pixelpc.fs.readonly": "Только чтение · ПК занят",
+  "gui.pixelpc.fs.public": "Файлы видны всем за этим ПК"
 }

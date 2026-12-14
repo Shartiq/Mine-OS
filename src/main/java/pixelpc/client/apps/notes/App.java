@@ -7,6 +7,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import pixelpc.client.TextApp;
+import pixelpc.Drive;
 
 public final class App extends TextApp {
     public String title() { return tr("notes"); }
@@ -14,14 +15,20 @@ public final class App extends TextApp {
         var doc=notes.get(notes.current());
         return tr("notes")+(doc==null?"":" · "+doc.name());
     }
-    public Notes drive() { return notes; }
+    public Drive drive() { return notes; }
+    public void use(Drive drive) {
+        notes.save();
+        notes=drive;
+        notes.load();
+        saveDelay=noteScroll=0;
+    }
     public void documentChanged() { noteScroll=0; }
     public void focus(boolean visible) { if (!visible) notes.save(); }
     public int order() { return 20; }
     public int preview() { return 2; }
 
     private static final int INK=0xff183659;
-    private final Notes notes;
+    private Drive notes;
     private final Font font;
     private int ticks, noteScroll, saveDelay;
 
@@ -88,7 +95,8 @@ public final class App extends TextApp {
             g.fill(69,y+9,410,y+10,0xffe4e0cd);
             g.text(font,rows.get(i).text(),72,y,INK,false);
         }
-        String status=notes.temporary()?"id.temporary":notes.failed ? "error" : notes.dirty ? "saving" : "local";
+        String status=notes.failed?"error":notes.temporary()?"id.temporary":notes.readOnly()?"fs.readonly":
+            notes.dirty || notes.pending()?"saving":notes.shared()?"fs.shared":"local";
         g.text(font,tr(status),70,196,notes.failed ? 0xffb22723 : INK,false);
         g.text(font,notes.text.length()+"/1024",353,196,INK,false);
     }
