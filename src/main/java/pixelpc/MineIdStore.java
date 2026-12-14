@@ -21,6 +21,7 @@ final class MineIdStore implements AutoCloseable {
     private final Map<UUID,Long> nextRegistration=new HashMap<>();
     private final java.util.function.LongSupplier clock;
     private final Path dir;
+    private final MineBank bank;
     private final SecureRandom random=new SecureRandom();
     private final ThreadPoolExecutor worker=new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(16),Thread.ofPlatform().daemon().name("MineID").factory());
@@ -46,7 +47,7 @@ final class MineIdStore implements AutoCloseable {
     }
 
     MineIdStore(Path dir) { this(dir,System::nanoTime); }
-    MineIdStore(Path dir,java.util.function.LongSupplier clock) { this.dir=dir; this.clock=clock; }
+    MineIdStore(Path dir,java.util.function.LongSupplier clock) { this.dir=dir; bank=new MineBank(dir); this.clock=clock; }
 
     private static boolean validAvatar(String value) {
         return value.isEmpty() || value.length()==6144 && Base64.getDecoder().decode(value).length==4608;
@@ -80,6 +81,39 @@ final class MineIdStore implements AutoCloseable {
     private <T> CompletableFuture<T> run(Supplier<T> job) {
         try { return CompletableFuture.supplyAsync(job,worker); }
         catch (RejectedExecutionException full) { return CompletableFuture.failedFuture(full); }
+    }
+
+    long exchange(UUID authenticatedAccount,String item,int count) throws IOException {
+        return bank.exchange(authenticatedAccount,item,count);
+    }
+
+    CompletableFuture<GameLibrary> library(UUID account,boolean claim) {
+        return run(()->{
+            try { return bank.library(account,claim); }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
+    // MineBank wallet of a MineID for Steamine; delta 0 only reads it.
+    CompletableFuture<GameLibrary> steamine(UUID account,long delta) {
+        return run(()->{
+            try { return bank.steamine(account,delta); }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
+    CompletableFuture<MineBank.Result> banking(UUID owner,UUID account,String request) {
+        return run(()->{
+            try {
+                load();
+                var sender=index.values().stream().filter(x->x.id.equals(account) && x.owner.equals(owner))
+                    .findFirst().orElseThrow();
+                return bank.execute(owner,new MineBank.User(account,sender.name),request,name->{
+                    var target=index.get(name);
+                    return target==null?null:new MineBank.User(target.id,target.name);
+                },System.currentTimeMillis()/1000);
+            } catch (IOException e) { throw new CompletionException(e); }
+        });
     }
 
     CompletableFuture<List<Saved>> saved(UUID owner,UUID device,UUID locked) {

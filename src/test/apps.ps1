@@ -25,11 +25,15 @@ try {
     $jna = (Get-ChildItem .tools/META-INF/libraries -Recurse -Filter 'jna*.jar').FullName -join ';'
     $cp = "$jar;.tools/client.jar;$jna"
     $tests = 'src/test/java/pixelpc/client'
-    & "$bin/javac" -proc:none -cp $cp -d build/app-tests "$tests/AppSessionTest.java" "$tests/DesktopPreferencesTest.java" "$tests/AppTabsTest.java" "$tests/apps/steamine/SteamineTest.java" "$tests/apps/mine/MineStatsTest.java" "$tests/DesktopToolsTest.java" "$tests/WindowFrameTest.java" "$tests/ShortcutGridTest.java" "$tests/../SharedDriveTest.java" "$tests/apps/notes/NotesTest.java" "$tests/apps/notes/ExplorerTest.java" "$tests/apps/snake/SnakeGameTest.java" "$tests/apps/blaster/BlasterGameTest.java"
+    & "$bin/javac" -proc:none -cp $cp -d build/app-tests "$tests/../MineIdStoreTest.java" "$tests/../MineIdDevicesTest.java" "$tests/../GameLibraryTest.java" "$tests/../MineBankTest.java" "$tests/../BankServicesTest.java" "$tests/../WorkShiftTest.java" "$tests/../AtmTest.java" "$tests/apps/minebank/BankAppTest.java" "$tests/AppSessionTest.java" "$tests/DesktopPreferencesTest.java" "$tests/AppTabsTest.java" "$tests/apps/steamine/SteamineTest.java" "$tests/apps/mine/MineStatsTest.java" "$tests/DesktopToolsTest.java" "$tests/WindowFrameTest.java" "$tests/ShortcutGridTest.java" "$tests/../SharedDriveTest.java" "$tests/../RemovableDriveTest.java" "$tests/apps/notes/NotesTest.java" "$tests/apps/notes/ExplorerTest.java" "$tests/apps/snake/SnakeGameTest.java" "$tests/apps/blaster/BlasterGameTest.java"
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
+    foreach ($test in 'MineIdStoreTest','MineIdDevicesTest','GameLibraryTest','MineBankTest','BankServicesTest','WorkShiftTest','AtmTest','RemovableDriveTest') {
+        & "$bin/java" -ea -cp "build/app-tests;$cp" "pixelpc.$test"
+        if ($LASTEXITCODE) { throw "$test failed" }
+    }
     & "$bin/java" -ea -cp "build/app-tests;$cp" pixelpc.SharedDriveTest
     if ($LASTEXITCODE) { throw 'SharedDriveTest failed' }
-    foreach ($test in 'DesktopPreferencesTest','WindowFrameTest','DesktopToolsTest','AppTabsTest','apps.steamine.SteamineTest','apps.mine.MineStatsTest','ShortcutGridTest','AppSessionTest','apps.notes.NotesTest','apps.notes.ExplorerTest','apps.snake.SnakeGameTest','apps.blaster.BlasterGameTest') {
+    foreach ($test in 'DesktopPreferencesTest','WindowFrameTest','DesktopToolsTest','AppTabsTest','apps.minebank.BankAppTest','apps.steamine.SteamineTest','apps.mine.MineStatsTest','ShortcutGridTest','AppSessionTest','apps.notes.NotesTest','apps.notes.ExplorerTest','apps.snake.SnakeGameTest','apps.blaster.BlasterGameTest') {
         & "$bin/java" -ea -cp "build/app-tests;$cp" "pixelpc.client.$test"
         if ($LASTEXITCODE) { throw "$test failed" }
     }

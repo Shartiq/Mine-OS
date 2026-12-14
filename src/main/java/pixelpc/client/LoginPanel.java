@@ -19,6 +19,7 @@ final class LoginPanel {
     final UUID token;
     private int ticks,selected;
     private boolean quick,remember,started;
+    private final boolean terminal;
     private record Saved(String name,String avatar,boolean remembered) {}
     private final List<Saved> saved=new ArrayList<>();
     final ProfileTextures textures=new ProfileTextures();
@@ -59,7 +60,8 @@ final class LoginPanel {
     }
 
 
-    LoginPanel(Font font,UUID token) { this.font=font; this.token=token; }
+    LoginPanel(Font font,UUID token) { this(font,token,false); }
+    LoginPanel(Font font,UUID token,boolean terminal) { this.font=font; this.token=token; this.terminal=terminal; }
     static String tr(String key) { return Component.translatable("gui.pixelpc.id."+key).getString(); }
     private void center(GuiGraphicsExtractor g,String text,int x,int y,int color) {
         g.text(font,text,x-font.width(text)/2,y,color,false);
@@ -105,8 +107,8 @@ final class LoginPanel {
         if (x<LEFT || x>=RIGHT) return;
         if (y>=43 && y<63) form.mode(x>=MID);
         else if (y>=173 && y<195) submit();
-        else if (y>=199 && y<218) send(x<236?"local":"guest");
-        else if (y>=153 && y<172) remember=!remember;
+        else if (!terminal && y>=199 && y<218) send(x<236?"local":"guest");
+        else if (!terminal && y>=153 && y<172) remember=!remember;
         else for (int i=0;i<form.fields();i++) {
             int top=66+i*29;
             if (y>=top && y<top+26) form.field=i;
@@ -162,15 +164,20 @@ final class LoginPanel {
             g.text(font,value+(focus && ticks%20<12?"_":""),LEFT+6,y+15,WHITE,false);
         }
         if (!form.register) center(g,tr("scope"),MID,132,MUTED);
-        g.fill(119,156,130,167,remember?MINT:0xff4a5678);
-        if (remember) g.text(font,"x",122,157,0xff14192b,false);
-        g.text(font,tr("remember"),136,158,WHITE,false);
+        if (!terminal) {
+            g.fill(119,156,130,167,remember?MINT:0xff4a5678);
+            if (remember) g.text(font,"x",122,157,0xff14192b,false);
+            g.text(font,tr("remember"),136,158,WHITE,false);
+        }
         g.fill(LEFT,173,RIGHT,195,form.pending?0xff394467:inside && my>=173 && my<195?0xff727cf5:0xff555fcb);
         center(g,form.pending?tr("waiting"):tr(form.register?"create":"enter"),MID,180,WHITE);
-        if (inside && my>=199 && my<218) g.fill(mx<236?LEFT:236,199,mx<236?236:RIGHT,218,0xff283351);
-        center(g,tr("local"),177,205,MINT);
-        g.fill(235,203,236,215,0xff4a5678);
-        center(g,tr("guest"),271,205,MINT);
+        if (terminal) center(g,"MineBank  /  ATM",MID,205,MINT);
+        else {
+            if (inside && my>=199 && my<218) g.fill(mx<236?LEFT:236,199,mx<236?236:RIGHT,218,0xff283351);
+            center(g,tr("local"),177,205,MINT);
+            g.fill(235,203,236,215,0xff4a5678);
+            center(g,tr("guest"),271,205,MINT);
+        }
         if (!form.error.isEmpty()) {
             g.fill(105,16,319,42,0xff452335);
             center(g,tr(form.error),MID,25,0xffffbdc2);

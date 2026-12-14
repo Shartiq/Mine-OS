@@ -38,6 +38,12 @@ public class Hardware extends HorizontalDirectionalBlock {
     private static final BooleanProperty CAMERA=BooleanProperty.create("webcam");
     private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(box(6.5,14.9,6,9.5,16,7.7));
 
+    static final class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
+        Tower(Properties properties) { super(properties,Kind.TOWER); }
+        @Override protected MapCodec<Hardware> codec() { return simpleCodec(Tower::new); }
+        @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
+    }
+
     static final class Monitor extends Hardware {
         Monitor(Properties properties) {
             super(properties,Kind.MONITOR);
@@ -118,6 +124,8 @@ public class Hardware extends HorizontalDirectionalBlock {
 
     @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
                                                     Player player,InteractionHand hand,BlockHitResult hit) {
+        if (kind==Kind.TOWER && DriveBay.models.containsKey(stack.getItem()))
+            return DriveBay.insert(level,pos,player,stack);
         if (kind==Kind.MONITOR && player.mayBuild() && (stack.is(PixelPC.webcam) || stack.is(PixelPC.keyboard.asItem()))) {
             var slot=stack.is(PixelPC.webcam)?CAMERA:DOCKED;
             if (state.getValue(slot)) return InteractionResult.SUCCESS;
@@ -133,6 +141,8 @@ public class Hardware extends HorizontalDirectionalBlock {
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
                                                          Player player,BlockHitResult hit) {
         if (kind==Kind.KEYBOARD) return InteractionResult.PASS;
+        if (kind==Kind.TOWER && !state.getValue(LIT) && player.isShiftKeyDown() && player.getMainHandItem().isEmpty())
+            return DriveBay.eject(level,pos,player);
         if (player instanceof ServerPlayer user && user.mayBuild()) {
             if (kind==Kind.TOWER) {
                 level.setBlockAndUpdate(pos,state.cycle(LIT));

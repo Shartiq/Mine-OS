@@ -158,6 +158,14 @@ public final class Profile {
         if (owns(id)) return true;
         if (wallet()<game.price()) return false;
         if (game.price()>0) addWallet(-game.price());
+        grant(id);
+        return true;
+    }
+
+    // Adds a license that was paid elsewhere (MineBank).
+    void grant(String id) throws IOException {
+        if (Games.get(id)==null) throw new IllegalStateException("Unknown game");
+        if (owns(id)) return;
         if (id.equals(Games.MINE)) update(Map.of("mine","true"));
         else {
             var set=games(data);
@@ -165,7 +173,6 @@ public final class Profile {
             set.remove(Games.MINE);
             update(Map.of("games",String.join(",",set)));
         }
-        return true;
     }
 
     public void favorite(boolean value) throws IOException { favorite(Games.MINE,value); }

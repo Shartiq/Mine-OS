@@ -23,6 +23,7 @@ import net.minecraft.world.entity.player.ChatVisiblity;
 
 public final class Minecord {
     public static final int LIMIT = 160, HISTORY = 32;
+    private static final Map<ServerPlayer,AtmSession> terminals=new HashMap<>();
     private static final Map<ServerPlayer, Session> sessions = new HashMap<>();
     private static java.nio.file.Path profileDir;
     private static final Map<UUID,MineProfile> profiles=new HashMap<>();
@@ -111,11 +112,15 @@ public final class Minecord {
         final UUID local,device;
         boolean guest;
         Drive disk;
+        boolean readingDisk;
+        Medium.Disk mounted;
+        Drive mediaWriter;
+        boolean hasMedia() { return mounted!=null && mounted.equals(DriveBay.find(level,pos)); }
         long diskWindow=-1;
         int diskWrites;
         UUID account;
         String login="";
-        boolean pending;
+        boolean pending,libraryPending,bankPending;
 
         Session(ServerPlayer user, BlockPos pos, UUID account,UUID device) {
             this.device=device;
@@ -161,6 +166,7 @@ public final class Minecord {
                 if (s.video && (!chat(entry.getKey(),s) || !s.cameraReady())) stopVideo(entry.getKey(),s);
             }
             if (server.getTickCount()%20==0) {
+                terminals.values().removeIf(atm->!atm.active());
                 for (var p:java.util.List.copyOf(broadcasts.keySet()))
                     if (!broadcasts.get(p).valid(p)) {
                         broadcasts.remove(p);
@@ -169,6 +175,7 @@ public final class Minecord {
                 for (var player:java.util.List.copyOf(sessions.keySet())) {
                     var session=sessions.get(player);
                     if (!session.active(player)) close(player);
+                    else if (session.mounted!=null && !session.hasMedia()) detach(player,session);
                 }
             }
         });
@@ -193,9 +200,18 @@ public final class Minecord {
             directoryFile=null;
             rooms=new Rooms();
             sessions.clear();
+            terminals.clear();
             broadcasts.clear();
             history.clear();
         });
+    }
+
+    static void openAtm(ServerPlayer user,BlockPos pos) {
+        if (!ServerPlayNetworking.canSend(user,Control.TYPE)) return;
+        close(user);
+        var atm=new AtmSession(user,pos);
+        terminals.put(user,atm);
+        atm.open();
     }
 
     static void open(ServerPlayer user, BlockPos pos,boolean coldBoot) {
@@ -222,6 +238,12 @@ public final class Minecord {
     }
 
     private static void login(ServerPlayer player,MineIdRequest request) {
+        var atm=terminals.get(player);
+        if (atm!=null && atm.token.equals(request.session())) {
+            if (request.action().equals("close")) terminals.remove(player);
+            else atm.login(request,identities,()->terminals.get(player)==atm);
+            return;
+        }
         var s=sessions.get(player);
         if (s==null || !s.token.equals(request.session())) return;
         if (request.action().equals("close")) { close(player); return; }
@@ -271,7 +293,47 @@ public final class Minecord {
         s.account=account;
         s.login=name;
         reply(player,"mineid",s.token.toString(),"ok|"+account+"|"+name);
-        if (!s.guest && ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) diskOpen(player,s);
+        if (!s.guest && !name.isEmpty()) {
+            library(player,s,false);
+            bank(player,s,"sync");
+        }
+        if (!s.guest && ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) {
+            diskOpen(player,s);
+            mount(player,s);
+        }
+    }
+
+    private static void library(ServerPlayer player,Session s,boolean claim) {
+        if (s.libraryPending || s.guest || s.login.isEmpty()) return;
+        s.libraryPending=true;
+        var server=s.level.getServer();
+        identities.library(s.account,claim).whenComplete((state,error)->server.execute(()->{
+            if (sessions.get(player)!=s || !s.active(player)) return;
+            s.libraryPending=false;
+            if (error!=null) LOG.log(System.Logger.Level.WARNING,"Cannot access MineID library",error);
+            reply(player,"library",s.token.toString(),error==null?state.encode():"error");
+        }));
+    }
+
+    private static void bank(ServerPlayer player,Session s,String request) {
+        if (s.bankPending || s.login.isEmpty() || request.length()>256) return;
+        s.bankPending=true;
+        var server=s.level.getServer();
+        identities.banking(player.getUUID(),s.account,request).whenComplete((result,error)->server.execute(()->{
+            if (error==null && result.recipient()!=null) {
+                sessions.forEach((other,remote)->{
+                    if (result.recipient().equals(remote.account) && remote.active(other)) {
+                        reply(other,"bankBalance",remote.token.toString(),result.credited().encode());
+                        reply(other,"bankChanged",remote.token.toString(),"");
+                    }
+                });
+            }
+            if (sessions.get(player)!=s || !s.active(player)) return;
+            s.bankPending=false;
+            if (error!=null) LOG.log(System.Logger.Level.WARNING,"MineBank unavailable",error);
+            else reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
+            reply(player,"bank",s.token.toString(),error==null?result.message():"error");
+        }));
     }
 
     private static void diskOpen(ServerPlayer player,Session s) {
@@ -287,29 +349,88 @@ public final class Minecord {
                 disk.load();
                 if (!disk.failed()) s.disk=disk;
             }
+            if (disk.failed()) {
+                ServerPlayNetworking.send(player,new DiskPacket(s.token,"error"));
+                return;
+            }
             ServerPlayNetworking.send(player,new DiskPacket(s.token,s.disk==null?"readonly":"open",disk.snapshot()));
+            s.readingDisk=existing.isPresent();
         } catch (java.io.IOException ex) {
             s.disk=null;
             ServerPlayNetworking.send(player,new DiskPacket(s.token,"error"));
         }
     }
 
+    private static void detach(ServerPlayer player,Session session) {
+        session.mounted=null;
+        session.mediaWriter=null;
+        ServerPlayNetworking.send(player,new DiskPacket(session.token,"removed"));
+    }
+
+    private static void mount(ServerPlayer player,Session s) {
+        var disk=DriveBay.find(s.level,s.pos);
+        if (disk==null) return;
+        var owner=sessions.values().stream().filter(other->other.mediaWriter!=null
+            && disk.equals(other.mounted) && other.hasMedia()).findFirst();
+        try {
+            var volume=owner.isPresent()?owner.get().mediaWriter:Drive.mounted(profileDir.getParent(),disk);
+            volume.load();
+            if (volume.failed()) throw new java.io.IOException("Unreadable drive");
+            String action=(owner.isPresent()?"r":"")+disk.model().name();
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,action,volume.snapshot()));
+            s.mounted=disk;
+            if (owner.isEmpty()) s.mediaWriter=volume;
+        } catch (java.io.IOException ex) {
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,"merror"));
+        }
+    }
+
     private static void diskWrite(ServerPlayer player,DiskPacket packet) {
         var s=sessions.get(player);
-        if (s==null || s.guest || s.account==null || s.disk==null || !s.token.equals(packet.session())
-                || !packet.action().equals("write") || !s.active(player)) return;
+        if (s==null || s.guest || s.account==null || !s.token.equals(packet.session()) || !s.active(player)) return;
+        boolean media=packet.action().equals("mwrite");
+        if (!media && !packet.action().equals("write")) return;
+        var target=media?s.mediaWriter:s.disk;
+        if (target==null) return;
+        if (media && !s.hasMedia()) { detach(player,s); return; }
         long window=s.level.getGameTime()/20;
         if (s.diskWindow!=window) { s.diskWindow=window; s.diskWrites=0; }
-        if (++s.diskWrites>24 || !s.disk.apply(packet.data())) {
-            s.disk=null;
-            ServerPlayNetworking.send(player,new DiskPacket(s.token,"error"));
+        if (++s.diskWrites>24 || !target.apply(packet.data())) {
+            if (media) { s.mediaWriter=null; s.mounted=null; }
+            else s.disk=null;
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,media?"merror":"error"));
             return;
         }
-        ServerPlayNetworking.send(player,new DiskPacket(s.token,"ok"));
+        ServerPlayNetworking.send(player,new DiskPacket(s.token,media?"mok":"ok"));
+        sessions.forEach((viewer,other)->{
+            if (other==s || other.guest || other.account==null) return;
+            boolean subscribed=media?s.mounted.equals(other.mounted) && other.mediaWriter==null && other.hasMedia()
+                :other.readingDisk && other.level==s.level && other.pos.equals(s.pos);
+            if (subscribed && other.active(viewer))
+                ServerPlayNetworking.send(viewer,new DiskPacket(other.token,media?"mchange":"change",packet.data()));
+        });
     }
 
     // Device of the player's open workstation, for other services. Null without a usable
     // signed-in (non-guest) desktop.
+    // MineID signed in on the player's open workstation, for Steamine payments.
+    static UUID desktopAccount(ServerPlayer player) {
+        var s=sessions.get(player);
+        return s!=null && !s.guest && s.account!=null && !s.login.isEmpty() && s.active(player)?s.account:null;
+    }
+
+    // Steamine charges or pays a MineID wallet; open MineBank windows of that account refresh.
+    static java.util.concurrent.CompletableFuture<GameLibrary> steamine(UUID account,long delta) {
+        if (identities==null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("No MineID"));
+        return identities.steamine(account,delta);
+    }
+
+    static void bankChanged(UUID account,GameLibrary wallet) {
+        sessions.forEach((player,s)->{
+            if (account.equals(s.account) && s.active(player)) reply(player,"bankBalance",s.token.toString(),wallet.encode());
+        });
+    }
+
     public static UUID desktopDevice(ServerPlayer player) {
         var s=sessions.get(player);
         return s!=null && !s.guest && s.account!=null && s.active(player)?s.device:null;
@@ -331,6 +452,7 @@ public final class Minecord {
     }
 
     private static void close(ServerPlayer user) {
+        terminals.remove(user);
         var s=sessions.remove(user);
         if (s==null) return;
         SteamineServer.leave(user);
@@ -436,9 +558,23 @@ public final class Minecord {
     }
 
     private static void control(ServerPlayer p,Control cmd) {
+        if (cmd.action().equals("atmSell")) {
+            var atm=terminals.get(p);
+            if (atm!=null) atm.sell(cmd,identities);
+            return;
+        }
         var s=sessions.get(p);
         if (s==null || s.guest || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
+        if (cmd.action().equals("bank")) {
+            if (s.token.toString().equals(id)) bank(p,s,cmd.value());
+            return;
+        }
+        if (cmd.action().equals("library")) {
+            if (s.token.toString().equals(id) && (cmd.value().equals("mine") || cmd.value().equals("sync")))
+                library(p,s,cmd.value().equals("mine"));
+            return;
+        }
         if (cmd.action().equals("speakers")) {
             output(p,s,id.equals("on"));
             return;

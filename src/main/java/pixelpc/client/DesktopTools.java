@@ -14,7 +14,8 @@ final class DesktopTools {
     private final Apps apps;
     private final Font font;
     private final QuickSearch search=new QuickSearch();
-    private boolean searching,personal;
+    private boolean searching;
+    private pixelpc.Drive scope;
     private YearMonth month;
     final DesktopTray tray;
     DesktopTools(Apps apps,Font font,DesktopPreferences prefs,boolean guest,Runnable settings) {
@@ -37,23 +38,29 @@ final class DesktopTools {
         month=null;
         searching=!searching;
         if (searching) {
-            personal=apps.personalOnly();
+            scope=apps.currentVolume();
             search.filter("");
-            apps.index(search,personal);
+            apps.index(search,scope);
         }
     }
     void calendar() { tray.close(); apps.cancelDrag(); searching=false; month=YearMonth.now(); }
+    void sharedChanged(String action) {
+        if (!searching) return;
+        if (action.equals("removed") && scope.medium()!=null) scope=apps.currentVolume();
+        else if (action.equals("mchange") && scope.medium()==null || action.equals("change") && !scope.shared()) return;
+        apps.index(search,scope);
+    }
     private void changeDrive() {
         if (apps.hasPersonal()) {
-            personal=!personal;
-            apps.index(search,personal);
+            scope=apps.nextVolume(scope);
+            apps.index(search,scope);
         }
     }
     private void choose(int i) {
         if (i<0 || i>=search.results.size()) return;
         var item=search.results.get(i);
         close();
-        apps.openResult(item,personal);
+        apps.openResult(item,scope);
     }
     void type(String input) { if (searching) search.type(input); }
     void scroll(double delta) {
@@ -110,7 +117,7 @@ final class DesktopTools {
         g.text(font,font.plainSubstrByWidth(query,181,true),78,30,search.query.isEmpty()?SOFT:WHITE,false);
         boolean hover=apps.hasPersonal() && x>=270 && x<353 && y>=23 && y<45;
         g.fill(270,23,353,45,hover?BLUE:0xff31466e);
-        center(g,tr(personal?"private":apps.searchScope()),311,30,MINT);
+        center(g,apps.searchScope(scope),311,30,MINT);
         for (int row=0;row<QuickSearch.ROWS;row++) {
             int i=search.first+row,top=51+row*22;
             if (i>=search.results.size()) break;

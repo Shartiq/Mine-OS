@@ -31,7 +31,7 @@ final class Apps {
     private final pixelpc.client.apps.notes.App notes;
     private final pixelpc.client.apps.files.App files;
     private final Drive personal;
-    private Drive desktop;
+    private Drive desktop,portable;
     private boolean diskError;
     final NotificationLog notifications=new NotificationLog();
     private int menuX=-1,menuY;
@@ -41,7 +41,7 @@ final class Apps {
     private String[] actions={};
     private static final String BIN="@bin";
 
-    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,UUID token) {
+    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,boolean signed,UUID token) {
         this.token=token;
         var layouts=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mine-os-layout");
         grid=new ShortcutGrid(guest?null:layouts.resolve(device+".properties"));
@@ -51,10 +51,20 @@ final class Apps {
         var context=new DesktopApp.Context(mc,pos,device,account);
         catalog=guest?List.of(new pixelpc.client.apps.files.App(context),new pixelpc.client.apps.notes.App(context,true),
             new pixelpc.client.apps.calculator.App(context)):AppCatalog.create(context);
+        if (signed) {
+            find(pixelpc.client.apps.minebank.App.class).bind(token,request->
+                ClientPlayNetworking.send(new Control("bank",token.toString(),request)));
+        }
         session=new AppSession(catalog,view->{
             if (ClientPlayNetworking.canSend(Control.TYPE))
                 ClientPlayNetworking.send(new Control("view",Integer.toString(view),""));
         },new WindowLayout(guest?null:layouts.resolve(device+"-windows.properties")));
+        if (signed) {
+            var bank=find(pixelpc.client.apps.minebank.App.class);
+            bank.onCheckout(()->session.open(bank));
+            find(pixelpc.client.apps.calculator.App.class).bindBank(bank);
+            find(pixelpc.client.apps.steamine.App.class).bindBank(bank);
+        }
         tabs=session.tabs;
         notes=find(pixelpc.client.apps.notes.App.class);
         files=find(pixelpc.client.apps.files.App.class);
@@ -72,17 +82,22 @@ final class Apps {
     }
 
     void tick() { session.tick(); if (notifications.ticks>0) notifications.ticks--; }
-    boolean personalOnly() { return !guest && desktop==null; }
-    boolean hasPersonal() { return !guest && desktop!=null; }
-    String searchScope() { return guest?"guest":desktop==null?"private":"shared"; }
-    void index(QuickSearch search,boolean local) {
-        Drive disk=local || desktop==null?personal:desktop;
+    Drive currentVolume() { return notes.drive(); }
+    Drive nextVolume(Drive d) {
+        if (guest) return personal;
+        if (d==personal) return desktop!=null?desktop:portable!=null?portable:personal;
+        return d==desktop && portable!=null?portable:personal;
+    }
+    boolean hasPersonal() { return !guest && (desktop!=null || portable!=null); }
+    String searchScope(Drive disk) {
+        return disk.medium()!=null?disk.medium().label():tr(guest?"guest":disk==personal?"private":"shared");
+    }
+    void index(QuickSearch search,Drive disk) {
         disk.load();
         search.rebuild(session.launchable(),disk);
     }
-    void openResult(QuickSearch.Item item,boolean local) {
+    void openResult(QuickSearch.Item item,Drive disk) {
         if (item.app()!=null) { session.open(item.app()); return; }
-        Drive disk=local || desktop==null?personal:desktop;
         int id=item.entry().id();
         if (disk.get(id)==null || disk.trashed(id)) return;
         if (notes.drive()!=disk) volume(disk);
@@ -91,11 +106,23 @@ final class Apps {
     }
     private void volume(Drive d) {
         notes.use(d);
-        files.volume(d,guest?null:()->volume(notes.drive()==personal?desktop:personal));
+        Drive next=nextVolume(d);
+        files.volume(d,next==d?null:()->volume(next),next);
     }
     void receive(CustomPacketPayload packet) {
         if (packet instanceof DiskPacket disk) {
             if (!token.equals(disk.session()) || guest) return;
+            var model=pixelpc.Medium.fromPacket(disk.action());
+            if (model!=null) {
+                try {
+                    boolean viewer=disk.action().startsWith("r");
+                    portable=Drive.remote(disk.data(),viewer?null:
+                        data->ClientPlayNetworking.send(new DiskPacket(token,"mwrite",data)),model);
+                    volume(portable);
+                    notifications.post(model.label(),tr(viewer?"readonly":"mounted"),files);
+                } catch (java.io.IOException bad) { notifications.post("Mine-OS",tr("error"),files); }
+                return;
+            }
             boolean previousError=diskError;
             switch (disk.action()) {
                 case "open","readonly" -> {
@@ -104,6 +131,33 @@ final class Apps {
                             data->ClientPlayNetworking.send(new DiskPacket(token,"write",data)));
                         volume(desktop);
                     } catch (java.io.IOException bad) { diskError=true; }
+                }
+                case "change","mchange" -> {
+                    Drive target=disk.action().equals("change")?desktop:portable;
+                    if (target==null || !target.readOnly() || target.failed()) return;
+                    int current=target.current();
+                    if (!target.follow(disk.data())) {
+                        target.reject();
+                        if (target==desktop) diskError=true;
+                        else notifications.post("Mine-OS",tr("error"),files);
+                    } else if (notes.drive()==target) {
+                        files.sharedChanged();
+                        if (current!=target.current()) notes.documentChanged();
+                    }
+                }
+                case "mok" -> { if (portable!=null) portable.acknowledge(); }
+                case "merror" -> {
+                    if (portable!=null) portable.reject();
+                    notifications.post("Mine-OS",tr("error"),files);
+                }
+                case "removed" -> {
+                    if (portable!=null) {
+                        boolean selected=notes.drive()==portable;
+                        portable.reject();
+                        portable=null;
+                        volume(selected?(desktop!=null?desktop:personal):notes.drive());
+                        notifications.post("Mine-OS",tr("removed"),files);
+                    }
                 }
                 case "ok" -> { if (desktop!=null) desktop.acknowledge(); }
                 case "error" -> { diskError=true; if (desktop!=null) desktop.reject(); }
@@ -114,6 +168,10 @@ final class Apps {
         }
         if (!guest && packet instanceof Control cmd && cmd.action().equals("speakers"))
             notifications.post("Minetify",tr("audio_"+cmd.target()),find(pixelpc.client.apps.minetify.App.class));
+        if (!guest && packet instanceof Control cmd && cmd.action().equals("bankChanged")
+                && token.toString().equals(cmd.target()))
+            notifications.post("MineBank",Component.translatable("gui.pixelpc.bank.incoming").getString(),
+                find(pixelpc.client.apps.minebank.App.class));
         for (DesktopApp app:catalog) app.receive(packet);
     }
     void openNotification(DesktopApp target) { if (target!=null) session.open(target); }

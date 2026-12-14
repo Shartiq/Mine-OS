@@ -1,0 +1,200 @@
+package pixelpc;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
+import java.util.zip.CRC32;
+
+// Confined to the MineID worker. A single replacement commits both sides of a transfer.
+final class MineBank {
+    static final long DAILY=1000, MAX=9_999_999_999L;
+    private final Path dir,file;
+    private Properties saved;
+    private final Map<UUID,Integer> tasks=new HashMap<>();
+
+    record User(UUID id,String name) {}
+    record Result(String message,GameLibrary wallet,UUID recipient,GameLibrary credited) {}
+
+    MineBank(Path dir) {
+        this.dir=dir;
+        file=dir.resolve("bank.dat");
+    }
+
+    private Properties read() throws IOException {
+        if (saved!=null) return saved;
+        var data=new Properties();
+        if (!Files.notExists(file)) {
+            try (var in=new DataInputStream(Files.newInputStream(file))) {
+                long checksum=in.readLong();
+                byte[] bytes=in.readAllBytes();
+                var crc=new CRC32();
+                crc.update(bytes);
+                if (checksum!=crc.getValue()) throw new IOException("Invalid MineBank checksum");
+                data.load(new ByteArrayInputStream(bytes));
+                if (!"1".equals(data.getProperty("version"))) throw new IOException("Unknown MineBank version");
+            }
+        }
+        saved=data;
+        return data;
+    }
+
+    private void commit(Properties data) throws IOException {
+        data.setProperty("version","1");
+        var buffer=new ByteArrayOutputStream();
+        data.store(buffer,"MineBank");
+        byte[] bytes=buffer.toByteArray();
+        var crc=new CRC32();
+        crc.update(bytes);
+        Files.createDirectories(dir);
+        var tmp=Files.createTempFile(dir,"bank-",".tmp");
+        try {
+            try (var out=new DataOutputStream(Files.newOutputStream(tmp))) {
+                out.writeLong(crc.getValue());
+                out.write(bytes);
+            }
+            Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            saved=data;
+        } finally { Files.deleteIfExists(tmp); }
+    }
+
+    private static long number(Properties data,String key) {
+        return Long.parseLong(data.getProperty(key,"0"));
+    }
+
+    private GameLibrary wallet(Properties data,UUID id) throws IOException {
+        String value=data.getProperty("wallet."+id);
+        return value==null?GameLibrary.legacy(dir.resolve("libraries"),id):GameLibrary.decode(value);
+    }
+
+    synchronized GameLibrary library(UUID id,boolean claim) throws IOException {
+        var data=read();
+        var before=wallet(data,id);
+        var after=claim?before.purchase(GameLibrary.MINE_PRICE):before;
+        if (!before.equals(after)) {
+            var next=(Properties)data.clone();
+            next.setProperty("wallet."+id,after.encode());
+            if (after.balance()!=before.balance())
+                record(next,id,System.currentTimeMillis()/1000,"game","Steamine",after.balance()-before.balance());
+            commit(next);
+        }
+        return after;
+    }
+
+    // Steamine store purchases (negative) and market sales (positive). Null when the balance is
+    // short or would pass the limit; nothing is written then.
+    synchronized GameLibrary steamine(UUID id,long delta) throws IOException {
+        var data=read();
+        var before=wallet(data,id);
+        if (delta==0) return before;
+        if (delta<0 && before.balance()<-delta || delta>0 && before.balance()>MAX-delta) return null;
+        var after=new GameLibrary(before.balance()+delta,before.mine());
+        var next=(Properties)data.clone();
+        next.setProperty("wallet."+id,after.encode());
+        record(next,id,System.currentTimeMillis()/1000,"game","Steamine",delta);
+        commit(next);
+        return after;
+    }
+
+    // Inventory exchanges run on the server thread. Serialize them with worker updates.
+    synchronized long exchange(UUID id,String item,int count) throws IOException {
+        long amount=AtmPrices.total(item,count);
+        var data=read();
+        var before=wallet(data,id);
+        if (amount>MAX-before.balance()) return -1;
+        var after=new GameLibrary(before.balance()+amount,before.mine());
+        var next=(Properties)data.clone();
+        next.setProperty("wallet."+id,after.encode());
+        record(next,id,System.currentTimeMillis()/1000,"atm",item+":"+count,amount);
+        commit(next);
+        return after.balance();
+    }
+
+    private static void record(Properties data,UUID id,long now,String type,String peer,long delta) {
+        String key="history."+id;
+        String row=now+" "+type+" "+peer+" "+delta;
+        String history=data.getProperty(key,"");
+        data.setProperty(key,row+history.lines().limit(49).map(s->"\n"+s).collect(java.util.stream.Collectors.joining()));
+        data.setProperty("rev."+id,Long.toString(number(data,"rev."+id)+1));
+    }
+
+    synchronized Result execute(UUID owner,User user,String request,Function<String,User> lookup,long now) throws IOException {
+        UUID id=user.id();
+        var data=read();
+        var current=wallet(data,id);
+        String daily="daily."+owner, work="work."+owner;
+        int task=tasks.computeIfAbsent(id,k->ThreadLocalRandom.current().nextInt(1000,10000));
+        int a=task/100,b=task%100;
+        String[] args=request.split(" ",-1);
+        var next=request.equals("sync")?data:(Properties)data.clone();
+        var services=new BankServices(next,id,now);
+        String history=args[0];
+        String status="ok";
+        long delta=0;
+        User peer=null;
+        GameLibrary credit=null;
+        if (!request.equals("sync")) {
+            if (args.length<2 || !args[1].equals(data.getProperty("rev."+id,"0"))) status="stale";
+            else if (args[0].equals("daily") && args.length==2) {
+                if (now<number(data,daily)) status="wait";
+                else delta=DAILY;
+            } else if (args[0].equals("job") && (args.length==3 || args.length==4)) {
+                var role=Arrays.stream(BankRules.Career.values())
+                    .filter(r->r.name().equals(args.length==3?"accountant":args[2])).findFirst().orElse(null);
+                if (role==null) status="invalid";
+                else if (now<number(data,work)) status="wait";
+                else if (role.interactive()
+                        ? !new WorkShift(role,a,b,services.count(role)).verify(args[3])
+                        : !role.answer(a,b,services.count(role)).equals(args[args.length-1])) status="wrong";
+                else {
+                    delta=role.pay(services.count(role));
+                    history=role.name();
+                    services.promote(role);
+                }
+            } else if (args[0].equals("send") && args.length==4 && args[2].matches("[A-Za-z0-9_]{3,16}")
+                    && args[3].matches("[1-9][0-9]{0,9}")) {
+                long amount=Long.parseLong(args[3]);
+                peer=lookup.apply(args[2]);
+                if (peer==null) status="unknown";
+                else if (peer.id().equals(id)) status="self";
+                else if (amount>current.balance()) status="funds";
+                else {
+                    var target=wallet(data,peer.id());
+                    if (target.balance()>MAX-amount) status="limit";
+                    else {
+                        credit=new GameLibrary(target.balance()+amount,target.mine());
+                        delta=-amount;
+                    }
+                }
+            } else {
+                status=services.apply(args,current.balance());
+                delta=services.delta;
+                history=services.history;
+            }
+        }
+        if (delta>0 && current.balance()>MAX-delta) status="limit";
+        else if (delta!=0 || services.changed) {
+            current=new GameLibrary(current.balance()+delta,current.mine());
+            next.setProperty("wallet."+id,current.encode());
+            if (delta!=0) record(next,id,now,history,peer==null?"-":peer.name(),delta);
+            else next.setProperty("rev."+id,Long.toString(number(data,"rev."+id)+1));
+            if (credit!=null) {
+                next.setProperty("wallet."+peer.id(),credit.encode());
+                record(next,peer.id(),now,"receive",user.name(),-delta);
+            } else if (args[0].equals("daily")) next.setProperty(daily,Long.toString(now+86400));
+            else if (args[0].equals("job")) next.setProperty(work,Long.toString(now+60));
+            commit(next);
+            data=next;
+            status="done";
+            if (args[0].equals("job")) {
+                int fresh=ThreadLocalRandom.current().nextInt(1000,10000);
+                tasks.put(id,fresh);
+                a=fresh/100; b=fresh%100;
+            }
+        }
+        String header=status+" "+user.name()+" "+current.balance()+" "+number(data,"rev."+id)
+            +" "+Math.max(0,number(data,daily)-now)+" "+Math.max(0,number(data,work)-now)+" "+a+" "+b+" "+new BankServices(data,id,now).snapshot();
+        return new Result(header+"\n"+data.getProperty("history."+id,""),current,credit==null?null:peer.id(),credit);
+    }
+}

@@ -7,6 +7,55 @@ public class SharedDriveTest {
     public static void main(String[] args) throws Exception {
         var dir=Files.createTempDirectory("shared");
         var path=dir.resolve("A.vfs");
+        var race=Drive.server(dir.resolve("draft.vfs"));
+        race.load();
+        var queue=new ArrayList<byte[]>();
+        var writer=Drive.remote(race.snapshot(),queue::add);
+        var viewer=Drive.remote(race.snapshot(),null);
+        writer.edit("Правка до автосохранения");
+        assert writer.put(0,0,"Folder",true).isEmpty();
+        writer.save();
+        for (var change:queue) {
+            assert race.apply(change);
+            assert viewer.follow(change);
+            assert !writer.follow(change);
+            assert !race.follow(change);
+            writer.acknowledge();
+        }
+        assert viewer.text.equals("Правка до автосохранения") && viewer.readOnly() && !viewer.pending();
+        assert !viewer.follow(new byte[]{1}) && !viewer.apply(queue.getFirst());
+        queue.clear();
+        assert writer.put(0,2,"Inside",false).isEmpty();
+        writer.select(3);
+        writer.edit("Nested");
+        assert writer.put(2,0,"Renamed",true).isEmpty();
+        for (var change:queue) { assert race.apply(change); assert viewer.follow(change); }
+        viewer.select(3);
+        assert viewer.text.equals("Nested") && viewer.get(2).name().equals("Renamed");
+        queue.clear();
+        writer.edit("Updated");
+        writer.save();
+        assert race.apply(queue.getFirst()) && viewer.follow(queue.getFirst());
+        assert viewer.current()==3 && viewer.text.equals("Updated");
+        queue.clear();
+        assert writer.trash(2).isEmpty();
+        assert writer.restore(2).isEmpty();
+        assert writer.trash(2).isEmpty();
+        assert writer.emptyBin().isEmpty();
+        for (var change:queue) {
+            assert race.apply(change) && viewer.follow(change);
+            assert viewer.current()==1 && viewer.readOnly() && !viewer.pending();
+            assert java.util.Arrays.equals(viewer.snapshot(),race.snapshot());
+        }
+        var late=Drive.remote(race.snapshot(),null);
+        queue.clear();
+        assert writer.put(0,0,"After purge",false).isEmpty();
+        assert race.apply(queue.getFirst()) && late.follow(queue.getFirst());
+        assert late.get(4)!=null && late.readOnly();
+        assert !late.trash(4).isEmpty() && !late.put(0,0,"Blocked",false).isEmpty();
+        assert java.util.Arrays.equals(late.snapshot(),race.snapshot());
+        assert race.get(1).body().equals("Правка до автосохранения"):"Creating a folder dropped the pending note";
+        Files.delete(dir.resolve("draft.vfs"));
         var server=Drive.server(path);
         server.load();
         var changes=new ArrayList<byte[]>();
@@ -70,6 +119,6 @@ public class SharedDriveTest {
         assert b.failed() && b.readOnly();
         Files.delete(path);
         Files.delete(dir);
-        System.out.println("Shared drive write, read-only snapshot, restart and isolation passed");
+        System.out.println("Shared drive: pending edits, live viewers, trash, restart and isolation passed");
     }
 }

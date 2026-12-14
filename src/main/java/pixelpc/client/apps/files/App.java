@@ -10,11 +10,20 @@ public final class App extends TextApp {
     private static final int WHITE=0xfff3f6ff, MUTED=0xffacbdd6, BLUE=0xff405fbb, ROWS=7;
     private Drive drive;
     private Runnable editor,toggle;
-    public void volume(Drive disk,Runnable toggle) {
+    private Drive next;
+    private Drive.Entry clipboard;
+    public void volume(Drive disk,Runnable toggle,Drive next) {
+        this.next=next;
         this.toggle=toggle;
         this.drive=disk;
         cut=0;
         visit(0);
+    }
+    public void sharedChanged() {
+        if (dir>0 && (drive.get(dir)==null || drive.trashed(dir))) visit(0);
+        var rows=drive.list(dir);
+        if (rows.stream().noneMatch(e->e.id()==selected)) selected=0;
+        offset=Math.min(offset,Math.max(0,rows.size()-ROWS));
     }
     public void desktopAction(int id,String key) {
         visit(0);
@@ -61,6 +70,11 @@ public final class App extends TextApp {
         reset();
         if (key.equals("bin")) { visit(Drive.BIN); return; }
         if (bin() && !key.equals("restore") && !key.equals("clear") && !key.equals("delete")) return;
+        if (key.equals("copy")) {
+            if (e!=null && !e.folder()) { clipboard=e; cut=0; }
+            else error="selectFile";
+            return;
+        }
         if (drive.readOnly() && !key.equals("open")) { error="readonly"; return; }
         switch (key) {
             case "restore" -> {
@@ -80,12 +94,21 @@ public final class App extends TextApp {
             }
             case "file","folder" -> dialog=key;
             case "paste" -> {
+                if (clipboard!=null) {
+                    error=drive.copy(dir,clipboard);
+                    if (error.isEmpty()) {
+                        selected=drive.list(dir).stream().mapToInt(Drive.Entry::id).max().orElse(0);
+                        clipboard=null;
+                        reveal();
+                    }
+                    return;
+                }
                 var item=drive.get(cut);
                 if (item==null) return;
                 error=drive.put(cut,dir,item.name(),item.folder());
                 if (error.isEmpty()) { selected=cut; cut=0; reveal(); }
             }
-            case "cut" -> { if (e!=null) cut=selected; }
+            case "cut" -> { if (e!=null) { cut=selected; clipboard=null; } }
             case "open" -> launch();
             case "rename","delete" -> {
                 if (e==null) return;
@@ -123,6 +146,7 @@ public final class App extends TextApp {
         if (k==256) {
             if (!dialog.isEmpty()) reset();
             else if (cut!=0) cut=0;
+            else if (clipboard!=null) clipboard=null;
             else return false;
             return true;
         }
@@ -135,7 +159,8 @@ public final class App extends TextApp {
             return super.key(e);
         }
         if ((e.modifiers()&2)!=0) {
-            if (k==88) action("cut");
+            if (k==67) action("copy");
+            else if (k==88) action("cut");
             else if (k==86) action("paste");
             else if (k==78) action((e.modifiers()&1)!=0?"folder":"file");
             else return false;
@@ -171,6 +196,7 @@ public final class App extends TextApp {
         if (y>=26 && y<44) {
             if (x>=70 && x<153) visit(0);
             if (x>=333 && x<409) visit(Drive.BIN);
+            if (x>=269 && x<329 && !bin()) action("copy");
             if (x>=162 && x<184 && dir!=0) up();
         } else if (toggle!=null && x>=68 && x<156 && y>=194 && y<213) {
             toggle.run();
@@ -200,20 +226,26 @@ public final class App extends TextApp {
         g.fill(x,y,x+w,y+18,over?0xff506db2:color);
         label(g,s,x+5,y+5,w-9,WHITE);
     }
+    private String diskLabel(Drive disk) {
+        if (disk.medium()!=null) return disk.medium().label();
+        return tr(disk.temporary()?"guest":disk.shared()?"shared":"private");
+    }
     public void render(GuiGraphicsExtractor g,int mx,int my) {
         int px=dialog.isEmpty()?mx:-1;
         g.fill(64,21,158,193,0xff1a2842);
-        button(g,70,26,83,tr(drive.temporary()?"guest":drive.shared()?"shared":"disk"),0xff34496c,px,my);
+        button(g,70,26,83,diskLabel(drive),0xff34496c,px,my);
         button(g,162,26,22," ↑",0xff273957,px,my);
         button(g,333,26,76,tr("bin")+" "+drive.list(Drive.BIN).size(),bin()?BLUE:0xff334967,px,my);
         String path=bin()?tr("bin"):"";
         for (int id=dir;id>0;id=drive.get(id).parent()) path="/"+drive.get(id).name()+path;
         if (path.isEmpty()) path="/";
-        while (mc.font.width(path)>135) path=path.substring(path.offsetByCodePoints(0,1));
-        label(g,path,191,31,135,WHITE);
+        int pathWidth=bin()?135:74;
+        while (mc.font.width(path)>pathWidth) path=path.substring(path.offsetByCodePoints(0,1));
+        label(g,path,191,31,pathWidth,WHITE);
+        if (!bin()) button(g,269,26,60,tr("copy"),0xff226b69,px,my);
         var actions=bin()?BIN_BUTTONS:BUTTONS;
         for (int i=0;i<actions.length;i++) {
-            boolean enabled=bin()?i==2?!drive.list(dir).isEmpty():selected!=0:i<2 || (i==5?cut!=0:selected!=0);
+            boolean enabled=bin()?i==2?!drive.list(dir).isEmpty():selected!=0:i<2 || (i==5?cut!=0 || clipboard!=null:selected!=0);
             if (drive.readOnly() && !actions[i].equals("open")) enabled=false;
             int y=50+i*20;
             if (enabled) button(g,70,y,83,tr(actions[i]),(i==6 || bin() && i>0)?0xff813852:i<2?BLUE:0xff2c405e,px,my);
@@ -242,10 +274,17 @@ public final class App extends TextApp {
         }
         g.fill(64,193,416,214,0xff243650);
         String msg=cut!=0?tr("cut")+" · "+drive.get(cut).name():tr(drive.temporary()?"temporary":"hint");
-        if (bin()) msg=tr("binHint");
+        if (drive.medium()!=null && cut==0) {
+            int used=drive.used(),capacity=drive.medium().capacity;
+            msg=used+" / "+capacity+" GB"+(drive.pending()?" …":"");
+            g.fill(162,190,409,193,0xff516486);
+            g.fill(162,190,162+247*used/capacity,193,used==capacity?0xffff806c:0xff65e9c0);
+        }
+        if (bin() && drive.medium()==null) msg=tr("binHint");
         if (drive.readOnly()) msg=tr("readonly");
+        if (clipboard!=null && !bin()) msg="Ctrl+V · "+clipboard.name();
         if (drive.failed() && error.isEmpty()) msg=tr("error");
-        if (toggle!=null) button(g,69,194,86,tr(drive.shared()?"private":"shared"),0xff405fbb,px,my);
+        if (toggle!=null) button(g,69,194,86,diskLabel(next),0xff405fbb,px,my);
         label(g,error.isEmpty()?msg:tr(error),toggle==null?72:162,199,toggle==null?297:210,drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
         label(g,"Σ "+list.size(),376,199,38,WHITE);
         if (dialog.isEmpty()) return;

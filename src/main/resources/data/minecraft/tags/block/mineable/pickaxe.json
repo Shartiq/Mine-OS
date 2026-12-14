@@ -10,6 +10,7 @@
     "pixelpc:microphone",
     "pixelpc:console",
     "pixelpc:disc",
-    "pixelpc:speaker"
+    "pixelpc:speaker",
+    "pixelpc:atm"
   ]
 }

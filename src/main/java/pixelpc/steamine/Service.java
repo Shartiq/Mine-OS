@@ -15,6 +15,14 @@ public final class Service {
         void send(String op,Wire.Msg msg);
     }
 
+    // MineBank behind Steamine: the wallet of the MineID signed in on the player's desktop.
+    // Without one (tests, preview, no MineID) the Steamine account's own wallet is used.
+    public interface Wallet {
+        UUID account(UUID player);
+        // Adds delta (negative to charge). Completes with the new balance, or -1 if refused.
+        java.util.concurrent.CompletableFuture<Long> pay(UUID account,long delta);
+    }
+
     public static final int CHAT=200, CHAT_KEPT=200, MAX_PRICE=1_000_000_00;
     private static final int MAX_FAILURES=5;
     private static final long COOLDOWN_MS=30_000;
@@ -29,6 +37,10 @@ public final class Service {
         Client client;
         Profile profile;
         boolean pending;
+        // MineID wallet of this desktop, its last known balance and a payment in flight.
+        UUID account;
+        long balance=-1;
+        boolean paying;
         int failures;
         long cooldown;
     }
@@ -40,6 +52,40 @@ public final class Service {
     }
 
     public Path root() { return root; }
+
+    private Wallet bank;
+    public void bank(Wallet wallet) { bank=wallet; }
+
+    private boolean banked(Session s) { return bank!=null && s.account!=null; }
+
+    private long wallet(Session s) { return banked(s)?Math.max(0,s.balance):s.profile.wallet(); }
+
+    // Reads the MineBank balance again and sends fresh private state.
+    private void balance(Session s) {
+        if (!banked(s)) { me(s); return; }
+        bank.pay(s.account,0).whenComplete((value,error)->main.execute(()->{
+            if (error==null && value>=0) s.balance=value;
+            if (s.profile!=null) me(s);
+        }));
+    }
+
+    // Charges (negative) or pays the session's wallet, then runs done(true) or done(false).
+    private void pay(Session s,long delta,java.util.function.Consumer<Boolean> done) throws IOException {
+        if (!banked(s)) {
+            if (delta<0 && s.profile.wallet()<-delta) { done.accept(false); return; }
+            s.profile.addWallet(delta);
+            done.accept(true);
+            return;
+        }
+        if (s.paying) { error(s,"busy"); return; }
+        s.paying=true;
+        bank.pay(s.account,delta).whenComplete((value,error)->main.execute(()->{
+            s.paying=false;
+            if (error!=null) { error(s,"io"); return; }
+            if (value>=0) s.balance=value;
+            done.accept(value>=0);
+        }));
+    }
 
     private static String key(String name) { return name.toLowerCase(Locale.ROOT); }
 
@@ -106,12 +152,18 @@ public final class Service {
             Profile me=s.profile;
             if (me==null) { client.send("login",Wire.msg().put("status","signedOut")); return; }
             switch (op) {
-                case "me" -> me(s);
+                case "me" -> balance(s);
                 case "purchase" -> {
                     String game=game(m);
                     if (Games.get(game)==null) { error(s,"unknown"); return; }
-                    if (!me.purchase(game)) error(s,"noMoney");
-                    refresh(me);
+                    if (me.owns(game)) { refresh(me); return; }
+                    pay(s,-Games.get(game).price(),ok->{
+                        try {
+                            if (!ok) error(s,"noMoney");
+                            else if (!me.owns(game)) me.grant(game);
+                        } catch (IOException e) { error(s,"io"); }
+                        refresh(me);
+                    });
                 }
                 case "install" -> {
                     String game=game(m);
@@ -202,7 +254,9 @@ public final class Service {
         // Reuse the live object if another session already loaded this account.
         s.profile=loaded.computeIfAbsent(key(verified.name()),k->verified);
         s.client.send("login",Wire.msg().put("status","ok").put("name",s.profile.name()));
-        me(s);
+        s.account=bank==null?null:bank.account(s.client.player());
+        s.balance=-1;
+        balance(s);
         friends(s);
         for (Session o:sessions.values()) if (o!=s && o.profile!=null && isFriend(o.profile.name(),s.profile.name())) friends(o);
     }
@@ -217,7 +271,7 @@ public final class Service {
         for (String g:p.games()) if (p.installed(s.client.device(),g)) installed.add(g);
         msg.put("stars",String.join(",",p.stars())).put("installedGames",String.join(",",installed));
         msg.put("spent",p.spent()).put("star",p.favorite()?"1":"0").put("installed",p.installed(s.client.device())?"1":"0")
-            .put("wallet",p.wallet()).put("last",p.lastLaunch());
+            .put("wallet",wallet(s)).put("bank",banked(s)?"1":"0").put("last",p.lastLaunch());
         s.client.send("me",msg);
     }
 
@@ -459,7 +513,8 @@ public final class Service {
 
     // ---------------------------------------------------------------- market
 
-    record Listing(String id,String seller,String item,long price,long time) {}
+    // account: the seller's MineID wallet that receives the money, or null for the Steamine wallet.
+    record Listing(String id,String seller,String item,long price,long time,UUID account) {}
 
     private Path marketFile() { return root.resolve("market.txt"); }
 
@@ -467,16 +522,16 @@ public final class Service {
         var out=new ArrayList<Listing>();
         for (String line:Text.read(marketFile())) {
             String[] p=line.split("\t");
-            if (p.length!=5 || Items.item(p[2])==null) continue;
-            try { out.add(new Listing(p[0],p[1],p[2],Long.parseLong(p[3]),Long.parseLong(p[4]))); }
-            catch (NumberFormatException ignored) {}
+            if (p.length<5 || p.length>6 || Items.item(p[2])==null) continue;
+            try { out.add(new Listing(p[0],p[1],p[2],Long.parseLong(p[3]),Long.parseLong(p[4]),p.length==6?UUID.fromString(p[5]):null)); }
+            catch (IllegalArgumentException ignored) {}
         }
         return out;
     }
 
     private void saveListings(List<Listing> list) throws IOException {
         var lines=new ArrayList<String>();
-        for (Listing l:list) lines.add(l.id()+"\t"+l.seller()+"\t"+l.item()+"\t"+l.price()+"\t"+l.time());
+        for (Listing l:list) lines.add(l.id()+"\t"+l.seller()+"\t"+l.item()+"\t"+l.price()+"\t"+l.time()+(l.account()!=null?"\t"+l.account():""));
         Text.write(root,marketFile(),lines);
     }
 
@@ -502,7 +557,8 @@ public final class Service {
         if (price<1 || price>MAX_PRICE) { error(s,"badPrice"); return; }
         var list=listings();
         me.takeItem(item.id());
-        list.add(new Listing(UUID.randomUUID().toString().substring(0,8),me.name(),item.id(),price,System.currentTimeMillis()/1000));
+        list.add(new Listing(UUID.randomUUID().toString().substring(0,8),me.name(),item.id(),price,System.currentTimeMillis()/1000,
+            banked(s)?s.account:null));
         saveListings(list);
         refresh(me);
         market(s);
@@ -510,26 +566,42 @@ public final class Service {
 
     private void marketBuy(Session s,String id) throws IOException {
         Profile me=s.profile;
-        var list=listings();
-        Listing found=list.stream().filter(l->l.id().equals(id)).findFirst().orElse(null);
+        Listing found=listings().stream().filter(l->l.id().equals(id)).findFirst().orElse(null);
         if (found==null) { error(s,"sold"); market(s); return; }
         if (found.seller().equalsIgnoreCase(me.name())) { error(s,"ownListing"); return; }
         Items.Item item=Items.item(found.item());
         if (me.owns(item)) { error(s,"alreadyOwned"); return; }
-        if (me.wallet()<found.price()) { error(s,"noMoney"); return; }
-        Profile seller=account(found.seller());
-        me.addWallet(-found.price());
-        me.giveItem(item.id());
-        if (seller!=null) seller.addWallet(found.price());
-        list.remove(found);
-        saveListings(list);
-        refresh(me);
-        if (seller!=null) {
-            refresh(seller);
-            for (Session o:online(seller.name()))
-                o.client.send("sold",Wire.msg().put("item",item.id()).put("price",found.price()).put("buyer",me.name()));
-        }
-        market(s);
+        if (!banked(s) && me.wallet()<found.price()) { error(s,"noMoney"); return; }
+        pay(s,-found.price(),ok->{
+            try {
+                if (!ok) { error(s,"noMoney"); return; }
+                // The listing may have gone while MineBank was answering: give the money back.
+                var list=listings();
+                Listing still=list.stream().filter(l->l.id().equals(id)).findFirst().orElse(null);
+                if (still==null || me.owns(item)) {
+                    pay(s,found.price(),back->{});
+                    error(s,still==null?"sold":"alreadyOwned");
+                    market(s);
+                    return;
+                }
+                me.giveItem(item.id());
+                list.remove(still);
+                saveListings(list);
+                Profile seller=account(found.seller());
+                if (found.account()!=null && bank!=null) {
+                    bank.pay(found.account(),found.price()).whenComplete((v,e)->main.execute(()->{
+                        if (seller!=null) for (Session o:online(seller.name())) balance(o);
+                    }));
+                } else if (seller!=null) seller.addWallet(found.price());
+                refresh(me);
+                if (seller!=null) {
+                    refresh(seller);
+                    for (Session o:online(seller.name()))
+                        o.client.send("sold",Wire.msg().put("item",item.id()).put("price",found.price()).put("buyer",me.name()));
+                }
+                market(s);
+            } catch (IOException e) { error(s,"io"); }
+        });
     }
 
     private void cancel(Session s,String id) throws IOException {

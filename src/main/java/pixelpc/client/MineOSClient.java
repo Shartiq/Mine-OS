@@ -35,6 +35,14 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
+            if (packet.action().equals("atmOpen")) {
+                try {
+                    context.client().setScreen(new AtmScreen(java.util.UUID.fromString(packet.target()),
+                        net.minecraft.core.BlockPos.of(Long.parseLong(packet.value()))));
+                } catch (IllegalArgumentException ignored) {}
+                return;
+            }
+            if (context.client().screen instanceof AtmScreen atm) atm.receive(packet);
             if (packet.action().equals("speakers")) {
                 Minetify.INSTANCE.output(packet.target());
             }

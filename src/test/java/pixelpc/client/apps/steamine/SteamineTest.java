@@ -60,11 +60,49 @@ public final class SteamineTest {
         var root=java.nio.file.Files.createTempDirectory("steamine");
         try {
             checkAccounts(root);
+            checkBank();
         } finally {
             try(var files=java.nio.file.Files.list(root)) {
                 for(var file:files.toList()) java.nio.file.Files.delete(file);
             }
             java.nio.file.Files.delete(root);
+        }
+    }
+
+    // With MineBank attached, Steamine shows and spends the MineID wallet instead of its own.
+    private static void checkBank() throws Exception {
+        var root=java.nio.file.Files.createTempDirectory("steamine-bank");
+        try {
+            App a=new App(root,java.util.UUID.randomUUID());
+            var service=Hub.LOCAL.get(root.toAbsolutePath());
+            var account=java.util.UUID.randomUUID();
+            var balances=new java.util.HashMap<java.util.UUID,Long>(java.util.Map.of(account,700L));
+            service.bank(new pixelpc.steamine.Service.Wallet() {
+                public java.util.UUID account(java.util.UUID player) { return account; }
+                public java.util.concurrent.CompletableFuture<Long> pay(java.util.UUID id,long delta) {
+                    long next=balances.getOrDefault(id,0L)+delta;
+                    if (next<0) return java.util.concurrent.CompletableFuture.completedFuture(-1L);
+                    balances.put(id,next);
+                    return java.util.concurrent.CompletableFuture.completedFuture(next);
+                }
+            });
+            login(a,"Banker",true,"123456");
+            assert a.profile().wallet()==700;
+            a.send("purchase",Wire.msg().put("game","snake"));
+            assert a.profile().owns("snake") && a.profile().wallet()==200 && balances.get(account)==200;
+            a.send("purchase",Wire.msg().put("game","blaster"));
+            assert !a.profile().owns("blaster") && a.profile().wallet()==200;
+            // An ATM deposit elsewhere: the next refresh shows it.
+            balances.put(account,5000L);
+            a.send("me",Wire.msg());
+            assert a.profile().wallet()==5000;
+            // The Steamine account's own wallet is untouched.
+            assert pixelpc.steamine.Profile.access(root,"Banker","123456",false).wallet()==Profile.START_WALLET;
+            System.out.println("MineBank wallet for purchases OK");
+        } finally {
+            try (var files=java.nio.file.Files.walk(root)) {
+                for (var f:files.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.delete(f);
+            }
         }
     }
 
