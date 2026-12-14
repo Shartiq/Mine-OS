@@ -23,6 +23,14 @@ public class DesktopPreferencesTest {
                 assert next.volume==65 && next.output()==0 && next.quiet && !next.animations && next.accent==3;
                 assert next.wallpaper==i && !next.shortcuts && !prefs.saveFailed;
             }
+            var retro=new DesktopPreferences(file,true);
+            assert retro.output()==0 && retro.wallpaper==0 && retro.shortcuts;
+            retro.wallpaper=4;
+            retro.save();
+            var modern=new DesktopPreferences(file);
+            assert modern.wallpaper==8 && !modern.shortcuts && modern.output()==0;
+            modern.save();
+            assert new DesktopPreferences(file,true).wallpaper==4;
             Files.writeString(file,"wallpaper=bliss\nshortcuts=false");
             var migrated=new DesktopPreferences(file);
             assert migrated.wallpaper==0 && !migrated.shortcuts;

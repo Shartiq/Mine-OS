@@ -21,7 +21,7 @@ final class Apps {
     private static final int WHITE=0xffffffff, FIRST=9, ROW=32;
     private final DesktopPreferences prefs;
     private final Font font;
-    private final boolean guest;
+    private final boolean guest,retro;
     private final AppSession session;
     private final AppTabs<DesktopApp> tabs;
     private final List<DesktopApp> catalog;
@@ -46,6 +46,7 @@ final class Apps {
         var layouts=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mine-os-layout");
         grid=new ShortcutGrid(guest?null:layouts.resolve(device+".properties"));
         this.guest=guest;
+        this.retro=specs.retro();
         this.prefs=prefs;
         font=mc.font;
         var context=new DesktopApp.Context(mc,pos,device,account);
@@ -213,7 +214,8 @@ final class Apps {
             int x=tabs.left(i);
             boolean active=tabs.selected==app;
             boolean hover=mx>=x && mx<x+AppTabs.SLOT && my>=220 && my<240;
-            if (active || hover) g.fill(x,221,x+28,240,hover?0xff47578b:0xff394670);
+            if (retro) Retro.bar(g,x,222,x+29,239,active?0xff16459c:hover?0xff94ceff:0xff5eabff,active?0xff275bb9:0xff2163ce);
+            else if (active || hover) g.fill(x,221,x+28,240,hover?0xff47578b:0xff394670);
             icon(g,app,x+14,222,.65f);
             int inset=active?4:session.windows.contains(app)?7:11;
             g.fill(x+inset,237,x+28-inset,239,active?prefs.color():0xff818fb8);
@@ -246,14 +248,15 @@ final class Apps {
             arrow(g,75,54,mx,my,"<");
             arrow(g,123,54,mx,my,">");
             String count=session.pageLabel();
-            g.text(font,count,107-font.width(count)/2,58,WHITE,false);
+            g.text(font,count,107-font.width(count)/2,58,retro?Retro.INK:WHITE,false);
         }
         for (int i=0;i<session.rows();i++) {
             DesktopApp app=session.at(i);
-            int y=72+i*14;
-            if (mx>=2 && mx<140 && my>=y && my<y+14) g.fill(2,y,140,y+14,0xff293150);
-            icon(g,app,15,y+1,.52f);
-            g.text(font,font.plainSubstrByWidth(app.title(),107),30,y+3,WHITE,false);
+            int height=retro?19:14,y=72+i*height;
+            boolean hover=mx>=3 && mx<140 && my>=y && my<y+height;
+            if (hover) g.fill(3,y,140,y+height,retro?Retro.BLUE:0xff293150);
+            icon(g,app,15,y+(retro?2:1),retro?.67f:.52f);
+            g.text(font,font.plainSubstrByWidth(app.title(),107),30,y+(retro?5:3),retro && !hover?Retro.INK:WHITE,false);
         }
     }
 
@@ -429,11 +432,14 @@ final class Apps {
         int l=b.x(),r=b.right(),t=b.y(),bottom=b.bottom();
         boolean active=tabs.selected==app;
         if (!frame.maximized()) g.fill(l+2,t+3,Math.min(424,r+2),Math.min(220,bottom+3),0x55030a19);
-        g.fill(l,t,r,bottom,active?0xff233658:0xff1a2132);
-        g.fill(l,t,r,t+1,active?prefs.color():0xff485674);
+        if (retro) Retro.frame(g,l,t,r,bottom,active,mx,my);
+        else {
+            g.fill(l,t,r,bottom,active?0xff233658:0xff1a2132);
+            g.fill(l,t,r,t+1,active?prefs.color():0xff485674);
+        }
         icon(g,app,l+12,t+3,.52f);
         g.text(font,font.plainSubstrByWidth(app.windowTitle(),b.w()-88),l+24,t+5,active?WHITE:0xffa8b3ca,false);
-        if (frame.title(mx,my) && mx>=r-60) {
+        if (!retro && frame.title(mx,my) && mx>=r-60) {
             int left=r-60+(mx-r+60)/20*20;
             g.fill(left,t+1,left+20,t+17,left==r-20?0xffbd405a:0xff425b82);
         }
@@ -444,7 +450,7 @@ final class Apps {
         }
         int shift=frame.maximized()?1:0;
         g.fill(r-34,t+5+shift,r-26,t+12+shift,WHITE);
-        g.fill(r-33,t+6+shift,r-27,t+11+shift,0xff233658);
+        g.fill(r-33,t+6+shift,r-27,t+11+shift,retro?Retro.BLUE:0xff233658);
         for (int i=0;i<7;i++) {
             g.fill(r-14+i,t+5+i,r-12+i,t+6+i,WHITE);
             g.fill(r-8-i,t+5+i,r-6-i,t+6+i,WHITE);

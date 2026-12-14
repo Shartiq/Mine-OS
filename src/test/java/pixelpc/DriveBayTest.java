@@ -21,7 +21,7 @@ public class DriveBayTest implements ModInitializer {
             try (var report = new java.io.PrintWriter("drive-check.txt")) {
                 try {
                     verify();
-                    report.println("PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
+                    report.println("Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
                 } catch (Throwable failure) {
                     failure.printStackTrace(report);
                 }
@@ -91,7 +91,11 @@ public class DriveBayTest implements ModInitializer {
             var restored=(DriveBay)BlockEntity.loadStatic(BlockPos.ZERO,tower.getBlockState(),saved,access);
             if (restored==null || !original.equals(restored.mounted())) throw new AssertionError("Drive lost on reload");
             var computer=create("computer");
+            if (!computer.specs().retro() || tower.specs().retro() || !computer.specs().equals(PcSpecs.retro(null)))
+                throw new AssertionError("Retro profile must apply only to old computers");
             computer.install(restored.take());
+            var retro=PcSpecs.unpack(reload(computer,access).specs().pack());
+            if (!retro.retro() || retro.disk()!=model || retro.ram()!=4) throw new AssertionError("Retro disk/profile");
             if (restored.mounted()!=null || !original.equals(computer.mounted())) throw new AssertionError("Disk identity changed");
             restored.install(new ItemStack(item));
             if (original.equals(restored.mounted())) throw new AssertionError("Serial collision");

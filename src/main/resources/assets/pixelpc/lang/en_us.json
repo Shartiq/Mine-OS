@@ -36,7 +36,7 @@
   "gui.pixelpc.fs.copy": "Copy",
   "gui.pixelpc.fs.selectFile": "Select a text file",
   "gui.pixelpc.fs.noSpace": "Drive full. Empty the bin",
-  "block.pixelpc.computer": "Computer",
+  "block.pixelpc.computer": "Retro PC",
   "gui.pixelpc.start": "Start",
   "gui.pixelpc.about": "About",
   "gui.pixelpc.exit": "Leave",
@@ -797,5 +797,6 @@
   "gui.pixelpc.pc.tipRAM": "Close apps or install more RAM",
   "gui.pixelpc.pc.tipIO": "Use a faster drive for quicker loading",
   "gui.pixelpc.pc.tipGPU": "A faster GPU loads graphics sooner",
-  "gui.pixelpc.pc.tipCPU": "A faster CPU starts games sooner"
+  "gui.pixelpc.pc.tipCPU": "A faster CPU starts games sooner",
+  "gui.pixelpc.meadow": "Meadow"
 }

@@ -28,6 +28,76 @@ def save(name):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',64,64,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
 
+
+# PC-04. Original tiled landscape for the classic desktop and the CRT in the world.
+def meadow():
+    import random, math
+    rng=random.Random(486)
+    w,h=424,240
+    def blend(a,b,t):
+        t=max(0,min(1,t))
+        return bytes(round(x+(y-x)*t) for x,y in zip(bytes.fromhex(a),bytes.fromhex(b))).hex()
+    view=[[blend('1462c3','b1e6ff',y/153)]*w for y in range(h)]
+    def box(x,y,sx,sy,c):
+        for j in range(max(y,0),min(y+sy,h)):
+            view[j][max(x,0):min(w,x+sx)]=[c]*max(0,min(w,x+sx)-max(x,0))
+    for x,y,k in [(40,45,2),(149,85,1),(213,31,2),(354,69,1),(43,106,1),(278,105,1)]:
+        for left,top,width in [(0,10,42),(7,6,26),(12,0,13),(25,4,6),(40,12,8)]:
+            box(x+left*k,y+top*k,width*k,(16-top)*k,'c7e8fc')
+            box(x+left*k,y+top*k,width*k,(13-top)*k,'f9fdff')
+        box(x+4*k,y+16*k,34*k,k,'a8dbf8')
+        box(x+49*k,y+14*k,3*k,k,'e3f5ff')
+    for x in range(w):
+        ridge=145+int(6*math.sin(x/26)+3*math.sin(x/9)+2*math.sin(x/3))
+        box(x,ridge,1,24,'6aa0ac')
+        box(x,ridge+5,1,22,'4a8da1')
+    for x in range(w):
+        q=x/424
+        far=round(123+23*math.sin(5*q-0.45))
+        hill=round(157-37*math.cos(q*4.1-0.28))
+        front=round(212-43*math.sin(q*3.25-1.5))
+        for y in range(min(far,hill),h):
+            if y>=front:
+                c=blend('90cb31','297737',(y-front+7*math.sin(x/32))/62)
+            elif y>=hill:
+                c=blend('b6df44','458e29',(y-hill+9*math.sin(x/32))/57)
+            elif y>=far:
+                c=blend('a1cb42','398755',(y-far)/46)
+            else: continue
+            if rng.random()<.135: c=blend(c,'ffe96c' if rng.random()<.5 else '0d7338',.18)
+            view[y][x]=c
+    def oak(x,y,s):
+        for i in range(6): box(x-s-i*s,y+i//3*s,(13+i)*s,s,'4b842d')
+        box(x-2*s,y-14*s,4*s,15*s,'604628')
+        box(x-2*s,y-11*s,s,12*s,'976133')
+        box(x-6*s,y-10*s,5*s,2*s,'62452a')
+        for dx,dy,width,height in [(-9,-16,18,6),(-13,-19,10,7),(4,-21,8,8),(-8,-23,15,9),(-5,-26,9,5)]:
+            for j in range(height):
+                for i in range(width):
+                    palette=('91be2d','a5d73e','69ad27') if j<2 or i==0 else ('397b28','36842a','589724') if j<height-2 else ('225827','2f6926')
+                    box(x+(dx+i)*s,y+(dy+j)*s,s,s,rng.choice(palette))
+    oak(346,143,3)
+    oak(224,156,1)
+    for i in range(185):
+        x=rng.randrange(424)
+        y=rng.randrange(176,239)
+        if view[y][x].startswith('6a'): continue
+        box(x,y,1,3,'44842b')
+        if i%4==0: box(x-1,y-1,3,2,rng.choice(['fff7cc','ffd144','fffce5','fc7d53']))
+    raw=b''.join(b'\0'+bytes.fromhex(''.join(row)) for row in view)
+    path=assets/'textures/gui/meadow.png'
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
+    return view
+
+landscape=meadow()
+for lang,title,name in [('en_us','Retro PC','Meadow'),('ru_ru','Ретро-ПК','Луг'),('uk_ua','Ретро-ПК','Луг')]:
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj['block.pixelpc.computer']=title
+    obj['gui.pixelpc.meadow']=name
+    write(path,obj)
+
 cream,high,shade,dark,black = 'd9d4be','fff6dc','a39b8b','655f60','262633'
 pixels = [[cream]*64 for _ in range(64)]
 bevel(0,0,64,64,cream,high,shade)
@@ -68,13 +138,15 @@ for on in (False,True):
         inset = 2 if y in (7,48) else 1 if y in (8,47) else 0
         rect(6+inset,y,52-2*inset,1,('10454c' if y%2 else '113940') if on else ('37404a' if y<18 else '303640'))
     if on:
-        mint='85ffce'
-        for i in range(4):
-            for y in (14+i*2,26-i*2):
-                rect(13+i*2,y,3,2,mint)
-        rect(25,26,10,2,mint)
-        for i in range(8):
-            rect(13+5*i,39,4,3,mint if i<6 else '377276')
+        for y in range(38):
+            for x in range(50):
+                rect(7+x,8+y,1,1,landscape[y*220//38][x*424//50])
+        rect(7,45,50,3,'2461c9')
+        rect(7,45,10,3,'56b93d')
+        rect(49,45,8,3,'4bb8f8')
+        for y in (10,16,22):
+            rect(9,y,3,3,'f3f3db')
+            rect(9,y+2,3,1,'ffb232')
     for i in range(3):
         rect(6+i*3,56,3,4,['f57d53','efb654','58bba9'][i])
     rect(48,57,3,2,'65ffa1' if on else dark)

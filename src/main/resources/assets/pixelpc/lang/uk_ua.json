@@ -36,7 +36,7 @@
   "gui.pixelpc.fs.copy": "Копіювати",
   "gui.pixelpc.fs.selectFile": "Вибери текстовий файл",
   "gui.pixelpc.fs.noSpace": "Бракує місця. Очисти кошик",
-  "block.pixelpc.computer": "Комп’ютер",
+  "block.pixelpc.computer": "Ретро-ПК",
   "gui.pixelpc.start": "Пуск",
   "gui.pixelpc.about": "Про систему",
   "gui.pixelpc.exit": "Вийти",
@@ -797,5 +797,6 @@
   "gui.pixelpc.pc.tipRAM": "Закрий застосунки або додай ОЗП",
   "gui.pixelpc.pc.tipIO": "Встанови швидший накопичувач",
   "gui.pixelpc.pc.tipGPU": "Потужніша відеокарта швидше завантажить графіку",
-  "gui.pixelpc.pc.tipCPU": "Потужніший процесор прискорить запуск"
+  "gui.pixelpc.pc.tipCPU": "Потужніший процесор прискорить запуск",
+  "gui.pixelpc.meadow": "Луг"
 }

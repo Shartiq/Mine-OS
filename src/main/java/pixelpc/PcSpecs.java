@@ -3,9 +3,13 @@ package pixelpc;
 // Mine-OS ticks (20/s). No sleeping on either the client or server thread.
 public record PcSpecs(int cpu,int ram,int gpu,Medium disk) {
     public static final PcSpecs LEGACY=new PcSpecs(0,8,0,null);
+    public static PcSpecs retro(Medium disk) { return new PcSpecs(0,4,0,disk); }
+    public boolean retro() { return ram==4; }
     public PcSpecs {
-        if (cpu<0 || cpu>3 || ram<8 || ram>64 || ram%8!=0 ||
-            (gpu!=0 && gpu!=4 && gpu!=8 && gpu!=16)) throw new IllegalArgumentException("Invalid PC");
+        boolean classic=cpu==0 && ram==4 && gpu==0;
+        boolean standard=cpu>=0 && cpu<=3 && ram>=8 && ram<=64 && ram%8==0 &&
+            (gpu==0 || gpu==4 || gpu==8 || gpu==16);
+        if (!classic && !standard) throw new IllegalArgumentException("Invalid PC");
     }
     public int pack() {
         return cpu | (ram<<4) | (gpu<<12) | ((disk==null?0:disk.ordinal()+1)<<20);
@@ -15,14 +19,14 @@ public record PcSpecs(int cpu,int ram,int gpu,Medium disk) {
         if (id>Medium.values().length) throw new IllegalArgumentException("Invalid disk");
         return new PcSpecs(data&15,(data>>>4)&255,(data>>>12)&255,id==0?null:Medium.values()[id-1]);
     }
-    public String processor() { return cpu==0?"Legacy":"PixelCore M"+cpu; }
-    public String graphics() { return gpu==0?"iGPU":"Prism G"+gpu+" · "+gpu+" GB"; }
-    public String storage() { return disk==null?"ROM":disk.label(); }
+    public String processor() { return retro()?"Pixel 486":cpu==0?"Legacy":"PixelCore M"+cpu; }
+    public String graphics() { return retro()?"VGA 2D":gpu==0?"iGPU":"Prism G"+gpu+" · "+gpu+" GB"; }
+    public String storage() { return disk==null?(retro()?"IDE":"ROM"):disk.label(); }
 
-    private int cpuCost() { return switch(cpu) { case 3 -> 2; case 2 -> 4; case 1 -> 7; default -> 10; }; }
+    private int cpuCost() { return retro()?16:switch(cpu) { case 3 -> 2; case 2 -> 4; case 1 -> 7; default -> 10; }; }
     private int ioCost() {
-        if (disk==null) return 12;
-        return switch(disk) { case hdd_128 -> 10; case hdd_512 -> 8; case ssd_256 -> 4; case ssd_1024 -> 2; };
+        if (disk==null) return retro()?16:12;
+        return (retro()?3:0)+switch(disk) { case hdd_128 -> 10; case hdd_512 -> 8; case ssd_256 -> 4; case ssd_1024 -> 2; };
     }
     public int bootTicks() { return 12+4*cpuCost()+3*ioCost(); }
     public int installTicks() { return 10+3*cpuCost()+5*ioCost(); }
@@ -37,7 +41,7 @@ public record PcSpecs(int cpu,int ram,int gpu,Medium disk) {
     }
     public Load launch(boolean game,int used,int required) {
         int swap=Math.min(60,Math.max(0,used+required-ram)*(2+ioCost()/3));
-        int video=game?switch(gpu) { case 16 -> 3; case 8 -> 10; case 4 -> 19; default -> 28; }:0;
+        int video=game && retro()?40:game?switch(gpu) { case 16 -> 3; case 8 -> 10; case 4 -> 19; default -> 28; }:0;
         return new Load(cpuCost()*(game?2:1),ioCost(),video,swap);
     }
 }

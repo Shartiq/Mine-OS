@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "pixelpc",
-  "version": "0.33.0-pc03",
+  "version": "0.34.0-pc04",
   "name": "Pixel PC",
   "description": "A modular workstation with Mine-OS, Minecord, Minetify, Mineium and Deep Dig.",
   "environment": "*",

@@ -148,6 +148,20 @@ public class AppSessionTest {
             }
             java.nio.file.Files.delete(root);
         }
+        var classic=pixelpc.PcSpecs.retro(null);
+        assert classic.bootTicks()==124 && classic.ram()==4;
+        assert pixelpc.PcSpecs.unpack(classic.pack()).equals(classic);
+        assert !pixelpc.PcSpecs.LEGACY.retro();
+        assert classic.installTicks()>pixelpc.PcSpecs.LEGACY.installTicks();
+        assert classic.launch(true,2,6).ticks()>pixelpc.PcSpecs.LEGACY.launch(true,2,6).ticks();
+        assert classic.launch(false,4,1).swap()>0;
+        assert classic.copyTicks(1024)>pixelpc.PcSpecs.retro(pixelpc.Medium.ssd_1024).copyTicks(1024);
+        for (var disk:pixelpc.Medium.values()) {
+            var retro=pixelpc.PcSpecs.retro(disk);
+            assert pixelpc.PcSpecs.unpack(retro.pack()).equals(retro);
+            assert retro.bootTicks()>new pixelpc.PcSpecs(0,8,0,disk).bootTicks();
+        }
+        System.out.println("Retro performance, disk upgrades and profile separation passed");
         var fast=new pixelpc.PcSpecs(3,64,16,pixelpc.Medium.ssd_1024);
         var slow=new pixelpc.PcSpecs(1,8,4,pixelpc.Medium.hdd_128);
         assert pixelpc.PcSpecs.unpack(fast.pack()).equals(fast);

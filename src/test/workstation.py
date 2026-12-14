@@ -15,8 +15,17 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.33.0-pc03.jar") as jar:
+with ZipFile("dist/pixelpc-0.34.0-pc04.jar") as jar:
     assert jar.testzip() is None
+    assert "pixelpc/client/Retro.class" in jar.namelist()
+    import struct
+    for name,size in [("gui/meadow",(424,240)),("block/screen_on",(64,64))]:
+        image=jar.read(prefix+"textures/"+name+".png")
+        assert struct.unpack(">II",image[16:24])==size
+    for language in ("ru_ru","uk_ua","en_us"):
+        strings=json.loads(jar.read(prefix+"lang/"+language+".json"))
+        assert strings["gui.pixelpc.meadow"] and strings["block.pixelpc.computer"]
+    print("Verified retro shell, wallpaper, monitor texture and names.")
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
         if not key.startswith(prefix+"models/block/"):

@@ -93,11 +93,15 @@ final class DriveBay extends BlockEntity {
     }
     PcSpecs specs() {
         var mounted=mounted();
-        return new PcSpecs(rig.cpu(),rig.ready()?rig.memory():8,rig.gpu(),mounted==null?null:mounted.model());
+        var model=mounted==null?null:mounted.model();
+        if (getBlockState().getBlock() instanceof ComputerBlock) return PcSpecs.retro(model);
+        return new PcSpecs(rig.cpu(),rig.ready()?rig.memory():8,rig.gpu(),model);
     }
     static PcSpecs specs(Level level,BlockPos pos) {
         var bay=resolve(level,pos);
-        return bay==null?PcSpecs.LEGACY:bay.specs();
+        if (bay!=null) return bay.specs();
+        // Old saves may not yet have a block entity at this position.
+        return level.getBlockState(pos).getBlock() instanceof ComputerBlock?PcSpecs.retro(null):PcSpecs.LEGACY;
     }
     private static DriveBay resolve(Level level,BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof DriveBay bay) return bay;
