@@ -13,7 +13,8 @@ public final class App implements DesktopApp {
 
     private final MinePanel mine;
     public App(Context c) { mine=new MinePanel(c.mc()); }
-    public void tick(boolean visible) { mine.tick(); }
+    public MineStats stats() { return mine.stats(); }
+    public void tick(boolean visible) { mine.tick(visible); }
     public void open() { mine.open(); }
     public void close() { mine.save(); }
     public void click(double x,double y) { mine.click(x-25,y); }

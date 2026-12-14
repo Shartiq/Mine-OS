@@ -103,7 +103,7 @@ public final class VoiceAudio {
                     while (running) {
                         byte[] frame=frames.poll(1,TimeUnit.SECONDS);
                         if (frame==null || !running) break;
-                        out.write(frame,0,frame.length);
+                        out.write(DesktopAudio.mix(frame),0,frame.length);
                     }
                 } catch (LineUnavailableException | InterruptedException | RuntimeException e) {
                     failed=true;

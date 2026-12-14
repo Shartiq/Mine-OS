@@ -21,9 +21,11 @@ final class MinePanel {
     private final Font font;
     private final Path path;
     private Mine game;
+    private MedalNotices medals;
     private int ticks, hit, notice, confirm, bought=-1, glow;
     private long lastHit, offline;
     private boolean failed;
+    private int restoredTicks;
 
     MinePanel(Minecraft client) {
         mc=client;
@@ -31,11 +33,22 @@ final class MinePanel {
         path=FabricLoader.getInstance().getConfigDir().resolve("mine-os-shaft.properties");
     }
 
+    MineStats stats() {
+        if (game!=null) return game.stats();
+        try { return Mine.load(path,System.currentTimeMillis()).stats(); }
+        catch (IOException e) { return null; }
+    }
+
     void open() {
         long now=System.currentTimeMillis();
         try {
-            if (game==null) game=Mine.load(path,now);
+            if (game==null) {
+                game=Mine.load(path,now);
+                if (game.recovered()) restoredTicks=80;
+                medals=new MedalNotices(game.stats());
+            }
             offline=game.advance(now);
+            medals.update(game.stats());
             notice=offline>0?70:0;
             confirm=hit=0;
             save();
@@ -44,19 +57,22 @@ final class MinePanel {
 
     void save() {
         if (game==null) return;
+        medals.update(game.stats());
         try { game.save(path); failed=false; }
         catch (IOException e) { failed=true; }
     }
 
-    void tick() {
+    void tick(boolean visible) {
         if (game==null) return;
         ticks++;
+        medals.tick(visible);
         game.advance(System.currentTimeMillis());
         if (hit>0) hit--;
-        if (notice>0) notice--;
+        if (notice>0 && visible) notice--;
+        else if (visible && restoredTicks>0 && confirm==0) restoredTicks--;
         if (confirm>0) confirm--;
         if (glow>0) glow--;
-        if (ticks%200==0) save();
+        if (medals.update(game.stats()) || ticks%200==0) save();
     }
 
     private static String tr(String key) { return Component.translatable("gui.pixelpc.mine."+key).getString(); }
@@ -79,6 +95,7 @@ final class MinePanel {
         if (x>=69 && x<178 && y>=49 && y<178) {
             int layer=game.layer();
             lastHit=game.strike();
+            if (medals.update(game.stats())) save();
             notice=confirm=0;
             hit=12;
             if (game.layer()!=layer || game.streak()==0) sound(1.6F);
@@ -168,8 +185,21 @@ final class MinePanel {
         g.fill(74,33,82,41,GOLD);
         g.fill(75,34,79,36,WHITE);
         g.text(font,number(game.balance()),87,33,GOLD,false);
-        centered(g,"+"+number(game.perSecond())+"/s",185,33,85,MINT);
-        centered(g,"x"+number(game.multiplier()),270,33,70,WHITE);
+        var medal=medals.current();
+        if (medal==null) {
+            centered(g,"+"+number(game.perSecond())+"/s",185,33,85,MINT);
+            centered(g,"x"+number(game.multiplier()),270,33,70,WHITE);
+        } else {
+            // Reserve the balance and leave all clickable areas unobstructed.
+            g.fill(142,29,307,45,0xff153e40);
+            g.fill(147,32,156,37,GOLD);
+            g.fill(149,37,154,39,GOLD);
+            g.fill(151,39,152,41,GOLD);
+            g.fill(148,41,155,42,GOLD);
+            String name=Component.translatable("gui.pixelpc.steamine."+medal.key).getString();
+            centered(g,name,231,33,143,MINT);
+            g.fill(142,43,142+165*medals.remaining()/MedalNotices.DURATION,45,GOLD);
+        }
         cavern(g,ORES[game.layer()],mx>=69 && mx<178 && my>=49 && my<178);
         for(int i=0;i<4;i++) {
             int y=49+32*i;
@@ -193,6 +223,7 @@ final class MinePanel {
         if (game.shaft()==Mine.MAX_SHAFT) status=tr("max");
         if (ready) status=tr(confirm>0?"confirm":"next");
         if (notice>0) status=tr("offline")+" +"+number(offline);
+        if (restoredTicks>0 && notice==0 && confirm==0) status=tr("restored");
         if (failed) status=tr("error");
         centered(g,status,188,189,230,failed?0xffff9087:WHITE);
     }

@@ -204,11 +204,17 @@ public final class Minetify {
         return seconds/60+":"+(seconds%60<10?"0":"")+seconds%60;
     }
     public void taskbarClick() { if (song!=null) toggle(); }
-    public void taskbar(GuiGraphicsExtractor g) {
+    public void taskbar(GuiGraphicsExtractor g,boolean hover) {
         if (song==null) return;
-        g.fill(247,222,374,238,0xff163732);
+        g.fill(247,222,284,238,0xff163732);
         var font=Minecraft.getInstance().font;
-        g.text(font,font.plainSubstrByWidth(song.title(),96),272,226,0xffd6fff0,false);
+        if (hover) {
+            String title=font.plainSubstrByWidth(song.title(),190);
+            int left=265-font.width(title)/2;
+            g.fill(left-5,199,left+font.width(title)+5,217,0xff163732);
+            g.text(font,title,left,204,0xffd6fff0,false);
+        }
+        for (int i=0;i<3;i++) g.fill(271+i*3,i==1?225:229,273+i*3,235,playing?GREEN:0xff819e92);
         g.text(Minecraft.getInstance().font,playing?"II":">",256,226,GREEN,false);
         if (sharing) g.fill(266,224,269,227,GREEN);
     }

@@ -110,6 +110,9 @@ public final class Minecord {
         final UUID token=UUID.randomUUID();
         final UUID local,device;
         boolean guest;
+        Drive disk;
+        long diskWindow=-1;
+        int diskWrites;
         UUID account;
         String login="";
         boolean pending;
@@ -130,6 +133,9 @@ public final class Minecord {
     }
 
     static void register() {
+        PayloadTypeRegistry.clientboundPlay().register(DiskPacket.TYPE,DiskPacket.CLIENTBOUND);
+        PayloadTypeRegistry.serverboundPlay().register(DiskPacket.TYPE,DiskPacket.SERVERBOUND);
+        ServerPlayNetworking.registerGlobalReceiver(DiskPacket.TYPE,(packet,ctx)->diskWrite(ctx.player(),packet));
         PayloadTypeRegistry.serverboundPlay().register(MineIdRequest.TYPE,MineIdRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(MineIdRequest.TYPE,(packet,ctx)->login(ctx.player(),packet));
         PayloadTypeRegistry.serverboundPlay().register(Request.TYPE, Request.CODEC);
@@ -265,6 +271,41 @@ public final class Minecord {
         s.account=account;
         s.login=name;
         reply(player,"mineid",s.token.toString(),"ok|"+account+"|"+name);
+        if (!s.guest && ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) diskOpen(player,s);
+    }
+
+    private static void diskOpen(ServerPlayer player,Session s) {
+        var existing=sessions.values().stream().filter(other->other.disk!=null && other.level==s.level
+            && other.pos.equals(s.pos)).findFirst();
+        try {
+            Drive disk;
+            if (existing.isPresent()) disk=existing.get().disk;
+            else {
+                String address=s.level.dimension()+"/"+s.pos.asLong();
+                var id=UUID.nameUUIDFromBytes(address.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                disk=Drive.server(profileDir.resolveSibling("mine-os-files").resolve(id+".vfs"));
+                disk.load();
+                if (!disk.failed()) s.disk=disk;
+            }
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,s.disk==null?"readonly":"open",disk.snapshot()));
+        } catch (java.io.IOException ex) {
+            s.disk=null;
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,"error"));
+        }
+    }
+
+    private static void diskWrite(ServerPlayer player,DiskPacket packet) {
+        var s=sessions.get(player);
+        if (s==null || s.guest || s.account==null || s.disk==null || !s.token.equals(packet.session())
+                || !packet.action().equals("write") || !s.active(player)) return;
+        long window=s.level.getGameTime()/20;
+        if (s.diskWindow!=window) { s.diskWindow=window; s.diskWrites=0; }
+        if (++s.diskWrites>24 || !s.disk.apply(packet.data())) {
+            s.disk=null;
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,"error"));
+            return;
+        }
+        ServerPlayNetworking.send(player,new DiskPacket(s.token,"ok"));
     }
 
     public static int station(BlockPos pos) {
@@ -378,8 +419,8 @@ public final class Minecord {
     private static void select(ServerPlayer p,Session s,String key,UUID peer,String display) {
         s.room=key;
         s.peer=peer;
-        reply(p,"selected",display,"");
         var lines=history.get(key);
+        reply(p,"selected",display,Integer.toString(lines==null?0:lines.size()));
         if (lines!=null) {
             lines.stream().map(Message::sender).distinct().forEach(id->sendProfile(p,id));
             for (var line:lines) ServerPlayNetworking.send(p,line);

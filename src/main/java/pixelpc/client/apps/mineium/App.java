@@ -11,7 +11,7 @@ public final class App implements DesktopApp {
 
     private final Mineium web;
     public App(Context c) { web=new Mineium(c.mc()); }
-    public void tick(boolean visible) { if (visible) web.tick(); }
+    public void tick(boolean visible) { web.tick(); }
     public void focus(boolean visible) { web.focus(visible); }
     public void close() { web.close(); }
     public void click(double x,double y) { web.click(x,y); }

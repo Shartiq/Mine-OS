@@ -9,22 +9,109 @@ final class AppSession {
     private final IntConsumer preview;
     final AppTabs<DesktopApp> tabs=new AppTabs<>();
     private int page;
-
-    AppSession(List<DesktopApp> catalog,IntConsumer preview) {
-        this.catalog=catalog;
-        this.preview=preview;
+    final WindowLayout layout;
+    void remember(DesktopApp app) { if (app!=null) layout.remember(app,frame(app)); }
+    boolean dock(int key) {
+        var app=tabs.selected;
+        if (app==null) return false;
+        var frame=frame(app);
+        switch (key) {
+            case 263 -> frame.dock(WindowFrame.LEFT);
+            case 262 -> frame.dock(WindowFrame.RIGHT);
+            case 265 -> frame.dock(WindowFrame.MAX);
+            case 264 -> {
+                if (frame.maximized()) frame.toggle();
+                else { minimize(); return true; }
+            }
+            default -> { return false; }
+        }
+        remember(app);
+        return true;
+    }
+    // Visible windows run back to front, independently of the stable taskbar order.
+    final java.util.ArrayList<DesktopApp> windows=new java.util.ArrayList<>();
+    private List<DesktopApp> hidden=List.of();
+    private final java.util.Map<DesktopApp,WindowFrame> frames=new java.util.IdentityHashMap<>();
+    WindowFrame frame(DesktopApp app) { return frames.get(app); }
+    DesktopApp hit(double x,double y) {
+        for (int i=windows.size()-1;i>=0;i--) {
+            DesktopApp app=windows.get(i);
+            if (frame(app).box.contains(x,y)) return app;
+        }
+        return null;
     }
 
-    int pages() { return Math.max(1,Math.ceilDiv(catalog.size(),PAGE_SIZE)); }
+    private DesktopApp gated;
+    private pixelpc.client.apps.steamine.App steam;
+    private final List<DesktopApp> visible=new java.util.ArrayList<>();
+
+    List<DesktopApp> launchable() { return List.copyOf(visible); }
+
+    private void refresh() {
+        visible.clear();
+        for (var app:catalog) if (app!=gated || steam.canPlay()) visible.add(app);
+        if (gated!=null && !steam.canPlay()) close(gated);
+        page=Math.min(page,pages()-1);
+    }
+
+    AppSession(List<DesktopApp> catalog,IntConsumer preview) {
+        this(catalog,preview,new WindowLayout(null));
+    }
+    AppSession(List<DesktopApp> catalog,IntConsumer preview,WindowLayout layout) {
+        this.layout=layout;
+        this.catalog=catalog;
+        this.preview=preview;
+        for (var entry:catalog) {
+            if (!(entry instanceof pixelpc.client.apps.steamine.App store)) continue;
+            for (var game:catalog) {
+                if (game instanceof pixelpc.client.apps.mine.App mine) {
+                    linkMine(store,mine,mine::stats);
+                }
+            }
+        }
+        refresh();
+    }
+
+    void linkMine(pixelpc.client.apps.steamine.App store,DesktopApp mine,
+                  java.util.function.Supplier<pixelpc.client.apps.mine.MineStats> stats) {
+        gated=mine;
+        steam=store;
+        store.onAccessChanged(this::refresh);
+        store.bindMine(()->open(mine),stats,()->tabs.contains(mine));
+        refresh();
+    }
+
+    int pages() { return Math.max(1,Math.ceilDiv(visible.size(),PAGE_SIZE)); }
     String pageLabel() { return (page+1)+"/"+pages(); }
     void turn(int step) { page=Math.floorMod(page+step,pages()); }
-    int rows() { return Math.min(PAGE_SIZE,catalog.size()-page*PAGE_SIZE); }
-    DesktopApp at(int row) { return catalog.get(page*PAGE_SIZE+row); }
+    int rows() { return Math.min(PAGE_SIZE,visible.size()-page*PAGE_SIZE); }
+    DesktopApp at(int row) { return visible.get(page*PAGE_SIZE+row); }
     void launch(int row) { if (row>=0 && row<rows()) open(at(row)); }
 
+    void toggleDesktop() {
+        if (!windows.isEmpty()) {
+            var previous=List.copyOf(windows);
+            open(null);
+            hidden=previous;
+        } else if (!hidden.isEmpty()) {
+            for (var app:hidden) if (tabs.contains(app)) windows.add(app);
+            hidden=List.of();
+            if (!windows.isEmpty()) open(windows.getLast());
+        }
+    }
+
     void open(DesktopApp app) {
+        if (app!=null && app==gated && !steam.canPlay()) return;
+        hidden=List.of();
         if (app==tabs.selected) return;
         if (tabs.selected!=null) tabs.selected.focus(false);
+        if (app==null) windows.clear();
+        else {
+            boolean hiddenBefore=!windows.remove(app);
+            var frame=frames.computeIfAbsent(app,key->layout.create(key,windows.size()));
+            if (hiddenBefore) frame.show(System.nanoTime());
+            windows.add(app);
+        }
         if (tabs.select(app)) app.open();
         focus();
     }
@@ -35,13 +122,25 @@ final class AppSession {
         preview.accept(app==null?0:app.preview());
     }
 
+    void minimize() {
+        if (tabs.selected==null) return;
+        windows.remove(tabs.selected);
+        tabs.selected.focus(false);
+        tabs.select(windows.isEmpty()?null:windows.getLast());
+        focus();
+    }
+
     void close(DesktopApp app) {
         if (!tabs.contains(app)) return;
         boolean active=tabs.selected==app;
         if (active) app.focus(false);
         app.close();
+        windows.remove(app);
         tabs.close(app);
-        if (active) focus();
+        if (active) {
+            tabs.select(windows.isEmpty()?null:windows.getLast());
+            focus();
+        }
     }
 
     void tick() {

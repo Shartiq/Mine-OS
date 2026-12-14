@@ -22,11 +22,14 @@ try {
         }
     }
     Write-Output "Registered apps: $($actual.Count)"
-    $cp = "$jar;.tools/client.jar"
+    $jna = (Get-ChildItem .tools/META-INF/libraries -Recurse -Filter 'jna*.jar').FullName -join ';'
+    $cp = "$jar;.tools/client.jar;$jna"
     $tests = 'src/test/java/pixelpc/client'
-    & "$bin/javac" -proc:none -cp $cp -d build/app-tests "$tests/AppSessionTest.java" "$tests/AppTabsTest.java"
+    & "$bin/javac" -proc:none -cp $cp -d build/app-tests "$tests/AppSessionTest.java" "$tests/DesktopPreferencesTest.java" "$tests/AppTabsTest.java" "$tests/apps/steamine/SteamineTest.java" "$tests/apps/mine/MineStatsTest.java" "$tests/DesktopToolsTest.java" "$tests/WindowFrameTest.java" "$tests/ShortcutGridTest.java" "$tests/../SharedDriveTest.java" "$tests/apps/notes/NotesTest.java" "$tests/apps/notes/ExplorerTest.java"
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
-    foreach ($test in 'AppTabsTest','AppSessionTest') {
+    & "$bin/java" -ea -cp "build/app-tests;$cp" pixelpc.SharedDriveTest
+    if ($LASTEXITCODE) { throw 'SharedDriveTest failed' }
+    foreach ($test in 'DesktopPreferencesTest','WindowFrameTest','DesktopToolsTest','AppTabsTest','apps.steamine.SteamineTest','apps.mine.MineStatsTest','ShortcutGridTest','AppSessionTest','apps.notes.NotesTest','apps.notes.ExplorerTest') {
         & "$bin/java" -ea -cp "build/app-tests;$cp" "pixelpc.client.$test"
         if ($LASTEXITCODE) { throw "$test failed" }
     }

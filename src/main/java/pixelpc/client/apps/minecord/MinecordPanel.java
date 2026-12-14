@@ -23,6 +23,8 @@ final class MinecordPanel {
     private int cameraWait;
     private String guild="", selected="", voice="", roster="", draft="", create="", error="";
     private boolean joined, active, visible, pending, newMessage;
+    private int replay;
+    Runnable notifyMessage=()->{};
     private int rail, list, scroll, ticks, cooldown, errorUntil;
     private record Entry(String id,String label,boolean voice) {}
     private record Row(String text,int color,Minecord.Message author) {}
@@ -168,10 +170,13 @@ final class MinecordPanel {
     }
 
     void receive(Minecord.Message msg) {
+        boolean historical=replay>0;
+        if (historical) replay--;
         if (!joined || !available() || mc.isBlocked(owner(msg.sender()))) return;
         if (messages.size()==Minecord.HISTORY) messages.removeFirst();
         messages.add(msg);
         newMessage=!visible;
+        if (!historical && !visible && !msg.sender().equals(accountId)) notifyMessage.run();
     }
 
     void receive(Control packet) {
@@ -217,6 +222,8 @@ final class MinecordPanel {
             }
             case "selected" -> {
                 selected=id;
+                try { replay=Math.clamp(Integer.parseInt(value),0,Minecord.HISTORY); }
+                catch (NumberFormatException legacy) { replay=0; }
                 if (id.startsWith("@")) conversations.add(UUID.fromString(id.substring(1)));
                 var items=navigation();
                 for (int i=0;i<items.size();i++) if (items.get(i).id.equals(id)) {
@@ -230,7 +237,7 @@ final class MinecordPanel {
                 scroll=0;
             }
             case "unread" -> {
-                try { if (!mc.isBlocked(owner(UUID.fromString(id)))) unread.add("@"+id); }
+                try { if (!mc.isBlocked(owner(UUID.fromString(id)))) { unread.add("@"+id); notifyMessage.run(); } }
                 catch (IllegalArgumentException ignored) {}
             }
             case "camera" -> {

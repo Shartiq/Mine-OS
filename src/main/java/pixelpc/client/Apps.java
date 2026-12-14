@@ -10,6 +10,11 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import pixelpc.Control;
+import pixelpc.DiskPacket;
+import pixelpc.Drive;
+import net.minecraft.network.chat.Component;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import pixelpc.client.apps.minetify.Minetify;
 
 final class Apps {
@@ -20,35 +25,110 @@ final class Apps {
     private final AppSession session;
     private final AppTabs<DesktopApp> tabs;
     private final List<DesktopApp> catalog;
+    private final UUID token;
+    private final ShortcutGrid grid;
+    private final LinkedHashMap<String,DesktopApp> icons=new LinkedHashMap<>();
+    private final pixelpc.client.apps.notes.App notes;
+    private final pixelpc.client.apps.files.App files;
+    private final Drive personal;
+    private Drive desktop;
+    private boolean diskError;
+    final NotificationLog notifications=new NotificationLog();
+    private int menuX=-1,menuY;
+    private WindowFrame dragging;
+    private final DesktopApp[] captures=new DesktopApp[3];
+    private String contextKey;
+    private String[] actions={};
+    private static final String BIN="@bin";
 
-    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest) {
+    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,UUID token) {
+        this.token=token;
+        var layouts=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mine-os-layout");
+        grid=new ShortcutGrid(guest?null:layouts.resolve(device+".properties"));
         this.guest=guest;
         this.prefs=prefs;
         font=mc.font;
         var context=new DesktopApp.Context(mc,pos,device,account);
-        catalog=guest?List.of(new pixelpc.client.apps.notes.App(context,true),
+        catalog=guest?List.of(new pixelpc.client.apps.files.App(context),new pixelpc.client.apps.notes.App(context,true),
             new pixelpc.client.apps.calculator.App(context)):AppCatalog.create(context);
         session=new AppSession(catalog,view->{
             if (ClientPlayNetworking.canSend(Control.TYPE))
                 ClientPlayNetworking.send(new Control("view",Integer.toString(view),""));
-        });
+        },new WindowLayout(guest?null:layouts.resolve(device+"-windows.properties")));
         tabs=session.tabs;
+        notes=find(pixelpc.client.apps.notes.App.class);
+        files=find(pixelpc.client.apps.files.App.class);
+        personal=notes.drive();
+        if (!guest) {
+            var cord=find(pixelpc.client.apps.minecord.App.class);
+            cord.onMessage(()->notifications.post("Minecord",tr("newMessage"),cord));
+        }
+        if (guest) { desktop=personal; desktop.load(); }
+        for (var app:catalog) icons.put(app.getClass().getName(),app);
+        files.bind(personal,()->{
+            notes.documentChanged();
+            session.open(notes);
+        });
     }
 
-    void tick() { session.tick(); }
+    void tick() { session.tick(); if (notifications.ticks>0) notifications.ticks--; }
+    boolean personalOnly() { return !guest && desktop==null; }
+    boolean hasPersonal() { return !guest && desktop!=null; }
+    String searchScope() { return guest?"guest":desktop==null?"private":"shared"; }
+    void index(QuickSearch search,boolean local) {
+        Drive disk=local || desktop==null?personal:desktop;
+        disk.load();
+        search.rebuild(session.launchable(),disk);
+    }
+    void openResult(QuickSearch.Item item,boolean local) {
+        if (item.app()!=null) { session.open(item.app()); return; }
+        Drive disk=local || desktop==null?personal:desktop;
+        int id=item.entry().id();
+        if (disk.get(id)==null || disk.trashed(id)) return;
+        if (notes.drive()!=disk) volume(disk);
+        if (item.entry().folder()) { files.folder(id); session.open(files); }
+        else { disk.select(id); notes.documentChanged(); session.open(notes); }
+    }
+    private void volume(Drive d) {
+        notes.use(d);
+        files.volume(d,guest?null:()->volume(notes.drive()==personal?desktop:personal));
+    }
     void receive(CustomPacketPayload packet) {
+        if (packet instanceof DiskPacket disk) {
+            if (!token.equals(disk.session()) || guest) return;
+            boolean previousError=diskError;
+            switch (disk.action()) {
+                case "open","readonly" -> {
+                    try {
+                        desktop=Drive.remote(disk.data(),disk.action().equals("readonly")?null:
+                            data->ClientPlayNetworking.send(new DiskPacket(token,"write",data)));
+                        volume(desktop);
+                    } catch (java.io.IOException bad) { diskError=true; }
+                }
+                case "ok" -> { if (desktop!=null) desktop.acknowledge(); }
+                case "error" -> { diskError=true; if (desktop!=null) desktop.reject(); }
+            }
+            if (!previousError && diskError) notifications.post("Mine-OS",tr("error"),files);
+            else if (disk.action().equals("readonly")) notifications.post("Mine-OS",tr("readonly"),files);
+            return;
+        }
+        if (!guest && packet instanceof Control cmd && cmd.action().equals("speakers"))
+            notifications.post("Minetify",tr("audio_"+cmd.target()),find(pixelpc.client.apps.minetify.App.class));
         for (DesktopApp app:catalog) app.receive(packet);
     }
+    void openNotification(DesktopApp target) { if (target!=null) session.open(target); }
     void removed() {
         session.dispose();
     }
-    void openNotes() {
-        for (var app:catalog) if (app instanceof pixelpc.client.apps.notes.App) session.open(app);
+    private <T extends DesktopApp> T find(Class<T> type) {
+        return catalog.stream().filter(type::isInstance).map(type::cast).findFirst().orElseThrow();
     }
-    void showDesktop() { session.open(null); }
+    void openFiles() { session.open(find(pixelpc.client.apps.files.App.class)); }
+    void toggleDesktop() { cancelDrag(); session.toggleDesktop(); }
+    void showDesktop() { cancelDrag(); session.open(null); }
     void launch(int row) { session.launch(row); }
 
-    private void icon(GuiGraphicsExtractor g,DesktopApp app,float center,float top,float scale) {
+    void icon(GuiGraphicsExtractor g,DesktopApp app,float center,float top,float scale) {
         g.pose().pushMatrix();
         g.pose().translate(center,top).scale(scale,scale).translate(-11,0);
         g.fill(2,2,23,23,0x66000000);
@@ -74,15 +154,16 @@ final class Apps {
             boolean hover=mx>=x && mx<x+AppTabs.SLOT && my>=220 && my<240;
             if (active || hover) g.fill(x,221,x+28,240,hover?0xff47578b:0xff394670);
             icon(g,app,x+14,222,.65f);
-            g.fill(x+(active?4:10),237,x+(active?24:18),239,active?0xff83cbff:0xff818fb8);
+            int inset=active?4:session.windows.contains(app)?7:11;
+            g.fill(x+inset,237,x+28-inset,239,active?prefs.color():0xff818fb8);
             if (hover) {
-                String title=font.plainSubstrByWidth(app.title(),190);
+                String title=font.plainSubstrByWidth(app.windowTitle(),190);
                 int w=font.width(title)+12, left=Math.max(2,x+14-w/2);
                 g.fill(left,200,left+w,217,0xff12182d);
                 g.text(font,title,left+6,205,WHITE,false);
             }
         }
-        if (!guest) Minetify.INSTANCE.taskbar(g);
+        if (!guest) Minetify.INSTANCE.taskbar(g,mx>=247 && mx<284 && my>=220);
     }
 
     boolean tabClick(double x,double y,boolean middle) {
@@ -91,10 +172,11 @@ final class Apps {
         if (index>=0) {
             DesktopApp app=tabs.at(index);
             if (middle) session.close(app);
-            else session.open(tabs.selected==app?null:app);
+            else if (tabs.selected==app) session.minimize();
+            else session.open(app);
         } else if (!middle && tabs.overflow() && x>=61 && x<243) {
             session.open(tabs.cycle(x<77?-1:1));
-        } else if (!guest && !middle && x>=247 && x<374) Minetify.INSTANCE.taskbarClick();
+        } else if (!guest && !middle && x>=247 && x<284) Minetify.INSTANCE.taskbarClick();
         return true;
     }
 
@@ -129,99 +211,348 @@ final class Apps {
     }
 
     private boolean shortcuts() {
-        return prefs.shortcuts && (tabs.selected==null || tabs.selected.window()!=DesktopApp.Window.FULL);
+        return prefs.shortcuts && (tabs.selected==null || !session.frame(tabs.selected).maximized());
     }
 
-    private void shortcuts(GuiGraphicsExtractor g,int mx,int my) {
-        for (int i=0;i<session.rows();i++) {
-            DesktopApp app=session.at(i);
-            int y=FIRST+i*ROW;
-            if (mx>=3 && mx<60 && my>=y && my<y+ROW)
-                g.fill(3,y,60,y+ROW-1,0x663d64b4);
-            icon(g,app,31,y+1,.69f);
-            String label=font.plainSubstrByWidth(app.title(),66);
-            g.pose().pushMatrix();
-            g.pose().translate(31,y+19).scale(.84f,.84f);
-            g.text(font,label,-font.width(label)/2,0,WHITE);
-            g.pose().popMatrix();
+    private String tr(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
+    private boolean exposed(double x,double y) {
+        return session.hit(x,y)==null;
+    }
+    private void arrange() {
+        var keys=new ArrayList<String>();
+        for (var app:session.launchable()) keys.add(app.getClass().getName());
+        if (desktop!=null) {
+            keys.add(BIN);
+            for (var item:desktop.list(0)) keys.add("#"+item.id());
         }
-        if (session.pages()>1) {
+        grid.arrange(keys);
+    }
+    private void shortcut(GuiGraphicsExtractor g,String key,int x,int y) {
+        String title;
+        DesktopApp app=icons.get(key);
+        if (BIN.equals(key)) {
+            boolean full=!desktop.list(Drive.BIN).isEmpty();
+            title=tr("bin");
+            g.fill(x+22,y+5,x+36,y+17,0xffb4d5e5);
+            g.fill(x+23,y+6,x+35,y+16,0xff385771);
+            if (full) g.fill(x+24,y+8,x+34,y+15,0xfff5db94);
+            for (int i=25;i<=33;i+=4) g.fill(x+i,y+6,x+i+1,y+16,0xffa4c6db);
+            g.fill(x+20,y+2,x+38,y+4,0xffe1f2ff);
+            g.fill(x+26,y,x+32,y+2,0xffd3e4f8);
+        } else if (app!=null) {
+            icon(g,app,x+29,y+1,.69f);
+            title=app.title();
+        } else {
+            var e=desktop.get(Integer.parseInt(key.substring(1)));
+            if (e==null) return;
+            title=e.name();
+            if (e.folder()) {
+                g.fill(x+20,y+3,x+28,y+7,0xffec963c);
+                g.fill(x+20,y+6,x+38,y+16,0xffffcc5b);
+                g.fill(x+21,y+7,x+37,y+9,0xffffe593);
+            } else {
+                g.fill(x+23,y+1,x+35,y+16,0xfff2f8ff);
+                g.fill(x+23,y+1,x+35,y+4,0xff74baf8);
+                for (int j=6;j<15;j+=3) g.fill(x+25,y+j,x+33,y+j+1,0xff5187be);
+            }
+        }
+        String label=font.width(title)>65?font.plainSubstrByWidth(title,56)+"…":title;
+        g.pose().pushMatrix();
+        g.pose().translate(x+29,y+19).scale(.84f,.84f);
+        g.text(font,label,-font.width(label)/2,0,WHITE);
+        g.pose().popMatrix();
+    }
+    private Drive.Entry dropFolder(int slot) {
+        String key=grid.at(slot);
+        if (desktop==null || desktop.readOnly() || !grid.dragging || grid.held==null || !grid.held.startsWith("#")
+                || key==null || !key.startsWith("#") || key.equals(grid.held)) return null;
+        var target=desktop.get(Integer.parseInt(key.substring(1)));
+        return target!=null && target.folder()?target:null;
+    }
+    private void shortcuts(GuiGraphicsExtractor g,int mx,int my) {
+        arrange();
+        grid.move(mx,my);
+        int hover=grid.hit(mx,my);
+        for (int i=grid.page*ShortcutGrid.COUNT;i<(grid.page+1)*ShortcutGrid.COUNT;i++) {
+            String key=grid.at(i);
+            int x=ShortcutGrid.x(i),y=ShortcutGrid.y(i);
+            if (hover==i && (key!=null || grid.dragging) && exposed(mx,my))
+                g.fill(x,y,x+58,y+31,dropFolder(i)!=null?0xaa20bb94:grid.dragging?0x9961adff:0x663d64b4);
+            if (key!=null && !(grid.dragging && key.equals(grid.held))) shortcut(g,key,x,y);
+        }
+        if (grid.pages()>1) {
             arrow(g,2,202,mx,my,"<");
             arrow(g,44,202,mx,my,">");
-            String count=session.pageLabel();
+            String count=(grid.page+1)+"/"+grid.pages();
             g.text(font,count,31-font.width(count)/2,206,WHITE);
+        }
+    }
+    private void activate(String key) {
+        if (icons.containsKey(key)) { session.open(icons.get(key)); return; }
+        if (desktop==null) return;
+        if (BIN.equals(key)) {
+            if (notes.drive()!=desktop) volume(desktop);
+            files.folder(Drive.BIN);
+            session.open(files);
+            return;
+        }
+        var e=desktop.get(Integer.parseInt(key.substring(1)));
+        if (e==null || desktop.trashed(e.id())) return;
+        if (notes.drive()!=desktop) volume(desktop);
+        if (e.folder()) { files.folder(e.id()); session.open(files); }
+        else { desktop.select(e.id()); notes.documentChanged(); session.open(notes); }
+    }
+    void cancelDrag() {
+        menuX=-1;
+        grid.cancel();
+        if (dragging!=null) dragging.finish(true);
+        dragging=null;
+    }
+    private void desktopMenu(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(menuX,menuY,menuX+105,menuY+4+actions.length*19,0xff182542);
+        for (int i=0;i<actions.length;i++) {
+            int y=menuY+2+i*19;
+            if (mx>=menuX && mx<menuX+105 && my>=y && my<y+19) g.fill(menuX+2,y,menuX+103,y+19,0xff405fbb);
+            g.text(font,tr(actions[i]),menuX+8,y+5,WHITE,false);
         }
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
         if (shortcuts()) shortcuts(g,mx,my);
-        if (tabs.selected!=null) window(g,tabs.selected,mx,my);
+        DesktopApp hover=menuX<0 && dragging==null && grid.held==null?session.hit(mx,my):null;
+        int first=0;
+        for (int i=session.windows.size()-1;i>=0;i--) {
+            if (session.frame(session.windows.get(i)).maximized()) { first=i; break; }
+        }
+        for (int i=first;i<session.windows.size();i++) {
+            var app=session.windows.get(i);
+            g.nextStratum();
+            var frame=session.frame(app);
+            float progress=prefs.animations?frame.reveal(System.nanoTime()):1f;
+            if (progress<1) {
+                var b=frame.box;
+                int inset=(int)((1-progress)*b.w()/5);
+                g.enableScissor(b.x()+inset,b.y(),b.right()-inset,b.y()+17+(int)((b.h()-17)*progress));
+            }
+            window(g,app,app==hover?mx:-1,app==hover?my:-1);
+            if (progress<1) g.disableScissor();
+        }
+        g.nextStratum();
+        if (dragging!=null && dragging.preview()!=null) {
+            var b=dragging.preview();
+            g.fill(b.x(),b.y(),b.right(),b.bottom(),0x664082ff);
+            g.fill(b.x(),b.y(),b.right(),b.y()+2,0xff80cbff);
+        }
         strip(g,mx,my);
+        if (grid.dragging && grid.held!=null) shortcut(g,grid.held,mx-29,my-10);
+        if (menuX>=0) desktopMenu(g,mx,my);
+        if (diskError || grid.failed || session.layout.failed) g.text(font,tr("error"),70,205,0xffffa3a3);
+        else if (desktop!=null && desktop.shared() && tabs.selected==null) {
+            String status=tr(desktop.readOnly()?"readonly":"public");
+            g.text(font,status,416-font.width(status),205,0xffe4ecff);
+        }
     }
 
     private void window(GuiGraphicsExtractor g,DesktopApp app,int mx,int my) {
-        int l=app.window().left,r=app.window().right;
-        g.fill(l+2,7,r+2,218,0x44030a19);
-        g.fill(l,4,r,216,0xff121624);
-        icon(g,app,l+12,7,.52f);
-        g.text(font,font.plainSubstrByWidth(app.title(),r-l-68),l+24,9,WHITE,false);
-        if (my>=4 && my<21 && mx>=r-40 && mx<r)
-            g.fill(mx<r-20?r-40:r-20,4,mx<r-20?r-20:r,21,mx<r-20?0xff384466:0xffbd405a);
-        g.fill(r-34,14,r-26,15,0xffbac3dd);
-        g.text(font,"x",r-13,8,WHITE,false);
-        g.fill(l+2,21,r-2,214,app.background());
+        var frame=session.frame(app);
+        var b=frame.box;
+        int l=b.x(),r=b.right(),t=b.y(),bottom=b.bottom();
+        boolean active=tabs.selected==app;
+        if (!frame.maximized()) g.fill(l+2,t+3,Math.min(424,r+2),Math.min(220,bottom+3),0x55030a19);
+        g.fill(l,t,r,bottom,active?0xff233658:0xff1a2132);
+        g.fill(l,t,r,t+1,active?prefs.color():0xff485674);
+        icon(g,app,l+12,t+3,.52f);
+        g.text(font,font.plainSubstrByWidth(app.windowTitle(),b.w()-88),l+24,t+5,active?WHITE:0xffa8b3ca,false);
+        if (frame.title(mx,my) && mx>=r-60) {
+            int left=r-60+(mx-r+60)/20*20;
+            g.fill(left,t+1,left+20,t+17,left==r-20?0xffbd405a:0xff425b82);
+        }
+        g.fill(r-54,t+11,r-46,t+12,WHITE);
+        if (frame.maximized()) {
+            g.fill(r-32,t+4,r-25,t+10,WHITE);
+            g.fill(r-31,t+5,r-26,t+9,0xff233658);
+        }
+        int shift=frame.maximized()?1:0;
+        g.fill(r-34,t+5+shift,r-26,t+12+shift,WHITE);
+        g.fill(r-33,t+6+shift,r-27,t+11+shift,0xff233658);
+        for (int i=0;i<7;i++) {
+            g.fill(r-14+i,t+5+i,r-12+i,t+6+i,WHITE);
+            g.fill(r-8-i,t+5+i,r-6-i,t+6+i,WHITE);
+        }
+        g.fill(l+2,t+17,r-2,bottom-2,app.background());
+        boolean inside=frame.content(mx,my);
+        g.enableScissor(l+2,t+17,r-2,bottom-2);
         g.pose().pushMatrix();
-        app.render(g,mx,my);
-        g.pose().popMatrix();
+        try {
+            g.pose().translate(l+2,t+17).scale(frame.scaleX(),frame.scaleY()).translate(-frame.origin,-21);
+            app.render(g,inside?(int)frame.localX(mx):-1,inside?(int)frame.localY(my):-1);
+        } finally {
+            g.pose().popMatrix();
+            g.disableScissor();
+        }
+        if (!frame.maximized()) {
+            int color=frame.grip(mx,my)||dragging==frame?0xff80deff:0xff7287ab;
+            for (int i=0;i<3;i++) g.fill(r-8+i*2,bottom-3-i*2,r-6+i*2,bottom-1-i*2,color);
+        }
     }
 
-    void click(double x,double y) {
-        if (tabClick(x,y,false)) return;
-        if (shortcuts() && x>=2 && x<60) {
-            if (y>=FIRST && y<FIRST+session.rows()*ROW) launch((int)(y-FIRST)/ROW);
-            else if (session.pages()>1 && y>=202 && y<218) {
-                if (x<18) session.turn(-1);
-                else if (x>=44) session.turn(1);
+    void click(double x,double y,boolean twice) {
+        if (menuX>=0) {
+            int left=menuX;
+            menuX=-1;
+            if (x>=left && x<left+105 && y>=menuY+2 && y<menuY+2+19*actions.length) {
+                String action=actions[(int)(y-menuY-2)/19];
+                if (action.equals("open")) activate(contextKey);
+                else {
+                    session.open(files);
+                    if (notes.drive()!=desktop) volume(desktop);
+                    if (contextKey==null) files.create(action.equals("folder"));
+                    else files.desktopAction(Integer.parseInt(contextKey.substring(1)),action);
+                }
             }
             return;
         }
-        var app=tabs.selected;
-        if (app==null || x<app.window().left || x>=app.window().right) return;
-        int right=app.window().right;
-        if (y>=4 && y<21 && x>=right-40) {
+        if (tabClick(x,y,false)) return;
+        if (shortcuts() && exposed(x,y)) {
+            arrange();
+            if (grid.pages()>1 && y>=202 && y<218 && x>=2 && x<60) {
+                if (x<18) grid.turn(-1);
+                else if (x>=44) grid.turn(1);
+            } else grid.press(x,y);
+            return;
+        }
+        var app=session.hit(x,y);
+        if (app==null) return;
+        session.open(app);
+        var f=session.frame(app);
+        f.settle();
+        if (f.title(x,y)) {
+            int right=f.box.right();
             if (x>=right-20) session.close(app);
-            else showDesktop();
-        } else if (y>=21 && y<216) app.click(x,y);
+            else if (x>=right-40) { f.toggle(); session.remember(app); }
+            else if (x>=right-60) session.minimize();
+            else if (twice) { f.toggle(); session.remember(app); }
+            else begin(f,WindowFrame.MOVE,x,y);
+        } else if (f.grip(x,y)) begin(f,WindowFrame.SIZE,x,y);
+        else if (f.content(x,y)) {
+            captures[0]=app;
+            app.click(f.localX(x),f.localY(y));
+        }
+    }
+    private void begin(WindowFrame frame,int mode,double x,double y) {
+        dragging=frame;
+        frame.begin(mode,x,y);
     }
 
     boolean scroll(double x,double y,double delta) {
+        if (dragging!=null || menuX>=0) return true;
         if (tabs.hit(x)>=0 && y>=220 && y<240 && delta!=0) {
             session.open(tabs.cycle(delta>0?-1:1));
             return true;
         }
-        if (shortcuts() && x>=0 && x<60 && y>=0 && y<220 && pageScroll(delta)) return true;
-        return tabs.selected!=null && tabs.selected.scroll(x,y,delta);
+        if (shortcuts() && exposed(x,y) && grid.pages()>1 && !grid.dragging) {
+            grid.turn(delta>0?-1:1);
+            return true;
+        }
+        var app=session.hit(x,y);
+        if (app==null) return false;
+        var f=session.frame(app);
+        return f.content(x,y) && app.scroll(f.localX(x),f.localY(y),delta);
     }
 
     boolean press(double x,double y,int button) {
-        return tabs.selected!=null && tabs.selected.press(x,y,button);
+        if (button==1 && x>=0 && x<424 && exposed(x,y) && y>=0 && y<220 && desktop!=null) {
+            grid.cancel();
+            arrange();
+            contextKey=shortcuts()?grid.at(grid.hit(x,y)):null;
+            if (contextKey==null && desktop.readOnly()) return true;
+            actions=contextKey==null?new String[]{"file","folder"}:
+                contextKey.startsWith("#") && !desktop.readOnly()?new String[]{"open","rename","delete"}:new String[]{"open"};
+            menuX=Math.clamp((int)x,0,318);
+            menuY=Math.clamp((int)y,0,216-actions.length*19);
+            return true;
+        }
+        menuX=-1;
+        var app=session.hit(x,y);
+        if (app==null || button<0 || button>=captures.length) return false;
+        session.open(app);
+        var f=session.frame(app);
+        if (!f.content(x,y)) return true;
+        if (!app.press(f.localX(x),f.localY(y),button)) return false;
+        captures[button]=app;
+        return true;
     }
-    void move(double x,double y) { if (tabs.selected!=null) tabs.selected.move(x,y); }
+    boolean drag(double x,double y) {
+        if (dragging==null) return false;
+        dragging.drag(x,y);
+        return true;
+    }
+    void move(double x,double y) {
+        if (dragging!=null) { dragging.drag(x,y); return; }
+        var app=session.hit(x,y);
+        if (app==null || menuX>=0 || grid.held!=null) return;
+        var f=session.frame(app);
+        if (f.content(x,y)) app.move(f.localX(x),f.localY(y));
+    }
     void release(double x,double y,int button) {
-        if (tabs.selected!=null) tabs.selected.release(x,y,button);
+        if (button==0 && dragging!=null) {
+            dragging.drag(x,y);
+            dragging.finish(false);
+            session.remember(tabs.selected);
+            dragging=null;
+            return;
+        }
+        if (button==0 && grid.held!=null) {
+            if (!exposed(x,y)) { grid.cancel(); return; }
+            grid.move(x,y);
+            var target=dropFolder(grid.hit(x,y));
+            if (target!=null) {
+                int id=Integer.parseInt(grid.held.substring(1));
+                grid.cancel();
+                var item=desktop.get(id);
+                if (item==null) return;
+                desktop.save();
+                String result=desktop.dirty?"error":desktop.put(id,target.id(),item.name(),item.folder());
+                notifications.post("Mine-OS",result.isEmpty()?tr("moved")+" "+target.name():tr(result),files);
+                return;
+            }
+            if (grid.dragging && grid.held.startsWith("#") && BIN.equals(grid.at(grid.hit(x,y)))) {
+                int id=Integer.parseInt(grid.held.substring(1));
+                grid.cancel();
+                if (desktop!=null && !desktop.readOnly()) {
+                    session.open(files);
+                    if (notes.drive()!=desktop) volume(desktop);
+                    files.desktopAction(id,"delete");
+                }
+                return;
+            }
+            String key=grid.release(x,y);
+            if (key!=null) activate(key);
+            return;
+        }
+        if (button<0 || button>=captures.length) return;
+        var app=captures[button];
+        captures[button]=null;
+        if (app!=null && tabs.contains(app)) {
+            var f=session.frame(app);
+            app.release(f.localX(x),f.localY(y),button);
+        }
     }
     boolean type(String input) { return tabs.selected!=null && tabs.selected.type(input); }
     boolean keyUp(KeyEvent e) { return tabs.selected!=null && tabs.selected.keyUp(e); }
 
     boolean key(KeyEvent e) {
+        if (e.key()==256 && (menuX>=0 || grid.held!=null || dragging!=null)) { cancelDrag(); return true; }
+        menuX=-1;
         if ((e.modifiers()&2)!=0) {
+            if (session.dock(e.key())) return true;
             if (e.key()==258 && tabs.size()>0) { session.open(tabs.cycle((e.modifiers()&1)==0?1:-1)); return true; }
             if (e.key()==87 && tabs.selected!=null) { session.close(tabs.selected); return true; }
             if (e.key()==84) { showDesktop(); return true; }
         }
         if (tabs.selected==null) return false;
         if (tabs.selected.key(e)) return true;
-        if (e.key()==256) { showDesktop(); return true; }
+        if (e.key()==256) { session.minimize(); return true; }
         return false;
     }
 }
