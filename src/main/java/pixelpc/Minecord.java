@@ -271,7 +271,10 @@ public final class Minecord {
         s.account=account;
         s.login=name;
         reply(player,"mineid",s.token.toString(),"ok|"+account+"|"+name);
-        if (!s.guest && !name.isEmpty()) library(player,s,false);
+        if (!s.guest && !name.isEmpty()) {
+            library(player,s,false);
+            bank(player,s,"sync");
+        }
         if (!s.guest && ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) diskOpen(player,s);
     }
 

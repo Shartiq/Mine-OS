@@ -9,12 +9,14 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import pixelpc.Control;
+import pixelpc.BankRules;
+import pixelpc.BankRules.*;
 import pixelpc.client.DesktopApp;
 
 public final class App implements DesktopApp {
     private static final int NAVY=0xff102635, TEAL=0xff087968, MINT=0xff88f1cb, INK=0xff153544,
         PAPER=0xfff1f6f5, WHITE=0xffffffff, MUTED=0xff48616c, RED=0xffa43538;
-    private static final String[] TABS={"history","transfer","earn"};
+    private static final String[] TABS={"history","transfer","earn","cards","savings","checkout"};
     private static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("dd.MM HH:mm").withZone(ZoneId.systemDefault());
     private final Context context;
     private UUID token;
@@ -24,6 +26,30 @@ public final class App implements DesktopApp {
     private int tab,field,offset,pending,a,b;
     private boolean confirm,dirty,ready;
     private List<Row> rows=List.of();
+    private final long[] cards=new long[2],limits=new long[2],counts=new long[Career.values().length];
+    private final boolean[] frozen=new boolean[2],owned=new boolean[Product.values().length];
+    private int slot,role;
+    private long savings,principal,maturity;
+    private boolean term;
+    private Product product;
+    private Runnable openBank;
+    public void onCheckout(Runnable open) { openBank=open; }
+    public boolean owns(Product item) { return owned[item.ordinal()]; }
+    public void checkout(Product item) {
+        if (send==null || openBank==null || pending>0 || owns(item)) return;
+        product=item;
+        confirm=false;
+        tab=5;
+        openBank.run();
+    }
+    private void cardAction(String action) { request("card "+rev+" "+slot+" "+action); }
+    private void save(String action) {
+        long value=cents(amount);
+        if (value<=0) status="invalid";
+        else if (action.equals("term") && value<100) status="minimum";
+        else if (action.equals("term") && !confirm) { confirm=true; status=""; }
+        else request(action+" "+rev+" "+value);
+    }
 
     record Row(long time,String type,String peer,long delta) {}
     public App(Context context) { this.context=context; }
@@ -65,7 +91,7 @@ public final class App implements DesktopApp {
         try {
             String[] lines=value.split("\n");
             String[] h=lines[0].split(" ");
-            if (h.length!=8 || lines.length>51 || !h[1].matches("[a-zA-Z0-9_]{3,16}")) return;
+            if (h.length!=22 || lines.length>51 || !h[1].matches("[a-zA-Z0-9_]{3,16}")) return;
             var list=new ArrayList<Row>();
             for (int i=1;i<lines.length;i++) {
                 String[] r=lines[i].split(" ");
@@ -77,6 +103,14 @@ public final class App implements DesktopApp {
             name=h[1]; balance=Long.parseLong(h[2]); rev=Long.parseLong(h[3]);
             daily=Long.parseLong(h[4]); job=Long.parseLong(h[5]);
             a=Integer.parseInt(h[6]); b=Integer.parseInt(h[7]);
+            savings=Long.parseLong(h[8]); principal=Long.parseLong(h[9]); maturity=Long.parseLong(h[10]);
+            for (int i=0;i<2;i++) {
+                cards[i]=Long.parseLong(h[11+i*3]);
+                frozen[i]=h[12+i*3].equals("1");
+                limits[i]=Long.parseLong(h[13+i*3]);
+            }
+            for (var item:Product.values()) owned[item.ordinal()]=h[17+item.ordinal()].equals("1");
+            for (int i=0;i<counts.length;i++) counts[i]=Long.parseLong(h[19+i]);
             rows=List.copyOf(list);
             offset=Math.min(offset,Math.max(0,rows.size()-6));
             received=System.nanoTime();
@@ -85,7 +119,7 @@ public final class App implements DesktopApp {
             if (status.equals("done")) {
                 answer=recipient=amount="";
                 field=offset=0;
-                if (tab==1) tab=0;
+                if (tab==1 || tab==5) tab=0;
             }
         } catch (NumberFormatException bad) { status="error"; }
     }
@@ -110,13 +144,13 @@ public final class App implements DesktopApp {
         else request("send "+rev+" "+recipient+" "+sum);
     }
     private void solve() {
-        if (left(job)==0 && !answer.isEmpty()) request("job "+rev+" "+answer);
+        if (left(job)==0 && !answer.isEmpty()) request("job "+rev+" "+Career.values()[role]+" "+answer);
     }
     public boolean type(String input) {
         if (!ready || confirm || pending>0) return false;
         if (tab==1 && field==0 && (recipient+input).matches("[A-Za-z0-9_]{1,16}")) recipient+=input;
-        else if (tab==1 && field==1 && (amount+input).matches("[0-9]{1,8}([.,][0-9]{0,2})?")) amount+=input;
-        else if (tab==2 && (answer+input).matches("[0-9]{1,3}")) answer+=input;
+        else if ((tab==1 && field==1 || tab==4 && (!term || principal==0)) && (amount+input).matches("[0-9]{1,8}([.,][0-9]{0,2})?")) amount+=input;
+        else if (tab==2 && (answer+input).matches("[0-9]{1,5}")) answer+=input;
         else return false;
         status="";
         return true;
@@ -129,7 +163,7 @@ public final class App implements DesktopApp {
         if (e.key()==258 && tab==1) field=1-field;
         else if (e.key()==259) {
             if (tab==1 && field==0) recipient=trim(recipient);
-            else if (tab==1) amount=trim(amount);
+            else if (tab==1 || tab==4) amount=trim(amount);
             else if (tab==2) answer=trim(answer);
         } else if (e.key()==257 || e.key()==335) {
             if (tab==1) transfer();
@@ -149,8 +183,8 @@ public final class App implements DesktopApp {
         if (send==null || pending>0) return;
         if (hit(x,y,15,183,121,22)) { confirm=false; request("sync"); return; }
         if (!ready) return;
-        for (int i=0;i<3;i++) if (hit(x,y,15,95+i*25,121,22)) {
-            tab=i; confirm=false; status=""; field=0; return;
+        for (int i=0;i<5;i++) if (hit(x,y,15,85+i*19,121,18)) {
+            tab=i; confirm=false; status=amount=""; field=0; return;
         }
         if (tab==0) {
             if (hit(x,y,356,30,23,18)) scroll(x,y,1);
@@ -160,9 +194,36 @@ public final class App implements DesktopApp {
             else if (hit(x,y,268,153,137,25)) transfer();
             else if (!confirm && hit(x,y,158,67,247,25)) field=0;
             else if (!confirm && hit(x,y,158,115,247,25)) field=1;
-        } else {
-            if (hit(x,y,158,67,247,24) && left(daily)==0) request("daily "+rev);
-            if (hit(x,y,268,153,137,25)) solve();
+        } else if (tab==2) {
+            if (hit(x,y,158,50,247,20) && left(daily)==0) request("daily "+rev);
+            if (hit(x,y,158,76,24,20) || hit(x,y,381,76,24,20)) {
+                role=Math.floorMod(role+(x<182?-1:1),counts.length);
+                answer=status="";
+            }
+            if (hit(x,y,268,158,137,25)) solve();
+        } else if (tab==3 || tab==5) {
+            if (hit(x,y,158,51,247,20)) { slot=x<281?0:1; status=""; return; }
+            if (tab==5) {
+                if (hit(x,y,158,158,100,25)) { tab=0; product=null; }
+                if (hit(x,y,264,158,141,25)) {
+                    if (cards[slot]==0 || frozen[slot] || limits[slot]<product.price) tab=3;
+                    else if (balance<product.price) status="funds";
+                    else if (!owns(product)) request("pay "+rev+" "+slot+" "+product);
+                }
+            } else if (hit(x,y,158,149,120,21)) cardAction(cards[slot]==0?"issue":"freeze");
+            else if (cards[slot]!=0 && hit(x,y,284,149,121,21)) cardAction("limit");
+            else if (product!=null && !owns(product) && hit(x,y,158,173,247,18)) tab=5;
+        } else if (tab==4) {
+            if (hit(x,y,158,51,247,20)) { term=x>=281; confirm=false; amount=status=""; return; }
+            if (hit(x,y,158,158,120,25)) {
+                if (!term) save("deposit");
+                else confirm=false;
+            }
+            if (hit(x,y,284,158,121,25)) {
+                if (!term) save("withdraw");
+                else if (principal==0) save("term");
+                else if (left(maturity)==0) request("redeem "+rev);
+            }
         }
     }
 
@@ -184,22 +245,22 @@ public final class App implements DesktopApp {
     public void render(GuiGraphicsExtractor g,int mx,int my) {
         g.fill(6,21,418,214,PAPER);
         g.fill(6,21,145,214,NAVY);
-        text(g,"MineBank",19,33,113,MINT);
+        text(g,"MineBank 2.0",19,29,113,MINT);
         if (send==null) { text(g,tr("login"),158,100,250,INK); return; }
-        text(g,"@"+name,19,49,116,WHITE);
-        g.fill(15,65,136,87,MINT);
-        text(g,ready?money(balance):"—",22,72,110,NAVY);
-        for (int i=0;i<3;i++) {
-            int y=95+i*25;
-            if (tab==i || hit(mx,my,15,y,121,22)) g.fill(15,y,136,y+22,0xff224554);
-            if (tab==i) g.fill(15,y,18,y+22,MINT);
-            text(g,tr(TABS[i]),24,y+7,110,tab==i?MINT:WHITE);
+        text(g,"@"+name,19,43,116,WHITE);
+        g.fill(15,57,136,79,MINT);
+        text(g,ready?money(balance):"—",22,64,110,NAVY);
+        for (int i=0;i<5;i++) {
+            int y=85+i*19;
+            if (tab==i || hit(mx,my,15,y,121,18)) g.fill(15,y,136,y+18,0xff224554);
+            if (tab==i) g.fill(15,y,18,y+18,MINT);
+            text(g,tr(TABS[i]),24,y+5,110,tab==i?MINT:WHITE);
         }
         button(g,tr("refresh"),15,183,121,22,mx,my,pending==0);
         boolean enabled=pending==0;
         if (!status.isEmpty()) text(g,tr(status),158,196,251,status.equals("done")?TEAL:enabled?RED:MUTED);
         if (!ready) return;
-        text(g,tr(confirm?"confirm":TABS[tab]),158,35,198,INK);
+        text(g,tr(confirm?(tab==4?"term": "confirm"):TABS[tab]),158,35,198,INK);
         if (tab==0) {
             button(g,"▲",356,30,23,18,mx,my,offset>0);
             button(g,"▼",382,30,23,18,mx,my,offset+6<rows.size());
@@ -221,13 +282,58 @@ public final class App implements DesktopApp {
             input(g,confirm?money(cents(amount)):amount,115,247,!confirm && field==1);
             if (confirm) button(g,tr("cancel"),158,153,105,25,mx,my,enabled);
             button(g,tr(confirm?"send":"review"),268,153,137,25,mx,my,enabled);
-        } else {
-            text(g,tr("daily")+"   +10 MC",158,54,247,MUTED);
-            button(g,left(daily)>0?timer(left(daily)):tr("claim"),158,67,247,24,mx,my,enabled && left(daily)==0);
-            text(g,tr("job")+"   +2 MC",158,106,247,MUTED);
-            text(g,a+" + "+b+" = ?",158,128,240,INK);
-            input(g,answer,153,104,left(job)==0);
-            button(g,left(job)>0?timer(left(job)):tr("check"),268,153,137,25,mx,my,enabled && left(job)==0);
+        } else if (tab==2) {
+            String dailyText=tr("daily")+" +10 MC   "+(left(daily)>0?timer(left(daily)):tr("claim"));
+            button(g,dailyText,158,50,247,20,mx,my,enabled && left(daily)==0);
+            var career=Career.values()[role];
+            long count=counts[role];
+            int level=career.level(count);
+            button(g,"<",158,76,24,20,mx,my,enabled);
+            button(g,">",381,76,24,20,mx,my,enabled);
+            text(g,tr(career.name())+"  /  "+tr("level")+" "+level,190,82,188,INK);
+            g.fill(158,100,405,103,0xffccdad8);
+            g.fill(158,100,158+(level==5?247:(int)(count%5)*49),103,TEAL);
+            text(g,tr("completed")+" "+count+"   +"+money(career.pay(count)),158,109,247,TEAL);
+            text(g,tr(career+"Hint"),158,125,247,MUTED);
+            text(g,career.question(a,b,count),158,140,240,INK);
+            input(g,answer,158,104,left(job)==0);
+            button(g,left(job)>0?timer(left(job)):tr("check"),268,158,137,25,mx,my,enabled && left(job)==0);
+        } else if (tab==3 || tab==5) {
+            for (int i=0;i<2;i++) button(g,tr("card")+" "+(i+1),158+126*i,51,121,20,mx,my,slot==i);
+            boolean issued=cards[slot]!=0;
+            String number=issued?"MC  ••••  "+cards[slot]:tr("noCard");
+            if (tab==3) {
+                g.fill(158,77,405,144,frozen[slot]?MUTED:slot==0?NAVY:0xff493672);
+                g.fill(158,77,162,144,slot==0?MINT:0xffffce86);
+                text(g,number,171,86,137,WHITE);
+                text(g,!issued?"":tr(frozen[slot]?"locked":"active"),314,86,86,MINT);
+                text(g,"@"+name,171,104,222,WHITE);
+                if (issued) text(g,tr("perPurchase")+" "+money(limits[slot]),171,124,230,WHITE);
+                button(g,tr(!issued?"issue":frozen[slot]?"unlock":"freeze"),158,149,120,21,mx,my,enabled);
+                if (issued) button(g,tr("changeLimit"),284,149,121,21,mx,my,enabled);
+                if (product!=null && !owns(product)) button(g,tr("backToPay"),158,173,247,18,mx,my,enabled);
+            } else {
+                text(g,tr(product.name()),158,81,247,INK);
+                text(g,tr("price")+" "+money(product.price),158,98,247,TEAL);
+                text(g,number,158,117,247,INK);
+                boolean manage=!issued || frozen[slot] || limits[slot]<product.price;
+                if (issued) text(g,frozen[slot]?tr("locked"):tr("perPurchase")+" "+money(limits[slot]),158,133,247,MUTED);
+                button(g,tr("cancel"),158,158,100,25,mx,my,enabled);
+                button(g,tr(manage?"cards":"pay"),264,158,141,25,mx,my,enabled && !owns(product));
+            }
+        } else if (tab==4) {
+            button(g,tr("flex"),158,51,121,20,mx,my,!term);
+            button(g,tr("term"),284,51,121,20,mx,my,term);
+            text(g,money(term?principal:savings),158,81,247,TEAL);
+            text(g,tr(term?"termHint":"flexHint"),158,97,247,MUTED);
+            if (term && (principal>0 || confirm)) {
+                long value=principal>0?principal:cents(amount);
+                text(g,tr("payout")+" "+money(value+BankRules.interest(value)),158,116,247,INK);
+                text(g,principal>0?timer(left(maturity)):tr("amount")+" "+money(value),158,134,247,INK);
+            } else input(g,amount,119,247,true);
+            if (!term || confirm) button(g,tr(confirm?"cancel":"deposit"),158,158,120,25,mx,my,enabled);
+            String action=!term?"withdraw":principal>0?"redeem":confirm?"deposit":"review";
+            button(g,tr(action),284,158,121,25,mx,my,enabled && (!term || principal==0 || left(maturity)==0));
         }
     }
     public void icon(GuiGraphicsExtractor g) {

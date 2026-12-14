@@ -9,7 +9,7 @@ import java.util.zip.CRC32;
 
 // Confined to the MineID worker. A single replacement commits both sides of a transfer.
 final class MineBank {
-    static final long DAILY=1000, JOB=200, MAX=9_999_999_999L;
+    static final long DAILY=1000, MAX=9_999_999_999L;
     private final Path dir,file;
     private Properties saved;
     private final Map<UUID,Integer> tasks=new HashMap<>();
@@ -98,6 +98,9 @@ final class MineBank {
         int task=tasks.computeIfAbsent(id,k->ThreadLocalRandom.current().nextInt(1000,10000));
         int a=task/100,b=task%100;
         String[] args=request.split(" ",-1);
+        var next=request.equals("sync")?data:(Properties)data.clone();
+        var services=new BankServices(next,id,now);
+        String history=args[0];
         String status="ok";
         long delta=0;
         User peer=null;
@@ -107,10 +110,17 @@ final class MineBank {
             else if (args[0].equals("daily") && args.length==2) {
                 if (now<number(data,daily)) status="wait";
                 else delta=DAILY;
-            } else if (args[0].equals("job") && args.length==3) {
-                if (now<number(data,work)) status="wait";
-                else if (!Integer.toString(a+b).equals(args[2])) status="wrong";
-                else delta=JOB;
+            } else if (args[0].equals("job") && (args.length==3 || args.length==4)) {
+                var role=Arrays.stream(BankRules.Career.values())
+                    .filter(r->r.name().equals(args.length==3?"accountant":args[2])).findFirst().orElse(null);
+                if (role==null) status="invalid";
+                else if (now<number(data,work)) status="wait";
+                else if (!role.answer(a,b,services.count(role)).equals(args[args.length-1])) status="wrong";
+                else {
+                    delta=role.pay(services.count(role));
+                    history=role.name();
+                    services.promote(role);
+                }
             } else if (args[0].equals("send") && args.length==4 && args[2].matches("[A-Za-z0-9_]{3,16}")
                     && args[3].matches("[1-9][0-9]{0,9}")) {
                 long amount=Long.parseLong(args[3]);
@@ -126,19 +136,23 @@ final class MineBank {
                         delta=-amount;
                     }
                 }
-            } else status="invalid";
+            } else {
+                status=services.apply(args,current.balance());
+                delta=services.delta;
+                history=services.history;
+            }
         }
-        if (delta>0 && current.balance()>MAX-delta) { delta=0; status="limit"; }
-        if (delta!=0) {
-            var next=(Properties)data.clone();
+        if (delta>0 && current.balance()>MAX-delta) status="limit";
+        else if (delta!=0 || services.changed) {
             current=new GameLibrary(current.balance()+delta,current.mine());
             next.setProperty("wallet."+id,current.encode());
-            record(next,id,now,args[0],peer==null?"-":peer.name(),delta);
+            if (delta!=0) record(next,id,now,history,peer==null?"-":peer.name(),delta);
+            else next.setProperty("rev."+id,Long.toString(number(data,"rev."+id)+1));
             if (credit!=null) {
                 next.setProperty("wallet."+peer.id(),credit.encode());
                 record(next,peer.id(),now,"receive",user.name(),-delta);
             } else if (args[0].equals("daily")) next.setProperty(daily,Long.toString(now+86400));
-            else next.setProperty(work,Long.toString(now+60));
+            else if (args[0].equals("job")) next.setProperty(work,Long.toString(now+60));
             commit(next);
             data=next;
             status="done";
@@ -149,7 +163,7 @@ final class MineBank {
             }
         }
         String header=status+" "+user.name()+" "+current.balance()+" "+number(data,"rev."+id)
-            +" "+Math.max(0,number(data,daily)-now)+" "+Math.max(0,number(data,work)-now)+" "+a+" "+b;
+            +" "+Math.max(0,number(data,daily)-now)+" "+Math.max(0,number(data,work)-now)+" "+a+" "+b+" "+new BankServices(data,id,now).snapshot();
         return new Result(header+"\n"+data.getProperty("history."+id,""),current,credit==null?null:peer.id(),credit);
     }
 }

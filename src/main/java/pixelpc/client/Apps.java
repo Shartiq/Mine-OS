@@ -62,6 +62,12 @@ final class Apps {
             if (ClientPlayNetworking.canSend(Control.TYPE))
                 ClientPlayNetworking.send(new Control("view",Integer.toString(view),""));
         },new WindowLayout(guest?null:layouts.resolve(device+"-windows.properties")));
+        if (signed) {
+            var bank=find(pixelpc.client.apps.minebank.App.class);
+            bank.onCheckout(()->session.open(bank));
+            find(pixelpc.client.apps.calculator.App.class).bindBank(bank);
+            find(pixelpc.client.apps.steamine.App.class).bindBank(bank);
+        }
         tabs=session.tabs;
         notes=find(pixelpc.client.apps.notes.App.class);
         files=find(pixelpc.client.apps.files.App.class);

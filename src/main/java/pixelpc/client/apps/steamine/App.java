@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.loader.api.FabricLoader;
 import pixelpc.GameLibrary;
+import static pixelpc.BankRules.Product.gold;
 import pixelpc.Control;
 import pixelpc.client.DesktopApp;
 import pixelpc.client.apps.mine.MineStats;
@@ -90,6 +91,10 @@ public final class App implements DesktopApp {
     private int mainEnd=200;
     final ProfileTextures textures;
 
+    private pixelpc.client.apps.minebank.App bank;
+    private boolean classic;
+    private boolean goldTheme() { return bank!=null && bank.owns(gold) && !classic; }
+    public void bindBank(pixelpc.client.apps.minebank.App bank) { this.bank=bank; }
     private UUID libraryToken;
     private java.util.function.Consumer<String> requestLibrary;
     private GameLibrary library;
@@ -388,6 +393,12 @@ public final class App implements DesktopApp {
     }
 
     public void click(double x,double y) {
+        if (bank!=null && profile!=null && !confirming && !menu && error.isEmpty()
+                && x>=6 && x<146 && y>=201 && y<214) {
+            if (bank.owns(gold)) classic=!classic;
+            else bank.checkout(gold);
+            return;
+        }
         searching=false;
         commenting=false;
         error="";
@@ -593,7 +604,8 @@ public final class App implements DesktopApp {
 
     private void drawHeader(GuiGraphicsExtractor g,int mx,int my) {
         Profile.Card me=profile.card();
-        g.fill(6,21,418,44,HEADER);
+        g.fill(6,21,418,44,goldTheme()?0xff443420:HEADER);
+        if (goldTheme()) g.fill(6,42,418,44,GOLD);
         tab(g,STORE,caps(label("store")),tab==STORE_TAB,mx,my);
         tab(g,LIBRARY,caps(label("library")),tab==LIBRARY_TAB,mx,my);
         tab(g,COMMUNITY,caps(label("community")),tab==COMMUNITY_TAB,mx,my);
@@ -629,14 +641,17 @@ public final class App implements DesktopApp {
         String fit=font().plainSubstrByWidth(s,b.width()-4);
         int color=active?ACCENT:b.contains(mx,my)?WHITE:TEXT;
         g.text(font(),fit,b.left()+2,b.top()+6,color,false);
-        if (active) g.fill(b.left()+2,b.top()+16,b.left()+2+font().width(fit),b.top()+18,ACCENT);
+        if (active) g.fill(b.left()+2,b.top()+16,b.left()+2+font().width(fit),b.top()+18,goldTheme()?GOLD:ACCENT);
     }
 
     private void drawStatusBar(GuiGraphicsExtractor g,int mx,int my) {
-        g.fill(6,200,418,214,BAR);
+        g.fill(6,200,418,214,goldTheme()?0xff392919:BAR);
         g.fill(6,200,418,201,0xff2a2f38);
         String hint=!error.isEmpty()?label(error):game!=null||editor!=null||viewing!=null||sub!=null?"Esc":label("keys");
-        text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:182);
+        if (bank!=null && error.isEmpty()) {
+            String offer=bank.owns(gold)?(classic?"★ Gold":"◀ Classic"):"★ Gold    •    8 MC";
+            text(g,offer,12,204,130,mx>=6 && mx<146 && my>=201?WHITE:GOLD);
+        } else text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:182);
         if (download>0) {
             String state=label("loading")+"  "+(100-download)+"%";
             g.fill(150,206,220,209,0xff2a3a4a);
