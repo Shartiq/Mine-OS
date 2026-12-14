@@ -15,6 +15,12 @@ public final class MineOSClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(Minetify.INSTANCE::tick);
+        // Background screenshot tour, only with -Dpixelpc.preview=<folder>.
+        if (pixelpc.client.apps.steamine.Preview.enabled())
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc->{
+                if (mc.getOverlay()==null && mc.screen!=null && !(mc.screen instanceof pixelpc.client.apps.steamine.Preview))
+                    mc.setScreen(new pixelpc.client.apps.steamine.Preview());
+            });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
             (handler,mc)->Minetify.INSTANCE.disconnect());
         EntityRendererRegistry.register(Seat.TYPE,NoopRenderer::new);

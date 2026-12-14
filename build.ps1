@@ -35,6 +35,9 @@ tar -xf .tools/server.jar -C .tools META-INF/libraries
 if ($LASTEXITCODE) { throw 'Server extraction failed' }
 tar -xf .tools/api.jar -C .tools META-INF/jars
 if ($LASTEXITCODE) { throw 'API extraction failed' }
+# Mixin annotations for the hidden preview window (provided by Fabric Loader at runtime).
+Get-Dependency 'https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar' .tools/mixin.jar
+if ((Get-FileHash .tools/mixin.jar).Hash -ne '03F0065023BFC3045D71BFB99872451D9AD5A0800A5A0DAC34AB8C7D5C134F5D') { throw 'Invalid Mixin' }
 Get-Dependency https://repo.maven.apache.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1.jar .tools/jlayer.jar
 if ((Get-FileHash .tools/jlayer.jar).Hash -ne '850508C837454A1B06017C32A36876FAE516DE1E89A829F725FEE1E6DCC52000') { throw 'Invalid JLayer' }
 Get-Dependency https://repo.maven.apache.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1-sources.jar .tools/jlayer-src.jar
@@ -78,7 +81,7 @@ if (Test-Path -LiteralPath $classes) {
         Remove-Item -LiteralPath $_.FullName
     }
 }
-& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;$cp" -d build/classes0161 build/AppCatalog.java (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
+& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;.tools/mixin.jar;$cp" -d build/classes0161 build/AppCatalog.java (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 & "$bin/jar" --create --file dist/pixelpc-0.16.1.jar -C build/classes0161 . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }
