@@ -25,7 +25,7 @@ final class Retro {
         }
     }
 
-    static void boot(GuiGraphicsExtractor g,Font font,float time) {
+    static void boot(GuiGraphicsExtractor g,Font font,float time,pixelpc.PcSpecs specs) {
         g.fill(0,0,320,240,0xff030408);
         cube(g,145,49,5);
         g.pose().pushMatrix();
@@ -39,7 +39,7 @@ final class Retro {
             int x=114+(int)(time*2.8f)%120-24+i*6;
             if (x>=114 && x<=201) g.fillGradient(x,154,x+5,162,0xff91c7ff,0xff1748ed);
         }
-        g.text(font,"Pixel 486   /   4 GB   /   VGA",12,218,0xffb4bbcb,false);
+        g.text(font,specs.processor()+"   /   "+specs.ram()+" GB   /   "+specs.graphics(),12,218,0xffb4bbcb,false);
     }
 
     static void taskbar(GuiGraphicsExtractor g,Font font,String start,boolean hover) {

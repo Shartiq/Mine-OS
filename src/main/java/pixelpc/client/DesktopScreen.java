@@ -22,7 +22,7 @@ final class DesktopScreen extends Screen {
     private static final java.util.List<Identifier> WALLS=DesktopPreferences.BACKGROUNDS.stream()
         .map(id->Identifier.fromNamespaceAndPath("pixelpc","textures/gui/"+id+".png")).toList();
     private static final Identifier MEADOW=Identifier.fromNamespaceAndPath("pixelpc","textures/gui/meadow.png");
-    private Identifier wallpaper(int index) { return specs.retro() && index==0?MEADOW:WALLS.get(index); }
+    private Identifier wallpaper(int index) { return specs.classic() && index==0?MEADOW:WALLS.get(index); }
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final int W = 424, H = 240, BAR = 220;
     private static final int WHITE = 0xffffffff, INK = 0xff123669, MINT = 0xff78ffd1;
@@ -43,6 +43,15 @@ final class DesktopScreen extends Screen {
     private int age,bootElapsed;
     private final pixelpc.PcSpecs specs;
     private boolean menu, about, settings;
+    private SystemSetup setup;
+    private void setup() {
+        menu=about=settings=false;
+        tools.close();
+        apps.cancelDrag();
+        setup=new SystemSetup(font,specs,apps,guest,os->
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+                new Control("installOS",login.token.toString(),os.name())));
+    }
 
     DesktopScreen(BlockPos pos, boolean coldBoot, UUID device, UUID session,pixelpc.PcSpecs specs) {
         super(Component.literal("Mine-OS"));
@@ -50,14 +59,18 @@ final class DesktopScreen extends Screen {
         this.pos = pos;
         this.device=device;
         login=new LoginPanel(minecraft.font,session);
-        login.retro=specs.retro();
+        login.retro=specs.classic();
         profile=new IdentityPanel(minecraft.font,login,device);
         prefs=new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
-            .getConfigDir().resolve("mine-os-desktop.properties"),specs.retro());
+            .getConfigDir().resolve("mine-os-desktop.properties"),specs.classic());
         age = coldBoot ? 0 : READY;
     }
 
     void receive(CustomPacketPayload packet) {
+        if (packet instanceof Control result && result.action().equals("osError")) {
+            if (setup!=null && result.target().equals(login.token.toString())) setup.fail(result.value());
+            return;
+        }
         if (packet instanceof Control data && data.action().equals("idSaved")) {
             if (apps==null && login.token.toString().equals(data.target())) login.saved(data.value());
             return;
@@ -109,6 +122,7 @@ final class DesktopScreen extends Screen {
             return;
         }
         if (apps!=null) { apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
+        if (setup!=null) setup.tick();
         if (age < READY) {
             int previous=age;
             age=Math.min(READY,++bootElapsed*READY/specs.bootTicks());
@@ -146,7 +160,7 @@ final class DesktopScreen extends Screen {
             g.fill(0,0,W,H,0xff030913);
             g.pose().pushMatrix();
             g.pose().translate((W-320)/2f,0f);
-            if (specs.retro()) Retro.boot(g,font,age+dt);
+            if (specs.classic()) Retro.boot(g,font,age+dt,specs);
             else boot(g, age + dt);
             g.pose().popMatrix();
         }
@@ -183,7 +197,7 @@ final class DesktopScreen extends Screen {
                 g.fill(x,y,x+8,y+8,color);
             }
             if (t>=58) {
-                centered(g, "Mine-OS", 120, WHITE);
+                centered(g, "Mine-OS "+specs.system().title, 120, WHITE);
                 for (int i=0; i<16; i++) {
                     int x = 105+i*7;
                     g.fill(x,152,x+5,157, i < (t-58)*16/27 ? MINT : 0xff233549);
@@ -206,9 +220,11 @@ final class DesktopScreen extends Screen {
         var game=specs.launch(true,used,6);
         g.fill(0,0,W,BAR,0x88051023);
         g.fill(55,18,369,205,0xff132139);
-        if (specs.retro()) Retro.bar(g,55,18,369,43,0xff579cff,0xff144ac2);
+        if (specs.classic()) Retro.bar(g,55,18,369,43,0xff579cff,0xff144ac2);
         else g.fill(55,18,369,20,MINT);
-        g.text(font,(specs.retro()?"Mine-OS Retro":"Mine-OS 0.34.0-pc04")+"    /    "+label("about"),68,28,WHITE,false);
+        g.text(font,"Mine-OS "+specs.system().title,68,28,WHITE,false);
+        g.fill(209,23,338,40,0xff215ea5);
+        g.text(font,font.plainSubstrByWidth(label("os.manage"),119),214,27,WHITE,false);
         g.fill(345,24,361,39,0xffb64552);
         g.text(font,"×",350,27,WHITE,false);
         String[] keys={"CPU","GPU","RAM",label("pc.drive")};
@@ -237,14 +253,18 @@ final class DesktopScreen extends Screen {
     private void desktop(GuiGraphicsExtractor g, int mx, int my) {
         g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(prefs.wallpaper),0,0,0f,0f,W,H,W,H);
         if (apps==null) { login.render(g,mx,my); return; }
-        if (specs.retro()) Retro.taskbar(g,font,label("start"),menu || (mx>=0 && mx<58 && my>=BAR));
+        if (specs.classic()) Retro.taskbar(g,font,label("start"),menu || (mx>=0 && mx<58 && my>=BAR));
         else modernBar(g,mx,my);
         clock(g);
         drawDesktop(g,mx,my);
     }
 
     private void modernBar(GuiGraphicsExtractor g,int mx,int my) {
-        g.fill(0,BAR,W,H,0xff12182a);
+        g.fill(0,BAR,W,H,switch(specs.system()) {
+            case PRO -> 0xff302058;
+            case LITE -> 0xff0c4349;
+            default -> 0xff12182a;
+        });
         g.fill(0,BAR,W,BAR+2,0xff373f59);
         g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff5360bc : 0xff262f52);
         g.fill(0,BAR,58,BAR+2,prefs.color());
@@ -266,16 +286,17 @@ final class DesktopScreen extends Screen {
     }
 
     private void drawDesktop(GuiGraphicsExtractor g,int mx,int my) {
-        boolean overlay=menu || about || settings || profile.open || tools.active();
+        boolean overlay=setup!=null || menu || about || settings || profile.open || tools.active();
         apps.render(g,overlay?-1:mx,overlay?-1:my);
         tools.tray.draw(g,mx,my,!overlay,language);
         tools.draw(g,mx,my);
+        if (setup!=null) { setup.draw(g,mx,my); return; }
         if (profile.open) { profile.render(g,mx,my); return; }
         if (settings) renderSettings(g,mx,my);
         if (about) {
             drawHardware(g);
         }
-        if (menu && specs.retro()) {
+        if (menu && specs.classic()) {
             Retro.start(g,font,identity,signed,mx,my);
             apps.launcher(g,mx,my);
         } else if (menu) {
@@ -326,7 +347,7 @@ final class DesktopScreen extends Screen {
     private void renderSettings(GuiGraphicsExtractor g,int mx,int my) {
         int hover=settingAt(mx,my);
         g.fill(8,5,416,213,0xff141a2b);
-        if (specs.retro()) Retro.bar(g,8,5,416,26,0xff579cff,0xff144ac2);
+        if (specs.classic()) Retro.bar(g,8,5,416,26,0xff579cff,0xff144ac2);
         else g.fill(8,5,416,26,0xff242c45);
         g.text(font,label("settings"),18,12,WHITE,false);
         g.text(font,label("wallpaper"),153,12,WHITE,false);
@@ -347,7 +368,7 @@ final class DesktopScreen extends Screen {
             g.fill(left,y+8,left+6,y+14,INK);
         }
         int tile=hover>=0?hover:prefs.wallpaper;
-        String name=label(specs.retro() && tile==0?"meadow":DesktopPreferences.BACKGROUNDS.get(tile));
+        String name=label(specs.classic() && tile==0?"meadow":DesktopPreferences.BACKGROUNDS.get(tile));
         g.text(font,name,387-font.width(name),12,prefs.color(),false);
         g.fill(394,8,410,24,hover==CLOSE?0xffce435d:0xff39425f);
         g.text(font,"x",399,11,WHITE,false);
@@ -370,7 +391,7 @@ final class DesktopScreen extends Screen {
         apps.removed();
         if (guest) {
             prefs=new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
-                .getConfigDir().resolve("mine-os-desktop.properties"),specs.retro());
+                .getConfigDir().resolve("mine-os-desktop.properties"),specs.classic());
             DesktopAudio.set(prefs.output());
         }
     }
@@ -411,6 +432,10 @@ final class DesktopScreen extends Screen {
             if (event.button()==0) login.click(x,y);
             return true;
         }
+        if (setup!=null) {
+            if (event.button()==0 && setup.click(x,y)) setup=null;
+            return true;
+        }
         if (profile.open) {
             if (event.button()==0) profile.click(x,y);
             return true;
@@ -445,7 +470,7 @@ final class DesktopScreen extends Screen {
         }
         if (x>=0 && x<58 && y>=BAR && y<H) { apps.cancelDrag(); about=false; menu=!menu; }
         else if (x>=377 && x<W && y>=BAR && y<H) { menu=about=false; tools.calendar(); }
-        else if (menu && specs.retro()) retroClick(x,y);
+        else if (menu && specs.classic()) retroClick(x,y);
         else if (menu) {
             if (x>=3 && x<72 && y>=54 && y<70) { menu=false; tools.toggleSearch(); return true; }
             if (apps.menuPageClick(x,y)) return true;
@@ -465,6 +490,7 @@ final class DesktopScreen extends Screen {
             }
         } else if (about) {
             if (x>=345 && x<361 && y>=24 && y<39) about=false;
+            else if (x>=209 && x<338 && y>=23 && y<40) setup();
         } else apps.click(x,y,doubleClick);
         return true;
     }
@@ -472,14 +498,14 @@ final class DesktopScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
         if (apps!=null && event.button()==0 && tools.tray.drag((event.x()-width/2.0)/scale()+W/2.0)) return true;
-        if (apps!=null && !menu && !about && !settings && !profile.open && !tools.active() && event.button()==0
+        if (apps!=null && setup==null && !menu && !about && !settings && !profile.open && !tools.active() && event.button()==0
                 && apps.drag((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120)) return true;
         return super.mouseDragged(event,dx,dy);
     }
 
     @Override
     public void mouseMoved(double x,double y) {
-        if (apps!=null && !menu && !about && !settings && !profile.open && !tools.active()) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
+        if (apps!=null && setup==null && !menu && !about && !settings && !profile.open && !tools.active()) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
     }
 
     @Override
@@ -490,6 +516,14 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (setup!=null) {
+            if (event.key()==256 && setup.back()) setup=null;
+            return true;
+        }
+        if (apps!=null && age>=READY && !profile.open && event.key()==73 && (event.modifiers()&2)!=0) {
+            setup();
+            return true;
+        }
         if (apps==null && event.key()==256 && login.escape()) return true;
         if (apps==null && event.key()!=256) {
             if (age>=READY) login.key(event);
@@ -529,6 +563,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (setup!=null) return true;
         if (apps==null) {
             if (age>=READY) login.type(event.codepointAsString());
             return true;
@@ -540,7 +575,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
-        if (apps==null) return true;
+        if (apps==null || setup!=null) return true;
         if (tools.active()) { tools.scroll(vertical); return true; }
         if (profile.open) { profile.scroll(vertical); return true; }
         if (menu) return apps.pageScroll(vertical);

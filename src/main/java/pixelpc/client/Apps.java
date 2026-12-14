@@ -46,7 +46,7 @@ final class Apps {
         var layouts=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mine-os-layout");
         grid=new ShortcutGrid(guest?null:layouts.resolve(device+".properties"));
         this.guest=guest;
-        this.retro=specs.retro();
+        this.retro=specs.classic();
         this.prefs=prefs;
         font=mc.font;
         var context=new DesktopApp.Context(mc,pos,device,account);
@@ -67,6 +67,8 @@ final class Apps {
             find(pixelpc.client.apps.steamine.App.class).bindBank(bank);
         }
         session.hardware(specs);
+        session.onDenied((app,missing)->notifications.post(app.title(),
+            Component.translatable("gui.pixelpc.os.need").getString()+" "+missing,null));
         tabs=session.tabs;
         notes=find(pixelpc.client.apps.notes.App.class);
         files=find(pixelpc.client.apps.files.App.class);
@@ -86,6 +88,14 @@ final class Apps {
 
     void tick() { session.tick(); if (notifications.ticks>0) notifications.ticks--; }
     int memory() { return session.memory(); }
+    List<DesktopApp> programs() { return List.copyOf(catalog); }
+    boolean readyForRestart() {
+        var disk=notes.drive();
+        if (disk.dirty) disk.save();
+        if (disk.dirty || files.copying()) return false;
+        for (var app:catalog) if (app instanceof pixelpc.client.apps.steamine.App steam && steam.downloading()) return false;
+        return (desktop==null || !desktop.pending()) && (portable==null || !portable.pending());
+    }
     Drive currentVolume() { return notes.drive(); }
     Drive nextVolume(Drive d) {
         if (guest) return personal;

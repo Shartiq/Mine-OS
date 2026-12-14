@@ -79,6 +79,7 @@ final class SteamineServer {
         service.handle(new Service.Client() {
             public UUID player() { return id; }
             public UUID device() { return device; }
+            public boolean supports(String id) { return Minecord.supportsGame(player,id); }
             public void send(String op,Wire.Msg msg) {
                 String data=msg.encode();
                 if (data.length()<=SteaminePacket.MAX && ServerPlayNetworking.canSend(player,SteaminePacket.TYPE))

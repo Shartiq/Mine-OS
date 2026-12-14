@@ -134,7 +134,17 @@ public final class App implements DesktopApp {
         if (record!=null) recordSources.put(game,record);
     }
     private final java.util.Map<String,java.util.function.Supplier<String>> recordSources=new java.util.HashMap<>();
-    boolean downloading() { return download>0; }
+    pixelpc.PcSpecs specs;
+    public void hardware(pixelpc.PcSpecs pc) { specs=pc; installTime(pc.installTicks()); }
+    String missing(Catalog.Entry game) {
+        return specs==null?"":pixelpc.Edition.software(game.id()).summary(specs);
+    }
+    private boolean compatible(Catalog.Entry game) {
+        if (missing(game).isEmpty()) return true;
+        error="incompatible";
+        return false;
+    }
+    public boolean downloading() { return download>0; }
     public boolean signedIn() { return profile!=null; }
 
     private void resetForm() {
@@ -778,6 +788,7 @@ public final class App implements DesktopApp {
         if (tab==LIBRARY_TAB) {
             Catalog.Entry e=libraryEntry();
             if (e==null) page(STORE_TAB);
+            else if (!compatible(e)) return;
             else if (!installedGame(e)) {
                 // One download at a time; a click on the running one cancels it.
                 if (download>0 && loadingGame.equals(e.id())) download=0;
@@ -1112,7 +1123,10 @@ public final class App implements DesktopApp {
         Covers.cover(g,e.id(),318,47,.72f);
         scaled(g,e.name(),128,96,2f,WHITE,true);
         vertical(g,119,122,418,151,0xff23272e,0xff1a1d22);
-        if (loading) {
+        if (!missing(e).isEmpty()) {
+            g.fill(PLAY.left(),PLAY.top(),PLAY.right(),PLAY.bottom(),0xff593541);
+            centered(g,label("requirements"),PLAY,WHITE);
+        } else if (loading) {
             g.fill(PLAY.left(),PLAY.top(),PLAY.right(),PLAY.bottom(),0xff102134);
             g.fill(PLAY.left(),PLAY.top(),PLAY.left()+PLAY.width()*installedPercent()/100,PLAY.bottom(),0xff146da1);
             centered(g,installedPercent()+"%   "+label("cancel"),PLAY,PLAY.contains(mx,my)?RED:WHITE);
@@ -1131,6 +1145,12 @@ public final class App implements DesktopApp {
         boolean starHover=LIB_STAR.contains(mx,my);
         g.fill(LIB_STAR.left(),LIB_STAR.top(),LIB_STAR.right(),LIB_STAR.bottom(),starHover?0xff3d4450:0xff2a2f38);
         g.text(font(),fav(e)?"★":"☆",LIB_STAR.left()+6,LIB_STAR.top()+4,fav(e)?GOLD:starHover?WHITE:MUTED,false);
+        if (!missing(e).isEmpty()) {
+            g.fill(126,156,410,196,SIDEBAR);
+            text(g,label("incompatible"),132,163,RED,272);
+            text(g,missing(e),132,179,WHITE,272);
+            return;
+        }
         if (!e.medals()) {
             g.fill(126,156,410,196,SIDEBAR);
             g.text(font(),label("aboutGame"),132,160,WHITE,false);
@@ -1483,6 +1503,11 @@ public final class App implements DesktopApp {
         text(g,e.name(),118,102,TEXT,180-font().width(price));
         right(g,price,306,102,LIGHT);
         if (e.price()>0) right(g,label("balance")+" "+money(profile.wallet()),306,120,profile.wallet()>=e.price()?MUTED:RED);
+        if (!missing(e).isEmpty()) {
+            g.fill(106,47,318,76,0xff482e3a);
+            text(g,label("incompatible"),116,52,0xffffbba3,193);
+            text(g,missing(e),116,64,WHITE,193);
+        }
         g.fill(118,114,306,115,0xff2a3f52);
         darkButton(g,CANCEL,label("cancel"),CANCEL.contains(mx,my),TEXT);
         greenButton(g,CONFIRM,label("confirm"),CONFIRM.contains(mx,my));

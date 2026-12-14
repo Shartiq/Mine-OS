@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.34.0-pc04.jar") as jar:
+with ZipFile("dist/pixelpc-0.35.0-pc05.jar") as jar:
     assert jar.testzip() is None
     assert "pixelpc/client/Retro.class" in jar.namelist()
     import struct
@@ -24,6 +24,8 @@ with ZipFile("dist/pixelpc-0.34.0-pc04.jar") as jar:
         assert struct.unpack(">II",image[16:24])==size
     for language in ("ru_ru","uk_ua","en_us"):
         strings=json.loads(jar.read(prefix+"lang/"+language+".json"))
+        for key in "manage systems apps RETRO LITE STANDARD PRO need minimum active inactive fallback install cancel restart keep guest busy changed saving timeout recovery hint".split():
+            assert strings["gui.pixelpc.os."+key]
         assert strings["gui.pixelpc.meadow"] and strings["block.pixelpc.computer"]
     print("Verified retro shell, wallpaper, monitor texture and names.")
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}

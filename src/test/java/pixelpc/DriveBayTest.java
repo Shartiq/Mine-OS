@@ -21,7 +21,7 @@ public class DriveBayTest implements ModInitializer {
             try (var report = new java.io.PrintWriter("drive-check.txt")) {
                 try {
                     verify();
-                    report.println("Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
+                    report.println("OS install, fallback, Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
                 } catch (Throwable failure) {
                     failure.printStackTrace(report);
                 }
@@ -67,6 +67,22 @@ public class DriveBayTest implements ModInitializer {
             if (!actual.equals(new PcSpecs(processor,64,gpu,Medium.ssd_256))) throw new AssertionError(actual);
             if (copy.rig.memory()!=64 || copy.rig.gpu()!=gpu || !tower.mounted().equals(copy.mounted()))
                 throw new AssertionError("Tower reload");
+            boolean eligible=processor>=2 && gpu>=8;
+            if (copy.installSystem(Edition.PRO)!=eligible) throw new AssertionError("Pro requirements");
+            var reboot=reload(copy,access);
+            if (!tower.mounted().equals(reboot.mounted())) throw new AssertionError("OS changed SSD");
+            if (eligible) {
+                if (reboot.specs().system()!=Edition.PRO) throw new AssertionError("Pro not saved");
+                var disk=reboot.take();
+                if (reboot.specs().system()!=Edition.STANDARD || reboot.specs().installed()!=Edition.PRO)
+                    throw new AssertionError("Safe mode");
+                reboot.install(disk);
+                if (reboot.specs().system()!=Edition.PRO) throw new AssertionError("Pro not restored");
+            }
+            if (!reboot.installSystem(Edition.RETRO) || !reload(reboot,access).specs().classic())
+                throw new AssertionError("Retro install");
+            if (!reboot.installSystem(Edition.LITE) || reload(reboot,access).specs().classic())
+                throw new AssertionError("Lite install");
         }
     }
     private static void verify() {
@@ -75,6 +91,10 @@ public class DriveBayTest implements ModInitializer {
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(batch -> batch.apply());
         var access=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         assembly(access);
+        var old=create("computer");
+        if (old.installSystem(Edition.STANDARD) || old.installSystem(Edition.PRO) ||
+            !old.installSystem(Edition.LITE) || reload(old,access).specs().system()!=Edition.LITE)
+            throw new AssertionError("Invalid selection on 4 GB monoblock");
         var cpu=BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("pixelpc","cpu_m1"));
         if (cpu==null || new ItemStack(cpu).isEmpty() || DriveBay.models.containsKey(cpu)
                 || !cpu.getDescriptionId().equals("item.pixelpc.cpu_m1"))

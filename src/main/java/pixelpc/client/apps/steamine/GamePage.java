@@ -226,6 +226,7 @@ final class GamePage {
             g.fill(BUY.left()-pw,BUY.top(),BUY.left(),BUY.bottom(),0xff000000);
             centered(g,price,new Box(BUY.left()-pw,BUY.top(),BUY.left(),BUY.bottom()),WHITE);
             greenButton(g,BUY,label(game.price()==0?"add":"confirm"),BUY.contains(mx,py));
+            if (!app.missing(game).isEmpty()) text(g,app.missing(game),18,298,0xffffad86,BUY.left()-pw-23);
         }
 
         // About this game.
@@ -240,14 +241,24 @@ final class GamePage {
             g.text(font(),"Mine-OS",16,REQS+17,LIGHT,false);
             g.text(font(),caps(label("reqMin"))+":",12,REQS+32,WHITE,false);
             g.text(font(),caps(label("reqRec"))+":",140,REQS+32,WHITE,false);
+            var needs=pixelpc.Edition.software(game.id());
             var reqs=game.requirements();
             for (int i=0;i<reqs.length;i++) {
                 int ry=REQS+44+i*21;
                 String name=caps(label(reqs[i].name()))+":";
                 g.text(font(),name,12,ry,MUTED,false);
-                text(g,label(reqs[i].min()),12,ry+10,TEXT,122);
+                String value=needs.value(i);
+                boolean ok=app.specs==null || needs.meets(app.specs,i);
+                text(g,value.isEmpty()?"—":value,12,ry+10,ok?0xff9fd566:0xffff9276,122);
                 g.text(font(),name,140,ry,MUTED,false);
-                text(g,label(reqs[i].rec()),140,ry+10,TEXT,122);
+                String recommended=switch(i) {
+                    case 0 -> "Standard+";
+                    case 1 -> "M2+";
+                    case 2 -> "16 GB";
+                    case 3 -> "G8+";
+                    default -> "SSD";
+                };
+                text(g,recommended,140,ry+10,TEXT,122);
             }
         }
 

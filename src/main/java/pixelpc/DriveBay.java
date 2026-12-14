@@ -24,6 +24,13 @@ final class DriveBay extends BlockEntity {
     private ItemStack disk=ItemStack.EMPTY;
 
     Rig rig=new Rig();
+    private Edition installed;
+    boolean installSystem(Edition os) {
+        if (os==null || !os.needs.supports(specs())) return false;
+        installed=os;
+        setChanged();
+        return true;
+    }
 
     static void register(Block computer,Block tower,Block bench) {
         type=Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
@@ -34,11 +41,13 @@ final class DriveBay extends BlockEntity {
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        if (installed!=null) out.putString("OperatingSystem",installed.name());
         if (!rig.empty()) out.store("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC,rig.contents());
         if (!disk.isEmpty()) out.store("Disk",ItemStack.CODEC,disk);
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        installed=Edition.parse(in.getStringOr("OperatingSystem",""));
         rig=in.read("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC)
             .map(Rig::load).orElseGet(Rig::new);
         disk=in.read("Disk",ItemStack.CODEC).orElse(ItemStack.EMPTY);
@@ -94,8 +103,9 @@ final class DriveBay extends BlockEntity {
     PcSpecs specs() {
         var mounted=mounted();
         var model=mounted==null?null:mounted.model();
-        if (getBlockState().getBlock() instanceof ComputerBlock) return PcSpecs.retro(model);
-        return new PcSpecs(rig.cpu(),rig.ready()?rig.memory():8,rig.gpu(),model);
+        var pc=getBlockState().getBlock() instanceof ComputerBlock?PcSpecs.retro(model)
+            :new PcSpecs(rig.cpu(),rig.ready()?rig.memory():8,rig.gpu(),model);
+        return installed==null?pc:pc.withSystem(installed);
     }
     static PcSpecs specs(Level level,BlockPos pos) {
         var bay=resolve(level,pos);
@@ -103,7 +113,7 @@ final class DriveBay extends BlockEntity {
         // Old saves may not yet have a block entity at this position.
         return level.getBlockState(pos).getBlock() instanceof ComputerBlock?PcSpecs.retro(null):PcSpecs.LEGACY;
     }
-    private static DriveBay resolve(Level level,BlockPos pos) {
+    static DriveBay resolve(Level level,BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof DriveBay bay) return bay;
         DriveBay fallback=null;
         if (Hardware.monitor(level.getBlockState(pos))) {

@@ -11,11 +11,19 @@ final class AppSession {
     private int page;
     private pixelpc.PcSpecs specs;
     private DesktopApp pending;
+    private java.util.function.BiConsumer<DesktopApp,String> denied=(app,missing)->{};
+    void onDenied(java.util.function.BiConsumer<DesktopApp,String> listener) { denied=listener; }
+    static pixelpc.Edition.Needs requirements(DesktopApp app) {
+        var pkg=app.getClass().getPackageName();
+        String id=app instanceof pixelpc.client.apps.steamine.SteamineGame game
+                ?game.steamineId():pkg.substring(pkg.lastIndexOf('.')+1);
+        return pixelpc.Edition.software(id);
+    }
     private pixelpc.PcSpecs.Load load;
     private int remaining;
     void hardware(pixelpc.PcSpecs specs) {
         this.specs=specs;
-        if (steam!=null) steam.installTime(specs.installTicks());
+        if (steam!=null) steam.hardware(specs);
         for (var app:catalog) if (app instanceof pixelpc.client.apps.snake.App snake) snake.graphics(specs.gpu());
     }
     private boolean game(DesktopApp app) { return app==gated || games.containsKey(app); }
@@ -28,7 +36,7 @@ final class AppSession {
         return 1;
     }
     int memory() {
-        int used=2; // OS
+        int used=specs==null?2:specs.system().memory;
         for (int i=0;i<tabs.size();i++) used+=demand(tabs.at(i));
         return used;
     }
@@ -152,6 +160,10 @@ final class AppSession {
 
     void open(DesktopApp app) {
         if (app!=null && !allowed(app)) return;
+        if (app!=null && specs!=null && !requirements(app).supports(specs)) {
+            denied.accept(app,requirements(app).summary(specs));
+            return;
+        }
         if (app!=null && app==pending) return;
         cancelLaunch();
         if (specs!=null && app!=null && !tabs.contains(app)) {

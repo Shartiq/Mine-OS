@@ -162,6 +162,25 @@ public class AppSessionTest {
             assert retro.bootTicks()>new pixelpc.PcSpecs(0,8,0,disk).bootTicks();
         }
         System.out.println("Retro performance, disk upgrades and profile separation passed");
+        assert pixelpc.Edition.parse("garbage")==null;
+        assert pixelpc.Edition.software("snake").supports(classic);
+        assert !pixelpc.Edition.software("minetify").supports(classic);
+        var lite=classic.withSystem(pixelpc.Edition.LITE);
+        assert pixelpc.Edition.software("minetify").supports(lite);
+        assert !pixelpc.Edition.software("mineium").supports(lite);
+        assert lite.bootTicks()<classic.bootTicks();
+        for (var os:pixelpc.Edition.values()) {
+            for (int cpu=1;cpu<=3;cpu++) for (int ram:new int[]{8,16,64})
+            for (int gpu:new int[]{4,8,16}) for (var disk:pixelpc.Medium.values()) {
+                var pc=new pixelpc.PcSpecs(cpu,ram,gpu,disk,os);
+                assert pixelpc.PcSpecs.unpack(pc.pack()).equals(pc);
+                boolean pro=cpu>=2 && ram>=16 && gpu>=8 && disk.type.equals("SSD");
+                assert pixelpc.Edition.PRO.needs.supports(pc)==pro;
+                assert pc.system()==(os==pixelpc.Edition.PRO && !pro?pixelpc.Edition.STANDARD:os);
+                assert pixelpc.Edition.software("blaster").supports(pc)==(os==pixelpc.Edition.STANDARD || os==pixelpc.Edition.PRO);
+            }
+        }
+        System.out.println("PC-05: 432 hardware/OS combinations and software minimums passed");
         var fast=new pixelpc.PcSpecs(3,64,16,pixelpc.Medium.ssd_1024);
         var slow=new pixelpc.PcSpecs(1,8,4,pixelpc.Medium.hdd_128);
         assert pixelpc.PcSpecs.unpack(fast.pack()).equals(fast);

@@ -14,6 +14,7 @@ public final class App extends TextApp {
     private Drive.Entry clipboard;
     private pixelpc.PcSpecs specs;
     private int copying,copyTotal;
+    public boolean copying() { return copying>0; }
     public void hardware(pixelpc.PcSpecs specs) { this.specs=specs; }
     public void tick(boolean visible) {
         if (copying>0 && --copying==0) completeCopy();
