@@ -9,6 +9,25 @@ final class AppSession {
     private final IntConsumer preview;
     final AppTabs<DesktopApp> tabs=new AppTabs<>();
     private int page;
+    final WindowLayout layout;
+    void remember(DesktopApp app) { if (app!=null) layout.remember(app,frame(app)); }
+    boolean dock(int key) {
+        var app=tabs.selected;
+        if (app==null) return false;
+        var frame=frame(app);
+        switch (key) {
+            case 263 -> frame.dock(WindowFrame.LEFT);
+            case 262 -> frame.dock(WindowFrame.RIGHT);
+            case 265 -> frame.dock(WindowFrame.MAX);
+            case 264 -> {
+                if (frame.maximized()) frame.toggle();
+                else { minimize(); return true; }
+            }
+            default -> { return false; }
+        }
+        remember(app);
+        return true;
+    }
     // Visible windows run back to front, independently of the stable taskbar order.
     final java.util.ArrayList<DesktopApp> windows=new java.util.ArrayList<>();
     private List<DesktopApp> hidden=List.of();
@@ -23,6 +42,10 @@ final class AppSession {
     }
 
     AppSession(List<DesktopApp> catalog,IntConsumer preview) {
+        this(catalog,preview,new WindowLayout(null));
+    }
+    AppSession(List<DesktopApp> catalog,IntConsumer preview,WindowLayout layout) {
+        this.layout=layout;
         this.catalog=catalog;
         this.preview=preview;
     }
@@ -53,7 +76,7 @@ final class AppSession {
         if (app==null) windows.clear();
         else {
             windows.remove(app);
-            frames.computeIfAbsent(app,key->new WindowFrame(key.window(),windows.size()));
+            frames.computeIfAbsent(app,key->layout.create(key,windows.size()));
             windows.add(app);
         }
         if (tabs.select(app)) app.open();

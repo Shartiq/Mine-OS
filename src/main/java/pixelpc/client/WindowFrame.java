@@ -28,6 +28,28 @@ final class WindowFrame {
         normal=new Bounds(x,4+step*7,w,h);
         box=kind==DesktopApp.Window.FULL?FULL:normal;
     }
+    String encode() {
+        Bounds b=maximized()?normal:box;
+        return b.x+","+b.y+","+b.w+","+b.h+","+(maximized()?1:0);
+    }
+    void restore(String value) {
+        String[] parts=value.split(",",-1);
+        if (parts.length!=5) return;
+        try {
+            int x=Integer.parseInt(parts[0]),y=Integer.parseInt(parts[1]);
+            int w=Integer.parseInt(parts[2]),h=Integer.parseInt(parts[3]);
+            if (x<0 || y<0 || w<MIN_W || h<MIN_H || x>WIDTH-w || y>HEIGHT-h
+                    || !(parts[4].equals("0") || parts[4].equals("1"))) return;
+            var saved=new Bounds(x,y,w,h);
+            if (!saved.equals(FULL)) normal=saved;
+            box=parts[4].equals("1")?FULL:saved;
+        } catch (NumberFormatException ignored) {}
+    }
+    void dock(int side) {
+        if (side==MAX) { if (!maximized()) toggle(); }
+        else if (side==LEFT || side==RIGHT)
+            normal=box=new Bounds(side==LEFT?0:WIDTH/2,0,WIDTH/2,HEIGHT);
+    }
     boolean maximized() { return box.equals(FULL); }
     boolean title(double x,double y) { return box.contains(x,y) && y<box.y+BAR; }
     boolean grip(double x,double y) {
