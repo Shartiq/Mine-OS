@@ -115,7 +115,7 @@ public final class Minecord {
         int diskWrites;
         UUID account;
         String login="";
-        boolean pending,libraryPending;
+        boolean pending,libraryPending,bankPending;
 
         Session(ServerPlayer user, BlockPos pos, UUID account,UUID device) {
             this.device=device;
@@ -287,6 +287,27 @@ public final class Minecord {
         }));
     }
 
+    private static void bank(ServerPlayer player,Session s,String request) {
+        if (s.bankPending || s.login.isEmpty() || request.length()>80) return;
+        s.bankPending=true;
+        var server=s.level.getServer();
+        identities.banking(player.getUUID(),s.account,request).whenComplete((result,error)->server.execute(()->{
+            if (error==null && result.recipient()!=null) {
+                sessions.forEach((other,remote)->{
+                    if (result.recipient().equals(remote.account) && remote.active(other)) {
+                        reply(other,"bankBalance",remote.token.toString(),result.credited().encode());
+                        reply(other,"bankChanged",remote.token.toString(),"");
+                    }
+                });
+            }
+            if (sessions.get(player)!=s || !s.active(player)) return;
+            s.bankPending=false;
+            if (error!=null) LOG.log(System.Logger.Level.WARNING,"MineBank unavailable",error);
+            else reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
+            reply(player,"bank",s.token.toString(),error==null?result.message():"error");
+        }));
+    }
+
     private static void diskOpen(ServerPlayer player,Session s) {
         var existing=sessions.values().stream().filter(other->other.disk!=null && other.level==s.level
             && other.pos.equals(s.pos)).findFirst();
@@ -444,6 +465,10 @@ public final class Minecord {
         var s=sessions.get(p);
         if (s==null || s.guest || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
+        if (cmd.action().equals("bank")) {
+            if (s.token.toString().equals(id)) bank(p,s,cmd.value());
+            return;
+        }
         if (cmd.action().equals("library")) {
             if (s.token.toString().equals(id) && (cmd.value().equals("mine") || cmd.value().equals("sync")))
                 library(p,s,cmd.value().equals("mine"));

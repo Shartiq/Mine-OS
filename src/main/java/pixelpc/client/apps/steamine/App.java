@@ -104,8 +104,13 @@ public final class App implements DesktopApp {
     }
 
     @Override public void receive(net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
-        if (packet instanceof Control cmd && cmd.action().equals("library"))
-            libraryReply(cmd.target(),cmd.value());
+        if (!(packet instanceof Control cmd)) return;
+        if (cmd.action().equals("library")) libraryReply(cmd.target(),cmd.value());
+        if (cmd.action().equals("bankBalance") && libraryToken!=null && libraryToken.toString().equals(cmd.target())) {
+            try { library=GameLibrary.decode(cmd.value()); }
+            catch (IllegalArgumentException invalid) { return; }
+            if (profile!=null) { applyLibrary(); refresh.run(); }
+        }
     }
 
     void libraryReply(String token,String value) {

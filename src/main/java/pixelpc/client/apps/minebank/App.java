@@ -1,0 +1,239 @@
+package pixelpc.client.apps.minebank;
+
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.function.Consumer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import pixelpc.Control;
+import pixelpc.client.DesktopApp;
+
+public final class App implements DesktopApp {
+    private static final int NAVY=0xff102635, TEAL=0xff087968, MINT=0xff88f1cb, INK=0xff153544,
+        PAPER=0xfff1f6f5, WHITE=0xffffffff, MUTED=0xff48616c, RED=0xffa43538;
+    private static final String[] TABS={"history","transfer","earn"};
+    private static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("dd.MM HH:mm").withZone(ZoneId.systemDefault());
+    private final Context context;
+    private UUID token;
+    private Consumer<String> send;
+    private String name="",recipient="",amount="",answer="",status="";
+    private long balance,rev,daily,job,received;
+    private int tab,field,offset,pending,a,b;
+    private boolean confirm,dirty,ready;
+    private List<Row> rows=List.of();
+
+    record Row(long time,String type,String peer,long delta) {}
+    public App(Context context) { this.context=context; }
+    public String title() { return "MineBank"; }
+    public int order() { return 65; }
+    public Window window() { return Window.FULL; }
+    public int background() { return PAPER; }
+    public void bind(UUID token,Consumer<String> send) { this.token=token; this.send=send; }
+
+    public void focus(boolean visible) {
+        if (visible && send!=null && pending==0 && !confirm) request("sync");
+    }
+    public void close() {
+        tab=field=offset=0;
+        confirm=false;
+        recipient=amount=answer="";
+    }
+    private void request(String command) {
+        if (send==null || pending>0) return;
+        pending=200;
+        dirty=false;
+        status="loading";
+        send.accept(command);
+    }
+    public void tick(boolean visible) {
+        if (pending>0 && --pending==0) { ready=false; status="error"; }
+        if (visible && dirty && pending==0 && !confirm) request("sync");
+    }
+    public void receive(CustomPacketPayload packet) {
+        if (token==null || !(packet instanceof Control c) || !token.toString().equals(c.target())) return;
+        if (c.action().equals("bankChanged")) dirty=true;
+        if (c.action().equals("bank")) response(c.value());
+    }
+    void response(String value) {
+        pending=0;
+        confirm=false;
+        ready=false;
+        status="error";
+        try {
+            String[] lines=value.split("\n");
+            String[] h=lines[0].split(" ");
+            if (h.length!=8 || lines.length>51 || !h[1].matches("[a-zA-Z0-9_]{3,16}")) return;
+            var list=new ArrayList<Row>();
+            for (int i=1;i<lines.length;i++) {
+                String[] r=lines[i].split(" ");
+                if (r.length!=4) return;
+                long timestamp=Long.parseLong(r[0]);
+                if (timestamp<0 || timestamp>253402300799L) return;
+                list.add(new Row(timestamp,r[1],r[2],Long.parseLong(r[3])));
+            }
+            name=h[1]; balance=Long.parseLong(h[2]); rev=Long.parseLong(h[3]);
+            daily=Long.parseLong(h[4]); job=Long.parseLong(h[5]);
+            a=Integer.parseInt(h[6]); b=Integer.parseInt(h[7]);
+            rows=List.copyOf(list);
+            offset=Math.min(offset,Math.max(0,rows.size()-6));
+            received=System.nanoTime();
+            status=h[0].equals("ok")?"":h[0];
+            ready=true;
+            if (status.equals("done")) {
+                answer=recipient=amount="";
+                field=offset=0;
+                if (tab==1) tab=0;
+            }
+        } catch (NumberFormatException bad) { status="error"; }
+    }
+
+    private long left(long seconds) { return Math.max(0,seconds-(System.nanoTime()-received)/1_000_000_000L); }
+    private String timer(long seconds) {
+        return String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
+    }
+    static long cents(String input) {
+        if (!input.matches("[0-9]{1,8}([.,][0-9]{1,2})?")) return 0;
+        return new java.math.BigDecimal(input.replace(',','.')).movePointRight(2).longValueExact();
+    }
+    private static String money(long value) {
+        return String.format(Locale.ROOT,"%d.%02d MC",value/100,value%100);
+    }
+    private void transfer() {
+        long sum=cents(amount);
+        if (!recipient.matches("[A-Za-z0-9_]{3,16}") || sum==0) status="invalid";
+        else if (recipient.equalsIgnoreCase(name)) status="self";
+        else if (sum>balance) status="funds";
+        else if (!confirm) { confirm=true; status=""; }
+        else request("send "+rev+" "+recipient+" "+sum);
+    }
+    private void solve() {
+        if (left(job)==0 && !answer.isEmpty()) request("job "+rev+" "+answer);
+    }
+    public boolean type(String input) {
+        if (!ready || confirm || pending>0) return false;
+        if (tab==1 && field==0 && (recipient+input).matches("[A-Za-z0-9_]{1,16}")) recipient+=input;
+        else if (tab==1 && field==1 && (amount+input).matches("[0-9]{1,8}([.,][0-9]{0,2})?")) amount+=input;
+        else if (tab==2 && (answer+input).matches("[0-9]{1,3}")) answer+=input;
+        else return false;
+        status="";
+        return true;
+    }
+    private String trim(String s) { return s.isEmpty()?"":s.substring(0,s.length()-1); }
+    public boolean key(KeyEvent e) {
+        if (!ready || pending>0) return false;
+        if (confirm && e.key()==256) { confirm=false; return true; }
+        if (confirm) return false;
+        if (e.key()==258 && tab==1) field=1-field;
+        else if (e.key()==259) {
+            if (tab==1 && field==0) recipient=trim(recipient);
+            else if (tab==1) amount=trim(amount);
+            else if (tab==2) answer=trim(answer);
+        } else if (e.key()==257 || e.key()==335) {
+            if (tab==1) transfer();
+            if (tab==2) solve();
+        } else return false;
+        return true;
+    }
+    public boolean scroll(double x,double y,double delta) {
+        if (tab!=0 || !ready) return false;
+        offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,rows.size()-6));
+        return true;
+    }
+    private static boolean hit(double x,double y,int l,int t,int w,int h) {
+        return x>=l && x<l+w && y>=t && y<t+h;
+    }
+    public void click(double x,double y) {
+        if (send==null || pending>0) return;
+        if (hit(x,y,15,183,121,22)) { confirm=false; request("sync"); return; }
+        if (!ready) return;
+        for (int i=0;i<3;i++) if (hit(x,y,15,95+i*25,121,22)) {
+            tab=i; confirm=false; status=""; field=0; return;
+        }
+        if (tab==0) {
+            if (hit(x,y,356,30,23,18)) scroll(x,y,1);
+            if (hit(x,y,382,30,23,18)) scroll(x,y,-1);
+        } else if (tab==1) {
+            if (confirm && hit(x,y,158,153,105,25)) confirm=false;
+            else if (hit(x,y,268,153,137,25)) transfer();
+            else if (!confirm && hit(x,y,158,67,247,25)) field=0;
+            else if (!confirm && hit(x,y,158,115,247,25)) field=1;
+        } else {
+            if (hit(x,y,158,67,247,24) && left(daily)==0) request("daily "+rev);
+            if (hit(x,y,268,153,137,25)) solve();
+        }
+    }
+
+    private String tr(String key) { return Component.translatable("gui.pixelpc.bank."+key).getString(); }
+    private void text(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
+        var font=context.mc().font;
+        g.text(font,font.plainSubstrByWidth(s,width),x,y,color,false);
+    }
+    private void button(GuiGraphicsExtractor g,String s,int x,int y,int w,int h,int mx,int my,boolean enabled) {
+        int color=!enabled?MUTED:hit(mx,my,x,y,w,h)?0xff0d9580:TEAL;
+        g.fill(x,y,x+w,y+h,color);
+        text(g,s,x+Math.max(4,(w-context.mc().font.width(s))/2),y+(h-8)/2,w-6,WHITE);
+    }
+    private void input(GuiGraphicsExtractor g,String value,int y,int w,boolean active) {
+        g.fill(158,y,158+w,y+25,WHITE);
+        g.fill(158,y+23,158+w,y+25,active?TEAL:0xffccdad8);
+        text(g,value+(active?"_":""),166,y+8,w-12,INK);
+    }
+    public void render(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(6,21,418,214,PAPER);
+        g.fill(6,21,145,214,NAVY);
+        text(g,"MineBank",19,33,113,MINT);
+        if (send==null) { text(g,tr("login"),158,100,250,INK); return; }
+        text(g,"@"+name,19,49,116,WHITE);
+        g.fill(15,65,136,87,MINT);
+        text(g,ready?money(balance):"—",22,72,110,NAVY);
+        for (int i=0;i<3;i++) {
+            int y=95+i*25;
+            if (tab==i || hit(mx,my,15,y,121,22)) g.fill(15,y,136,y+22,0xff224554);
+            if (tab==i) g.fill(15,y,18,y+22,MINT);
+            text(g,tr(TABS[i]),24,y+7,110,tab==i?MINT:WHITE);
+        }
+        button(g,tr("refresh"),15,183,121,22,mx,my,pending==0);
+        boolean enabled=pending==0;
+        if (!status.isEmpty()) text(g,tr(status),158,196,251,status.equals("done")?TEAL:enabled?RED:MUTED);
+        if (!ready) return;
+        text(g,tr(confirm?"confirm":TABS[tab]),158,35,198,INK);
+        if (tab==0) {
+            button(g,"▲",356,30,23,18,mx,my,offset>0);
+            button(g,"▼",382,30,23,18,mx,my,offset+6<rows.size());
+            if (rows.isEmpty()) text(g,tr("empty"),158,74,242,MUTED);
+            for (int i=0;i<6 && offset+i<rows.size();i++) {
+                var row=rows.get(offset+i);
+                int y=53+23*i;
+                g.fill(158,y,405,y+22,WHITE);
+                String label=row.peer.equals("-")?tr(row.type):(row.delta>0?"← ":"→ ")+row.peer;
+                text(g,label,164,y+2,130,INK);
+                text(g,DATE.format(Instant.ofEpochSecond(row.time)),164,y+12,125,MUTED);
+                String sum=(row.delta>0?"+":"-")+money(Math.abs(row.delta));
+                text(g,sum,399-context.mc().font.width(sum),y+7,105,row.delta>0?TEAL:INK);
+            }
+        } else if (tab==1) {
+            text(g,tr("recipient"),158,54,247,MUTED);
+            input(g,recipient,67,247,!confirm && field==0);
+            text(g,tr("amount"),158,102,247,MUTED);
+            input(g,confirm?money(cents(amount)):amount,115,247,!confirm && field==1);
+            if (confirm) button(g,tr("cancel"),158,153,105,25,mx,my,enabled);
+            button(g,tr(confirm?"send":"review"),268,153,137,25,mx,my,enabled);
+        } else {
+            text(g,tr("daily")+"   +10 MC",158,54,247,MUTED);
+            button(g,left(daily)>0?timer(left(daily)):tr("claim"),158,67,247,24,mx,my,enabled && left(daily)==0);
+            text(g,tr("job")+"   +2 MC",158,106,247,MUTED);
+            text(g,a+" + "+b+" = ?",158,128,240,INK);
+            input(g,answer,153,104,left(job)==0);
+            button(g,left(job)>0?timer(left(job)):tr("check"),268,153,137,25,mx,my,enabled && left(job)==0);
+        }
+    }
+    public void icon(GuiGraphicsExtractor g) {
+        g.fill(1,1,21,20,NAVY);
+        for (int i=0;i<5;i++) g.fill(10-2*i,3+i,12+2*i,4+i,MINT);
+        for (int x=5;x<=15;x+=5) g.fill(x,9,x+2,15,WHITE);
+        g.fill(3,16,19,18,MINT);
+    }
+}

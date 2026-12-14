@@ -7,7 +7,8 @@ public class GameLibraryTest {
     public static void main(String[] args) throws Exception {
         var root=Files.createTempDirectory("mineid-library");
         var account=UUID.randomUUID();
-        var file=root.resolve("libraries").resolve(account+".txt");
+        var broken=UUID.randomUUID();
+        var file=Files.createDirectories(root.resolve("libraries")).resolve(broken+".txt");
         try {
             var wallet=new GameLibrary(150,false);
             assert wallet.purchase(151).equals(wallet);
@@ -23,7 +24,7 @@ public class GameLibraryTest {
                 assert store.library(account,false).join().mine();
                 Files.writeString(file,"damaged");
                 try {
-                    store.library(account,true).join();
+                    store.library(broken,true).join();
                     throw new AssertionError("Corrupted library accepted");
                 } catch (java.util.concurrent.CompletionException expected) {
                     assert expected.getCause() instanceof IllegalArgumentException;
@@ -31,6 +32,7 @@ public class GameLibraryTest {
                 assert Files.readString(file).equals("damaged");
             }
         } finally {
+            Files.deleteIfExists(root.resolve("bank.dat"));
             Files.deleteIfExists(file);
             Files.deleteIfExists(file.getParent());
             Files.deleteIfExists(root);

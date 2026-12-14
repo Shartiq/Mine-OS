@@ -25,18 +25,8 @@ public record GameLibrary(long balance,boolean mine) {
         return mine || balance<price?this:new GameLibrary(balance-price,true);
     }
 
-    static GameLibrary access(Path dir,UUID account,boolean claim) throws IOException {
+    static GameLibrary legacy(Path dir,UUID account) throws IOException {
         Path file=dir.resolve(account+".txt");
-        GameLibrary current=Files.notExists(file)?EMPTY:decode(Files.readString(file));
-        if (!claim) return current;
-        var next=current.purchase(MINE_PRICE);
-        if (current.equals(next)) return current;
-        Files.createDirectories(dir);
-        Path tmp=Files.createTempFile(dir,"library-",".tmp");
-        try {
-            Files.writeString(tmp,next.encode());
-            Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-        } finally { Files.deleteIfExists(tmp); }
-        return next;
+        return Files.notExists(file)?EMPTY:decode(Files.readString(file));
     }
 }

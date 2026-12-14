@@ -52,6 +52,8 @@ final class Apps {
         catalog=guest?List.of(new pixelpc.client.apps.files.App(context),new pixelpc.client.apps.notes.App(context,true),
             new pixelpc.client.apps.calculator.App(context)):AppCatalog.create(context);
         if (signed) {
+            find(pixelpc.client.apps.minebank.App.class).bind(token,request->
+                ClientPlayNetworking.send(new Control("bank",token.toString(),request)));
             var steam=find(pixelpc.client.apps.steamine.App.class);
             steam.bindLibrary(token,action->
                 ClientPlayNetworking.send(new Control("library",token.toString(),action)));
@@ -119,6 +121,10 @@ final class Apps {
         }
         if (!guest && packet instanceof Control cmd && cmd.action().equals("speakers"))
             notifications.post("Minetify",tr("audio_"+cmd.target()),find(pixelpc.client.apps.minetify.App.class));
+        if (!guest && packet instanceof Control cmd && cmd.action().equals("bankChanged")
+                && token.toString().equals(cmd.target()))
+            notifications.post("MineBank",Component.translatable("gui.pixelpc.bank.incoming").getString(),
+                find(pixelpc.client.apps.minebank.App.class));
         for (DesktopApp app:catalog) app.receive(packet);
     }
     void openNotification(DesktopApp target) { if (target!=null) session.open(target); }
