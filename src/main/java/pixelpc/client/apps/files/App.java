@@ -16,6 +16,15 @@ public final class App extends TextApp {
         cut=0;
         visit(0);
     }
+    public void desktopAction(int id,String key) {
+        visit(0);
+        selected=id;
+        reveal();
+        action(key);
+    }
+    private boolean bin() { return dir==Drive.BIN; }
+    private boolean confirm() { return dialog.equals("delete") || dialog.equals("clear"); }
+    private void up() { visit(bin()?0:drive.get(dir).parent()); }
     public void folder(int id) { visit(id); }
     public void create(boolean folder) { visit(0); action(folder?"folder":"file"); }
     private int dir,selected,cut,offset;
@@ -34,7 +43,7 @@ public final class App extends TextApp {
     protected int limit() { return 32; }
     protected void update(String value) { input=value; error=""; }
     public boolean type(String s) {
-        if (dialog.isEmpty() || dialog.equals("delete")) return false;
+        if (dialog.isEmpty() || confirm()) return false;
         if (replace) { input=""; replace=false; }
         return super.type(s);
     }
@@ -43,14 +52,32 @@ public final class App extends TextApp {
     private void launch() {
         var e=drive.get(selected);
         if (e==null) return;
+        if (bin()) { action("restore"); return; }
         if (e.folder()) visit(selected);
         else { drive.select(selected); editor.run(); }
     }
     private void action(String key) {
         var e=drive.get(selected);
         reset();
+        if (key.equals("bin")) { visit(Drive.BIN); return; }
+        if (bin() && !key.equals("restore") && !key.equals("clear") && !key.equals("delete")) return;
         if (drive.readOnly() && !key.equals("open")) { error="readonly"; return; }
         switch (key) {
+            case "restore" -> {
+                if (e==null || !bin()) return;
+                error=drive.restore(selected);
+                if (error.isEmpty()) {
+                    int id=selected;
+                    visit(drive.get(id).parent());
+                    selected=id;
+                    reveal();
+                }
+            }
+            case "clear" -> {
+                if (!bin() || drive.list(dir).isEmpty()) return;
+                dialog="clear";
+                input=Integer.toString(drive.list(dir).size());
+            }
             case "file","folder" -> dialog=key;
             case "paste" -> {
                 var item=drive.get(cut);
@@ -76,12 +103,14 @@ public final class App extends TextApp {
     }
     protected void enter() {
         if (dialog.isEmpty()) { launch(); return; }
-        boolean rename=dialog.equals("rename"), delete=dialog.equals("delete");
+        boolean rename=dialog.equals("rename"), delete=confirm();
         boolean folder=rename?drive.get(selected).folder():dialog.equals("folder");
-        error=delete?drive.remove(selected):drive.put(rename?selected:0,dir,input,folder);
+        if (dialog.equals("clear")) error=drive.emptyBin();
+        else if (delete) error=bin()?drive.purge(selected):drive.trash(selected);
+        else error=drive.put(rename?selected:0,dir,input,folder);
         if (!error.isEmpty()) return;
         if (delete) {
-            if (cut==selected) cut=0;
+            cut=0;
             selected=0;
         } else if (!rename) {
             selected=drive.list(dir).stream().mapToInt(Drive.Entry::id).max().orElse(0);
@@ -99,7 +128,7 @@ public final class App extends TextApp {
         }
         if (k==257 || k==335) { enter(); return true; }
         if (!dialog.isEmpty()) {
-            if (dialog.equals("delete")) return true;
+            if (confirm()) return true;
             if (k==259 && replace) { input=""; replace=false; return true; }
             if (k==259) replace=false;
             if ((e.modifiers()&2)!=0 && k==65) { replace=true; return true; }
@@ -110,7 +139,7 @@ public final class App extends TextApp {
             else if (k==86) action("paste");
             else if (k==78) action((e.modifiers()&1)!=0?"folder":"file");
             else return false;
-        } else if (k==259 && dir!=0) visit(drive.get(dir).parent());
+        } else if (k==259 && dir!=0) up();
         else if (k==291) action("rename");
         else if (k==261) action("delete");
         else if (k==264 || k==265) {
@@ -129,6 +158,7 @@ public final class App extends TextApp {
         return true;
     }
     private static final String[] BUTTONS={"file","folder","open","rename","cut","paste","delete"};
+    private static final String[] BIN_BUTTONS={"restore","delete","clear"};
     public void click(double x,double y) {
         if (!dialog.isEmpty()) {
             if (y>=137 && y<155) {
@@ -140,11 +170,14 @@ public final class App extends TextApp {
         error="";
         if (y>=26 && y<44) {
             if (x>=70 && x<153) visit(0);
-            if (x>=162 && x<184 && dir!=0) visit(drive.get(dir).parent());
+            if (x>=333 && x<409) visit(Drive.BIN);
+            if (x>=162 && x<184 && dir!=0) up();
         } else if (toggle!=null && x>=68 && x<156 && y>=194 && y<213) {
             toggle.run();
         } else if (x>=70 && x<153 && y>=50 && y<190) {
-            if ((y-50)%20<18) action(BUTTONS[(int)(y-50)/20]);
+            var actions=bin()?BIN_BUTTONS:BUTTONS;
+            int i=(int)(y-50)/20;
+            if (i<actions.length && (y-50)%20<18) action(actions[i]);
         } else if (x>=162 && x<409 && y>=50 && y<190) {
             var list=drive.list(dir);
             int index=offset+(int)(y-50)/20;
@@ -172,16 +205,19 @@ public final class App extends TextApp {
         g.fill(64,21,158,193,0xff1a2842);
         button(g,70,26,83,tr(drive.temporary()?"guest":drive.shared()?"shared":"disk"),0xff34496c,px,my);
         button(g,162,26,22," ↑",0xff273957,px,my);
-        String path="";
-        for (int id=dir;id!=0;id=drive.get(id).parent()) path="/"+drive.get(id).name()+path;
+        button(g,333,26,76,tr("bin")+" "+drive.list(Drive.BIN).size(),bin()?BLUE:0xff334967,px,my);
+        String path=bin()?tr("bin"):"";
+        for (int id=dir;id>0;id=drive.get(id).parent()) path="/"+drive.get(id).name()+path;
         if (path.isEmpty()) path="/";
-        while (mc.font.width(path)>201) path=path.substring(path.offsetByCodePoints(0,1));
-        label(g,path,191,31,217,WHITE);
-        for (int i=0;i<BUTTONS.length;i++) {
-            boolean enabled=i<2 || (i==5?cut!=0:selected!=0);
+        while (mc.font.width(path)>135) path=path.substring(path.offsetByCodePoints(0,1));
+        label(g,path,191,31,135,WHITE);
+        var actions=bin()?BIN_BUTTONS:BUTTONS;
+        for (int i=0;i<actions.length;i++) {
+            boolean enabled=bin()?i==2?!drive.list(dir).isEmpty():selected!=0:i<2 || (i==5?cut!=0:selected!=0);
+            if (drive.readOnly() && !actions[i].equals("open")) enabled=false;
             int y=50+i*20;
-            if (enabled) button(g,70,y,83,tr(BUTTONS[i]),i==6?0xff813852:i<2?BLUE:0xff2c405e,px,my);
-            else label(g,tr(BUTTONS[i]),75,y+5,75,0xff8090aa);
+            if (enabled) button(g,70,y,83,tr(actions[i]),(i==6 || bin() && i>0)?0xff813852:i<2?BLUE:0xff2c405e,px,my);
+            else label(g,tr(actions[i]),75,y+5,75,0xff8090aa);
         }
         var list=drive.list(dir);
         offset=Math.min(offset,Math.max(0,list.size()-ROWS));
@@ -206,19 +242,20 @@ public final class App extends TextApp {
         }
         g.fill(64,193,416,214,0xff243650);
         String msg=cut!=0?tr("cut")+" · "+drive.get(cut).name():tr(drive.temporary()?"temporary":"hint");
+        if (bin()) msg=tr("binHint");
         if (drive.readOnly()) msg=tr("readonly");
         if (drive.failed() && error.isEmpty()) msg=tr("error");
         if (toggle!=null) button(g,69,194,86,tr(drive.shared()?"private":"shared"),0xff405fbb,px,my);
         label(g,error.isEmpty()?msg:tr(error),toggle==null?72:162,199,toggle==null?297:210,drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
         label(g,"Σ "+list.size(),376,199,38,WHITE);
         if (dialog.isEmpty()) return;
-        boolean delete=dialog.equals("delete");
+        boolean delete=confirm();
         g.fill(64,21,416,214,0xa0081022);
         g.fill(127,70,353,165,0xff273958);
         g.fill(127,70,353,72,delete?0xfffa7588:0xff77b8ff);
-        label(g,tr(delete?"confirm":dialog),139,81,200,WHITE);
+        label(g,tr(delete?dialog.equals("clear")?"clearConfirm":bin()?"purgeConfirm":"confirm":dialog),139,81,200,WHITE);
         g.fill(139,98,340,117,replace&&!delete?BLUE:0xff101b32);
-        String shown=input+(delete || replace?"":"_");
+        String shown=dialog.equals("clear")?tr("bin")+" · "+input:input+(delete || replace?"":"_");
         while (mc.font.width(shown)>190) shown=shown.substring(shown.offsetByCodePoints(0,1));
         label(g,shown,144,104,192,WHITE);
         if (!error.isEmpty()) label(g,tr(error),139,122,208,0xffffaaa3);

@@ -35,7 +35,24 @@ public class ExplorerTest {
         assert drive.get(3)!=null;
         app.click(80,180);
         app.click(260,145);
-        assert drive.get(3)==null && drive.current()==1;
+        assert drive.trashed(3) && drive.current()==1;
+        app.click(360,31);
+        app.click(210,55);
+        app.key(enter);
+        assert !drive.trashed(3) && drive.get(3).body().equals("Hello");
+        app.desktopAction(3,"rename");
+        app.type("Recovered");
+        app.key(enter);
+        assert drive.get(3).name().equals("Recovered.txt");
+        app.desktopAction(3,"delete");
+        app.key(enter);
+        app.folder(pixelpc.Drive.BIN);
+        app.click(80,95);
+        app.key(new KeyEvent(256,0,0));
+        assert drive.trashed(3);
+        app.click(80,95);
+        app.key(enter);
+        assert drive.get(3)==null && drive.get(1)!=null;
         System.out.println("Explorer clicks, shortcuts, rename, move and delete passed");
     }
 }

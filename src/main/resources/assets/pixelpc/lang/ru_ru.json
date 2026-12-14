@@ -156,7 +156,7 @@
   "gui.pixelpc.fs.cut": "Вырезать",
   "gui.pixelpc.fs.paste": "Вставить",
   "gui.pixelpc.fs.delete": "Удалить",
-  "gui.pixelpc.fs.confirm": "Удалить без возврата?",
+  "gui.pixelpc.fs.confirm": "Переместить в корзину?",
   "gui.pixelpc.fs.cancel": "Отмена",
   "gui.pixelpc.fs.ok": "ОК",
   "gui.pixelpc.fs.disk": "Этот ПК",
@@ -173,5 +173,11 @@
   "gui.pixelpc.fs.shared": "Общий ПК",
   "gui.pixelpc.fs.private": "Личные",
   "gui.pixelpc.fs.readonly": "Только чтение · ПК занят",
-  "gui.pixelpc.fs.public": "Файлы видны всем за этим ПК"
+  "gui.pixelpc.fs.public": "Файлы видны всем за этим ПК",
+  "gui.pixelpc.fs.bin": "Корзина",
+  "gui.pixelpc.fs.restore": "Вернуть",
+  "gui.pixelpc.fs.clear": "Очистить",
+  "gui.pixelpc.fs.clearConfirm": "Удалить всё из корзины навсегда?",
+  "gui.pixelpc.fs.purgeConfirm": "Удалить навсегда?",
+  "gui.pixelpc.fs.binHint": "Enter — вернуть из корзины"
 }

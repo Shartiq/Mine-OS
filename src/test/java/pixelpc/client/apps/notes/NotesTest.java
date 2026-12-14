@@ -37,7 +37,7 @@ public class NotesTest {
         assert first.put(0,0,"",false).equals("invalid");
         assert first.put(0,2,"Архив",true).isEmpty();
         assert first.put(2,4,"Работа",true).equals("cycle");
-        assert first.remove(2).equals("nonempty");
+        assert first.trash(2).isEmpty() && first.restore(2).isEmpty();
         first.select(3);
         first.edit("Привет\n🌲");
         assert first.put(3,4,"Итог",false).isEmpty();
@@ -50,9 +50,9 @@ public class NotesTest {
         assert first.list(4).getFirst().name().equals("Итог.txt");
         first.select(3);
         assert first.text.equals("Привет\n🌲!");
-        assert first.remove(3).isEmpty() && first.text.equals("one");
-        assert first.remove(4).isEmpty() && first.remove(2).isEmpty();
-        assert first.remove(1).isEmpty();
+        assert first.trash(3).isEmpty() && first.text.equals("one");
+        assert first.trash(4).isEmpty() && first.trash(2).isEmpty();
+        assert first.trash(1).isEmpty();
         first=new Notes(dir,a);
         first.load();
         assert first.list(0).isEmpty() && first.text.isEmpty();

@@ -34,6 +34,9 @@ final class Apps {
     private Drive desktop;
     private boolean diskError;
     private int menuX=-1,menuY;
+    private String contextKey;
+    private String[] actions={};
+    private static final String BIN="@bin";
 
     Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,UUID token) {
         this.token=token;
@@ -185,13 +188,25 @@ final class Apps {
     }
     private void arrange() {
         var keys=new ArrayList<>(icons.keySet());
-        if (desktop!=null) for (var item:desktop.list(0)) keys.add("#"+item.id());
+        if (desktop!=null) {
+            keys.add(BIN);
+            for (var item:desktop.list(0)) keys.add("#"+item.id());
+        }
         grid.arrange(keys);
     }
     private void shortcut(GuiGraphicsExtractor g,String key,int x,int y) {
         String title;
         DesktopApp app=icons.get(key);
-        if (app!=null) {
+        if (BIN.equals(key)) {
+            boolean full=!desktop.list(Drive.BIN).isEmpty();
+            title=tr("bin");
+            g.fill(x+22,y+5,x+36,y+17,0xffb4d5e5);
+            g.fill(x+23,y+6,x+35,y+16,0xff385771);
+            if (full) g.fill(x+24,y+8,x+34,y+15,0xfff5db94);
+            for (int i=25;i<=33;i+=4) g.fill(x+i,y+6,x+i+1,y+16,0xffa4c6db);
+            g.fill(x+20,y+2,x+38,y+4,0xffe1f2ff);
+            g.fill(x+26,y,x+32,y+2,0xffd3e4f8);
+        } else if (app!=null) {
             icon(g,app,x+29,y+1,.69f);
             title=app.title();
         } else {
@@ -235,19 +250,25 @@ final class Apps {
     private void activate(String key) {
         if (icons.containsKey(key)) { session.open(icons.get(key)); return; }
         if (desktop==null) return;
+        if (BIN.equals(key)) {
+            if (notes.drive()!=desktop) volume(desktop);
+            files.folder(Drive.BIN);
+            session.open(files);
+            return;
+        }
         var e=desktop.get(Integer.parseInt(key.substring(1)));
-        if (e==null) return;
+        if (e==null || desktop.trashed(e.id())) return;
         if (notes.drive()!=desktop) volume(desktop);
         if (e.folder()) { files.folder(e.id()); session.open(files); }
         else { desktop.select(e.id()); notes.documentChanged(); session.open(notes); }
     }
     void cancelDrag() { menuX=-1; grid.cancel(); }
     private void desktopMenu(GuiGraphicsExtractor g,int mx,int my) {
-        g.fill(menuX,menuY,menuX+105,menuY+42,0xff182542);
-        for (int i=0;i<2;i++) {
+        g.fill(menuX,menuY,menuX+105,menuY+4+actions.length*19,0xff182542);
+        for (int i=0;i<actions.length;i++) {
             int y=menuY+2+i*19;
             if (mx>=menuX && mx<menuX+105 && my>=y && my<y+19) g.fill(menuX+2,y,menuX+103,y+19,0xff405fbb);
-            g.text(font,tr(i==0?"file":"folder"),menuX+8,y+5,WHITE,false);
+            g.text(font,tr(actions[i]),menuX+8,y+5,WHITE,false);
         }
     }
 
@@ -284,10 +305,15 @@ final class Apps {
         if (menuX>=0) {
             int left=menuX;
             menuX=-1;
-            if (x>=left && x<left+105 && y>=menuY+2 && y<menuY+40) {
-                if (notes.drive()!=desktop) volume(desktop);
-                session.open(files);
-                files.create(y>=menuY+21);
+            if (x>=left && x<left+105 && y>=menuY+2 && y<menuY+2+19*actions.length) {
+                String action=actions[(int)(y-menuY-2)/19];
+                if (action.equals("open")) activate(contextKey);
+                else {
+                    session.open(files);
+                    if (notes.drive()!=desktop) volume(desktop);
+                    if (contextKey==null) files.create(action.equals("folder"));
+                    else files.desktopAction(Integer.parseInt(contextKey.substring(1)),action);
+                }
             }
             return;
         }
@@ -322,10 +348,15 @@ final class Apps {
     }
 
     boolean press(double x,double y,int button) {
-        if (button==1 && x>=0 && x<424 && exposed(x,y) && y>=0 && y<220 && desktop!=null && !desktop.readOnly()) {
+        if (button==1 && x>=0 && x<424 && exposed(x,y) && y>=0 && y<220 && desktop!=null) {
             grid.cancel();
+            arrange();
+            contextKey=shortcuts()?grid.at(grid.hit(x,y)):null;
+            if (contextKey==null && desktop.readOnly()) return true;
+            actions=contextKey==null?new String[]{"file","folder"}:
+                contextKey.startsWith("#") && !desktop.readOnly()?new String[]{"open","rename","delete"}:new String[]{"open"};
             menuX=Math.clamp((int)x,0,318);
-            menuY=Math.clamp((int)y,0,177);
+            menuY=Math.clamp((int)y,0,216-actions.length*19);
             return true;
         }
         return tabs.selected!=null && tabs.selected.press(x,y,button);
@@ -334,6 +365,17 @@ final class Apps {
     void release(double x,double y,int button) {
         if (button==0 && grid.held!=null) {
             if (!exposed(x,y)) { grid.cancel(); return; }
+            grid.move(x,y);
+            if (grid.dragging && grid.held.startsWith("#") && BIN.equals(grid.at(grid.hit(x,y)))) {
+                int id=Integer.parseInt(grid.held.substring(1));
+                grid.cancel();
+                if (desktop!=null && !desktop.readOnly()) {
+                    session.open(files);
+                    if (notes.drive()!=desktop) volume(desktop);
+                    files.desktopAction(id,"delete");
+                }
+                return;
+            }
             String key=grid.release(x,y);
             if (key!=null) activate(key);
             return;

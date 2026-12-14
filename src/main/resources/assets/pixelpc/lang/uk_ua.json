@@ -156,7 +156,7 @@
   "gui.pixelpc.fs.cut": "Вирізати",
   "gui.pixelpc.fs.paste": "Вставити",
   "gui.pixelpc.fs.delete": "Видалити",
-  "gui.pixelpc.fs.confirm": "Видалити назавжди?",
+  "gui.pixelpc.fs.confirm": "Перемістити в кошик?",
   "gui.pixelpc.fs.cancel": "Скасувати",
   "gui.pixelpc.fs.ok": "ОК",
   "gui.pixelpc.fs.disk": "Цей ПК",
@@ -173,5 +173,11 @@
   "gui.pixelpc.fs.shared": "Спільний ПК",
   "gui.pixelpc.fs.private": "Особисті",
   "gui.pixelpc.fs.readonly": "Лише читання · ПК зайнятий",
-  "gui.pixelpc.fs.public": "Файли видно всім за цим ПК"
+  "gui.pixelpc.fs.public": "Файли видно всім за цим ПК",
+  "gui.pixelpc.fs.bin": "Кошик",
+  "gui.pixelpc.fs.restore": "Відновити",
+  "gui.pixelpc.fs.clear": "Очистити",
+  "gui.pixelpc.fs.clearConfirm": "Назавжди очистити кошик?",
+  "gui.pixelpc.fs.purgeConfirm": "Видалити назавжди?",
+  "gui.pixelpc.fs.binHint": "Enter — відновити з кошика"
 }

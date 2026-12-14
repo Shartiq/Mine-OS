@@ -156,7 +156,7 @@
   "gui.pixelpc.fs.cut": "Cut",
   "gui.pixelpc.fs.paste": "Paste",
   "gui.pixelpc.fs.delete": "Delete",
-  "gui.pixelpc.fs.confirm": "Delete permanently?",
+  "gui.pixelpc.fs.confirm": "Move to recycle bin?",
   "gui.pixelpc.fs.cancel": "Cancel",
   "gui.pixelpc.fs.ok": "OK",
   "gui.pixelpc.fs.disk": "This PC",
@@ -173,5 +173,11 @@
   "gui.pixelpc.fs.shared": "Shared PC",
   "gui.pixelpc.fs.private": "Private",
   "gui.pixelpc.fs.readonly": "Read only · PC in use",
-  "gui.pixelpc.fs.public": "Files shared with users of this PC"
+  "gui.pixelpc.fs.public": "Files shared with users of this PC",
+  "gui.pixelpc.fs.bin": "Recycle bin",
+  "gui.pixelpc.fs.restore": "Restore",
+  "gui.pixelpc.fs.clear": "Empty bin",
+  "gui.pixelpc.fs.clearConfirm": "Permanently empty the bin?",
+  "gui.pixelpc.fs.purgeConfirm": "Delete permanently?",
+  "gui.pixelpc.fs.binHint": "Enter to restore"
 }
