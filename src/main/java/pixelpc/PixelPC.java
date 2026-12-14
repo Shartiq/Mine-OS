@@ -33,9 +33,18 @@ public final class PixelPC implements ModInitializer {
         register("console",AccessoryBlock.Console::new);
         register("disc",AccessoryBlock.Discs::new);
         register("chair",ChairBlock::new);
-        register("computer",ComputerBlock::new);
+        var computer=register("computer",ComputerBlock::new);
+        var tower=register("tower",Hardware.Tower::new);
+        DriveBay.register(computer,tower);
+        for (var model:Medium.values()) {
+            var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",model.name()));
+            var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key).stacksTo(1)));
+            DriveBay.models.put(item,model);
+            CreativeModeTabEvents.modifyOutputEvent(tab).register(output->output.accept(item));
+        }
         register("desk",DeskBlock::new);
         for (var kind : Hardware.Kind.values()) {
+            if (kind==Hardware.Kind.TOWER) continue;
             var hardware=register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> kind==Hardware.Kind.MONITOR?new Hardware.Monitor(p):new Hardware(p,kind));
             if (kind==Hardware.Kind.KEYBOARD) keyboard=hardware;
         }

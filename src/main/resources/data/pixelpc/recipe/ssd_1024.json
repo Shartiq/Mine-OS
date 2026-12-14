@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IRI",
+    "QCQ",
+    "IRI"
+  ],
+  "key": {
+    "I": "minecraft:copper_ingot",
+    "R": "minecraft:redstone",
+    "Q": "minecraft:quartz",
+    "C": "minecraft:diamond"
+  },
+  "result": {
+    "id": "pixelpc:ssd_1024",
+    "count": 1
+  }
+}

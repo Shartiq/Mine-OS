@@ -113,6 +113,9 @@ public final class Minecord {
         boolean guest;
         Drive disk;
         boolean readingDisk;
+        Medium.Disk mounted;
+        Drive mediaWriter;
+        boolean hasMedia() { return mounted!=null && mounted.equals(DriveBay.find(level,pos)); }
         long diskWindow=-1;
         int diskWrites;
         UUID account;
@@ -172,6 +175,7 @@ public final class Minecord {
                 for (var player:java.util.List.copyOf(sessions.keySet())) {
                     var session=sessions.get(player);
                     if (!session.active(player)) close(player);
+                    else if (session.mounted!=null && !session.hasMedia()) detach(player,session);
                 }
             }
         });
@@ -293,7 +297,10 @@ public final class Minecord {
             library(player,s,false);
             bank(player,s,"sync");
         }
-        if (!s.guest && ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) diskOpen(player,s);
+        if (!s.guest && ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) {
+            diskOpen(player,s);
+            mount(player,s);
+        }
     }
 
     private static void library(ServerPlayer player,Session s,boolean claim) {
@@ -354,22 +361,53 @@ public final class Minecord {
         }
     }
 
+    private static void detach(ServerPlayer player,Session session) {
+        session.mounted=null;
+        session.mediaWriter=null;
+        ServerPlayNetworking.send(player,new DiskPacket(session.token,"removed"));
+    }
+
+    private static void mount(ServerPlayer player,Session s) {
+        var disk=DriveBay.find(s.level,s.pos);
+        if (disk==null) return;
+        var owner=sessions.values().stream().filter(other->other.mediaWriter!=null
+            && disk.equals(other.mounted) && other.hasMedia()).findFirst();
+        try {
+            var volume=owner.isPresent()?owner.get().mediaWriter:Drive.mounted(profileDir.getParent(),disk);
+            volume.load();
+            if (volume.failed()) throw new java.io.IOException("Unreadable drive");
+            String action=(owner.isPresent()?"r":"")+disk.model().name();
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,action,volume.snapshot()));
+            s.mounted=disk;
+            if (owner.isEmpty()) s.mediaWriter=volume;
+        } catch (java.io.IOException ex) {
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,"merror"));
+        }
+    }
+
     private static void diskWrite(ServerPlayer player,DiskPacket packet) {
         var s=sessions.get(player);
-        if (s==null || s.guest || s.account==null || s.disk==null || !s.token.equals(packet.session())
-                || !packet.action().equals("write") || !s.active(player)) return;
+        if (s==null || s.guest || s.account==null || !s.token.equals(packet.session()) || !s.active(player)) return;
+        boolean media=packet.action().equals("mwrite");
+        if (!media && !packet.action().equals("write")) return;
+        var target=media?s.mediaWriter:s.disk;
+        if (target==null) return;
+        if (media && !s.hasMedia()) { detach(player,s); return; }
         long window=s.level.getGameTime()/20;
         if (s.diskWindow!=window) { s.diskWindow=window; s.diskWrites=0; }
-        if (++s.diskWrites>24 || !s.disk.apply(packet.data())) {
-            s.disk=null;
-            ServerPlayNetworking.send(player,new DiskPacket(s.token,"error"));
+        if (++s.diskWrites>24 || !target.apply(packet.data())) {
+            if (media) { s.mediaWriter=null; s.mounted=null; }
+            else s.disk=null;
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,media?"merror":"error"));
             return;
         }
-        ServerPlayNetworking.send(player,new DiskPacket(s.token,"ok"));
+        ServerPlayNetworking.send(player,new DiskPacket(s.token,media?"mok":"ok"));
         sessions.forEach((viewer,other)->{
-            if (other.readingDisk && !other.guest && other.account!=null && other.level==s.level
-                    && other.pos.equals(s.pos) && other.active(viewer))
-                ServerPlayNetworking.send(viewer,new DiskPacket(other.token,"change",packet.data()));
+            if (other==s || other.guest || other.account==null) return;
+            boolean subscribed=media?s.mounted.equals(other.mounted) && other.mediaWriter==null && other.hasMedia()
+                :other.readingDisk && other.level==s.level && other.pos.equals(s.pos);
+            if (subscribed && other.active(viewer))
+                ServerPlayNetworking.send(viewer,new DiskPacket(other.token,media?"mchange":"change",packet.data()));
         });
     }
 

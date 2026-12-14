@@ -25,6 +25,19 @@ public class Drive {
     private java.util.function.Consumer<byte[]> sender;
     private boolean shared,readOnly;
     private int pending;
+    private Medium medium;
+    private boolean noSpace;
+    public Medium medium() { return medium; }
+    public boolean noSpace() { return noSpace; }
+    public int used() { return entries.values().stream().mapToInt(e->Medium.cost(e.body)).sum(); }
+    private boolean fits(Entry prev,String body) {
+        return medium==null || used()-(prev==null?0:Medium.cost(prev.body))+Medium.cost(body)<=medium.capacity;
+    }
+    public static Drive mounted(Path world,Medium.Disk disk) {
+        var d=server(disk.path(world));
+        d.medium=disk.model();
+        return d;
+    }
     public boolean temporary() { return !shared && file==null; }
     public boolean shared() { return shared; }
     public boolean readOnly() { return readOnly; }
@@ -34,7 +47,11 @@ public class Drive {
     public static Drive server(Path path) { return new Drive(path); }
     private Drive(Path path) { file=path; old=null; }
     public static Drive remote(byte[] snapshot,java.util.function.Consumer<byte[]> send) throws IOException {
+        return remote(snapshot,send,null);
+    }
+    public static Drive remote(byte[] snapshot,java.util.function.Consumer<byte[]> send,Medium medium) throws IOException {
         Drive d=new Drive();
+        d.medium=medium;
         d.shared=true;
         d.sender=send;
         d.readOnly=send==null;
@@ -67,9 +84,11 @@ public class Drive {
         next=1;
         try {
             if (temporary() || Files.notExists(file)) {
-                String body=old==null?"":migrate();
-                entries.put(1,new Entry(1,0,"Notes.txt",false,body));
-                next=2;
+                if (medium==null) {
+                    String body=old==null?"":migrate();
+                    entries.put(1,new Entry(1,0,"Notes.txt",false,body));
+                    next=2;
+                }
             } else try (var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
                 read(in);
             }
@@ -91,7 +110,7 @@ public class Drive {
             if ((!e.folder && !e.name.endsWith(".txt")) || e.body.length()>LIMIT || (e.folder && !e.body.isEmpty()) || e.id<1 || e.id>=Integer.MAX_VALUE || entries.put(e.id,e)!=null) throw new IOException();
             next=Math.max(next,e.id+1);
         }
-        if (in.read()!=-1) throw new IOException();
+        if (in.read()!=-1 || medium!=null && used()>medium.capacity) throw new IOException();
         for (Entry e:entries.values())
             if (!validChain(e.id,e.parent) || !validName(e.name) || (e.parent>=0 && duplicate(e.id,e.parent,e.name)))
                 throw new IOException();
@@ -109,10 +128,13 @@ public class Drive {
             if (dirty) return;
         }
         current=id;
+        noSpace=false;
         text=e.body;
     }
     public void edit(String value) {
         if (readOnly || !loaded || value.equals(text) || value.length()>LIMIT) return;
+        noSpace=!fits(get(current),value);
+        if (noSpace) return;
         if (current==0) {
             String name="Notes.txt";
             for (int i=2;duplicate(0,0,name);i++) name="Notes "+i+".txt";
@@ -155,10 +177,18 @@ public class Drive {
 
     // ID 0 creates an entry. Renames and moves keep the editor's document identity.
     public String put(int id,int parent,String raw,boolean folder) {
+        return put(id,parent,raw,folder,"");
+    }
+    public String copy(int parent,Entry source) {
+        if (source==null || source.folder || source.body.length()>LIMIT) return "error";
+        return put(0,parent,source.name,false,source.body);
+    }
+    private String put(int id,int parent,String raw,boolean folder,String body) {
         if (readOnly || !loaded) return "error";
         Entry prev=get(id);
         if (id!=0 && (prev==null || prev.folder!=folder || trashed(id))) return "error";
         if (!validParent(id,parent)) return "cycle";
+        if (id==0 && !fits(null,body)) return "noSpace";
         if (id==0 && entries.size()>=MAX) return "full";
         String name=raw.strip();
         if (!folder && name.toLowerCase(Locale.ROOT).endsWith(".txt")) name=name.substring(0,name.length()-4).strip();
@@ -173,7 +203,7 @@ public class Drive {
             if (dirty) return "error";
         }
         int key=id==0?next:id;
-        entries.put(key,new Entry(key,parent,name,folder,prev==null?"":prev.body));
+        entries.put(key,new Entry(key,parent,name,folder,prev==null?body:prev.body));
         if (!persist(key)) {
             if (prev==null) entries.remove(key); else entries.put(key,prev);
             return "error";
@@ -233,6 +263,7 @@ public class Drive {
             entries.putAll(before);
             return "error";
         }
+        noSpace=false;
         if (current==0 || get(current)==null || trashed(current)) selectFirst();
         return "";
     }
@@ -281,7 +312,7 @@ public class Drive {
             if (in.available()!=0 || key<=0 || key==Integer.MAX_VALUE || e.body.length()>LIMIT
                 || (e.folder && !e.body.isEmpty()) || !validName(e.name)
                 || (!e.folder && !e.name.endsWith(".txt")) || !validParent(key,e.parent)
-                || duplicate(key,e.parent,e.name) || (prev!=null && prev.folder!=e.folder)
+                || !fits(prev,e.body) || duplicate(key,e.parent,e.name) || (prev!=null && prev.folder!=e.folder)
                 || (prev==null && (entries.size()>=MAX || (!incoming && key!=next)))) return false;
             entries.put(key,e);
             if (incoming) {

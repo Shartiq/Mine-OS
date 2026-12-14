@@ -95,9 +95,9 @@ public final class App extends TextApp {
             g.fill(69,y+9,410,y+10,0xffe4e0cd);
             g.text(font,rows.get(i).text(),72,y,INK,false);
         }
-        String status=notes.failed?"error":notes.temporary()?"id.temporary":notes.readOnly()?"fs.readonly":
+        String status=notes.noSpace()?"fs.noSpace":notes.failed?"error":notes.temporary()?"id.temporary":notes.readOnly()?"fs.readonly":
             notes.dirty || notes.pending()?"saving":notes.shared()?"fs.shared":"local";
-        g.text(font,tr(status),70,196,notes.failed ? 0xffb22723 : INK,false);
+        g.text(font,tr(status),70,196,notes.failed || notes.noSpace() ? 0xffb22723 : INK,false);
         g.text(font,notes.text.length()+"/1024",353,196,INK,false);
     }
 

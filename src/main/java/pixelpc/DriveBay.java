@@ -1,0 +1,127 @@
+package pixelpc;
+
+import java.util.*;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.*;
+
+final class DriveBay extends BlockEntity {
+    static BlockEntityType<DriveBay> type;
+    static final Map<Item,Medium> models=new LinkedHashMap<>();
+    private ItemStack disk=ItemStack.EMPTY;
+
+    static void register(Block computer,Block tower) {
+        type=Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath("pixelpc","drive_bay"),
+            FabricBlockEntityTypeBuilder.create(DriveBay::new,computer,tower).build());
+    }
+    DriveBay(BlockPos pos,BlockState state) { super(type,pos,state); }
+
+    @Override protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        if (!disk.isEmpty()) out.store("Disk",ItemStack.CODEC,disk);
+    }
+    @Override protected void loadAdditional(ValueInput in) {
+        super.loadAdditional(in);
+        disk=in.read("Disk",ItemStack.CODEC).orElse(ItemStack.EMPTY);
+    }
+    @Override public void preRemoveSideEffects(BlockPos pos,BlockState replacement) {
+        if (getLevel()!=null && !getLevel().isClientSide() && !disk.isEmpty()) {
+            Block.popResource(getLevel(),getBlockPos(),disk);
+            disk=ItemStack.EMPTY;
+        }
+        super.preRemoveSideEffects(pos,replacement);
+    }
+    private static UUID serial(ItemStack stack) {
+        String value=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag()
+            .getStringOr("pixelpc_drive","");
+        try { return UUID.fromString(value); }
+        catch (IllegalArgumentException invalid) { return null; }
+    }
+    void install(ItemStack stack) {
+        if (!disk.isEmpty() || !models.containsKey(stack.getItem()) || stack.isEmpty())
+            throw new IllegalArgumentException("Invalid disk insertion");
+        disk=stack.split(1);
+        if (serial(disk)==null) {
+            var id=UUID.randomUUID();
+            CustomData.update(DataComponents.CUSTOM_DATA,disk,
+                tag->tag.putString("pixelpc_drive",id.toString()));
+            disk.set(DataComponents.ITEM_NAME,Component.literal(
+                models.get(disk.getItem()).label()+" · "+id.toString().substring(0,6)));
+        }
+    }
+    ItemStack take() {
+        var item=disk;
+        disk=ItemStack.EMPTY;
+        return item;
+    }
+    Medium.Disk mounted() {
+        Medium model=models.get(disk.getItem());
+        UUID id=model==null?null:serial(disk);
+        return id==null?null:new Medium.Disk(model,id);
+    }
+    static Medium.Disk find(Level level,BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof DriveBay bay) return bay.mounted();
+        if (Hardware.monitor(level.getBlockState(pos))) {
+            for (var dir:Direction.values()) {
+                var p=pos.relative(dir);
+                if (level.getBlockState(p).getBlock() instanceof Hardware.Tower
+                        && level.getBlockState(p).getValue(ComputerBlock.LIT)
+                        && level.getBlockEntity(p) instanceof DriveBay bay && !bay.disk.isEmpty())
+                    return bay.mounted();
+            }
+        }
+        return null;
+    }
+    static InteractionResult insert(Level level,BlockPos pos,Player player,ItemStack stack) {
+        if (player instanceof ServerPlayer user && user.mayBuild()) {
+            var state=level.getBlockState(pos);
+            if (state.getValue(ComputerBlock.LIT)) message(user,"powerOff");
+            else {
+                var entity=level.getBlockEntity(pos);
+                // Computers placed before 0.30 have no saved block entity.
+                if (entity==null) {
+                    entity=new DriveBay(pos,state);
+                    level.setBlockEntity(entity);
+                }
+                if (entity instanceof DriveBay bay) {
+                    if (!bay.disk.isEmpty()) message(user,"occupied");
+                    else {
+                        bay.install(stack);
+                        bay.setChanged();
+                        message(user,"inserted");
+                    }
+                }
+            }
+        }
+        return InteractionResult.SUCCESS;
+    }
+    static InteractionResult eject(Level level,BlockPos pos,Player player) {
+        if (player instanceof ServerPlayer user && user.mayBuild()) {
+            if (level.getBlockState(pos).getValue(ComputerBlock.LIT)) message(user,"powerOff");
+            else if (level.getBlockEntity(pos) instanceof DriveBay bay && !bay.disk.isEmpty()) {
+                var item=bay.take();
+                bay.setChanged();
+                if (!user.addItem(item)) user.drop(item,false);
+                message(user,"ejected");
+            } else message(user,"noDrive");
+        }
+        return InteractionResult.SUCCESS;
+    }
+    private static void message(ServerPlayer player,String key) {
+        player.sendSystemMessage(Component.translatable("gui.pixelpc.fs."+key),true);
+    }
+}

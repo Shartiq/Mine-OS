@@ -53,6 +53,25 @@ public class ExplorerTest {
         app.click(80,95);
         app.key(enter);
         assert drive.get(3)==null && drive.get(1)!=null;
+        var target=new Notes();
+        target.load();
+        drive.select(1);
+        drive.edit("From main PC");
+        app.folder(0);
+        app.click(210,76);
+        app.key(new KeyEvent(67,0,2));
+        app.volume(target,()->{},drive);
+        app.key(new KeyEvent(86,0,2));
+        assert target.get(2)==null; // Both volumes contain Notes.txt. No overwrite.
+        assert target.get(1).body().isEmpty();
+        assert drive.put(1,0,"Transfer",false).isEmpty();
+        app.volume(drive,()->{},target);
+        app.click(210,76);
+        app.click(292,31);
+        app.volume(target,()->{},drive);
+        app.key(new KeyEvent(86,0,2));
+        assert target.get(2).body().equals("From main PC");
+        assert drive.get(1).body().equals("From main PC");
         System.out.println("Explorer clicks, shortcuts, rename, move and delete passed");
     }
 }

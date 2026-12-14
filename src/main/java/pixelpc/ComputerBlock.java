@@ -24,7 +24,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public final class ComputerBlock extends HorizontalDirectionalBlock {
+public final class ComputerBlock extends HorizontalDirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     private static final MapCodec<ComputerBlock> CODEC = simpleCodec(ComputerBlock::new);
     private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
@@ -55,11 +55,21 @@ public final class ComputerBlock extends HorizontalDirectionalBlock {
         return SHAPES.get(state.getValue(FACING));
     }
 
+    @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
+
+    @Override protected InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack,BlockState state,
+            Level level,BlockPos pos,Player player,net.minecraft.world.InteractionHand hand,BlockHitResult hit) {
+        if (DriveBay.models.containsKey(stack.getItem())) return DriveBay.insert(level,pos,player,stack);
+        return super.useItemOn(stack,state,level,pos,player,hand,hit);
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer user && player.mayBuild()) {
             boolean powered = state.getValue(LIT);
+            if (!powered && player.isShiftKeyDown() && player.getMainHandItem().isEmpty())
+                return DriveBay.eject(level,pos,player);
             boolean shutdown = player.isShiftKeyDown();
             if (powered == shutdown) {
                 level.setBlockAndUpdate(pos, state.setValue(LIT, !shutdown));

@@ -84,7 +84,7 @@ final class DesktopScreen extends Screen {
         } else if (apps!=null) {
             apps.receive(packet);
             if (packet instanceof pixelpc.DiskPacket disk && disk.session().equals(login.token)
-                    && disk.action().equals("change")) tools.sharedChanged();
+                    && (disk.action().endsWith("change") || disk.action().equals("removed"))) tools.sharedChanged(disk.action());
         }
     }
 
@@ -226,7 +226,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.29.0",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.30.0",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
