@@ -14,6 +14,9 @@ public final class VoiceAudio {
     public VoiceAudio(AudioFormat output) { this.output=output; }
     private final ArrayBlockingQueue<byte[]> outgoing=new ArrayBlockingQueue<>(4);
     private final Map<UUID,Speaker> speakers=new HashMap<>();
+    private final VoiceLevels levels=new VoiceLevels();
+    public int volume(UUID sender) { return levels.get(sender); }
+    public void volume(UUID sender,int percent) { levels.set(sender,percent); }
     private volatile int generation;
     private volatile boolean talking;
     private volatile boolean failed;
@@ -63,7 +66,7 @@ public final class VoiceAudio {
     public void play(UUID sender,byte[] pcm) {
         speakers.values().removeIf(s->!s.running);
         if (speakers.size()>=8 && !speakers.containsKey(sender)) return;
-        speakers.computeIfAbsent(sender,id->new Speaker()).frames.offer(pcm);
+        speakers.computeIfAbsent(sender,Speaker::new).frames.offer(pcm);
     }
 
     public boolean active(UUID sender) {
@@ -94,7 +97,7 @@ public final class VoiceAudio {
             if (out!=null && out.isOpen()) out.flush();
         }
 
-        Speaker() {
+        Speaker(UUID sender) {
             Thread.ofPlatform().daemon().name("Minecord output").start(()->{
                 try (SourceDataLine out=AudioSystem.getSourceDataLine(output)) {
                     out.open(output,(int)output.getFrameRate()*output.getFrameSize()/5);
@@ -103,7 +106,7 @@ public final class VoiceAudio {
                     while (running) {
                         byte[] frame=frames.poll(1,TimeUnit.SECONDS);
                         if (frame==null || !running) break;
-                        out.write(DesktopAudio.mix(frame),0,frame.length);
+                        out.write(levels.mix(sender,frame),0,frame.length);
                     }
                 } catch (LineUnavailableException | InterruptedException | RuntimeException e) {
                     failed=true;

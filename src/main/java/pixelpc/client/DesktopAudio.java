@@ -7,7 +7,9 @@ public final class DesktopAudio {
     public static boolean muted() { return level==0; }
     static float gain() { return level/100f; }
     static byte[] mix(byte[] source) {
-        int volume=level;
+        return scale(source,level);
+    }
+    static byte[] scale(byte[] source,int volume) {
         if (volume==100) return source;
         byte[] result=new byte[source.length];
         if (volume==0) return result;
