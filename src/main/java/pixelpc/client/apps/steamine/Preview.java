@@ -1,5 +1,8 @@
 package pixelpc.client.apps.steamine;
 
+import pixelpc.steamine.Items;
+import pixelpc.steamine.Profile;
+
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -52,19 +55,33 @@ public final class Preview extends Screen {
         }
     }
 
-    // A second player with a decorated profile and a comment for the first one.
+    // Other players written straight to the server folder before the service loads them:
+    // a decorated friend with a review, comment, chat history and a market listing,
+    // and a stranger who sent a friend request.
     private void seed(UUID device) throws Exception {
-        // Only the preview's own account folder is reset; screenshots are replaced one by one.
         Files.createDirectories(data);
         clean(data);
-        Profile friend=Profile.access(data,device,"Friend","654321",true);
+        Profile friend=Profile.access(data,"Friend","654321",true);
         friend.purchase();
-        friend.addPlay(72000L*3);
-        friend.buy(Looks.frame(3),4);
+        friend.addPlay(72000L);
+        friend.addPlay(72000L);
+        friend.addPlay(72000L);
+        friend.buy(Items.frame(3),4);
         friend.customize(new Profile.Look("Кирка","Люблю копать алмазы","",4,3,1,"",2,0));
-        Profile.access(data,device,"Preview","123456",true);
         friend.review(data,"mine",true,"Залипательный кликер: начал на пять минут, очнулся через три часа. Улучшения ощущаются, спуски радуют.");
+        Profile stranger=Profile.access(data,"Stranger","111111",true);
+        stranger.customize(new Profile.Look("Новичок","","",1,1,0,"",3,-1));
+        Profile.access(data,"Preview","123456",true);
         Profile.comment(data,"Preview","Friend","Привет! Заходи в Шахту, там уже 13 уровней. Длинный комментарий проверяет перенос строк.");
+        Files.write(data.resolve("friends-preview.properties"),java.util.List.of("friend=friend","stranger=received"));
+        Files.write(data.resolve("friends-friend.properties"),java.util.List.of("preview=friend"));
+        Files.write(data.resolve("friends-stranger.properties"),java.util.List.of("preview=sent"));
+        long now=System.currentTimeMillis()/1000;
+        Files.write(data.resolve("chat-friend+preview.txt"),java.util.List.of(
+            (now-300)+"\tFriend\tЗдарова! Уже прошёл первый спуск?",
+            (now-200)+"\tPreview\tДа, сейчас добиваю 10 000 монет",
+            (now-100)+"\tFriend\tКрасава. Я выставил Ретро-волну на торговую площадку, глянь"),java.nio.charset.StandardCharsets.UTF_8);
+        Files.write(data.resolve("market.txt"),java.util.List.of("a1b2c3d4\tFriend\tbg4\t25000\t"+now));
     }
 
     private void add(String name,Runnable action) { steps.add(new Step(name,action,()->true,6)); }
@@ -81,22 +98,24 @@ public final class Preview extends Screen {
         add("05-library-download",()->{ app.click(250,135); app.click(150,136); for (int i=0;i<40;i++) app.tick(true); });
         steps.add(new Step("06-library",()->{},()->!app.downloading(),6));
         add("07-profile-top",()->{
-            try {
-                Profile me=app.profile();
-                me.addPlay(72000L*2+36000);
-                me.buy(Looks.frame(2),4);
-                me.buy(Looks.background(3),4);
-                me.customize(new Profile.Look("Loudnessy","Копаю руду и собираю кубки","",0,2,3,"",0,3));
-                Profile.comment(data,"Preview","Preview","Спасибо, уже играю!");
-                me.review(data,"mine",true,"Лучший кликер на Mine-OS!");
-            } catch (Exception e) { throw new IllegalStateException(e); }
+            // Through the same requests the interface sends.
+            app.send("play",pixelpc.steamine.Wire.msg().put("ticks",72000));
+            app.send("play",pixelpc.steamine.Wire.msg().put("ticks",72000));
+            app.send("play",pixelpc.steamine.Wire.msg().put("ticks",36000));
+            app.send("buy",pixelpc.steamine.Wire.msg().put("item","frame2").put("medals",4));
+            app.send("buy",pixelpc.steamine.Wire.msg().put("item","bg3").put("medals",4));
+            app.send("customize",Editor.look("Loudnessy","Копаю руду и собираю кубки","",0,2,3,"",0,3));
+            app.send("comment",pixelpc.steamine.Wire.msg().put("owner","Preview").put("text","Спасибо, уже играю!"));
+            app.send("review",pixelpc.steamine.Wire.msg().put("game","mine").put("positive","1").put("text","Лучший кликер на Mine-OS!"));
             app.click(240,30);
         });
         add("08-profile-middle",()->app.pageScroll().offset=150);
         add("09-profile-bottom",()->app.pageScroll().offset=100000);
-        add("10-community",()->app.click(190,30));
-        add("11-friend-profile",()->app.click(120,78));
-        add("12-friend-bottom",()->app.pageScroll().offset=100000);
+        add("10-community-friends",()->app.click(170,30));
+        add("11-find-players",()->app.click(140,53));
+        add("12-friend-profile",()->app.click(100,95));
+        add("12b-friend-bottom",()->app.pageScroll().offset=100000);
+        add("12c-stranger-profile",()->{ app.click(170,30); app.click(140,53); app.click(100,95+52); });
         add("13-edit-basic",()->{ app.click(240,30); app.click(300,88); });
         String[] sections={"14-edit-avatar","15-edit-frame","16-edit-background","17-edit-theme","18-edit-badge"};
         for (int i=0;i<sections.length;i++) {
@@ -116,6 +135,9 @@ public final class Preview extends Screen {
         }
         add("29-profile-games",()->{ app.click(240,30); app.openSub(ProfilePages.GAMES,0); });
         add("30-profile-inventory",()->{ app.click(240,30); app.openSub(ProfilePages.INVENTORY,1); });
+        add("31-chat",()->{ app.click(170,30); app.click(216,53); app.click(60,76); app.type("Сейчас гляну!"); });
+        add("32-market",()->app.click(300,53));
+        add("33-market-sell",()->app.click(CommunityPage.sellChip(0).left()+5,CommunityPage.sellChip(0).top()+5));
     }
 
     @Override

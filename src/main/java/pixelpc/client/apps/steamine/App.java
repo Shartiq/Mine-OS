@@ -1,5 +1,7 @@
 package pixelpc.client.apps.steamine;
 
+import pixelpc.steamine.Items;
+
 import static pixelpc.client.apps.steamine.Ui.*;
 
 import net.minecraft.client.gui.Font;
@@ -21,6 +23,8 @@ import pixelpc.client.DesktopApp;
 import pixelpc.client.apps.mine.MineStats;
 import pixelpc.client.apps.mine.MineStats.Medal;
 import pixelpc.client.apps.minecord.ProfileTextures;
+import pixelpc.steamine.Profile;
+import pixelpc.steamine.Wire;
 
 // Full-window client laid out like a desktop game store: store, library, community and profile.
 public final class App implements DesktopApp {
@@ -48,7 +52,6 @@ public final class App implements DesktopApp {
     // Purchase dialog.
     private static final Box CANCEL=new Box(120,128,206,146), CONFIRM=new Box(218,128,304,146);
 
-    static Box playerRow(int i) { return new Box(30+i%2*184,66+i/2*30,210+i%2*184,92+i/2*30); }
 
     private static final int LEFT=263, RIGHT=262, ENTER=257, KP_ENTER=335;
     private static final int CTRL=2, ALT=4, SUPER=8;
@@ -60,14 +63,15 @@ public final class App implements DesktopApp {
     ProfilePages sub;
     private String query="";
 
-    Profile profile;
+    Account profile;
+    private Hub hub=(op,msg)->{};
     private Runnable refresh=()->{};
     private boolean register, confirming;
     boolean installed;
-    private int field, download, cooldown, failures;
+    private int field, download, cooldown;
     private String name="", pin="", repeat="";
     String error="";
-    private CompletableFuture<Profile> pending;
+    private boolean pending;
     Path root;
     private UUID device;
     // Sign-in form, centred in the full window.
@@ -100,6 +104,7 @@ public final class App implements DesktopApp {
 
     private void logout() {
         close();
+        send("logout",Wire.msg());
         profile=null;
         added=installed=favorite=false;
         name="";
@@ -107,41 +112,23 @@ public final class App implements DesktopApp {
         refresh.run();
     }
 
+    void send(String op,Wire.Msg msg) { hub.send(op,msg); }
+
     private void submit() {
-        if (pending!=null || cooldown>0) return;
+        if (pending || cooldown>0) return;
         if (!name.matches("[A-Za-z0-9_]{3,16}")) { error="badName"; return; }
         if (!pin.matches("[0-9]{6,8}")) { error="badPin"; return; }
         if (register && !pin.equals(repeat)) { error="mismatch"; return; }
+        if (!hub.available()) { error="noServer"; return; }
         String user=name, secret=pin;
         boolean create=register;
         resetForm();
-        pending=CompletableFuture.supplyAsync(()->{
-            try { return Profile.access(root,device,user,secret,create); }
-            catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
-        });
-    }
-
-    private void finishLogin() {
-        try {
-            profile=pending.join();
-            if (profile==null) {
-                error="invalid";
-                if (++failures>=5) { failures=0; cooldown=600; }
-                return;
-            }
-            added=profile.owns();
-            favorite=profile.favorite();
-            installed=profile.installed();
-            register=false;
-            failures=0;
-            refresh.run();
-        } catch (java.util.concurrent.CompletionException e) {
-            error=e.getCause() instanceof java.nio.file.FileAlreadyExistsException?"taken":"io";
-        } finally { pending=null; }
+        pending=true;
+        send("login",Wire.msg().put("name",user).put("pin",secret).put("register",create?"1":"0"));
     }
 
     private boolean authKey(int key) {
-        if (pending!=null) return true;
+        if (pending) return true;
         int last=register?2:1;
         switch(key) {
             case 258 -> field=(field+1)%(last+1);
@@ -160,7 +147,9 @@ public final class App implements DesktopApp {
 
     void openGame() {
         game=new GamePage(this,Catalog.MINE);
-        if (players.isEmpty()) players=Profile.cards(root);
+        // Ask after the page is current, so an immediate reply finds it.
+        game.reload();
+        if (players.isEmpty()) send("players",Wire.msg());
     }
     boolean favorite() { return favorite; }
     boolean matches() {
@@ -177,7 +166,7 @@ public final class App implements DesktopApp {
 
     public boolean type(String input) {
         if (profile==null) {
-            if (pending!=null) return true;
+            if (pending) return true;
             if (field==0 && input.matches("[A-Za-z0-9_]+") && name.length()+input.length()<=16) name+=input;
             if (input.matches("[0-9]+")) {
                 if (field==1 && pin.length()+input.length()<=8) pin+=input;
@@ -187,6 +176,7 @@ public final class App implements DesktopApp {
         }
         if (editor!=null) return editor.type(input);
         if (game!=null && game.type(input)) return true;
+        if (tab==COMMUNITY_TAB && viewing==null && sub==null && community.type(input)) return true;
         if (commenting) {
             int space=Profile.COMMENT-draft.codePointCount(0,draft.length());
             StringBuilder text=new StringBuilder(draft);
@@ -224,7 +214,7 @@ public final class App implements DesktopApp {
         commenting=false;
         scroll.reset();
         tab=Math.max(STORE_TAB,Math.min(PROFILE_TAB,index));
-        if (tab==COMMUNITY_TAB) players=Profile.cards(root);
+        if (tab==COMMUNITY_TAB) community.open(community.view);
         if (tab==PROFILE_TAB) loadComments();
         if (tab==LIBRARY_TAB || tab==PROFILE_TAB) focus(true);
     }
@@ -232,44 +222,185 @@ public final class App implements DesktopApp {
     private String owner() { return viewing!=null?viewing.name():profile.name(); }
 
     private void loadComments() {
-        comments=profile==null?List.of():Profile.comments(root,owner());
-        if (players.isEmpty()) players=Profile.cards(root);
+        if (profile==null) { comments=List.of(); return; }
+        send("comments",Wire.msg().put("owner",owner()));
+        if (players.isEmpty()) send("players",Wire.msg());
     }
 
-    private void openProfile(Profile.Card card) {
+    void openProfile(Profile.Card card) {
         page(PROFILE_TAB);
-        if (!card.name().equalsIgnoreCase(profile.name())) viewing=card;
+        if (!card.name().equalsIgnoreCase(profile.name())) {
+            viewing=card;
+            send("profile",Wire.msg().put("name",card.name()));
+        }
         loadComments();
     }
 
     private void post() {
-        try {
-            if (Profile.comment(root,owner(),profile.name(),draft)) {
-                draft="";
-                commenting=false;
-                loadComments();
+        if (draft.isBlank()) return;
+        send("comment",Wire.msg().put("owner",owner()).put("text",draft));
+        draft="";
+        commenting=false;
+    }
+
+    // ---------------------------------------------------------------- server replies
+
+    // A friend relation and presence as reported by the server.
+    record Friend(Profile.Card card,String state,boolean online) {}
+    List<Friend> friendList=List.of();
+    final java.util.Map<String,String> playerState=new java.util.HashMap<>();
+    final java.util.Set<String> onlineNow=new java.util.HashSet<>();
+    // Server image versions per player ("name:kind" -> hash) and downloaded images.
+    private final java.util.Map<String,String> versions=new java.util.HashMap<>();
+    private final java.util.Map<String,String> images=new java.util.HashMap<>();
+    private final java.util.Set<String> requested=new java.util.HashSet<>();
+    Chat chat=new Chat(this);
+    Market market=new Market(this);
+    final CommunityPage community=new CommunityPage(this);
+
+    boolean showingChat() { return tab==COMMUNITY_TAB && viewing==null && sub==null && community.view==CommunityPage.CHAT; }
+    boolean showingMarket() { return tab==COMMUNITY_TAB && community.view==CommunityPage.MARKET; }
+
+    public void receive(net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
+        if (packet instanceof pixelpc.SteaminePacket p) handle(p.op(),Wire.Msg.decode(p.data()));
+    }
+
+    void handle(String op,Wire.Msg m) {
+        switch (op) {
+            case "login" -> {
+                pending=false;
+                String status=m.get("status");
+                if (status.equals("wait")) { error="wait"; cooldown=(int)m.big("seconds",30)*20; }
+                else if (!status.equals("ok")) error=status.equals("signedOut")?"":status;
             }
-        } catch (java.io.IOException e) { error="io"; }
+            case "me" -> {
+                boolean first=profile==null;
+                if (first) profile=new Account(m);
+                else profile.update(m);
+                added=profile.owns();
+                installed=profile.installed();
+                favorite=profile.favorite();
+                if (!favorite && favoritesOnly) game=null;
+                remember(profile.card(),m.get("av"),m.get("bi"));
+                if (first) {
+                    register=false;
+                    error="";
+                    send("players",Wire.msg());
+                }
+                refresh.run();
+            }
+            case "players" -> {
+                var list=new java.util.ArrayList<Profile.Card>();
+                playerState.clear();
+                onlineNow.clear();
+                for (var row:m.rows()) {
+                    Profile.Card c=Wire.card(row);
+                    list.add(c);
+                    playerState.put(c.name().toLowerCase(Locale.ROOT),Wire.get(row,"friend"));
+                    if (Wire.get(row,"online").equals("1")) onlineNow.add(c.name().toLowerCase(Locale.ROOT));
+                    remember(c,Wire.get(row,"av"),Wire.get(row,"bi"));
+                }
+                players=List.copyOf(list);
+            }
+            case "profile" -> {
+                Profile.Card c=Wire.card(m);
+                remember(c,m.get("av"),m.get("bi"));
+                playerState.put(c.name().toLowerCase(Locale.ROOT),m.get("friend"));
+                if (viewing!=null && viewing.name().equalsIgnoreCase(c.name())) viewing=c;
+            }
+            case "comments" -> { if (profile!=null && m.get("owner").equalsIgnoreCase(owner())) comments=comments(m); }
+            case "reviews" -> { if (game!=null && game.game.id().equals(m.get("game"))) game.update(reviews(m)); }
+            case "image" -> {
+                String data=m.get("data");
+                images.put(m.get("name").toLowerCase(Locale.ROOT)+":"+m.get("kind")+":"+(data.isEmpty()?"":Integer.toHexString(data.hashCode())),data);
+            }
+            case "friends" -> {
+                var list=new java.util.ArrayList<Friend>();
+                for (var row:m.rows()) {
+                    Profile.Card c=Wire.card(row);
+                    remember(c,Wire.get(row,"av"),Wire.get(row,"bi"));
+                    list.add(new Friend(c,Wire.get(row,"state"),Wire.get(row,"online").equals("1")));
+                    playerState.put(c.name().toLowerCase(Locale.ROOT),Wire.get(row,"state"));
+                }
+                friendList=List.copyOf(list);
+            }
+            case "chat", "message" -> chat.handle(op,m);
+            case "market", "sold" -> market.handle(op,m);
+            case "saved" -> { if (editor!=null) editor.saved(); }
+            case "bought" -> { if (editor!=null) editor.bought(m.flag("ok")); }
+            case "error" -> {
+                String code=m.get("code");
+                if (game!=null && code.startsWith("review")) game.message=code;
+                else if (editor!=null && code.equals("denied")) editor.failed("denied");
+                else if (market.open() && java.util.Set.of("badPrice","noMoney","alreadyOwned","sold","ownListing","notOwned").contains(code))
+                    market.message=code;
+                else error=code;
+            }
+            default -> {}
+        }
+    }
+
+    private static List<Profile.Comment> comments(Wire.Msg m) {
+        var out=new java.util.ArrayList<Profile.Comment>();
+        for (var row:m.rows()) out.add(new Profile.Comment(Wire.big(row,"time",0),Wire.get(row,"author"),Wire.get(row,"text")));
+        return List.copyOf(out);
+    }
+
+    private static List<Profile.Review> reviews(Wire.Msg m) {
+        var out=new java.util.ArrayList<Profile.Review>();
+        for (var row:m.rows()) out.add(new Profile.Review(Wire.big(row,"time",0),Wire.get(row,"author"),
+            Wire.get(row,"positive").equals("1"),Wire.big(row,"play",0),Wire.get(row,"text")));
+        return List.copyOf(out);
+    }
+
+    private void remember(Profile.Card c,String av,String bi) {
+        String k=c.name().toLowerCase(Locale.ROOT);
+        versions.put(k+":av",av);
+        versions.put(k+":bi",bi);
+        if (!c.avatar().isEmpty()) images.put(k+":av:"+av,c.avatar());
+        if (!c.bgImage().isEmpty()) images.put(k+":bi:"+bi,c.bgImage());
+    }
+
+    // Custom avatar ("av") or background ("bi") of a player, downloaded on first use.
+    String image(Profile.Card c,String kind) {
+        String own=kind.equals("av")?c.avatar():c.bgImage();
+        if (!own.isEmpty()) return own;
+        String k=c.name().toLowerCase(Locale.ROOT);
+        String version=versions.getOrDefault(k+":"+kind,"");
+        if (version.isEmpty()) return "";
+        String cached=images.get(k+":"+kind+":"+version);
+        if (cached!=null) return cached;
+        if (requested.add(k+":"+kind+":"+version)) send("image",Wire.msg().put("name",c.name()).put("kind",kind));
+        return "";
+    }
+
+    String friendState(String name) { return playerState.getOrDefault(name.toLowerCase(Locale.ROOT),""); }
+    boolean online(String name) {
+        if (profile!=null && profile.name().equalsIgnoreCase(name)) return true;
+        for (Friend f:friendList) if (f.card().name().equalsIgnoreCase(name)) return f.online();
+        return onlineNow.contains(name.toLowerCase(Locale.ROOT));
     }
 
     public void focus(boolean visible) {
         if (!visible) searching=false;
-        if (visible && (tab==LIBRARY_TAB || tab==PROFILE_TAB) && canPlay() && readStats!=null) snapshot=readStats.get();
+        if (visible && (tab==LIBRARY_TAB || tab==PROFILE_TAB) && canPlay() && readStats!=null) {
+            snapshot=readStats.get();
+            reportMedals();
+        }
     }
 
     private void flushPlay() {
         if (profile==null || unsavedPlay==0) return;
-        try { profile.addPlay(unsavedPlay); unsavedPlay=0; }
-        catch (java.io.IOException e) { error="io"; }
+        send("play",Wire.msg().put("ticks",unsavedPlay));
+        unsavedPlay=0;
     }
 
     public void tick(boolean visible) {
         if (cooldown>0) cooldown--;
-        if (pending!=null && pending.isDone()) finishLogin();
         if (editor!=null) editor.tick();
+        chat.tick();
         if (download>0 && --download==0) {
-            try { profile.install(); installed=true; refresh.run(); }
-            catch (java.io.IOException e) { error="io"; }
+            send("install",Wire.msg());
         }
         // Time is counted while the game window is open on this desktop.
         if (profile!=null && mineOpen!=null && mineOpen.getAsBoolean() && ++unsavedPlay>=1200) flushPlay();
@@ -277,6 +408,7 @@ public final class App implements DesktopApp {
         if (visible && tab==PROFILE_TAB && canPlay() && mineOpen!=null && mineOpen.getAsBoolean() && ++refreshTicks>=20) {
             refreshTicks=0;
             snapshot=readStats.get();
+            reportMedals();
         }
     }
 
@@ -286,7 +418,7 @@ public final class App implements DesktopApp {
     Editor editor() { return editor; }
     Scroll pageScroll() { return scroll; }
     List<Profile.Card> players() { return players; }
-    Profile profile() { return profile; }
+    Account profile() { return profile; }
     Profile.Card viewing() { return viewing; }
     List<Profile.Comment> comments() { return comments; }
     long playTicks() { return profile==null?0:profile.play()+unsavedPlay; }
@@ -295,13 +427,14 @@ public final class App implements DesktopApp {
         this.context=context;
         textures=context!=null?new ProfileTextures():null;
         if (context!=null) {
-            root=FabricLoader.getInstance().getConfigDir().resolve("steamine");
             device=context.device();
+            hub=Hub.remote();
         }
     }
 
-    public App(Path path,UUID id) { this(null); root=path; device=id; }
-    void useRoot(Path path) { root=path; }
+    // Tests and the preview: the server service runs in-process on this folder.
+    public App(Path path,UUID id) { this(null); root=path; device=id; hub=Hub.local(path,id,this::handle); }
+    void useRoot(Path path) { root=path; hub=Hub.local(path,device,this::handle); }
     public String title() { return "Steamine"; }
     public int background() { return BODY; }
     boolean inLibrary() { return added; }
@@ -312,7 +445,7 @@ public final class App implements DesktopApp {
         snapshot=null;
         confirming=false;
         download=0;
-        pending=null;
+        pending=false;
         draft="";
         resetForm();
         if (textures!=null) textures.trim(24);
@@ -324,14 +457,13 @@ public final class App implements DesktopApp {
         if (profile==null || confirming) return false;
         if (editor!=null) return editor.wheel(x,y,delta);
         if (game!=null) return GamePage.VIEW.contains(x,y) && game.scroll.wheel(GamePage.VIEW,delta);
-        if ((tab==PROFILE_TAB || tab==COMMUNITY_TAB) && PAGE.contains(x,y)) return scroll.wheel(PAGE,delta);
+        if (tab==COMMUNITY_TAB && viewing==null) return community.wheel(x,y,delta);
+        if (tab==PROFILE_TAB && PAGE.contains(x,y)) return scroll.wheel(PAGE,delta);
         return false;
     }
 
     void toggleFavorite() {
-        try { profile.favorite(!favorite); favorite=profile.favorite(); }
-        catch (java.io.IOException e) { error="io"; return; }
-        if (!favorite && favoritesOnly) game=null;
+        send("favorite",Wire.msg().put("value",favorite?"0":"1"));
     }
 
     public void click(double x,double y) {
@@ -339,7 +471,7 @@ public final class App implements DesktopApp {
         commenting=false;
         error="";
         if (profile==null) {
-            if (pending!=null) return;
+            if (pending) return;
             if (USER.contains(x,y)) field=0;
             if (PIN.contains(x,y)) field=1;
             if (register && REPEAT.contains(x,y)) field=2;
@@ -359,7 +491,7 @@ public final class App implements DesktopApp {
             return;
         }
         if (ACCOUNT.contains(x,y)) { menu=true; return; }
-        if (FRIENDS.contains(x,y)) { page(COMMUNITY_TAB); return; }
+        if (FRIENDS.contains(x,y)) { community.view=CommunityPage.CHAT; page(COMMUNITY_TAB); return; }
         if (STORE.contains(x,y)) page(STORE_TAB);
         else if (LIBRARY.contains(x,y)) page(LIBRARY_TAB);
         else if (COMMUNITY.contains(x,y)) page(COMMUNITY_TAB);
@@ -372,15 +504,10 @@ public final class App implements DesktopApp {
             if (!sub.click(x,y,c,viewing==null)) { sub=null; scroll.reset(); }
         }
         else if (tab==PROFILE_TAB) { if (PAGE.contains(x,y)) clickProfile(x,scroll.page(y)); }
-        else if (tab==COMMUNITY_TAB) { if (PAGE.contains(x,y)) clickCommunity(x,scroll.page(y)); }
+        else if (tab==COMMUNITY_TAB) community.click(x,y);
         else if (tab==LIBRARY_TAB) clickLibrary(x,y);
         else if (game!=null) { if (!game.click(x,y)) game=null; }
         else clickStore(x,y);
-    }
-
-    private void clickCommunity(double x,double y) {
-        for (int i=0;i<players.size();i++)
-            if (playerRow(i).contains(x,y)) { openProfile(players.get(i)); return; }
     }
 
     private void clickLibrary(double x,double y) {
@@ -393,8 +520,8 @@ public final class App implements DesktopApp {
     private void menuAction(int row) {
         switch (row) {
             case 0 -> page(PROFILE_TAB);
-            case 1 -> { page(PROFILE_TAB); editor=new Editor(profile,Editor.BASIC); }
-            case 2 -> { page(PROFILE_TAB); editor=new Editor(profile,Editor.SHOP); }
+            case 1 -> { page(PROFILE_TAB); editor=new Editor(this,Editor.BASIC); }
+            case 2 -> { page(PROFILE_TAB); editor=new Editor(this,Editor.SHOP); }
             default -> logout();
         }
     }
@@ -414,13 +541,8 @@ public final class App implements DesktopApp {
 
     private void buy() {
         confirming=false;
-        try {
-            profile.purchase();
-            added=true;
-            installed=profile.installed();
-            page(LIBRARY_TAB);
-            refresh.run();
-        } catch (java.io.IOException e) { error="io"; }
+        send("purchase",Wire.msg());
+        page(LIBRARY_TAB);
     }
 
     void activate() {
@@ -440,7 +562,7 @@ public final class App implements DesktopApp {
             else if (!installed) download=download==0?100:0;
             else if (launch!=null) {
                 launch.run();
-                try { profile.launched(); } catch (java.io.IOException e) { error="io"; }
+                send("launched",Wire.msg());
             }
         } else if (added) page(LIBRARY_TAB);
         else confirming=true;
@@ -461,6 +583,7 @@ public final class App implements DesktopApp {
             return false;
         }
         if (game!=null && game.key(key)) return true;
+        if (tab==COMMUNITY_TAB && viewing==null && sub==null && community.key(key)) return true;
         if (sub!=null && key==256) { sub=null; scroll.reset(); return true; }
         if (commenting) {
             switch (key) {
@@ -514,7 +637,7 @@ public final class App implements DesktopApp {
         if (editor!=null) editor.render(g,mx,my,Math.max(0,earnedCount()),snapshot,textures);
         else if (tab==PROFILE_TAB && sub!=null) sub.render(g,mx,my,viewing!=null?viewing:profile.card(),viewing==null);
         else if (tab==PROFILE_TAB) drawProfile(g,mx,my);
-        else if (tab==COMMUNITY_TAB) drawCommunity(g,mx,my);
+        else if (tab==COMMUNITY_TAB) community.render(g,mx,my);
         else if (tab==LIBRARY_TAB) drawLibrary(g,mx,my);
         else if (game!=null) game.render(g,mx,my);
         else drawStore(g,mx,my);
@@ -532,7 +655,7 @@ public final class App implements DesktopApp {
         tab(g,STATS,caps(me.display()),tab==PROFILE_TAB,mx,my);
         boolean hover=ACCOUNT.contains(mx,my) || menu;
         g.fill(ACCOUNT.left(),ACCOUNT.top(),ACCOUNT.right(),ACCOUNT.bottom(),hover?0xff3d4450:0xff2a2f38);
-        Looks.avatar(g,textures,me.avatar(),me.face(),ACCOUNT.left()+3,ACCOUNT.top()+3,11);
+        Looks.avatar(g,textures,image(me,"av"),me.face(),ACCOUNT.left()+3,ACCOUNT.top()+3,11);
         String balance=money(profile.wallet());
         int bw=font().width(balance);
         right(g,balance,ACCOUNT.right()-4,ACCOUNT.top()+5,MUTED);
@@ -568,13 +691,15 @@ public final class App implements DesktopApp {
         g.fill(6,200,418,214,BAR);
         g.fill(6,200,418,201,0xff2a2f38);
         String hint=!error.isEmpty()?label(error):game!=null||editor!=null||viewing!=null||sub!=null?"Esc":label("keys");
-        text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:200);
+        String notice=chat.toastTicks>0?chat.notice():"";
+        if (!notice.isEmpty() && error.isEmpty()) text(g,"✉ "+notice,12,204,GOLD,200);
+        else text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:200);
         if (download>0) {
             String state=label("loading")+"  "+(100-download)+"%";
             g.fill(150,206,220,209,0xff2a3a4a);
             g.fill(150,206,150+70*(100-download)/100,209,ACCENT);
             text(g,state,226,204,TEXT,136);
-        } else if (error.isEmpty()) {
+        } else if (error.isEmpty() && notice.isEmpty()) {
             String state=fit(label("downloads"),180);
             int x=218-font().width(state)/2;
             g.fill(x-12,204,x-4,205,MUTED);
@@ -584,7 +709,8 @@ public final class App implements DesktopApp {
         }
         boolean hover=FRIENDS.contains(mx,my);
         if (hover) g.fill(FRIENDS.left(),FRIENDS.top(),FRIENDS.right(),FRIENDS.bottom(),0xff2a2f38);
-        String friends=label("friendsChat");
+        int unread=chat.unreadTotal();
+        String friends=label("friendsChat")+(unread>0?" ("+unread+")":"");
         g.text(font(),friends,FRIENDS.right()-14-font().width(friends),FRIENDS.top()+3,hover?WHITE:MUTED,false);
         g.fill(FRIENDS.right()-10,FRIENDS.top()+3,FRIENDS.right()-4,FRIENDS.top()+10,hover?WHITE:MUTED);
         g.fill(FRIENDS.right()-9,FRIENDS.top()+4,FRIENDS.right()-5,FRIENDS.top()+6,BAR);
@@ -724,6 +850,21 @@ public final class App implements DesktopApp {
         g.pose().popMatrix();
     }
 
+    // Tells the server which achievements the local Deep Dig save has, for other players.
+    private void reportMedals() {
+        if (snapshot==null || profile==null) return;
+        int mask=0;
+        for (int i=0;i<MEDALS.length;i++) if (snapshot.earned(MEDALS[i])) mask|=1<<i;
+        if (mask!=profile.card().medals()) send("medals",Wire.msg().put("mask",mask));
+    }
+
+    // Achievement of a profile: the live local save for the own profile, the reported set otherwise.
+    private boolean medal(Profile.Card c,boolean own,int i) {
+        return own?snapshot!=null && snapshot.earned(MEDALS[i]):c.earned(i);
+    }
+
+    private int level(Profile.Card c,boolean own) { return own?Math.max(0,earnedCount()):c.level(); }
+
     int earnedCount() {
         if (snapshot==null) return -1;
         int count=0;
@@ -732,31 +873,6 @@ public final class App implements DesktopApp {
     }
 
     // ---------------------------------------------------------------- community
-
-    private void drawCommunity(GuiGraphicsExtractor g,int mx,int my) {
-        vertical(g,6,44,418,200,0xff1b2838,0xff10161e);
-        int py=scroll.mouse(PAGE,mx,my);
-        scroll.begin(g,PAGE);
-        scaled(g,label("players"),30,49,1.25f,WHITE,false);
-        right(g,label("count",players.size()),394,51,MUTED);
-        int bottom=70;
-        if (players.isEmpty()) centered(g,label("noPlayers"),212,110,MUTED);
-        for (int i=0;i<players.size();i++) {
-            Profile.Card c=players.get(i);
-            Box b=playerRow(i);
-            boolean me=c.name().equalsIgnoreCase(profile.name());
-            g.fill(b.left(),b.top(),b.right(),b.bottom(),b.contains(mx,py)?0xff2a3a4a:0xff1e2a36);
-            Looks.avatar(g,textures,c.avatar(),c.face(),b.left()+4,b.top()+4,18);
-            Looks.frame(g,c.frame(),b.left()+4,b.top()+4,18);
-            String time=label("hours",hours(me?playTicks():c.play()));
-            int room=b.right()-b.left()-36-font().width(time);
-            text(g,c.display(),b.left()+28,b.top()+4,me?LIGHT:WHITE,room);
-            text(g,me?label("online"):"@"+c.name(),b.left()+28,b.top()+15,me?LIGHT:MUTED,room);
-            right(g,time,b.right()-6,b.top()+9,MUTED);
-            bottom=b.bottom();
-        }
-        scroll.end(g,PAGE,bottom+6);
-    }
 
     // ---------------------------------------------------------------- profile
 
@@ -771,7 +887,7 @@ public final class App implements DesktopApp {
     private boolean hasData() { return canPlay() && snapshot!=null; }
 
     Layout layout(Profile.Card c,boolean own,int friends) {
-        boolean data=hasData();
+        boolean data=!own || hasData();
         int y=TOP;
         int showcase=y;
         Box action=null;
@@ -783,7 +899,7 @@ public final class App implements DesktopApp {
         if (c.owns()) { gameRow=new Box(34,y+18,258,y+62); y+=66; } else y+=36;
         y+=GAP;
         int stats=-1;
-        if (data) { stats=y; y+=18+2*34; y+=GAP; }
+        if (own && data) { stats=y; y+=18+2*34; y+=GAP; }
         int comments=y;
         Box comment=new Box(34,y+18,188,y+33), post=new Box(190,y+18,258,y+33);
         int r=TOP;
@@ -799,10 +915,31 @@ public final class App implements DesktopApp {
     static Box medalCell(Layout l,int i) { return new Box(34+i%2*114,l.showcase()+18+i/2*38,144+i%2*114,l.showcase()+52+i/2*38); }
     static Box metricCell(Layout l,int i) { return new Box(34+i%2*114,l.stats()+18+i/2*34,144+i%2*114,l.stats()+48+i/2*34); }
 
+    // Friends shown in a profile's side column: the real friend list for the own profile.
     private List<Profile.Card> friends(Profile.Card c) {
         var out=new java.util.ArrayList<Profile.Card>();
-        for (Profile.Card p:players) if (!p.name().equalsIgnoreCase(c.name())) out.add(p);
+        if (profile!=null && c.name().equalsIgnoreCase(profile.name()))
+            for (Friend f:friendList) if (f.state().equals("friend")) out.add(f.card());
         return out;
+    }
+
+    // Header button on another player's profile.
+    private String friendLabel(Profile.Card c) {
+        return switch (friendState(c.name())) {
+            case "friend" -> label("sendMessage");
+            case "sent" -> label("requestSent");
+            case "received" -> label("acceptRequest");
+            default -> "+ "+label("addFriendLong");
+        };
+    }
+
+    private void friendAction(Profile.Card c) {
+        switch (friendState(c.name())) {
+            case "friend" -> { community.view=CommunityPage.CHAT; page(COMMUNITY_TAB); chat.open(c.name()); }
+            case "sent" -> {}
+            case "received" -> send("friend",Wire.msg().put("name",c.name()).put("action","accept"));
+            default -> send("friend",Wire.msg().put("name",c.name()).put("action","add"));
+        }
     }
 
     private void clickProfile(double x,double y) {
@@ -811,8 +948,8 @@ public final class App implements DesktopApp {
         var friends=friends(c);
         Layout l=layout(c,own,friends.size());
         if (EDIT.contains(x,y)) {
-            if (own) editor=new Editor(profile,Editor.BASIC);
-            else page(COMMUNITY_TAB);
+            if (own) editor=new Editor(this,Editor.BASIC);
+            else friendAction(c);
             return;
         }
         if (l.comment().contains(x,y)) { commenting=true; return; }
@@ -853,13 +990,13 @@ public final class App implements DesktopApp {
         int panel=alpha(t.panel(),0xff), side=alpha(t.side(),0xff);
         var friends=friends(c);
         Layout l=layout(c,own,friends.size());
-        Looks.background(g,textures,c.bg(),c.bgImage(),6,44,412,156);
+        Looks.background(g,textures,c.bg(),image(c,"bi"),6,44,412,156);
         int py=scroll.mouse(PAGE,mx,my);
         scroll.begin(g,PAGE);
 
         // Header.
         g.fill(LEFT_X,48,RIGHT_R,104,panel);
-        Looks.avatar(g,textures,c.avatar(),c.face(),36,52,48);
+        Looks.avatar(g,textures,image(c,"av"),c.face(),36,52,48);
         Looks.frame(g,c.frame(),36,52,48);
         scaled(g,fit(c.display(),104),92,54,1.5f,WHITE,false);
         String about=c.about().isEmpty()?(own?label("noAbout"):"@"+c.name()):c.about();
@@ -869,27 +1006,29 @@ public final class App implements DesktopApp {
             trophy(g,92,92,true);
             text(g,label(MEDALS[c.badge()].key),104,93,GOLD,146);
         }
-        int level=Math.max(0,earnedCount());
+        int level=level(c,own);
         String levelText=label("level");
         scaled(g,levelText,254,55,1.25f,WHITE,false);
         ring(g,258+(int)(font().width(levelText)*1.25f),51,level);
-        darkButton(g,EDIT,own?label("editProfile"):"‹ "+label("community"),EDIT.contains(mx,py),TEXT);
+        if (own) darkButton(g,EDIT,label("editProfile"),EDIT.contains(mx,py),TEXT);
+        else if (friendState(c.name()).equals("")) greenButton(g,EDIT,friendLabel(c),EDIT.contains(mx,py));
+        else darkButton(g,EDIT,friendLabel(c),EDIT.contains(mx,py),friendState(c.name()).equals("sent")?MUTED:TEXT);
 
         // Left column.
-        boolean data=hasData();
+        boolean data=!own || hasData();
         int showcaseEnd=l.activity()-GAP;
-        String score=data?earnedCount()+" / "+MEDALS.length:"";
+        String score=data?level(c,own)+" / "+MEDALS.length:"";
         block(g,l.showcase(),showcaseEnd,label("showcase"),score,panel);
         if (data) {
             for (int i=0;i<MEDALS.length;i++) {
                 Medal medal=MEDALS[i];
-                boolean got=snapshot.earned(medal);
+                boolean got=medal(c,own,i);
                 Box b=medalCell(l,i);
                 g.fill(b.left(),b.top(),b.right(),b.bottom(),got?0x30ffffff:0x50000000);
                 trophy(g,b.left()+4,b.top()+4,got);
                 var name=font().split(net.minecraft.network.chat.FormattedText.of(label(medal.key)),b.width()-20);
                 for (int k=0;k<Math.min(2,name.size());k++) g.text(font(),name.get(k),b.left()+16,b.top()+4+k*9,got?WHITE:TEXT,false);
-                long value=snapshot.progress(medal);
+                long value=own?snapshot.progress(medal):got?medal.target:0;
                 int pixels=(int)((b.width()-8)*Math.min(value,medal.target)/medal.target);
                 g.fill(b.left()+4,b.bottom()-5,b.right()-4,b.bottom()-3,0x80000000);
                 if (pixels>0) g.fill(b.left()+4,b.bottom()-5,b.left()+4+pixels,b.bottom()-3,got?GREEN:t.accent());
@@ -914,7 +1053,7 @@ public final class App implements DesktopApp {
             String hoursLine=label("hours",hours(play));
             text(g,gameTitle(),r.left()+44,r.top()+6,WHITE,r.width()-52-font().width(hoursLine));
             right(g,hoursLine,r.right()-4,r.top()+6,MUTED);
-            int earned=Math.max(0,earnedCount());
+            int earned=level(c,own);
             text(g,label("medals")+"  "+earned+" / "+MEDALS.length,r.left()+44,r.top()+19,TEXT,r.width()-50);
             g.fill(r.left()+44,r.top()+33,r.right()-6,r.top()+35,0x60000000);
             if (earned>0) g.fill(r.left()+44,r.top()+33,r.left()+44+(r.width()-50)*earned/MEDALS.length,r.top()+35,t.accent());
@@ -937,18 +1076,19 @@ public final class App implements DesktopApp {
         int rightEnd=Math.max(l.rightEnd(),commentsEnd);
         g.fill(RIGHT_X,r,RIGHT_R,rightEnd,side);
         if (own) scaled(g,label("online"),RIGHT_X+6,r+5,1.25f,t.accent(),false);
-        else text(g,label("onThisPc"),RIGHT_X+6,r+6,MUTED,116);
-        sideRow(g,r+22,label("badges"),data?earnedCount()+"":"0",false,mx,py);
-        for (int i=0;i<MEDALS.length;i++) trophy(g,RIGHT_X+6+i*16,r+36,data && snapshot.earned(MEDALS[i]));
+        else if (online(c.name())) scaled(g,label("online"),RIGHT_X+6,r+5,1.25f,t.accent(),false);
+        else scaled(g,label("offline"),RIGHT_X+6,r+5,1.25f,MUTED,false);
+        sideRow(g,r+22,label("badges"),data?level(c,own)+"":"0",false,mx,py);
+        for (int i=0;i<MEDALS.length;i++) trophy(g,RIGHT_X+6+i*16,r+36,data && medal(c,own,i));
         sideRow(g,l.games().top(),label("games"),c.owns()?"1":"0",true,mx,py);
         var items=c.inventory();
         sideRow(g,l.inventory().top(),label("inventory"),items.size()+"",true,mx,py);
         for (int i=0;i<Math.min(4,items.size());i++) {
-            Looks.Item item=items.get(i);
+            Items.Item item=items.get(i);
             Box b=thumb(l,i);
             g.fill(b.left(),b.top(),b.right(),b.bottom(),0x40000000);
-            if (item.kind()==Looks.Kind.FRAME) {
-                Looks.avatar(g,textures,c.avatar(),c.face(),b.left()+6,b.top()+3,14);
+            if (item.kind()==Items.Kind.FRAME) {
+                Looks.avatar(g,textures,image(c,"av"),c.face(),b.left()+6,b.top()+3,14);
                 Looks.frame(g,item.index(),b.left()+6,b.top()+3,14);
             } else Looks.background(g,textures,item.index(),"",b.left()+1,b.top()+1,b.width()-2,b.height()-2);
             if (b.contains(mx,py)) outline(g,b.left(),b.top(),b.right(),b.bottom(),LIGHT);
@@ -961,7 +1101,7 @@ public final class App implements DesktopApp {
             Profile.Card f=friends.get(i);
             Box b=friend(l,i);
             if (b.contains(mx,py)) g.fill(b.left(),b.top(),b.right(),b.bottom(),0x30ffffff);
-            Looks.avatar(g,textures,f.avatar(),f.face(),b.left()+6,b.top()+2,14);
+            Looks.avatar(g,textures,image(f,"av"),f.face(),b.left()+6,b.top()+2,14);
             String time=label("hours",hours(f.play()));
             text(g,f.display(),b.left()+24,b.top()+5,TEXT,b.width()-34-font().width(time));
             right(g,time,b.right()-5,b.top()+5,MUTED);
@@ -1000,7 +1140,7 @@ public final class App implements DesktopApp {
         if (comments.isEmpty()) return y+10*wrap(g,label("noComments"),36,y,220,MUTED);
         for (Profile.Comment c:comments) {
             Profile.Card author=cardOf(c.author());
-            if (author!=null) Looks.avatar(g,textures,author.avatar(),author.face(),36,y+1,16);
+            if (author!=null) Looks.avatar(g,textures,image(author,"av"),author.face(),36,y+1,16);
             else g.fill(36,y+1,52,y+17,0xff3a404c);
             String when=WHEN.format(Instant.ofEpochSecond(c.time()));
             String who=author!=null?author.display():c.author();
@@ -1035,7 +1175,7 @@ public final class App implements DesktopApp {
         g.text(f,label(caption),b.left(),b.top()-10,field==index?LIGHT:MUTED,false);
         g.fill(b.left(),b.top(),b.right(),b.bottom(),field==index?0xff32353c:0xff2a2d33);
         if (field==index) g.fill(b.left(),b.bottom()-1,b.right(),b.bottom(),ACCENT);
-        g.text(f,value+(field==index && pending==null?"_":""),b.left()+6,b.top()+6,WHITE,false);
+        g.text(f,value+(field==index && !pending?"_":""),b.left()+6,b.top()+6,WHITE,false);
     }
 
     private void drawLogin(GuiGraphicsExtractor g,Font f,int mx,int my) {
@@ -1056,7 +1196,7 @@ public final class App implements DesktopApp {
         if (register) input(g,f,REPEAT,2,"repeat","*".repeat(repeat.length()));
         else g.text(f,label("safety"),176,132,MUTED,false);
         darkButton(g,SWITCH,label(register?"login":"register"),SWITCH.contains(mx,my),LIGHT);
-        blueButton(g,SUBMIT,pending!=null?"...":label(register?"create":"login"),SUBMIT.contains(mx,my));
+        blueButton(g,SUBMIT,pending?"...":label(register?"create":"login"),SUBMIT.contains(mx,my));
         String msg=cooldown>0?label("wait")+" "+((cooldown+19)/20):label(error.isEmpty()?"warning":error);
         g.text(f,f.plainSubstrByWidth(msg,316),52,193,error.isEmpty()?MUTED:RED,false);
     }

@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import pixelpc.steamine.Profile;
+import pixelpc.steamine.Wire;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import pixelpc.client.apps.mine.MineStats.Medal;
 
@@ -33,10 +35,23 @@ final class GamePage {
     GamePage(App app,Catalog.Entry game) {
         this.app=app;
         this.game=game;
-        reload();
     }
 
-    void reload() { reviews=Profile.reviews(app.root,game.id()); }
+    private boolean posting;
+
+    void reload() { app.send("reviews",Wire.msg().put("game",game.id())); }
+
+    // Reviews from the server. After our own post, also confirms it.
+    void update(List<Profile.Review> list) {
+        reviews=list;
+        if (posting) {
+            posting=false;
+            draft="";
+            vote=0;
+            writing=false;
+            message="reviewPosted";
+        }
+    }
 
     int reviewsTop() { return REVIEWS; }
     boolean canReview() { return app.added; }
@@ -65,15 +80,9 @@ final class GamePage {
 
     void post() {
         if (vote==0) { message="reviewVote"; return; }
-        try {
-            if (app.profile.review(app.root,game.id(),vote>0,draft)) {
-                draft="";
-                vote=0;
-                writing=false;
-                message="reviewPosted";
-                reload();
-            } else message="reviewEmpty";
-        } catch (java.io.IOException e) { message="io"; }
+        if (draft.isBlank()) { message="reviewEmpty"; return; }
+        posting=true;
+        app.send("review",Wire.msg().put("game",game.id()).put("positive",vote>0?"1":"0").put("text",draft));
     }
 
     boolean type(String input) {
@@ -300,7 +309,7 @@ final class GamePage {
             Profile.Card author=app.cardOf(r.author());
             int top=list;
             g.fill(12,top,112,top+44,0x30000000);
-            if (author!=null) Looks.avatar(g,app.textures,author.avatar(),author.face(),16,top+4,16);
+            if (author!=null) Looks.avatar(g,app.textures,app.image(author,"av"),author.face(),16,top+4,16);
             else g.fill(16,top+4,32,top+20,0xff3a404c);
             text(g,author!=null?author.display():r.author(),36,top+5,LIGHT,74);
             int x=116;

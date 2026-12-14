@@ -1,5 +1,8 @@
 package pixelpc.client.apps.steamine;
 
+import pixelpc.steamine.Items;
+import pixelpc.steamine.Profile;
+
 import static pixelpc.client.apps.steamine.Ui.*;
 
 import java.time.Instant;
@@ -38,14 +41,11 @@ final class ProfilePages {
         return true;
     }
 
-    private void equip(Looks.Item item) {
-        Profile p=app.profile;
-        Profile.Card c=p.card();
-        int frame=item.kind()==Looks.Kind.FRAME?item.index():c.frame();
-        int bg=item.kind()==Looks.Kind.BACKGROUND?item.index():c.bg();
-        try {
-            p.customize(new Profile.Look(c.nick(),c.about(),c.avatar(),c.face(),frame,bg,c.bgImage(),c.theme(),c.badge()));
-        } catch (java.io.IOException | IllegalStateException e) { app.error="io"; }
+    private void equip(Items.Item item) {
+        Profile.Card c=app.profile.card();
+        int frame=item.kind()==Items.Kind.FRAME?item.index():c.frame();
+        int bg=item.kind()==Items.Kind.BACKGROUND?item.index():c.bg();
+        app.send("customize",Editor.look(c.nick(),c.about(),c.avatar(),c.face(),frame,bg,c.bgImage(),c.theme(),c.badge()));
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my,Profile.Card c,boolean own) {
@@ -55,7 +55,7 @@ final class ProfilePages {
         app.pageScroll().begin(g,VIEW);
         // Header: avatar, name and the page name.
         vertical(g,30,46,394,74,0xff2e3440,0xff262b33);
-        Looks.avatar(g,app.textures,c.avatar(),c.face(),36,49,22);
+        Looks.avatar(g,app.textures,app.image(c,"av"),c.face(),36,49,22);
         Looks.frame(g,c.frame(),36,49,22);
         String name=fit(c.display(),120);
         scaled(g,name,64,53,1.25f,BACK.contains(mx,py)?LIGHT:WHITE,false);
@@ -106,10 +106,10 @@ final class ProfilePages {
         int gridBottom=0;
         for (int i=0;i<items.size();i++) {
             Box b=tile(i);
-            Looks.Item item=items.get(i);
+            Items.Item item=items.get(i);
             g.fill(b.left(),b.top(),b.right(),b.bottom(),0xff2a3a4a);
-            if (item.kind()==Looks.Kind.FRAME) {
-                Looks.avatar(g,app.textures,c.avatar(),c.face(),b.left()+7,b.top()+7,18);
+            if (item.kind()==Items.Kind.FRAME) {
+                Looks.avatar(g,app.textures,app.image(c,"av"),c.face(),b.left()+7,b.top()+7,18);
                 Looks.frame(g,item.index(),b.left()+7,b.top()+7,18);
             } else Looks.background(g,app.textures,item.index(),"",b.left()+2,b.top()+2,b.width()-4,b.height()-4);
             if (i==selected) outline(g,b.left()-1,b.top()-1,b.right()+1,b.bottom()+1,LIGHT);
@@ -117,16 +117,16 @@ final class ProfilePages {
             gridBottom=b.bottom();
         }
         // Details pane of the selected item.
-        Looks.Item item=items.get(selected);
+        Items.Item item=items.get(selected);
         g.fill(224,108,390,200,0xff1b2838);
         outline(g,224,108,390,200,0xff3d6c8d);
-        if (item.kind()==Looks.Kind.FRAME) {
-            Looks.avatar(g,app.textures,c.avatar(),c.face(),288,114,36);
+        if (item.kind()==Items.Kind.FRAME) {
+            Looks.avatar(g,app.textures,app.image(c,"av"),c.face(),288,114,36);
             Looks.frame(g,item.index(),288,114,36);
         } else Looks.background(g,app.textures,item.index(),"",230,112,154,40);
         text(g,label(item.key()),230,156,WHITE,156);
-        text(g,label(item.kind()==Looks.Kind.FRAME?"kindFrame":"kindBackground")+" · Steamine",230,166,MUTED,156);
-        boolean equipped=item.kind()==Looks.Kind.FRAME?c.frame()==item.index():c.bg()==item.index();
+        text(g,label(item.kind()==Items.Kind.FRAME?"kindFrame":"kindBackground")+" · Steamine",230,166,MUTED,156);
+        boolean equipped=item.kind()==Items.Kind.FRAME?c.frame()==item.index():c.bg()==item.index();
         if (equipped) text(g,"✔ "+label("equipped"),230,188,GREEN,156);
         else if (own) blueButton(g,EQUIP,label("equip"),EQUIP.contains(mx,my));
         return Math.max(gridBottom,200);

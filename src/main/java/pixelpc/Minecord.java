@@ -308,6 +308,13 @@ public final class Minecord {
         ServerPlayNetworking.send(player,new DiskPacket(s.token,"ok"));
     }
 
+    // Device of the player's open workstation, for other services. Null without a usable
+    // signed-in (non-guest) desktop.
+    public static UUID desktopDevice(ServerPlayer player) {
+        var s=sessions.get(player);
+        return s!=null && !s.guest && s.account!=null && s.active(player)?s.device:null;
+    }
+
     public static int station(BlockPos pos) {
         return Math.floorMod(pos.hashCode(),9000)+1000;
     }
@@ -326,6 +333,7 @@ public final class Minecord {
     private static void close(ServerPlayer user) {
         var s=sessions.remove(user);
         if (s==null) return;
+        SteamineServer.leave(user);
         stopVideo(user,s);
         if (s.present) announce(s.account);
         if (sessions.values().stream().noneMatch(other -> other.level==s.level && other.pos.equals(s.pos))) preview(s,0);

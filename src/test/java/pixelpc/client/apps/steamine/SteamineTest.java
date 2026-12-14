@@ -1,12 +1,18 @@
 package pixelpc.client.apps.steamine;
 
+import pixelpc.steamine.Items;
+import pixelpc.steamine.Profile;
+import pixelpc.steamine.Wire;
+
 import net.minecraft.client.input.KeyEvent;
 
 public final class SteamineTest {
-    private static void login(App app,boolean register,String pin) throws Exception {
+    private static void login(App app,boolean register,String pin) throws Exception { login(app,"Marmello",register,pin); }
+
+    private static void login(App app,String name,boolean register,String pin) throws Exception {
         if (register) app.click(72,166);
         app.click(192,74);
-        app.type("Marmello");
+        app.type(name);
         app.click(192,105);
         app.type(pin);
         if (register) {
@@ -69,10 +75,10 @@ public final class SteamineTest {
         assert !app.signedIn() && !app.canPlay();
         login(app,true,"314159");
         assert !app.inLibrary() && !app.canPlay();
-        assert Profile.access(root,first,"marmello","111111",false)==null;
-        assert Profile.access(root,first,"../escape","314159",true)==null;
+        assert Profile.access(root,"marmello","111111",false)==null;
+        assert Profile.access(root,"../escape","314159",true)==null;
         try {
-            Profile.access(root,first,"MARMELLO","123456",true);
+            Profile.access(root,"MARMELLO","123456",true);
             throw new AssertionError("Duplicate account");
         } catch (java.nio.file.FileAlreadyExistsException expected) {}
         assert !java.nio.file.Files.readString(root.resolve("user-marmello.properties")).contains("314159");
@@ -109,8 +115,8 @@ public final class SteamineTest {
         pc2.click(150,136);
         for(int i=0;i<100;i++) pc2.tick(true);
         assert pc2.canPlay();
-        var other=Profile.access(root,first,"Someone","123456",true);
-        assert !other.owns() && !other.installed() && !other.favorite();
+        var other=Profile.access(root,"Someone","123456",true);
+        assert !other.owns() && !other.installed(first) && !other.favorite();
         login(app,false,"314159");
         assert app.canPlay();
         app.click(100,30);
@@ -146,6 +152,7 @@ public final class SteamineTest {
         assert !app.key(new KeyEvent(256,0,0));
         checkProfile(root,app);
         checkStorePages(root,app);
+        checkSocial(root,app);
         System.out.println("Steamine OK");
     }
 
@@ -216,11 +223,11 @@ public final class SteamineTest {
         int before=app.profile().points(0);
         assert before==100;
         app.click(150,120);
-        assert !app.profile().owns(Looks.frame(2)) && editor.failed;
-        app.profile().addPlay(1200L*60);
+        assert !app.profile().owns(Items.frame(2)) && editor.failed;
+        app.send("play",Wire.msg().put("ticks",1200L*60));
         assert app.profile().points(0)==400;
         app.click(150,120);
-        assert app.profile().owns(Looks.frame(2)) && app.profile().points(0)==100;
+        assert app.profile().owns(Items.frame(2)) && app.profile().points(0)==100;
         app.click(150,120);
         assert editor.section==Editor.FRAME && editor.frame==2;
         app.click(60,146);
@@ -244,10 +251,8 @@ public final class SteamineTest {
         app.click(360,190);
         card=app.profile().card();
         assert card.face()==3 && card.frame()==2 && card.theme()==1 && card.inventory().size()==3;
-        try {
-            app.profile().customize(new Profile.Look("x","","",0,3,0,"",0,-1));
-            throw new AssertionError("Unowned frame");
-        } catch (IllegalStateException expected) {}
+        app.send("customize",Editor.look("x","","",0,3,0,"",0,-1));
+        assert app.profile().card().frame()==2 && app.editor().failed && app.editor().message.equals("denied");
         app.click(240,30);
         app.key(new KeyEvent(256,0,0));
         assert app.editor()==null && app.showingStats();
@@ -259,14 +264,13 @@ public final class SteamineTest {
         app.type("Привет всем!");
         app.key(enter);
         assert app.comments().size()==1 && app.comments().get(0).text().equals("Привет всем!");
-        page.offset=Math.max(0,app.layout(app.profile().card(),true,1).friends()-60);
-        var friendRow=App.friend(app.layout(app.profile().card(),true,1),0);
-        app.click(300,friendRow.top()+5-page.offset);
-        assert app.viewing()!=null && app.viewing().name().equals("Someone") && page.offset==0;
-        app.click(190,30);
+        // Find the other player in the community and open the profile.
+        app.click(170,30);
         assert app.showingCommunity();
-        app.click(300,78);
-        assert app.viewing()!=null && app.viewing().name().equals("Someone");
+        app.click(140,53);
+        assert app.community.view==CommunityPage.FIND && app.players().size()==2;
+        app.click(100,117);
+        assert app.viewing()!=null && app.viewing().name().equals("Someone") && page.offset==0;
         var theirs0=app.layout(app.viewing(),false,1);
         page.content=2000;
         page.offset=theirs0.comment().top()-100;
@@ -276,7 +280,10 @@ public final class SteamineTest {
         var theirs=Profile.comments(root,"Someone");
         assert theirs.size()==1 && theirs.get(0).author().equals("Marmello");
         page.offset=0;
+        // The header button on another profile sends a friend request.
         app.click(300,88);
+        assert app.friendState("Someone").equals("sent");
+        app.key(new KeyEvent(256,0,0));
         assert app.showingCommunity() && app.viewing()==null;
         assert !Profile.comment(root,"nobody","Marmello","hi");
         long played=app.playTicks();
@@ -305,7 +312,7 @@ public final class SteamineTest {
     }
 
     private static void checkStorePages(java.nio.file.Path root,App app) throws Exception {
-        assert app.profile().wallet()==0 && app.profile().lastLaunch()>0;
+        assert app.profile().wallet()==Profile.START_WALLET && app.profile().lastLaunch()>0;
         assert Ui.amount(1234).equals("12,34") && Ui.amount(5).equals("0,05") && Ui.amount(-250).equals("-2,50");
         // Account menu.
         app.click(350,32);
@@ -333,7 +340,7 @@ public final class SteamineTest {
         app.key(new KeyEvent(257,0,0));
         var reviews=Profile.reviews(root,"mine");
         assert reviews.size()==1 && !reviews.get(0).positive() && reviews.get(0).text().equals("Передумал");
-        var someone=Profile.access(root,java.util.UUID.randomUUID(),"Someone","123456",false);
+        var someone=Profile.access(root,"Someone","123456",false);
         assert someone!=null && !someone.review(root,"mine",true,"Нет игры");
         // Profile sub-pages: games and inventory.
         app.click(240,30);
@@ -351,11 +358,90 @@ public final class SteamineTest {
         app.click(App.thumb(layout,0).left()+5,layout.thumbs()+5-page.offset);
         assert app.sub()!=null && app.sub().page==ProfilePages.INVENTORY && app.sub().selected==0;
         var first=card.inventory().get(0);
-        assert first.kind()==Looks.Kind.FRAME && card.frame()!=first.index();
+        assert first.kind()==Items.Kind.FRAME && card.frame()!=first.index();
         app.click(260,ProfilePages.EQUIP.top()+5);
         assert app.profile().card().frame()==first.index();
         app.click(100,ProfilePages.BACK.top()+5);
         assert app.sub()==null && app.showingStats();
         System.out.println("Wallet, account menu, reviews, games and inventory pages OK");
+    }
+
+    // Two players on one server: friends, chat, shared comments and reviews, the market.
+    private static void checkSocial(java.nio.file.Path root,App a) throws Exception {
+        var enter=new KeyEvent(257,0,0);
+        App b=new App(root,java.util.UUID.randomUUID());
+        login(b,"Someone",false,"123456");
+        // Marmello's comment on Someone's profile is visible to Someone.
+        b.click(240,30);
+        assert b.comments().stream().anyMatch(c->c.author().equals("Marmello") && c.text().equals("Hello"));
+        // The friend request sent earlier arrives; Someone accepts it.
+        b.click(170,30);
+        assert b.showingCommunity() && b.community.view==CommunityPage.FRIENDS;
+        assert b.friendState("Marmello").equals("received");
+        var request=b.community.friendRows().stream().filter(r->r.card()!=null).findFirst().orElseThrow();
+        b.click(request.first().left()+5,request.first().top()+5);
+        assert b.friendState("Marmello").equals("friend") && a.friendState("Someone").equals("friend");
+        assert a.online("Someone") && b.online("Marmello");
+        // Achievements of Marmello's local Deep Dig save are visible on the profile for Someone.
+        var marmello=b.players().stream().filter(c->c.name().equals("Marmello")).findFirst().orElseThrow();
+        b.openProfile(marmello);
+        assert b.viewing()!=null && b.viewing().earned(0) && b.viewing().level()==1;
+        b.click(170,30);
+        // Chat: Marmello writes, Someone sees an unread message, then reads it.
+        a.click(170,30);
+        a.click(216,53);
+        assert a.showingChat() && a.community.chatFriends().size()==1;
+        a.click(60,76);
+        assert a.chat.with.equals("Someone");
+        assert a.type("Привет!");
+        a.key(enter);
+        assert a.chat.lines.size()==1 && b.chat.unreadTotal()==1;
+        b.click(216,53);
+        b.click(60,76);
+        assert b.chat.lines.size()==1 && b.chat.lines.get(0).author().equals("Marmello") && b.chat.unreadTotal()==0;
+        b.type("И тебе");
+        b.click(CommunityPage.CHAT_SEND.left()+5,CommunityPage.CHAT_SEND.top()+5);
+        assert a.chat.lines.size()==2;
+        // Someone sees Marmello's review of Deep Dig.
+        b.click(40,30);
+        b.click(100,120);
+        assert b.game.reviews.size()==1 && b.game.reviews.get(0).author().equals("Marmello") && !b.game.canReview();
+        // Market: Marmello sells the Fire frame for 10 MC, Someone buys it.
+        a.click(300,53);
+        assert a.showingMarket() && a.market.listings.isEmpty();
+        var sellable=a.market.sellable();
+        int fire=sellable.indexOf(Items.frame(2));
+        assert fire>=0;
+        a.click(CommunityPage.sellChip(fire).left()+5,CommunityPage.sellChip(fire).top()+5);
+        assert a.type("10");
+        a.key(enter);
+        assert a.market.listings.size()==1 && !a.profile().owns(Items.frame(2)) && a.market.message.equals("listed");
+        long walletA=a.profile().wallet(), walletB=b.profile().wallet();
+        b.click(170,30);
+        b.click(300,53);
+        assert b.market.listings.size()==1;
+        b.click(CommunityPage.listingButton(0).left()+5,CommunityPage.listingButton(0).top()+5);
+        assert b.profile().owns(Items.frame(2)) && b.profile().wallet()==walletB-1000;
+        assert a.profile().wallet()==walletA+1000 && b.market.listings.isEmpty();
+        // Listing and taking back an item; a price above the balance is refused.
+        a.send("buy",Wire.msg().put("item","frame3").put("medals",6));
+        assert a.profile().owns(Items.frame(3));
+        a.click(300,53);
+        int emerald=a.market.sellable().indexOf(Items.frame(3));
+        assert emerald>=0;
+        a.click(CommunityPage.sellChip(emerald).left()+5,CommunityPage.sellChip(emerald).top()+5);
+        a.type("999999");
+        a.click(CommunityPage.LIST.left()+5,CommunityPage.LIST.top()+5);
+        assert !a.profile().owns(Items.frame(3)) && a.market.listings.size()==1;
+        b.click(300,53);
+        b.click(CommunityPage.listingButton(0).left()+5,CommunityPage.listingButton(0).top()+5);
+        assert b.market.message.equals("noMoney") && !b.profile().owns(Items.frame(3));
+        a.click(300,53);
+        a.click(CommunityPage.listingButton(0).left()+5,CommunityPage.listingButton(0).top()+5);
+        assert a.profile().owns(Items.frame(3)) && a.market.listings.isEmpty();
+        // Free starter items cannot be sold.
+        a.send("sell",Wire.msg().put("item","frame1").put("price",100));
+        assert a.market.listings.isEmpty();
+        System.out.println("Friends, chat, shared comments and reviews, market OK");
     }
 }

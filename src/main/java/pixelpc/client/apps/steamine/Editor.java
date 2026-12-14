@@ -1,8 +1,11 @@
 package pixelpc.client.apps.steamine;
 
+import pixelpc.steamine.Items;
+import pixelpc.steamine.Profile;
+import pixelpc.steamine.Wire;
+
 import static pixelpc.client.apps.steamine.Ui.*;
 
-import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import pixelpc.client.apps.mine.MineStats;
@@ -30,7 +33,8 @@ final class Editor {
     static Box badgeTile(int i) { return new Box(138,104+i*22,394,124+i*22); }
     static Box shopTile(int i) { return new Box(138+i%2*130,104+i/2*48,262+i%2*130,148+i/2*48); }
 
-    private final Profile profile;
+    private final App app;
+    private final Account profile;
     final Scroll scroll=new Scroll();
     int section;
     String nick, about, avatar, bgImage;
@@ -41,8 +45,9 @@ final class Editor {
     String message="";
     boolean failed;
 
-    Editor(Profile profile,int section) {
-        this.profile=profile;
+    Editor(App app,int section) {
+        this.app=app;
+        this.profile=app.profile;
         this.section=section;
         Profile.Card c=profile.card();
         nick=c.nick().isBlank()?c.name():c.nick();
@@ -58,7 +63,7 @@ final class Editor {
 
     Profile.Card draft() {
         Profile.Card c=profile.card();
-        return new Profile.Card(c.name(),nick,about,avatar,face,frame,bg,bgImage,theme,badge,c.play(),c.owns(),c.items());
+        return new Profile.Card(c.name(),nick,about,avatar,face,frame,bg,bgImage,theme,badge,c.play(),c.owns(),c.items(),c.medals());
     }
 
     private void note(String key,boolean error) { message=key; failed=error; }
@@ -69,19 +74,26 @@ final class Editor {
         scroll.reset();
     }
 
-    boolean save() {
-        try {
-            profile.customize(new Profile.Look(nick,about,avatar,face,frame,bg,bgImage,theme,badge));
-            Profile.Card c=profile.card();
-            nick=c.nick().isBlank()?c.name():c.nick();
-            about=c.about();
-            note("saved",false);
-            return true;
-        } catch (IOException | IllegalStateException e) {
-            note("io",true);
-            return false;
-        }
+    static Wire.Msg look(String nick,String about,String avatar,int face,int frame,int bg,String bgImage,int theme,int badge) {
+        return Wire.msg().put("nick",nick).put("about",about).put("avatar",avatar).put("face",face).put("frame",frame)
+            .put("bg",bg).put("bgimg",bgImage).put("theme",theme).put("badge",badge);
     }
+
+    void save() {
+        note("saving",false);
+        app.send("customize",look(nick,about,avatar,face,frame,bg,bgImage,theme,badge));
+    }
+
+    // Server confirmed the save: show the cleaned name and bio it stored.
+    void saved() {
+        Profile.Card c=profile.card();
+        nick=c.nick().isBlank()?c.name():c.nick();
+        about=c.about();
+        note("saved",false);
+    }
+
+    void bought(boolean ok) { note(ok?"bought":"noPoints",!ok); }
+    void failed(String code) { note(code,true); }
 
     private void pick(boolean face) {
         if (picker!=null) return;
@@ -98,7 +110,7 @@ final class Editor {
             String result=picker.join();
             if (result!=null) {
                 if (pickingAvatar) avatar=result;
-                else { bgImage=result; bg=Looks.CUSTOM_BACKGROUND; }
+                else { bgImage=result; bg=Items.CUSTOM_BACKGROUND; }
             }
         } catch (RuntimeException e) { note("imageError",true); }
         picker=null;
@@ -134,15 +146,15 @@ final class Editor {
                 for (int i=0;i<Looks.AVATARS;i++) if (face(i).contains(x,py)) { face=i; avatar=""; }
             }
             case FRAME -> {
-                for (int i=0;i<Looks.FRAMES;i++) if (frameTile(i).contains(x,py)) {
-                    if (profile.owns(Looks.frame(i))) frame=i;
+                for (int i=0;i<Items.FRAMES;i++) if (frameTile(i).contains(x,py)) {
+                    if (profile.owns(Items.frame(i))) frame=i;
                     else { open(SHOP); note("locked",true); }
                 }
             }
             case BACKGROUND -> {
-                for (int i=0;i<Looks.BACKGROUNDS;i++) if (bgTile(i).contains(x,py)) {
-                    if (i==Looks.CUSTOM_BACKGROUND && bgImage.isEmpty()) pick(false);
-                    else if (profile.owns(Looks.background(i))) bg=i;
+                for (int i=0;i<Items.BACKGROUNDS;i++) if (bgTile(i).contains(x,py)) {
+                    if (i==Items.CUSTOM_BACKGROUND && bgImage.isEmpty()) pick(false);
+                    else if (profile.owns(Items.background(i))) bg=i;
                     else { open(SHOP); note("locked",true); }
                 }
             }
@@ -157,24 +169,22 @@ final class Editor {
                 }
             }
             case SHOP -> {
-                for (int i=0;i<Looks.SHOP.length;i++) if (shopTile(i).contains(x,py)) buy(Looks.SHOP[i],medals);
+                for (int i=0;i<Items.SHOP.length;i++) if (shopTile(i).contains(x,py)) buy(Items.SHOP[i],medals);
             }
             default -> {}
         }
         return NONE;
     }
 
-    private void buy(Looks.Item item,int medals) {
+    private void buy(Items.Item item,int medals) {
         if (profile.owns(item)) {
-            if (item.kind()==Looks.Kind.FRAME) { frame=item.index(); open(FRAME); }
+            if (item.kind()==Items.Kind.FRAME) { frame=item.index(); open(FRAME); }
             else { bg=item.index(); open(BACKGROUND); }
             note("",false);
             return;
         }
-        try {
-            if (profile.buy(item,medals)) note("bought",false);
-            else note("noPoints",true);
-        } catch (IOException e) { note("io",true); }
+        if (profile.points(medals)<item.cost()) { note("noPoints",true); return; }
+        app.send("buy",Wire.msg().put("item",item.id()).put("medals",medals));
     }
 
     boolean type(String input) {
@@ -301,9 +311,9 @@ final class Editor {
 
     private int frames(GuiGraphicsExtractor g,int mx,int my,ProfileTextures textures) {
         int bottom=0;
-        for (int i=0;i<Looks.FRAMES;i++) {
+        for (int i=0;i<Items.FRAMES;i++) {
             Box b=frameTile(i);
-            Looks.Item item=Looks.frame(i);
+            Items.Item item=Items.frame(i);
             boolean owned=profile.owns(item);
             g.fill(b.left(),b.top(),b.right(),b.bottom(),frame==i?0xff2a3a4a:b.contains(mx,my)?0xff262b33:0xff20242a);
             if (frame==i) outline(g,b.left(),b.top(),b.right(),b.bottom(),LIGHT);
@@ -320,12 +330,12 @@ final class Editor {
 
     private int backgrounds(GuiGraphicsExtractor g,int mx,int my,ProfileTextures textures) {
         int bottom=0;
-        for (int i=0;i<Looks.BACKGROUNDS;i++) {
+        for (int i=0;i<Items.BACKGROUNDS;i++) {
             Box b=bgTile(i);
-            Looks.Item item=Looks.background(i);
+            Items.Item item=Items.background(i);
             boolean owned=profile.owns(item);
             Looks.background(g,textures,i,bgImage,b.left(),b.top(),b.width(),b.bottom()-b.top());
-            if (i==Looks.CUSTOM_BACKGROUND && bgImage.isEmpty()) centered(g,"+",b,TEXT);
+            if (i==Items.CUSTOM_BACKGROUND && bgImage.isEmpty()) centered(g,"+",b,TEXT);
             if (!owned) { g.fill(b.left(),b.top(),b.right(),b.bottom(),0x80000000); lock(g,(b.left()+b.right())/2-4,b.top()+17); }
             if (bg==i) outline(g,b.left()-1,b.top()-1,b.right()+1,b.bottom()+1,LIGHT);
             else if (b.contains(mx,my)) outline(g,b.left()-1,b.top()-1,b.right()+1,b.bottom()+1,MUTED);
@@ -381,18 +391,18 @@ final class Editor {
 
     private int shop(GuiGraphicsExtractor g,int mx,int my,int medals,ProfileTextures textures) {
         int bottom=0;
-        for (int i=0;i<Looks.SHOP.length;i++) {
-            Looks.Item item=Looks.SHOP[i];
+        for (int i=0;i<Items.SHOP.length;i++) {
+            Items.Item item=Items.SHOP[i];
             Box b=shopTile(i);
             boolean owned=profile.owns(item);
             g.fill(b.left(),b.top(),b.right(),b.bottom(),b.contains(mx,my)?0xff2c3440:0xff22272f);
-            if (item.kind()==Looks.Kind.FRAME) {
+            if (item.kind()==Items.Kind.FRAME) {
                 Looks.avatar(g,textures,avatar,face,b.left()+7,b.top()+9,26);
                 Looks.frame(g,item.index(),b.left()+7,b.top()+9,26);
             } else Looks.background(g,textures,item.index(),"",b.left()+4,b.top()+8,34,28);
             int x=b.left()+44, w=b.right()-x-4;
             text(g,label(item.key()),x,b.top()+6,WHITE,w);
-            text(g,label(item.kind()==Looks.Kind.FRAME?"kindFrame":"kindBackground"),x,b.top()+17,MUTED,w);
+            text(g,label(item.kind()==Items.Kind.FRAME?"kindFrame":"kindBackground"),x,b.top()+17,MUTED,w);
             if (owned) text(g,"✔ "+label("ownedItem"),x,b.top()+30,GREEN,w);
             else text(g,"● "+item.cost(),x,b.top()+30,profile.points(medals)>=item.cost()?GOLD:RED,w);
             bottom=b.bottom();
