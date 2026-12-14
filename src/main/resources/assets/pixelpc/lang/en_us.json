@@ -765,5 +765,13 @@
   "gui.pixelpc.fs.layout": "Keyboard layout",
   "gui.pixelpc.fs.unknownLayout": "Layout unavailable",
   "gui.pixelpc.fs.winSpace": "Switch with Win + Space",
-  "item.pixelpc.cpu_m1": "PixelCore M1 Processor"
+  "item.pixelpc.cpu_m1": "PixelCore M1 Processor",
+  "item.pixelpc.gpu_4": "GPU Prism G4 · 4 GB",
+  "item.pixelpc.ram_8": "RAM Pulse · 8 GB",
+  "item.pixelpc.gpu_8": "GPU Prism G8 · 8 GB",
+  "item.pixelpc.ram_16": "RAM Pulse · 16 GB",
+  "item.pixelpc.gpu_16": "GPU Prism G16 · 16 GB",
+  "item.pixelpc.ram_32": "RAM Pulse · 32 GB",
+  "item.pixelpc.board_mini": "Board Orbit Mini · 1×16 GB",
+  "item.pixelpc.board_pro": "Board Orbit Pro · 2×32 GB"
 }

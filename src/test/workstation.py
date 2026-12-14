@@ -25,7 +25,7 @@ with ZipFile("dist/pixelpc-0.30.0.jar") as jar:
             for face in element["faces"].values():
                 texture = model["textures"][face["texture"][1:]].split(":")[1]
                 assert prefix+"textures/"+texture+".png" in jar.namelist()
-    for disk in ("cpu_m1","hdd_128","hdd_512","ssd_256","ssd_1024"):
+    for disk in ("board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","hdd_128","hdd_512","ssd_256","ssd_1024"):
         assert data[prefix+"items/"+disk+".json"]["model"]["model"]=="pixelpc:item/"+disk
         shape=data[prefix+"models/item/"+disk+".json"]
         for element in shape["elements"]:
@@ -39,7 +39,7 @@ with ZipFile("dist/pixelpc-0.30.0.jar") as jar:
     assert {"gui","firstperson_righthand","thirdperson_righthand","ground"} <= cpu["display"].keys()
     assert all(0<=a<b<=16 for part in cpu["elements"] for a,b in zip(part["from"],part["to"]))
     assert len(cpu["elements"])>=3
-    print("Verified CPU, HDD and SSD models, textures, recipes and translations.")
+    print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures, recipes and translations.")
     atm = data[prefix+"blockstates/atm.json"]["variants"]
     for i,d in enumerate(directions):
         assert atm["facing="+d] == {"model":"pixelpc:block/atm","y":90*i}

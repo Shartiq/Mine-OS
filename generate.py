@@ -618,3 +618,65 @@ for lang,title in [('en_us','PixelCore M1 Processor'),('ru_ru','Процессо
     obj=json.loads(path.read_text(encoding='utf8'))
     obj['item.pixelpc.cpu_m1']=title
     write(path,obj)
+
+# PC-01 parts. Keep game IDs in sync with PcPart.
+def component(key,names,pattern,parts):
+    textures={face['texture'][1:] for el in parts for face in el['faces'].values()}
+    write(assets/f'items/{key}.json',{'model':{'type':'minecraft:model','model':'pixelpc:item/'+key}})
+    model={'parent':'minecraft:block/block','textures':{'particle':'pixelpc:block/graphite',
+        **{t:'pixelpc:block/'+t for t in sorted(textures)}},'display':cpu_view,'elements':parts}
+    path=assets/f'models/item/{key}.json'
+    path.write_text(json.dumps(model,indent=2).split('"elements":')[0]+'"elements": [\n'+
+        ',\n'.join('    '+json.dumps(el,separators=(',',':')) for el in parts)+'\n  ]\n}\n',encoding='utf8')
+    ingredients=dict(I='iron_ingot',C='copper_ingot',G='gold_ingot',D='diamond',R='redstone',
+                     Q='quartz',A='amethyst_shard',L='lapis_lazuli',N='gold_nugget',B='iron_bars')
+    write(data/f'recipe/{key}.json',{'type':'minecraft:crafting_shaped','category':'misc',
+        'pattern':pattern,'key':{k:'minecraft:'+ingredients[k] for k in sorted(set(''.join(pattern))-{' '})},
+        'result':{'id':'pixelpc:'+key,'count':1}})
+    for lang,label in zip(('en_us','ru_ru','uk_ua'),names):
+        path=assets/f'lang/{lang}.json'
+        obj=json.loads(path.read_text(encoding='utf8'))
+        obj['item.pixelpc.'+key]=label
+        write(path,obj)
+
+pixels=[['101625']*64 for _ in range(64)]
+import math
+for y in range(64):
+    for x in range(64):
+        dx,dy=x-31.5,y-31.5
+        radius=math.hypot(dx,dy)
+        if 27<radius<30: pixels[y][x]='65738a'
+        if 8<radius<=26 and (math.atan2(dy,dx)*9+radius*.13)%(2*math.pi)<4:
+            pixels[y][x]='51647a' if dx+dy>0 else '8297ae'
+        if radius<=8: pixels[y][x]='b1f4f3' if radius>6 else '22879d'
+save('pc_fan')
+pixels=[['845224']*64 for _ in range(64)]
+for x in range(0,64,4): rect(x,0,3,64,'ffcd59')
+save('pc_gold')
+for tier,(color,material) in enumerate(zip(('30e9cb','579afe','da77ff'),'CGD')):
+    accent='pc_trim'+str(tier)
+    pixels=[[color]*64 for _ in range(64)]
+    save(accent)
+    vram=4<<tier
+    gpu=[part([1,5,7],[15,11,9],'graphite'),part([1,10.6,6.7],[15,11.3,8.9],accent),
+         part([0.5,4.5,6.7],[1.2,12,9.4],'metal'),part([3,4.25,7.5],[10,5,8],'pc_gold')]
+    for j in range(tier+1):
+        x=8+(j-tier/2)*4.5
+        gpu.append(part([x-2.15,5.5,6.4],[x+2.15,9.8,7],'rubber',north='pc_fan'))
+    component('gpu_'+str(vram),[f'{s} Prism G{vram} · {vram} {u}' for s,u in
+        [('GPU','GB'),('Видеокарта','ГБ'),('Відеокарта','ГБ')]],['IBI','R'+material+'R','NQN'],gpu)
+    ram=8<<tier
+    stick=[part([1,6.5,7.5],[15,10,8.5],'cpu_board'),part([1,9.5,7],[15,10.3,8.6],accent),
+           part([1.4,5.8,7.6],[7,6.5,8.4],'pc_gold'),part([7.6,5.8,7.6],[14.6,6.5,8.4],'pc_gold')]
+    for x in range(2,14,2): stick.append(part([x,6.9,7],[x+1.5,9,7.5],'graphite'))
+    component('ram_'+str(ram),[f'{s} Pulse · {ram} {u}' for s,u in
+        [('RAM','GB'),('ОЗУ','ГБ'),('ОЗП','ГБ')]],['R'+material+'R','NNN'],stick)
+for pro in (False,True):
+    key='board_pro' if pro else 'board_mini'
+    title='Orbit Pro · 2×32' if pro else 'Orbit Mini · 1×16'
+    board=[part([1,1,7.5],[15,15,8.5],'cpu_board'),part([3,7,7],[9,13,7.5],'metal'),
+           part([3.5,7.5,6.8],[8.5,12.5,7],'cpu_contacts'),part([1,7,6.3],[2.5,14,7.5],'metal'),
+           part([2,4,6.8],[13,5,7.5],'pc_trim1'),part([8,1.6,6.8],[13,3.5,7.5],'graphite')]
+    for x in ([10,12] if pro else [11]): board.append(part([x,6,6.6],[x+1,14,7.5],'pc_trim2' if pro else 'pc_trim0'))
+    component(key,[f'{s} {title} {u}' for s,u in [('Board','GB'),('Плата','ГБ'),('Плата','ГБ')]],
+              ['CRC','QDQ' if pro else 'QIQ','GLG'],board)

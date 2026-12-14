@@ -765,5 +765,13 @@
   "gui.pixelpc.fs.layout": "Раскладка клавиатуры",
   "gui.pixelpc.fs.unknownLayout": "Раскладка недоступна",
   "gui.pixelpc.fs.winSpace": "Сменить в Windows — Win + Пробел",
-  "item.pixelpc.cpu_m1": "Процессор PixelCore M1"
+  "item.pixelpc.cpu_m1": "Процессор PixelCore M1",
+  "item.pixelpc.gpu_4": "Видеокарта Prism G4 · 4 ГБ",
+  "item.pixelpc.ram_8": "ОЗУ Pulse · 8 ГБ",
+  "item.pixelpc.gpu_8": "Видеокарта Prism G8 · 8 ГБ",
+  "item.pixelpc.ram_16": "ОЗУ Pulse · 16 ГБ",
+  "item.pixelpc.gpu_16": "Видеокарта Prism G16 · 16 ГБ",
+  "item.pixelpc.ram_32": "ОЗУ Pulse · 32 ГБ",
+  "item.pixelpc.board_mini": "Плата Orbit Mini · 1×16 ГБ",
+  "item.pixelpc.board_pro": "Плата Orbit Pro · 2×32 ГБ"
 }

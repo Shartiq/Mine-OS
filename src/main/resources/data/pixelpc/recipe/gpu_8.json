@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IBI",
+    "RGR",
+    "NQN"
+  ],
+  "key": {
+    "B": "minecraft:iron_bars",
+    "G": "minecraft:gold_ingot",
+    "I": "minecraft:iron_ingot",
+    "N": "minecraft:gold_nugget",
+    "Q": "minecraft:quartz",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "pixelpc:gpu_8",
+    "count": 1
+  }
+}
