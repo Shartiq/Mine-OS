@@ -118,6 +118,17 @@ final class Apps {
                         volume(desktop);
                     } catch (java.io.IOException bad) { diskError=true; }
                 }
+                case "change" -> {
+                    if (desktop==null || !desktop.readOnly() || diskError) return;
+                    int current=desktop.current();
+                    if (!desktop.follow(disk.data())) {
+                        desktop.reject();
+                        diskError=true;
+                    } else if (notes.drive()==desktop) {
+                        files.sharedChanged();
+                        if (current!=desktop.current()) notes.documentChanged();
+                    }
+                }
                 case "ok" -> { if (desktop!=null) desktop.acknowledge(); }
                 case "error" -> { diskError=true; if (desktop!=null) desktop.reject(); }
             }

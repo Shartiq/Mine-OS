@@ -529,7 +529,7 @@
   "gui.pixelpc.fs.error": "Помилка диска",
   "gui.pixelpc.fs.shared": "Спільний ПК",
   "gui.pixelpc.fs.private": "Особисті",
-  "gui.pixelpc.fs.readonly": "Лише читання · ПК зайнятий",
+  "gui.pixelpc.fs.readonly": "Спільний ПК · Лише читання",
   "gui.pixelpc.fs.public": "Файли видно всім за цим ПК",
   "gui.pixelpc.fs.bin": "Кошик",
   "gui.pixelpc.fs.restore": "Відновити",

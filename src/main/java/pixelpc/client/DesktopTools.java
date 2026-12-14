@@ -43,6 +43,9 @@ final class DesktopTools {
         }
     }
     void calendar() { tray.close(); apps.cancelDrag(); searching=false; month=YearMonth.now(); }
+    void sharedChanged() {
+        if (searching && !personal) apps.index(search,false);
+    }
     private void changeDrive() {
         if (apps.hasPersonal()) {
             personal=!personal;

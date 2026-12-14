@@ -529,7 +529,7 @@
   "gui.pixelpc.fs.error": "Ошибка диска",
   "gui.pixelpc.fs.shared": "Общий ПК",
   "gui.pixelpc.fs.private": "Личные",
-  "gui.pixelpc.fs.readonly": "Только чтение · ПК занят",
+  "gui.pixelpc.fs.readonly": "Общий ПК · Только чтение",
   "gui.pixelpc.fs.public": "Файлы видны всем за этим ПК",
   "gui.pixelpc.fs.bin": "Корзина",
   "gui.pixelpc.fs.restore": "Вернуть",

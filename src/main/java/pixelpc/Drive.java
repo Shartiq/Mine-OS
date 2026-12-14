@@ -166,6 +166,12 @@ public class Drive {
         if (!folder) name+=".txt";
         if (!validName(name)) return "invalid";
         if (duplicate(id,parent,name)) return "duplicate";
+        // Remote puts send just one entry. Flush unrelated edits before queuing it,
+        // including a newly typed document that already reserved the next ID.
+        if (shared && dirty && current!=id) {
+            save();
+            if (dirty) return "error";
+        }
         int key=id==0?next:id;
         entries.put(key,new Entry(key,parent,name,folder,prev==null?"":prev.body));
         if (!persist(key)) {
@@ -181,8 +187,10 @@ public class Drive {
     public String purge(int id) { return recycle(PURGE,id); }
     public String emptyBin() { return recycle(EMPTY,0); }
 
-    private String recycle(int op,int id) {
-        if (!loaded || readOnly) return "error";
+    private String recycle(int op,int id) { return recycle(op,id,false); }
+
+    private String recycle(int op,int id,boolean incoming) {
+        if (!loaded || (readOnly && !incoming)) return "error";
         Entry e=get(id);
         if (op==EMPTY) {
             if (id!=0 || list(BIN).isEmpty()) return "error";
@@ -220,7 +228,7 @@ public class Drive {
             }
             default -> { return "error"; }
         }
-        if (!persist(id,op)) {
+        if (!incoming && !persist(id,op)) {
             entries.clear();
             entries.putAll(before);
             return "error";
@@ -251,11 +259,21 @@ public class Drive {
     // Clients may change one document at a time. Only the server selects the backing file.
     public boolean apply(byte[] data) {
         if (!loaded || file==null || old!=null) return false;
+        return change(data,false);
+    }
+
+    // A viewer receives validated operations only after the server has saved them.
+    public boolean follow(byte[] data) {
+        if (!loaded || !shared || !readOnly || failed || sender!=null) return false;
+        return change(data,true);
+    }
+
+    private boolean change(byte[] data,boolean incoming) {
         try (var in=new DataInputStream(new ByteArrayInputStream(data))) {
             int key=in.readInt();
             if (key==0) {
                 int op=in.readUnsignedByte(), id=in.readInt();
-                return in.available()==0 && recycle(op,id).isEmpty();
+                return in.available()==0 && recycle(op,id,incoming).isEmpty();
             }
             if (key<0 || trashed(key)) return false;
             Entry e=new Entry(key,in.readInt(),in.readUTF(),in.readBoolean(),in.readUTF());
@@ -264,8 +282,15 @@ public class Drive {
                 || (e.folder && !e.body.isEmpty()) || !validName(e.name)
                 || (!e.folder && !e.name.endsWith(".txt")) || !validParent(key,e.parent)
                 || duplicate(key,e.parent,e.name) || (prev!=null && prev.folder!=e.folder)
-                || (prev==null && (entries.size()>=MAX || key!=next))) return false;
+                || (prev==null && (entries.size()>=MAX || (!incoming && key!=next)))) return false;
             entries.put(key,e);
+            if (incoming) {
+                // Snapshots omit purged IDs. Only the writer must allocate sequentially.
+                next=Math.max(next,key+1);
+                if (current==key) text=e.body;
+                else if (current==0 && !e.folder) select(key);
+                return true;
+            }
             if (!persist(key)) {
                 if (prev==null) entries.remove(key); else entries.put(key,prev);
                 return false;

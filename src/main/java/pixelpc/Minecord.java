@@ -112,6 +112,7 @@ public final class Minecord {
         final UUID local,device;
         boolean guest;
         Drive disk;
+        boolean readingDisk;
         long diskWindow=-1;
         int diskWrites;
         UUID account;
@@ -341,7 +342,12 @@ public final class Minecord {
                 disk.load();
                 if (!disk.failed()) s.disk=disk;
             }
+            if (disk.failed()) {
+                ServerPlayNetworking.send(player,new DiskPacket(s.token,"error"));
+                return;
+            }
             ServerPlayNetworking.send(player,new DiskPacket(s.token,s.disk==null?"readonly":"open",disk.snapshot()));
+            s.readingDisk=existing.isPresent();
         } catch (java.io.IOException ex) {
             s.disk=null;
             ServerPlayNetworking.send(player,new DiskPacket(s.token,"error"));
@@ -360,6 +366,11 @@ public final class Minecord {
             return;
         }
         ServerPlayNetworking.send(player,new DiskPacket(s.token,"ok"));
+        sessions.forEach((viewer,other)->{
+            if (other.readingDisk && !other.guest && other.account!=null && other.level==s.level
+                    && other.pos.equals(s.pos) && other.active(viewer))
+                ServerPlayNetworking.send(viewer,new DiskPacket(other.token,"change",packet.data()));
+        });
     }
 
     public static int station(BlockPos pos) {

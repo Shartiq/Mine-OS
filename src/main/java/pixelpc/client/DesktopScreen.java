@@ -81,7 +81,11 @@ final class DesktopScreen extends Screen {
             if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
             apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token);
             tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
-        } else if (apps!=null) apps.receive(packet);
+        } else if (apps!=null) {
+            apps.receive(packet);
+            if (packet instanceof pixelpc.DiskPacket disk && disk.session().equals(login.token)
+                    && disk.action().equals("change")) tools.sharedChanged();
+        }
     }
 
     @Override
@@ -222,7 +226,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.28.0",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.29.0",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }

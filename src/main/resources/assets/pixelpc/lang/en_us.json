@@ -529,7 +529,7 @@
   "gui.pixelpc.fs.error": "Disk error",
   "gui.pixelpc.fs.shared": "Shared PC",
   "gui.pixelpc.fs.private": "Private",
-  "gui.pixelpc.fs.readonly": "Read only · PC in use",
+  "gui.pixelpc.fs.readonly": "Shared PC · Read only",
   "gui.pixelpc.fs.public": "Files shared with users of this PC",
   "gui.pixelpc.fs.bin": "Recycle bin",
   "gui.pixelpc.fs.restore": "Restore",

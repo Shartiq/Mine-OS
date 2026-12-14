@@ -16,6 +16,12 @@ public final class App extends TextApp {
         cut=0;
         visit(0);
     }
+    public void sharedChanged() {
+        if (dir>0 && (drive.get(dir)==null || drive.trashed(dir))) visit(0);
+        var rows=drive.list(dir);
+        if (rows.stream().noneMatch(e->e.id()==selected)) selected=0;
+        offset=Math.min(offset,Math.max(0,rows.size()-ROWS));
+    }
     public void desktopAction(int id,String key) {
         visit(0);
         selected=id;
