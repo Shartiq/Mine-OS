@@ -208,7 +208,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.19.0",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.20.0",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }
@@ -328,13 +328,20 @@ final class DesktopScreen extends Screen {
             }
         } else if (about) {
             if (x>=294 && x<307 && y>=84 && y<96) about=false;
-        } else apps.click(x,y);
+        } else apps.click(x,y,doubleClick);
         return true;
     }
 
     @Override
+    public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
+        if (apps!=null && !menu && !about && !settings && !profile.open && event.button()==0
+                && apps.drag((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120)) return true;
+        return super.mouseDragged(event,dx,dy);
+    }
+
+    @Override
     public void mouseMoved(double x,double y) {
-        if (apps!=null && !menu && !about && !settings) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
+        if (apps!=null && !menu && !about && !settings && !profile.open) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
     }
 
     @Override
@@ -358,7 +365,7 @@ final class DesktopScreen extends Screen {
             apps.cancelDrag();
             switch (event.key()) {
                 case 32 -> { about=settings=false; menu=!menu; return true; }
-                case 68 -> { menu=about=settings=false; apps.showDesktop(); return true; }
+                case 68 -> { menu=about=settings=false; apps.toggleDesktop(); return true; }
                 case 69 -> { menu=about=settings=false; apps.openFiles(); return true; }
             }
         }

@@ -34,6 +34,8 @@ final class Apps {
     private Drive desktop;
     private boolean diskError;
     private int menuX=-1,menuY;
+    private WindowFrame dragging;
+    private final DesktopApp[] captures=new DesktopApp[3];
     private String contextKey;
     private String[] actions={};
     private static final String BIN="@bin";
@@ -94,6 +96,7 @@ final class Apps {
         return catalog.stream().filter(type::isInstance).map(type::cast).findFirst().orElseThrow();
     }
     void openFiles() { session.open(find(pixelpc.client.apps.files.App.class)); }
+    void toggleDesktop() { cancelDrag(); session.toggleDesktop(); }
     void showDesktop() { cancelDrag(); session.open(null); }
     void launch(int row) { session.launch(row); }
 
@@ -123,7 +126,8 @@ final class Apps {
             boolean hover=mx>=x && mx<x+AppTabs.SLOT && my>=220 && my<240;
             if (active || hover) g.fill(x,221,x+28,240,hover?0xff47578b:0xff394670);
             icon(g,app,x+14,222,.65f);
-            g.fill(x+(active?4:10),237,x+(active?24:18),239,active?0xff83cbff:0xff818fb8);
+            int inset=active?4:session.windows.contains(app)?7:11;
+            g.fill(x+inset,237,x+28-inset,239,active?0xff83cbff:0xff818fb8);
             if (hover) {
                 String title=font.plainSubstrByWidth(app.windowTitle(),190);
                 int w=font.width(title)+12, left=Math.max(2,x+14-w/2);
@@ -140,7 +144,8 @@ final class Apps {
         if (index>=0) {
             DesktopApp app=tabs.at(index);
             if (middle) session.close(app);
-            else session.open(tabs.selected==app?null:app);
+            else if (tabs.selected==app) session.minimize();
+            else session.open(app);
         } else if (!middle && tabs.overflow() && x>=61 && x<243) {
             session.open(tabs.cycle(x<77?-1:1));
         } else if (!guest && !middle && x>=247 && x<374) Minetify.INSTANCE.taskbarClick();
@@ -178,13 +183,12 @@ final class Apps {
     }
 
     private boolean shortcuts() {
-        return prefs.shortcuts && (tabs.selected==null || tabs.selected.window()!=DesktopApp.Window.FULL);
+        return prefs.shortcuts && (tabs.selected==null || !session.frame(tabs.selected).maximized());
     }
 
     private String tr(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
     private boolean exposed(double x,double y) {
-        var app=tabs.selected;
-        return app==null || x<app.window().left || x>=app.window().right || y<4 || y>=216;
+        return session.hit(x,y)==null;
     }
     private void arrange() {
         var keys=new ArrayList<>(icons.keySet());
@@ -262,7 +266,12 @@ final class Apps {
         if (e.folder()) { files.folder(e.id()); session.open(files); }
         else { desktop.select(e.id()); notes.documentChanged(); session.open(notes); }
     }
-    void cancelDrag() { menuX=-1; grid.cancel(); }
+    void cancelDrag() {
+        menuX=-1;
+        grid.cancel();
+        if (dragging!=null) dragging.finish(true);
+        dragging=null;
+    }
     private void desktopMenu(GuiGraphicsExtractor g,int mx,int my) {
         g.fill(menuX,menuY,menuX+105,menuY+4+actions.length*19,0xff182542);
         for (int i=0;i<actions.length;i++) {
@@ -274,7 +283,22 @@ final class Apps {
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
         if (shortcuts()) shortcuts(g,mx,my);
-        if (tabs.selected!=null) window(g,tabs.selected,mx,my);
+        DesktopApp hover=menuX<0 && dragging==null && grid.held==null?session.hit(mx,my):null;
+        int first=0;
+        for (int i=session.windows.size()-1;i>=0;i--) {
+            if (session.frame(session.windows.get(i)).maximized()) { first=i; break; }
+        }
+        for (int i=first;i<session.windows.size();i++) {
+            var app=session.windows.get(i);
+            g.nextStratum();
+            window(g,app,app==hover?mx:-1,app==hover?my:-1);
+        }
+        g.nextStratum();
+        if (dragging!=null && dragging.preview()!=null) {
+            var b=dragging.preview();
+            g.fill(b.x(),b.y(),b.right(),b.bottom(),0x664082ff);
+            g.fill(b.x(),b.y(),b.right(),b.y()+2,0xff80cbff);
+        }
         strip(g,mx,my);
         if (grid.dragging && grid.held!=null) shortcut(g,grid.held,mx-29,my-10);
         if (menuX>=0) desktopMenu(g,mx,my);
@@ -286,22 +310,49 @@ final class Apps {
     }
 
     private void window(GuiGraphicsExtractor g,DesktopApp app,int mx,int my) {
-        int l=app.window().left,r=app.window().right;
-        g.fill(l+2,7,r+2,218,0x44030a19);
-        g.fill(l,4,r,216,0xff121624);
-        icon(g,app,l+12,7,.52f);
-        g.text(font,font.plainSubstrByWidth(app.windowTitle(),r-l-68),l+24,9,WHITE,false);
-        if (my>=4 && my<21 && mx>=r-40 && mx<r)
-            g.fill(mx<r-20?r-40:r-20,4,mx<r-20?r-20:r,21,mx<r-20?0xff384466:0xffbd405a);
-        g.fill(r-34,14,r-26,15,0xffbac3dd);
-        g.text(font,"x",r-13,8,WHITE,false);
-        g.fill(l+2,21,r-2,214,app.background());
+        var frame=session.frame(app);
+        var b=frame.box;
+        int l=b.x(),r=b.right(),t=b.y(),bottom=b.bottom();
+        boolean active=tabs.selected==app;
+        if (!frame.maximized()) g.fill(l+2,t+3,Math.min(424,r+2),Math.min(220,bottom+3),0x55030a19);
+        g.fill(l,t,r,bottom,active?0xff233658:0xff1a2132);
+        g.fill(l,t,r,t+1,active?0xff83cbff:0xff485674);
+        icon(g,app,l+12,t+3,.52f);
+        g.text(font,font.plainSubstrByWidth(app.windowTitle(),b.w()-88),l+24,t+5,active?WHITE:0xffa8b3ca,false);
+        if (frame.title(mx,my) && mx>=r-60) {
+            int left=r-60+(mx-r+60)/20*20;
+            g.fill(left,t+1,left+20,t+17,left==r-20?0xffbd405a:0xff425b82);
+        }
+        g.fill(r-54,t+11,r-46,t+12,WHITE);
+        if (frame.maximized()) {
+            g.fill(r-32,t+4,r-25,t+10,WHITE);
+            g.fill(r-31,t+5,r-26,t+9,0xff233658);
+        }
+        int shift=frame.maximized()?1:0;
+        g.fill(r-34,t+5+shift,r-26,t+12+shift,WHITE);
+        g.fill(r-33,t+6+shift,r-27,t+11+shift,0xff233658);
+        for (int i=0;i<7;i++) {
+            g.fill(r-14+i,t+5+i,r-12+i,t+6+i,WHITE);
+            g.fill(r-8-i,t+5+i,r-6-i,t+6+i,WHITE);
+        }
+        g.fill(l+2,t+17,r-2,bottom-2,app.background());
+        boolean inside=frame.content(mx,my);
+        g.enableScissor(l+2,t+17,r-2,bottom-2);
         g.pose().pushMatrix();
-        app.render(g,mx,my);
-        g.pose().popMatrix();
+        try {
+            g.pose().translate(l+2,t+17).scale(frame.scaleX(),frame.scaleY()).translate(-frame.origin,-21);
+            app.render(g,inside?(int)frame.localX(mx):-1,inside?(int)frame.localY(my):-1);
+        } finally {
+            g.pose().popMatrix();
+            g.disableScissor();
+        }
+        if (!frame.maximized()) {
+            int color=frame.grip(mx,my)||dragging==frame?0xff80deff:0xff7287ab;
+            for (int i=0;i<3;i++) g.fill(r-8+i*2,bottom-3-i*2,r-6+i*2,bottom-1-i*2,color);
+        }
     }
 
-    void click(double x,double y) {
+    void click(double x,double y,boolean twice) {
         if (menuX>=0) {
             int left=menuX;
             menuX=-1;
@@ -326,16 +377,30 @@ final class Apps {
             } else grid.press(x,y);
             return;
         }
-        var app=tabs.selected;
-        if (app==null || x<app.window().left || x>=app.window().right) return;
-        int right=app.window().right;
-        if (y>=4 && y<21 && x>=right-40) {
+        var app=session.hit(x,y);
+        if (app==null) return;
+        session.open(app);
+        var f=session.frame(app);
+        if (f.title(x,y)) {
+            int right=f.box.right();
             if (x>=right-20) session.close(app);
-            else showDesktop();
-        } else if (y>=21 && y<216) app.click(x,y);
+            else if (x>=right-40) f.toggle();
+            else if (x>=right-60) session.minimize();
+            else if (twice) f.toggle();
+            else begin(f,WindowFrame.MOVE,x,y);
+        } else if (f.grip(x,y)) begin(f,WindowFrame.SIZE,x,y);
+        else if (f.content(x,y)) {
+            captures[0]=app;
+            app.click(f.localX(x),f.localY(y));
+        }
+    }
+    private void begin(WindowFrame frame,int mode,double x,double y) {
+        dragging=frame;
+        frame.begin(mode,x,y);
     }
 
     boolean scroll(double x,double y,double delta) {
+        if (dragging!=null || menuX>=0) return true;
         if (tabs.hit(x)>=0 && y>=220 && y<240 && delta!=0) {
             session.open(tabs.cycle(delta>0?-1:1));
             return true;
@@ -344,7 +409,10 @@ final class Apps {
             grid.turn(delta>0?-1:1);
             return true;
         }
-        return tabs.selected!=null && tabs.selected.scroll(x,y,delta);
+        var app=session.hit(x,y);
+        if (app==null) return false;
+        var f=session.frame(app);
+        return f.content(x,y) && app.scroll(f.localX(x),f.localY(y),delta);
     }
 
     boolean press(double x,double y,int button) {
@@ -359,10 +427,35 @@ final class Apps {
             menuY=Math.clamp((int)y,0,216-actions.length*19);
             return true;
         }
-        return tabs.selected!=null && tabs.selected.press(x,y,button);
+        menuX=-1;
+        var app=session.hit(x,y);
+        if (app==null || button<0 || button>=captures.length) return false;
+        session.open(app);
+        var f=session.frame(app);
+        if (!f.content(x,y)) return true;
+        if (!app.press(f.localX(x),f.localY(y),button)) return false;
+        captures[button]=app;
+        return true;
     }
-    void move(double x,double y) { if (tabs.selected!=null) tabs.selected.move(x,y); }
+    boolean drag(double x,double y) {
+        if (dragging==null) return false;
+        dragging.drag(x,y);
+        return true;
+    }
+    void move(double x,double y) {
+        if (dragging!=null) { dragging.drag(x,y); return; }
+        var app=session.hit(x,y);
+        if (app==null || menuX>=0 || grid.held!=null) return;
+        var f=session.frame(app);
+        if (f.content(x,y)) app.move(f.localX(x),f.localY(y));
+    }
     void release(double x,double y,int button) {
+        if (button==0 && dragging!=null) {
+            dragging.drag(x,y);
+            dragging.finish(false);
+            dragging=null;
+            return;
+        }
         if (button==0 && grid.held!=null) {
             if (!exposed(x,y)) { grid.cancel(); return; }
             grid.move(x,y);
@@ -380,13 +473,19 @@ final class Apps {
             if (key!=null) activate(key);
             return;
         }
-        if (tabs.selected!=null) tabs.selected.release(x,y,button);
+        if (button<0 || button>=captures.length) return;
+        var app=captures[button];
+        captures[button]=null;
+        if (app!=null && tabs.contains(app)) {
+            var f=session.frame(app);
+            app.release(f.localX(x),f.localY(y),button);
+        }
     }
     boolean type(String input) { return tabs.selected!=null && tabs.selected.type(input); }
     boolean keyUp(KeyEvent e) { return tabs.selected!=null && tabs.selected.keyUp(e); }
 
     boolean key(KeyEvent e) {
-        if (e.key()==256 && (menuX>=0 || grid.held!=null)) { cancelDrag(); return true; }
+        if (e.key()==256 && (menuX>=0 || grid.held!=null || dragging!=null)) { cancelDrag(); return true; }
         menuX=-1;
         if ((e.modifiers()&2)!=0) {
             if (e.key()==258 && tabs.size()>0) { session.open(tabs.cycle((e.modifiers()&1)==0?1:-1)); return true; }
@@ -395,7 +494,7 @@ final class Apps {
         }
         if (tabs.selected==null) return false;
         if (tabs.selected.key(e)) return true;
-        if (e.key()==256) { showDesktop(); return true; }
+        if (e.key()==256) { session.minimize(); return true; }
         return false;
     }
 }
