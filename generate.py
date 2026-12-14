@@ -563,3 +563,58 @@ for lang,title in [('en_us','Webcam'),('ru_ru','Веб-камера'),('uk_ua','
     obj=json.loads(path.read_text(encoding='utf8'))
     obj['item.pixelpc.webcam']=title
     write(path,obj)
+
+# PixelCore M1. Raised heat spreader, routed substrate and a contact grid underneath.
+pixels = [['095148']*64 for _ in range(64)]
+bevel(0,0,64,64,'147963','46bd91','073e3f')
+for n in range(8,58,6):
+    for edge in (3,53):
+        rect(n,edge,2,8,'63c596')
+        rect(edge,n,8,2,'63c596')
+    for edge in (2,58):
+        bevel(n-1,edge,4,4,'e6ab45','ffed99','9f6025')
+        bevel(edge,n-1,4,4,'e6ab45','ffed99','9f6025')
+for i in range(6):
+    rect(1,62-i,6-i,1,'fff39c')
+save('cpu_board')
+pixels = [['10453e']*64 for _ in range(64)]
+for y in range(3,60,5):
+    for x in range(3,60,5):
+        if not (22<x<42 and 22<y<42):
+            bevel(x,y,4,4,'f0b338','ffe887','aa6623')
+for x in (25,33):
+    for y in (25,33):
+        bevel(x,y,6,6,'35405b','78839c','16222d')
+save('cpu_contacts')
+pixels = [['465675']*64 for _ in range(64)]
+bevel(0,0,64,64,'a7bdcf','f6ffff','677990')
+for y in range(3,61):
+    shade=228-y//2+(y%3)*3
+    rect(3,y,58,1,bytes([shade-11,shade,shade+10]).hex())
+for i,line in enumerate(('100010010','110110110','101010010','100010010','100010111')):
+    for j,bit in enumerate(line):
+        if bit=='1': rect(14+j*4,21+i*4,4,4,'253953')
+rect(14,46,36,4,'138d98')
+save('cpu_lid')
+cpu_parts=[
+    part([1,1,7.5],[15,15,8.5],'cpu_board',south='cpu_contacts'),
+    part([2.8,2.8,7],[13.2,13.2,7.5],'graphite'),
+    part([3,3,6],[13,13,7],'metal',north='cpu_lid')]
+cpu_view={'gui':{'rotation':[17,202,-12],'scale':[0.94]*3},
+          'fixed':{'rotation':[0,180,0]},'ground':{'rotation':[90,0,0],'scale':[0.48]*3}}
+for side,angle in [('righthand',155),('lefthand',205)]:
+    cpu_view['firstperson_'+side]={'rotation':[0,angle,0],'scale':[0.53]*3}
+    cpu_view['thirdperson_'+side]={'rotation':[55,180,0],'scale':[0.38]*3}
+write(assets/'models/item/cpu_m1.json',{'parent':'minecraft:block/block',
+    'textures':{'particle':'pixelpc:block/cpu_board',**{k:'pixelpc:block/'+k
+        for k in ('cpu_board','cpu_contacts','cpu_lid','graphite','metal')}},
+    'display':cpu_view,'elements':cpu_parts})
+write(assets/'items/cpu_m1.json',{'model':{'type':'minecraft:model','model':'pixelpc:item/cpu_m1'}})
+write(data/'recipe/cpu_m1.json',{'type':'minecraft:crafting_shaped','category':'misc',
+    'pattern':['GRG','CQC','GRG'],'key':{'G':'minecraft:gold_nugget','R':'minecraft:redstone',
+    'C':'minecraft:copper_ingot','Q':'minecraft:quartz'},'result':{'id':'pixelpc:cpu_m1','count':1}})
+for lang,title in [('en_us','PixelCore M1 Processor'),('ru_ru','Процессор PixelCore M1'),('uk_ua','Процесор PixelCore M1')]:
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj['item.pixelpc.cpu_m1']=title
+    write(path,obj)

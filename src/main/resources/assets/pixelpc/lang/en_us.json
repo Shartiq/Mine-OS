@@ -764,5 +764,6 @@
   "gui.pixelpc.fs.wifi": "Network settings coming soon",
   "gui.pixelpc.fs.layout": "Keyboard layout",
   "gui.pixelpc.fs.unknownLayout": "Layout unavailable",
-  "gui.pixelpc.fs.winSpace": "Switch with Win + Space"
+  "gui.pixelpc.fs.winSpace": "Switch with Win + Space",
+  "item.pixelpc.cpu_m1": "PixelCore M1 Processor"
 }

@@ -35,6 +35,10 @@ public class DriveBayTest implements ModInitializer {
         var lookup=net.minecraft.data.registries.VanillaRegistries.createLookup();
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(batch -> batch.apply());
         var access=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var cpu=BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("pixelpc","cpu_m1"));
+        if (cpu==null || new ItemStack(cpu).isEmpty() || DriveBay.models.containsKey(cpu)
+                || !cpu.getDescriptionId().equals("item.pixelpc.cpu_m1"))
+            throw new AssertionError("Missing processor or incorrect translation key");
         if (DriveBay.models.size()!=4) throw new AssertionError("Missing drive models");
         DriveBay.models.forEach((item,model)->{
             var tower=create("tower");
