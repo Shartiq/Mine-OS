@@ -179,5 +179,11 @@
   "gui.pixelpc.fs.clear": "Очистити",
   "gui.pixelpc.fs.clearConfirm": "Назавжди очистити кошик?",
   "gui.pixelpc.fs.purgeConfirm": "Видалити назавжди?",
-  "gui.pixelpc.fs.binHint": "Enter — відновити з кошика"
+  "gui.pixelpc.fs.binHint": "Enter — відновити з кошика",
+  "gui.pixelpc.fs.search": "Пошук",
+  "gui.pixelpc.fs.searchHint": "Знайти застосунок або файл",
+  "gui.pixelpc.fs.searchHelp": "Tab · диск    Enter · відкрити",
+  "gui.pixelpc.fs.noResults": "Нічого не знайдено",
+  "gui.pixelpc.fs.application": "Застосунок",
+  "gui.pixelpc.fs.moved": "Переміщено до"
 }

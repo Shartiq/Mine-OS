@@ -179,5 +179,11 @@
   "gui.pixelpc.fs.clear": "Очистить",
   "gui.pixelpc.fs.clearConfirm": "Удалить всё из корзины навсегда?",
   "gui.pixelpc.fs.purgeConfirm": "Удалить навсегда?",
-  "gui.pixelpc.fs.binHint": "Enter — вернуть из корзины"
+  "gui.pixelpc.fs.binHint": "Enter — вернуть из корзины",
+  "gui.pixelpc.fs.search": "Поиск",
+  "gui.pixelpc.fs.searchHint": "Найти приложение или файл",
+  "gui.pixelpc.fs.searchHelp": "Tab · сменить диск    Enter · открыть",
+  "gui.pixelpc.fs.noResults": "Ничего не найдено",
+  "gui.pixelpc.fs.application": "Приложение",
+  "gui.pixelpc.fs.moved": "Перемещено в"
 }

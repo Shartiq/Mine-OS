@@ -179,5 +179,11 @@
   "gui.pixelpc.fs.clear": "Empty bin",
   "gui.pixelpc.fs.clearConfirm": "Permanently empty the bin?",
   "gui.pixelpc.fs.purgeConfirm": "Delete permanently?",
-  "gui.pixelpc.fs.binHint": "Enter to restore"
+  "gui.pixelpc.fs.binHint": "Enter to restore",
+  "gui.pixelpc.fs.search": "Search",
+  "gui.pixelpc.fs.searchHint": "Search apps and files",
+  "gui.pixelpc.fs.searchHelp": "Tab · switch drive    Enter · open",
+  "gui.pixelpc.fs.noResults": "No results",
+  "gui.pixelpc.fs.application": "Application",
+  "gui.pixelpc.fs.moved": "Moved to"
 }
