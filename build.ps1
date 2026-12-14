@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $bin = Join-Path $env:JAVA_HOME bin
-New-Item -ItemType Directory -Force .tools,build/classes0220,dist | Out-Null
+New-Item -ItemType Directory -Force .tools,build/classes0230,dist | Out-Null
 function Get-Dependency($url, $path) {
     if (!(Test-Path $path)) {
         Invoke-WebRequest $url -OutFile "$path.part"
@@ -35,14 +35,17 @@ tar -xf .tools/server.jar -C .tools META-INF/libraries
 if ($LASTEXITCODE) { throw 'Server extraction failed' }
 tar -xf .tools/api.jar -C .tools META-INF/jars
 if ($LASTEXITCODE) { throw 'API extraction failed' }
+# Mixin annotations for the hidden preview window (provided by Fabric Loader at runtime).
+Get-Dependency 'https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar' .tools/mixin.jar
+if ((Get-FileHash .tools/mixin.jar).Hash -ne '03F0065023BFC3045D71BFB99872451D9AD5A0800A5A0DAC34AB8C7D5C134F5D') { throw 'Invalid Mixin' }
 Get-Dependency https://repo.maven.apache.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1.jar .tools/jlayer.jar
 if ((Get-FileHash .tools/jlayer.jar).Hash -ne '850508C837454A1B06017C32A36876FAE516DE1E89A829F725FEE1E6DCC52000') { throw 'Invalid JLayer' }
 Get-Dependency https://repo.maven.apache.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1-sources.jar .tools/jlayer-src.jar
 if ((Get-FileHash .tools/jlayer-src.jar).Hash -ne 'ECDE410FC8940AB5D8D5A1D5C585870A3A194F4001701E66A27B8DD8CB7B75CE') { throw 'Invalid JLayer source' }
 Get-Dependency https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt .tools/lgpl.txt
 if ((Get-FileHash .tools/lgpl.txt).Hash -ne '20E50FE7AAE3E56378EBF0417D9DE904F55A0E61E4DF315333E632A4D3555D95') { throw 'Invalid license' }
-New-Item -ItemType Directory -Force build/classes0220/META-INF/jars,build/jlayer | Out-Null
-$nested = 'build/classes0220/META-INF/jars/jlayer.jar'
+New-Item -ItemType Directory -Force build/classes0230/META-INF/jars,build/jlayer | Out-Null
+$nested = 'build/classes0230/META-INF/jars/jlayer.jar'
 Copy-Item .tools/jlayer.jar $nested -Force
 Copy-Item .tools/lgpl.txt build/jlayer/LICENSE.txt -Force
 Copy-Item .tools/jlayer-src.jar build/jlayer/sources.zip -Force
@@ -70,7 +73,7 @@ $($entries -join "`n")
 }
 "@ | Set-Content -Encoding utf8 build/AppCatalog.java
 # Only keep compiled classes for sources in this build (including removed apps).
-$classes = Join-Path $PSScriptRoot 'build/classes0220/pixelpc'
+$classes = Join-Path $PSScriptRoot 'build/classes0230/pixelpc'
 if (Test-Path -LiteralPath $classes) {
     $resolved = (Resolve-Path -LiteralPath $classes).Path
     if ($resolved -ne [IO.Path]::GetFullPath($classes)) { throw 'Unexpected compilation directory' }
@@ -78,7 +81,7 @@ if (Test-Path -LiteralPath $classes) {
         Remove-Item -LiteralPath $_.FullName
     }
 }
-& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;$cp" -d build/classes0220 build/AppCatalog.java (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
+& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;.tools/mixin.jar;$cp" -d build/classes0230 build/AppCatalog.java (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$bin/jar" --create --file dist/pixelpc-0.22.0.jar -C build/classes0220 . -C src/main/resources .
+& "$bin/jar" --create --file dist/pixelpc-0.23.0.jar -C build/classes0230 . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }

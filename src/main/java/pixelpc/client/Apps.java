@@ -78,7 +78,7 @@ final class Apps {
     void index(QuickSearch search,boolean local) {
         Drive disk=local || desktop==null?personal:desktop;
         disk.load();
-        search.rebuild(catalog,disk);
+        search.rebuild(session.launchable(),disk);
     }
     void openResult(QuickSearch.Item item,boolean local) {
         if (item.app()!=null) { session.open(item.app()); return; }
@@ -219,7 +219,8 @@ final class Apps {
         return session.hit(x,y)==null;
     }
     private void arrange() {
-        var keys=new ArrayList<>(icons.keySet());
+        var keys=new ArrayList<String>();
+        for (var app:session.launchable()) keys.add(app.getClass().getName());
         if (desktop!=null) {
             keys.add(BIN);
             for (var item:desktop.list(0)) keys.add("#"+item.id());
