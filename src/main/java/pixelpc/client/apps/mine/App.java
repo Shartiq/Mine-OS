@@ -13,6 +13,8 @@ public final class App implements DesktopApp {
 
     private final MinePanel mine;
     public App(Context c) { mine=new MinePanel(c.mc()); }
+    public String exportSave() throws java.io.IOException { return mine.exportSave(); }
+    public void importSave(String text) throws java.io.IOException { mine.importSave(text); }
     public MineStats stats() { return mine.stats(); }
     public void tick(boolean visible) { mine.tick(visible); }
     public void open() { mine.open(); }

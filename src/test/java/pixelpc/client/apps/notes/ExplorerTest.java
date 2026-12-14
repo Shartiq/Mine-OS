@@ -72,6 +72,19 @@ public class ExplorerTest {
         app.key(new KeyEvent(86,0,2));
         assert target.get(2).body().equals("From main PC");
         assert drive.get(1).body().equals("From main PC");
+        var cloud=pixelpc.Drive.cloud(java.nio.file.Path.of("build/app-tests"),java.util.UUID.randomUUID(),pixelpc.CloudPlan.Free);
+        cloud.load();
+        app.volume(cloud,()->{},target);
+        var plans=new java.util.ArrayList<pixelpc.CloudPlan>();
+        app.cloudCheckout(plans::add);
+        app.click(350,200);
+        app.click(180,92);
+        app.click(150,143);
+        assert plans.isEmpty();
+        app.click(350,200);
+        app.click(180,116);
+        app.click(255,145);
+        assert plans.equals(java.util.List.of(pixelpc.CloudPlan.Plus));
         System.out.println("Explorer clicks, shortcuts, rename, move and delete passed");
     }
 }

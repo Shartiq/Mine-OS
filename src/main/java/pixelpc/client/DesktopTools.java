@@ -47,7 +47,7 @@ final class DesktopTools {
     void sharedChanged(String action) {
         if (!searching) return;
         if (action.equals("removed") && scope.medium()!=null) scope=apps.currentVolume();
-        else if (action.equals("mchange") && scope.medium()==null || action.equals("change") && !scope.shared()) return;
+        else if (action.equals("cchange") && scope.plan()==null || action.equals("mchange") && scope.medium()==null || action.equals("change") && !scope.shared()) return;
         apps.index(search,scope);
     }
     private void changeDrive() {

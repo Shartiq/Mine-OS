@@ -5,12 +5,35 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import pixelpc.client.TextApp;
 import pixelpc.Drive;
+import pixelpc.CloudPlan;
+import java.util.function.Consumer;
 
 public final class App extends TextApp {
     private static final int WHITE=0xfff3f6ff, MUTED=0xffacbdd6, BLUE=0xff405fbb, ROWS=7;
     private Drive drive;
     private Runnable editor,toggle;
     private Drive next;
+    private Consumer<CloudPlan> checkout;
+    private CloudPlan offer;
+    private boolean plans;
+    private pixelpc.client.apps.mine.App mine;
+    private Drive.Entry restore;
+    public void backups(pixelpc.client.apps.mine.App mine) { this.mine=mine; }
+    private void backup() {
+        try {
+            String name="Mine-"+System.currentTimeMillis()+".txt";
+            error=drive.copy(dir,new Drive.Entry(0,0,name,false,mine.exportSave()));
+            if (error.isEmpty()) {
+                selected=drive.list(dir).stream().filter(e->e.name().equals(name)).findFirst().orElseThrow().id();
+                reveal();
+            }
+        } catch (java.io.IOException bad) { error="error"; }
+    }
+    public void cloudCheckout(Consumer<CloudPlan> checkout) { this.checkout=checkout; }
+    public void switcher(Consumer<Drive> select,Drive target) {
+        next=target;
+        toggle=()->select.accept(target);
+    }
     private Drive.Entry clipboard;
     public void volume(Drive disk,Runnable toggle,Drive next) {
         this.next=next;
@@ -52,11 +75,11 @@ public final class App extends TextApp {
     protected int limit() { return 32; }
     protected void update(String value) { input=value; error=""; }
     public boolean type(String s) {
-        if (dialog.isEmpty() || confirm()) return false;
+        if (plans || dialog.isEmpty() || confirm()) return false;
         if (replace) { input=""; replace=false; }
         return super.type(s);
     }
-    private void reset() { dialog=input=error=""; replace=false; }
+    private void reset() { plans=false; offer=null; restore=null; dialog=input=error=""; replace=false; }
     private void visit(int folder) { dir=folder; selected=offset=0; reset(); }
     private void launch() {
         var e=drive.get(selected);
@@ -143,6 +166,10 @@ public final class App extends TextApp {
     }
     public boolean key(KeyEvent e) {
         int k=e.key();
+        if (plans) {
+            if (k==256) reset();
+            return true;
+        }
         if (k==256) {
             if (!dialog.isEmpty()) reset();
             else if (cut!=0) cut=0;
@@ -179,12 +206,40 @@ public final class App extends TextApp {
         return true;
     }
     public boolean scroll(double x,double y,double delta) {
-        if (dialog.isEmpty()) offset=Math.clamp(offset-(int)Math.signum(delta)*2,0,Math.max(0,drive.list(dir).size()-ROWS));
+        if (!plans && dialog.isEmpty()) offset=Math.clamp(offset-(int)Math.signum(delta)*2,0,Math.max(0,drive.list(dir).size()-ROWS));
         return true;
     }
     private static final String[] BUTTONS={"file","folder","open","rename","cut","paste","delete"};
     private static final String[] BIN_BUTTONS={"restore","delete","clear"};
     public void click(double x,double y) {
+        if (plans) {
+            if (restore!=null) {
+                var source=restore;
+                reset();
+                if (x>=246 && x<347 && y>=132 && y<150) {
+                    try { mine.importSave(source.body()); error="loadedMine"; }
+                    catch (java.io.IOException bad) { error="badSave"; }
+                }
+            } else if (offer==null && mine!=null && !bin() && y>=159 && y<177 && x>=133 && x<347) {
+                if (x<239) { reset(); backup(); }
+                else if (drive.get(selected)!=null && !drive.get(selected).folder()) restore=drive.get(selected);
+                else { reset(); error="selectSave"; }
+            } else if (offer==null && x>=133 && x<347 && y>=85 && y<157) {
+                var tier=CloudPlan.of(1+(int)(y-85)/24);
+                if (tier.capacity>drive.capacity()) offer=tier;
+            } else {
+                var selectedPlan=offer;
+                reset();
+                if (selectedPlan!=null && selectedPlan.capacity>drive.capacity()
+                    && x>=246 && x<347 && y>=132 && y<150) checkout.accept(selectedPlan);
+            }
+            return;
+        }
+        if (dialog.isEmpty() && drive.plan()!=null && checkout!=null && !drive.readOnly()
+                && x>=329 && x<411 && y>=194 && y<212) {
+            plans=true;
+            return;
+        }
         if (!dialog.isEmpty()) {
             if (y>=137 && y<155) {
                 if (x>=253 && x<340) enter();
@@ -227,6 +282,7 @@ public final class App extends TextApp {
         label(g,s,x+5,y+5,w-9,WHITE);
     }
     private String diskLabel(Drive disk) {
+        if (disk.plan()!=null) return "MineCloud";
         if (disk.medium()!=null) return disk.medium().label();
         return tr(disk.temporary()?"guest":disk.shared()?"shared":"private");
     }
@@ -274,19 +330,53 @@ public final class App extends TextApp {
         }
         g.fill(64,193,416,214,0xff243650);
         String msg=cut!=0?tr("cut")+" · "+drive.get(cut).name():tr(drive.temporary()?"temporary":"hint");
-        if (drive.medium()!=null && cut==0) {
-            int used=drive.used(),capacity=drive.medium().capacity;
+        if (drive.capacity()>0 && cut==0) {
+            int used=drive.used(),capacity=drive.capacity();
             msg=used+" / "+capacity+" GB"+(drive.pending()?" …":"");
             g.fill(162,190,409,193,0xff516486);
             g.fill(162,190,162+247*used/capacity,193,used==capacity?0xffff806c:0xff65e9c0);
         }
-        if (bin() && drive.medium()==null) msg=tr("binHint");
+        if (bin() && drive.capacity()==0) msg=tr("binHint");
         if (drive.readOnly()) msg=tr("readonly");
-        if (clipboard!=null && !bin()) msg="Ctrl+V · "+clipboard.name();
+        if (clipboard!=null && !bin() && drive.plan()==null) msg="Ctrl+V · "+clipboard.name();
         if (drive.failed() && error.isEmpty()) msg=tr("error");
         if (toggle!=null) button(g,69,194,86,diskLabel(next),0xff405fbb,px,my);
-        label(g,error.isEmpty()?msg:tr(error),toggle==null?72:162,199,toggle==null?297:210,drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
-        label(g,"Σ "+list.size(),376,199,38,WHITE);
+        label(g,error.isEmpty()?msg:tr(error),toggle==null?72:162,199,drive.plan()!=null?162:toggle==null?297:210,error.equals("loadedMine")?0xff88f1cb:drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
+        if (drive.plan()!=null && checkout!=null && !drive.readOnly())
+            button(g,329,194,82,tr("plans"),0xff087968,px,my);
+        else label(g,"Σ "+list.size(),376,199,38,WHITE);
+        if (plans) {
+            g.fill(64,21,416,214,0xaa081022);
+            g.fill(121,44,359,204,0xff172c48);
+            g.fill(121,44,359,46,0xff65e9c0);
+            label(g,"MineCloud  /  "+drive.plan().label(),133,56,214,WHITE);
+            label(g,tr(restore!=null?"mineBackup":"once"),133,71,214,MUTED);
+            if (restore!=null) {
+                label(g,restore.name(),133,91,214,WHITE);
+                label(g,tr("replaceMine"),133,107,214,0xffffcc88);
+                button(g,133,132,101,tr("cancel"),0xff374d70,mx,my);
+                button(g,246,132,101,tr("loadMine"),0xff964660,mx,my);
+            } else if (offer==null) {
+                for (int i=1;i<=3;i++) {
+                    var tier=CloudPlan.of(i);
+                    int diff=tier.price-drive.plan().price;
+                    int y=85+(i-1)*24;
+                    if (diff>0) button(g,133,y,214,tier.label()+"   +"+diff/100+" MC",0xff246579,mx,my);
+                    else label(g,tier.label()+"  ✓",139,y+5,194,MUTED);
+                }
+                if (mine!=null && !bin()) {
+                    button(g,133,159,104,tr("saveMine"),0xff405fbb,mx,my);
+                    button(g,241,159,106,tr("loadMine"),0xff405fbb,mx,my);
+                }
+                button(g,133,181,214,tr("cancel"),0xff374d70,mx,my);
+            } else {
+                label(g,offer.label(),133,93,214,WHITE);
+                label(g,"MineBank   −"+(offer.price-drive.plan().price)/100+" MineCoin",133,109,214,0xff88f1cb);
+                button(g,133,132,101,tr("cancel"),0xff374d70,mx,my);
+                button(g,246,132,101,tr("payCloud"),0xff087968,mx,my);
+            }
+            return;
+        }
         if (dialog.isEmpty()) return;
         boolean delete=confirm();
         g.fill(64,21,416,214,0xa0081022);

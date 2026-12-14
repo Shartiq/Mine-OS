@@ -26,6 +26,13 @@ public class MineStatsTest {
             assert !game.buy(0) && game.stats().upgrades()==0;
             for(int i=0;i<99;i++) game.strike();
             assert game.stats().earned(FIRST) && !game.stats().earned(RHYTHM);
+            String backup=game.exportSave();
+            assert backup.length()<=1024;
+            assert Mine.importSave(backup,1000).stats().equals(game.stats());
+            try {
+                Mine.importSave(backup.replace("strikes=99","strikes=-1"),1000);
+                throw new AssertionError("Corrupt cloud save accepted");
+            } catch (java.io.IOException expected) {}
             game.strike();
             assert game.stats().earned(RHYTHM);
             assert game.buy(1);

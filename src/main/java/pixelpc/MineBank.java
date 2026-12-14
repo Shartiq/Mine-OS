@@ -15,7 +15,7 @@ final class MineBank {
     private final Map<UUID,Integer> tasks=new HashMap<>();
 
     record User(UUID id,String name) {}
-    record Result(String message,GameLibrary wallet,UUID recipient,GameLibrary credited) {}
+    record Result(String message,GameLibrary wallet,UUID recipient,GameLibrary credited,CloudPlan plan) {}
 
     MineBank(Path dir) {
         this.dir=dir;
@@ -195,6 +195,6 @@ final class MineBank {
         }
         String header=status+" "+user.name()+" "+current.balance()+" "+number(data,"rev."+id)
             +" "+Math.max(0,number(data,daily)-now)+" "+Math.max(0,number(data,work)-now)+" "+a+" "+b+" "+new BankServices(data,id,now).snapshot();
-        return new Result(header+"\n"+data.getProperty("history."+id,""),current,credit==null?null:peer.id(),credit);
+        return new Result(header+"\n"+data.getProperty("history."+id,""),current,credit==null?null:peer.id(),credit,new BankServices(data,id,now).plan());
     }
 }

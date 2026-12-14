@@ -26,6 +26,8 @@ final class BankServices {
     long count(Career role) { return get("skill."+role); }
     void promote(Career role) { put("skill."+role,count(role)+1); }
 
+    CloudPlan plan() { return CloudPlan.of(Math.toIntExact(get("cloud"))); }
+
     String snapshot() {
         var out=new StringJoiner(" ");
         for (String key:List.of("savings","term")) out.add(""+get(key));
@@ -41,7 +43,15 @@ final class BankServices {
     String apply(String[] args,long balance) {
         String action=args[0];
         history=action;
-        if (action.equals("card") && args.length==4 && args[2].matches("[01]")) {
+        if (action.equals("cloud") && args.length==3 && args[2].matches("[1-3]")) {
+            var target=CloudPlan.of(Integer.parseInt(args[2]));
+            int price=target.price-plan().price;
+            if (price<=0) return "owned";
+            if (price>balance) return "funds";
+            put("cloud",target.ordinal());
+            history="cloud"+target.ordinal();
+            delta=-price;
+        } else if (action.equals("card") && args.length==4 && args[2].matches("[01]")) {
             String slot=args[2];
             String card="card"+slot,lock="frozen"+slot,limit="limit"+slot;
             if (get(card)==0) {
