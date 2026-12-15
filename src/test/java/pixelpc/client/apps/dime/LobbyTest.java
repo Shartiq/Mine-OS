@@ -10,6 +10,22 @@ public final class LobbyTest {
         assert DimeMoney.parse("1,25")==125 && DimeMoney.parse("0.01")==1 && DimeMoney.parse("9.5")==950;
         assert DimeMoney.parse("99999999.99")==9999999999L && DimeMoney.format(125).equals("1.25 Ɛ");
         for (String bad:new String[]{"","0","-1","1.234","1e5","100000000"}) assert DimeMoney.parse(bad)==0;
+        var fields=new java.util.HashSet<Long>();
+        for (int x=0;x<316;x++) for (int y=63;y<149;y++) fields.add(Wheel.at(x,y));
+        fields.remove(0L);
+        assert fields.equals(new java.util.HashSet<>(pixelpc.Roulette.FIELDS)):fields.size();
+        for (int n=0;n<=36;n++) {
+            double a=Wheel.angle(n,1)+Math.PI*2*pixelpc.Roulette.WHEEL.indexOf(n)/37;
+            assert Math.abs(Math.cos(a)-1)<1e-10;
+        }
+        var wheel=new Wheel();
+        assert wheel.add(10,80,100,150).isEmpty();
+        assert wheel.add(10,80,50,150).isEmpty() && wheel.ticket().equals("0:150");
+        assert wheel.add(42,80,1,150).equals("low");
+        wheel.undo();
+        assert wheel.total()==100 && wheel.ticket().equals("0:100");
+        wheel.clear();
+        assert wheel.total()==0 && wheel.ticket().isEmpty();
         Lobby l=new Lobby();
         assert l.games().length==5;
         l.query="РУЛЕТ";

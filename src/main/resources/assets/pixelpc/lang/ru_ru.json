@@ -1027,5 +1027,21 @@
   "gui.pixelpc.dime.bjActive": "Заверши раздачу в Blackjack",
   "gui.pixelpc.dime.bjHint": "Набери больше дилера, не превышая 21",
   "gui.pixelpc.dime.bjRules": "Блэкджек 3:2  /  Дилер останавливается на 17",
-  "gui.pixelpc.dime.noDouble": "Для удвоения нужны две карты и ещё одна ставка"
+  "gui.pixelpc.dime.noDouble": "Для удвоения нужны две карты и ещё одна ставка",
+  "gui.pixelpc.dime.wheelSpin": "Рулетка",
+  "gui.pixelpc.dime.place": "Поставь фишки на числа, линии или группы",
+  "gui.pixelpc.dime.total": "Всего",
+  "gui.pixelpc.dime.history": "История",
+  "gui.pixelpc.dime.even": "Чёт",
+  "gui.pixelpc.dime.odd": "Нечёт",
+  "gui.pixelpc.dime.undo": "Отмена",
+  "gui.pixelpc.dime.clear": "Очистить",
+  "gui.pixelpc.dime.outside0": "1–18",
+  "gui.pixelpc.dime.outside1": "Чёт",
+  "gui.pixelpc.dime.outside2": "Красное",
+  "gui.pixelpc.dime.outside3": "Чёрное",
+  "gui.pixelpc.dime.outside4": "Нечёт",
+  "gui.pixelpc.dime.outside5": "19–36",
+  "gui.pixelpc.dime.group": "12 чисел",
+  "gui.pixelpc.dime.landed": "Выпало"
 }

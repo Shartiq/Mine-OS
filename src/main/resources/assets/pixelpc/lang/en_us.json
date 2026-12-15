@@ -1027,5 +1027,21 @@
   "gui.pixelpc.dime.bjActive": "Finish Blackjack first",
   "gui.pixelpc.dime.bjHint": "Get closer to 21 without going over",
   "gui.pixelpc.dime.bjRules": "Blackjack 3:2  /  Dealer stands on 17",
-  "gui.pixelpc.dime.noDouble": "Double requires two cards and a second stake"
+  "gui.pixelpc.dime.noDouble": "Double requires two cards and a second stake",
+  "gui.pixelpc.dime.wheelSpin": "Roulette",
+  "gui.pixelpc.dime.place": "Place chips on numbers, lines or groups",
+  "gui.pixelpc.dime.total": "Total",
+  "gui.pixelpc.dime.history": "History",
+  "gui.pixelpc.dime.even": "Even",
+  "gui.pixelpc.dime.odd": "Odd",
+  "gui.pixelpc.dime.undo": "Undo",
+  "gui.pixelpc.dime.clear": "Clear",
+  "gui.pixelpc.dime.outside0": "1–18",
+  "gui.pixelpc.dime.outside1": "Even",
+  "gui.pixelpc.dime.outside2": "Red",
+  "gui.pixelpc.dime.outside3": "Black",
+  "gui.pixelpc.dime.outside4": "Odd",
+  "gui.pixelpc.dime.outside5": "19–36",
+  "gui.pixelpc.dime.group": "12 numbers",
+  "gui.pixelpc.dime.landed": "Result"
 }

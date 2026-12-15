@@ -700,7 +700,7 @@ public final class Minecord {
         }
         if (cmd.action().equals("dime")) {
             var account=s.account;
-            if (s.login.isEmpty() || !account.toString().equals(id) || cmd.value().length()>48) return;
+            if (s.login.isEmpty() || !account.toString().equals(id) || cmd.value().length()>(cmd.value().startsWith("wheel ")?4050:48)) return;
             var server=s.level.getServer();
             identities.dime(account,cmd.value()).whenComplete((result,error)->server.execute(()->{
                 if (error==null && result.debit()!=null) {

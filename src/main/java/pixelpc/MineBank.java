@@ -187,6 +187,27 @@ final class MineBank {
         } else if (data.containsKey("bj."+id) || request.startsWith("deal ") || request.startsWith("hit ")
                 || request.startsWith("double ") || request.startsWith("stand ")) {
             return blackjack(id,request,now,data,main.balance(),balance,rev);
+        } else if (request.startsWith("wheel ")) {
+            String[] args=request.split(" ",3);
+            if (args.length!=3) status="invalid";
+            else if (!args[1].equals(Long.toString(rev))) status="stale";
+            else {
+                Roulette.Result spin=null;
+                try { spin=Roulette.settle(args[2],balance); }
+                catch (ArithmeticException tooLarge) { status="limit"; }
+                catch (IllegalArgumentException rejected) { status=rejected.getMessage(); }
+                if (spin!=null) {
+                    long delta=spin.paid()-spin.stake();
+                    balance+=delta;
+                    var next=(Properties)data.clone();
+                    appendDime(next,journal,now+" "+delta+" "+balance+" "+spin.stake()+" wheel "+spin.number());
+                    next.setProperty(key,Long.toString(balance));
+                    next.setProperty("rev."+id,Long.toString(++rev));
+                    commit(next);
+                    data=next;
+                    status="rolled";
+                }
+            }
         } else if (!request.equals("sync") && !request.startsWith("watch ")) {
             String[] parts=request.split(" ",-1);
             boolean spin=parts.length==3 && parts[0].equals("spin");
