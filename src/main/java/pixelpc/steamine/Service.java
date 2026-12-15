@@ -19,6 +19,10 @@ public final class Service {
     // Without one (tests, preview, no MineID) the Steamine account's own wallet is used.
     public record Funding(long bank,long credit,long revision,String status) {}
     public interface Wallet {
+        default java.util.concurrent.CompletableFuture<pixelpc.Bimine.Funding> coinFund(
+                UUID account,int coin,long amount,long revision,long key) {
+            return java.util.concurrent.CompletableFuture.failedFuture(new UnsupportedOperationException());
+        }
         java.util.concurrent.CompletableFuture<Funding> fund(UUID account,long amount,long revision);
         UUID account(UUID player);
         // Adds delta (negative to charge). Completes with the new balance, or -1 if refused.
@@ -68,6 +72,32 @@ public final class Service {
         bank.pay(s.account,0).whenComplete((value,error)->main.execute(()->{
             if (error==null && value>=0) s.balance=value;
             if (s.profile!=null) me(s);
+        }));
+    }
+
+    private void coinFund(Session s,Wire.Msg msg) {
+        if (!banked(s) || !s.account.equals(bank.account(s.client.player()))) { error(s,"denied"); return; }
+        if (s.paying) { error(s,"busy"); return; }
+        long amount=msg.big("amount",-1),revision=msg.big("revision",-1),key=msg.big("key",-1);
+        int coin=msg.num("coin",-1);
+        if (amount<0 || coin<0 || coin>=pixelpc.Bimine.Coin.values().length ||
+                amount>0 && (revision<0 || key<=0)) { error(s,"invalidSum"); return; }
+        var profile=s.profile;
+        UUID id=s.account;
+        s.paying=true;
+        bank.coinFund(id,coin,amount,revision,key).whenComplete((result,failure)->main.execute(()->{
+            s.paying=false;
+            if (s.profile!=profile || !id.equals(s.account) || sessions.get(s.client.player())!=s ||
+                    !id.equals(bank.account(s.client.player()))) return;
+            if (failure!=null) { error(s,"io"); return; }
+            for (Session other:sessions.values()) if (id.equals(other.account) && other.profile!=null) {
+                other.balance=result.balance();
+                me(other);
+            }
+            Wire.Msg reply=Wire.msg().put("status",result.status()).put("revision",result.revision());
+            for (int i=0;i<result.keys().length;i++)
+                reply.put("k"+i,result.keys()[i]).put("h"+i,result.quantities()[i]);
+            s.client.send("coinFund",reply);
         }));
     }
 
@@ -177,6 +207,7 @@ public final class Service {
             switch (op) {
                 case "me" -> balance(s);
                 case "fund" -> fund(s,m);
+                case "coinFund" -> coinFund(s,m);
                 case "purchase" -> {
                     String game=game(m);
                     if (Games.get(game)==null) { error(s,"unknown"); return; }
