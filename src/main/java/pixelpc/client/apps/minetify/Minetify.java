@@ -25,7 +25,7 @@ public final class Minetify {
     private static final UUID LOCAL=new UUID(0,0);
     private final Path folder=FabricLoader.getInstance().getGameDir().resolve("minetify");
     private final VoiceAudio headphones=new VoiceAudio(AudioTrack.FORMAT);
-    private final VoiceAudio speakers=new VoiceAudio();
+    private final VoiceAudio speakers=new VoiceAudio(new javax.sound.sampled.AudioFormat(16000,16,2,true,false));
     private boolean sharing;
     private final Releases releases=new Releases();
     private final Equalizer eq=new Equalizer();
@@ -144,7 +144,8 @@ public final class Minetify {
         double gain=roomGain(mc,packet.source());
         if (gain>0) {
             sources.put(packet.sender(),packet.source());
-            speakers.play(packet.sender(),AudioTrack.mix(packet.pcm(),gain,false));
+            var delta=packet.source().getCenter().subtract(mc.player.position());
+            speakers.play(packet.sender(),MusicRange.stereo(packet.pcm(),gain,delta.x,delta.z,mc.player.getYRot()));
         }
     }
     private void stop() {
