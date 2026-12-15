@@ -12,6 +12,7 @@ public final class Service {
     public interface Client {
         UUID player();
         UUID device();
+        default boolean supports(String id) { return true; }
         void send(String op,Wire.Msg msg);
     }
 
@@ -191,6 +192,7 @@ public final class Service {
                 }
                 case "install" -> {
                     String game=game(m);
+                    if (!client.supports(game)) { error(s,"incompatible"); return; }
                     if (Games.get(game)!=null && me.owns(game)) me.install(client.device(),game);
                     refresh(me);
                 }
@@ -198,7 +200,7 @@ public final class Service {
                 case "customize" -> customize(s,m);
                 case "buy" -> buyItem(s,m);
                 case "play" -> { me.addPlay(m.big("ticks",0)); refresh(me); }
-                case "launched" -> { me.launched(); refresh(me); }
+                case "launched" -> { if (!client.supports(Games.MINE)) { error(s,"incompatible"); return; } me.launched(); refresh(me); }
                 case "medals" -> me.medals(m.num("mask",0));
                 case "players" -> players(s);
                 case "profile" -> profile(s,m.get("name"));

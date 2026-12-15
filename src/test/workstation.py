@@ -11,12 +11,23 @@ boolean = ["false", "true"]
 def models(kind, state):
     root = data[f"{prefix}blockstates/{kind}.json"]
     for part in root["multipart"]:
-        if all(state.get(k) == v for k, v in part.get("when", {}).items()):
+        if all(state.get(k) in v.split("|") for k, v in part.get("when", {}).items()):
             yield part["apply"]["model"].split("/")[-1]
 
 
 with ZipFile("dist/pixelpc-0.39.0-id09.jar") as jar:
     assert jar.testzip() is None
+    assert "pixelpc/client/Retro.class" in jar.namelist()
+    import struct
+    for name,size in [("gui/meadow",(424,240)),("block/screen_on",(64,64))]:
+        image=jar.read(prefix+"textures/"+name+".png")
+        assert struct.unpack(">II",image[16:24])==size
+    for language in ("ru_ru","uk_ua","en_us"):
+        strings=json.loads(jar.read(prefix+"lang/"+language+".json"))
+        for key in "manage systems apps RETRO LITE STANDARD PRO need minimum active inactive fallback install cancel restart keep guest busy changed saving timeout recovery hint".split():
+            assert strings["gui.pixelpc.os."+key]
+        assert strings["gui.pixelpc.meadow"] and strings["block.pixelpc.computer"]
+    print("Verified retro shell, wallpaper, monitor texture and names.")
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
         if not key.startswith(prefix+"models/block/"):
@@ -25,7 +36,7 @@ with ZipFile("dist/pixelpc-0.39.0-id09.jar") as jar:
             for face in element["faces"].values():
                 texture = model["textures"][face["texture"][1:]].split(":")[1]
                 assert prefix+"textures/"+texture+".png" in jar.namelist()
-    for disk in ("hdd_128","hdd_512","ssd_256","ssd_1024"):
+    for disk in ("board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
         assert data[prefix+"items/"+disk+".json"]["model"]["model"]=="pixelpc:item/"+disk
         shape=data[prefix+"models/item/"+disk+".json"]
         for element in shape["elements"]:
@@ -35,7 +46,26 @@ with ZipFile("dist/pixelpc-0.39.0-id09.jar") as jar:
         assert data["data/pixelpc/recipe/"+disk+".json"]["result"]["id"]=="pixelpc:"+disk
         for language in ("ru_ru","uk_ua","en_us"):
             assert "item.pixelpc."+disk in data[prefix+"lang/"+language+".json"]
-    print("Verified HDD and SSD models, textures, recipes and translations.")
+    cpu=data[prefix+"models/item/cpu_m1.json"]
+    assert {"gui","firstperson_righthand","thirdperson_righthand","ground"} <= cpu["display"].keys()
+    assert all(0<=a<b<=16 for part in cpu["elements"] for a,b in zip(part["from"],part["to"]))
+    assert len(cpu["elements"])>=3
+    print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures, recipes and translations.")
+    for face in directions:
+        for step in range(8):
+            layers=list(models("assembly_bench",dict(facing=face,step=str(step))))
+            assert len(layers)==[1,2,3,4,5,6,6,7][step]
+            assert ("assembly_second" in layers)==(step in (5,7))
+            assert ("assembly_gpu" in layers)==(step>=6)
+            assert all(prefix+"models/block/"+name+".json" in data for name in layers)
+        for view,lit in itertools.product(range(8),boolean):
+            layers=list(models("tower",dict(facing=face,view=str(view),lit=lit)))
+            assert layers[0]==("tower_on0" if lit=="true" else "tower")
+            assert layers[1:]==(["pc_graphics"+str(view-1)] if 1<=view<=3 else [])
+    assert data["data/pixelpc/recipe/assembly_bench.json"]["result"]["id"]=="pixelpc:assembly_bench"
+    assert data["data/pixelpc/loot_table/blocks/assembly_bench.json"]["pools"][0]["entries"][0]["name"]=="pixelpc:assembly_bench"
+    assert "pixelpc:assembly_bench" in data["data/minecraft/tags/block/mineable/pickaxe.json"]["values"]
+    print("Verified assembly steps and installed GPU models across all tower states.")
     atm = data[prefix+"blockstates/atm.json"]["variants"]
     for i,d in enumerate(directions):
         assert atm["facing="+d] == {"model":"pixelpc:block/atm","y":90*i}

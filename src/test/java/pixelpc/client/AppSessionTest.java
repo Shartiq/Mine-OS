@@ -148,6 +148,72 @@ public class AppSessionTest {
             }
             java.nio.file.Files.delete(root);
         }
+        var classic=pixelpc.PcSpecs.retro(null);
+        assert classic.bootTicks()==124 && classic.ram()==4;
+        assert pixelpc.PcSpecs.unpack(classic.pack()).equals(classic);
+        assert !pixelpc.PcSpecs.LEGACY.retro();
+        assert classic.installTicks()>pixelpc.PcSpecs.LEGACY.installTicks();
+        assert classic.launch(true,2,6).ticks()>pixelpc.PcSpecs.LEGACY.launch(true,2,6).ticks();
+        assert classic.launch(false,4,1).swap()>0;
+        assert classic.copyTicks(1024)>pixelpc.PcSpecs.retro(pixelpc.Medium.ssd_1024).copyTicks(1024);
+        for (var disk:pixelpc.Medium.values()) {
+            var retro=pixelpc.PcSpecs.retro(disk);
+            assert pixelpc.PcSpecs.unpack(retro.pack()).equals(retro);
+            assert retro.bootTicks()>new pixelpc.PcSpecs(0,8,0,disk).bootTicks();
+        }
+        System.out.println("Retro performance, disk upgrades and profile separation passed");
+        assert pixelpc.Edition.parse("garbage")==null;
+        assert pixelpc.Edition.software("snake").supports(classic);
+        assert !pixelpc.Edition.software("minetify").supports(classic);
+        var lite=classic.withSystem(pixelpc.Edition.LITE);
+        assert pixelpc.Edition.software("minetify").supports(lite);
+        assert !pixelpc.Edition.software("mineium").supports(lite);
+        assert lite.bootTicks()<classic.bootTicks();
+        for (var os:pixelpc.Edition.values()) {
+            for (int cpu=1;cpu<=3;cpu++) for (int ram:new int[]{8,16,64})
+            for (int gpu:new int[]{4,8,16}) for (var disk:pixelpc.Medium.values()) {
+                var pc=new pixelpc.PcSpecs(cpu,ram,gpu,disk,os);
+                assert pixelpc.PcSpecs.unpack(pc.pack()).equals(pc);
+                boolean pro=cpu>=2 && ram>=16 && gpu>=8 && disk.type.equals("SSD");
+                assert pixelpc.Edition.PRO.needs.supports(pc)==pro;
+                assert pc.system()==(os==pixelpc.Edition.PRO && !pro?pixelpc.Edition.STANDARD:os);
+                assert pixelpc.Edition.software("blaster").supports(pc)==(os==pixelpc.Edition.STANDARD || os==pixelpc.Edition.PRO);
+            }
+        }
+        System.out.println("PC-05: 432 hardware/OS combinations and software minimums passed");
+        var fast=new pixelpc.PcSpecs(3,64,16,pixelpc.Medium.ssd_1024);
+        var slow=new pixelpc.PcSpecs(1,8,4,pixelpc.Medium.hdd_128);
+        assert pixelpc.PcSpecs.unpack(fast.pack()).equals(fast);
+        assert slow.bootTicks()>fast.bootTicks() && slow.installTicks()>fast.installTicks();
+        assert slow.launch(true,2,6).limit().equals("GPU");
+        assert slow.launch(true,10,6).limit().equals("RAM");
+        for (int cpu=1;cpu<=3;cpu++) for (var disk:pixelpc.Medium.values()) {
+            var pc=new pixelpc.PcSpecs(cpu,8,4,disk);
+            assert pc.equals(pixelpc.PcSpecs.unpack(pc.pack()));
+            var gpu=new pixelpc.PcSpecs(cpu,8,16,disk);
+            assert gpu.launch(true,2,6).ticks()<pc.launch(true,2,6).ticks();
+            assert gpu.launch(false,2,1).equals(pc.launch(false,2,1));
+            assert pc.launch(true,8,6).ticks()>pc.launch(true,2,6).ticks();
+            if (cpu<3) assert pc.bootTicks()>new pixelpc.PcSpecs(cpu+1,8,4,disk).bootTicks();
+        }
+        var target=new Fake();
+        var timed=new AppSession(java.util.List.of(target),v->{});
+        timed.hardware(slow);
+        timed.open(target);
+        timed.tick();
+        assert timed.progress()>0 && timed.cancelLaunch() && target.opened==0;
+        timed.hardware(fast);
+        timed.open(target);
+        for (int i=1;i<fast.launch(false,2,1).ticks();i++) timed.tick();
+        assert target.opened==0;
+        timed.tick();
+        assert target.opened==1 && timed.memory()==3;
+        timed.minimize();
+        timed.open(target);
+        assert timed.loading()==null && target.focused;
+        timed.close(target);
+        assert timed.memory()==2;
+        System.out.println("PC-03: hardware profiles, memory pressure and cold vs warm launches passed");
         System.out.println("App lifecycle, 13 apps, overflow tabs and paging passed");
     }
 }

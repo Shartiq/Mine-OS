@@ -23,22 +23,45 @@ final class DriveBay extends BlockEntity {
     static final Map<Item,Medium> models=new LinkedHashMap<>();
     private ItemStack disk=ItemStack.EMPTY;
 
-    static void register(Block computer,Block tower) {
+    Rig rig=new Rig();
+    private Edition installed;
+    boolean installSystem(Edition os) {
+        if (os==null || !os.needs.supports(specs())) return false;
+        installed=os;
+        setChanged();
+        return true;
+    }
+
+    static void register(Block computer,Block tower,Block bench) {
         type=Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
             Identifier.fromNamespaceAndPath("pixelpc","drive_bay"),
-            FabricBlockEntityTypeBuilder.create(DriveBay::new,computer,tower).build());
+            FabricBlockEntityTypeBuilder.create(DriveBay::new,computer,tower,bench).build());
     }
     DriveBay(BlockPos pos,BlockState state) { super(type,pos,state); }
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        if (installed!=null) out.putString("OperatingSystem",installed.name());
+        if (!rig.empty()) out.store("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC,rig.contents());
         if (!disk.isEmpty()) out.store("Disk",ItemStack.CODEC,disk);
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        installed=Edition.parse(in.getStringOr("OperatingSystem",""));
+        rig=in.read("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC)
+            .map(Rig::load).orElseGet(Rig::new);
         disk=in.read("Disk",ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
     @Override public void preRemoveSideEffects(BlockPos pos,BlockState replacement) {
+        if (replacement.getBlock()==getBlockState().getBlock()) return;
+        if (getLevel()!=null && !getLevel().isClientSide()) {
+            boolean bench=getBlockState().getBlock() instanceof AssemblyBlock;
+            while (!rig.empty()) {
+                var part=rig.undo();
+                // A placed tower already drops its chassis via the normal loot table.
+                if (bench || !rig.empty()) Block.popResource(getLevel(),getBlockPos(),part);
+            }
+        }
         if (getLevel()!=null && !getLevel().isClientSide() && !disk.isEmpty()) {
             Block.popResource(getLevel(),getBlockPos(),disk);
             disk=ItemStack.EMPTY;
@@ -74,17 +97,37 @@ final class DriveBay extends BlockEntity {
         return id==null?null:new Medium.Disk(model,id);
     }
     static Medium.Disk find(Level level,BlockPos pos) {
-        if (level.getBlockEntity(pos) instanceof DriveBay bay) return bay.mounted();
+        var bay=resolve(level,pos);
+        return bay==null?null:bay.mounted();
+    }
+    PcSpecs specs() {
+        var mounted=mounted();
+        var model=mounted==null?null:mounted.model();
+        var pc=getBlockState().getBlock() instanceof ComputerBlock?PcSpecs.retro(model)
+            :new PcSpecs(rig.cpu(),rig.ready()?rig.memory():8,rig.gpu(),model);
+        return installed==null?pc:pc.withSystem(installed);
+    }
+    static PcSpecs specs(Level level,BlockPos pos) {
+        var bay=resolve(level,pos);
+        if (bay!=null) return bay.specs();
+        // Old saves may not yet have a block entity at this position.
+        return level.getBlockState(pos).getBlock() instanceof ComputerBlock?PcSpecs.retro(null):PcSpecs.LEGACY;
+    }
+    static DriveBay resolve(Level level,BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof DriveBay bay) return bay;
+        DriveBay fallback=null;
         if (Hardware.monitor(level.getBlockState(pos))) {
             for (var dir:Direction.values()) {
                 var p=pos.relative(dir);
                 if (level.getBlockState(p).getBlock() instanceof Hardware.Tower
                         && level.getBlockState(p).getValue(ComputerBlock.LIT)
-                        && level.getBlockEntity(p) instanceof DriveBay bay && !bay.disk.isEmpty())
-                    return bay.mounted();
+                        && level.getBlockEntity(p) instanceof DriveBay bay) {
+                    if (!bay.disk.isEmpty()) return bay;
+                    if (fallback==null || !fallback.rig.ready() && bay.rig.ready()) fallback=bay;
+                }
             }
         }
-        return null;
+        return fallback;
     }
     static InteractionResult insert(Level level,BlockPos pos,Player player,ItemStack stack) {
         if (player instanceof ServerPlayer user && user.mayBuild()) {

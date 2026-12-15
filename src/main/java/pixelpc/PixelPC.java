@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class PixelPC implements ModInitializer {
-    static Block keyboard;
+    static Block keyboard,tower;
     static Item webcam;
 
     @Override
@@ -29,6 +29,12 @@ public final class PixelPC implements ModInitializer {
         webcam=Registry.register(BuiltInRegistries.ITEM,cameraKey,new Item(new Item.Properties().setId(cameraKey)));
         var tab=ResourceKey.create(Registries.CREATIVE_MODE_TAB,Identifier.withDefaultNamespace("functional_blocks"));
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output->output.accept(webcam));
+        for (var part:PcPart.values()) {
+            var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",part.name()));
+            var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
+            part.bind(item);
+            CreativeModeTabEvents.modifyOutputEvent(tab).register(output->output.accept(item));
+        }
         register("atm",AtmBlock::new);
         register("speaker",AccessoryBlock.Speaker::new);
         register("microphone",AccessoryBlock.Microphone::new);
@@ -36,8 +42,9 @@ public final class PixelPC implements ModInitializer {
         register("disc",AccessoryBlock.Discs::new);
         register("chair",ChairBlock::new);
         var computer=register("computer",ComputerBlock::new);
-        var tower=register("tower",Hardware.Tower::new);
-        DriveBay.register(computer,tower);
+        tower=register("tower",Hardware.Tower::new);
+        var bench=register("assembly_bench",AssemblyBlock::new);
+        DriveBay.register(computer,tower,bench);
         for (var model:Medium.values()) {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",model.name()));
             var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key).stacksTo(1)));

@@ -172,8 +172,15 @@ public final class SteamineTest {
         assert app.downloading();
         app.click(150,136);
         assert !app.downloading() && !app.canPlay();
+        var fastInstall=new pixelpc.PcSpecs(3,64,16,pixelpc.Medium.ssd_1024);
+        app.hardware(pixelpc.PcSpecs.retro(null));
         app.click(150,136);
-        for(int i=0;i<99;i++) app.tick(false);
+        assert !app.downloading() && app.error.equals("incompatible");
+        assert !app.missing(Catalog.MINE).isEmpty() && app.missing(Catalog.SNAKE).isEmpty();
+        app.hardware(fastInstall);
+        assert app.missing(Catalog.BLASTER).isEmpty();
+        app.click(150,136);
+        for(int i=1;i<fastInstall.installTicks();i++) app.tick(false);
         assert !app.canPlay();
         app.tick(false);
         assert app.canPlay();

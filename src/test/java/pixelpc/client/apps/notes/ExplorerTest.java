@@ -72,6 +72,24 @@ public class ExplorerTest {
         app.key(new KeyEvent(86,0,2));
         assert target.get(2).body().equals("From main PC");
         assert drive.get(1).body().equals("From main PC");
+        var copyTarget=new Notes();
+        copyTarget.load();
+        var slow=new pixelpc.PcSpecs(1,8,4,pixelpc.Medium.hdd_128);
+        app.hardware(slow);
+        app.volume(drive,()->{},copyTarget);
+        app.click(210,76);
+        app.key(new KeyEvent(67,0,2));
+        app.volume(copyTarget,()->{},drive);
+        app.key(new KeyEvent(86,0,2));
+        app.key(new KeyEvent(256,0,0));
+        for (int i=0;i<20;i++) app.tick(true);
+        assert copyTarget.get(2)==null;
+        app.key(new KeyEvent(86,0,2));
+        for (int i=1;i<slow.copyTicks(12);i++) app.tick(false);
+        assert copyTarget.get(2)==null;
+        app.tick(false);
+        assert copyTarget.get(2).body().equals("From main PC");
+        assert slow.copyTicks(1024)>new pixelpc.PcSpecs(1,8,4,pixelpc.Medium.ssd_256).copyTicks(1024);
         System.out.println("Explorer clicks, shortcuts, rename, move and delete passed");
     }
 }

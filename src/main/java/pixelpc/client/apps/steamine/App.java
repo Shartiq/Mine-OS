@@ -92,6 +92,9 @@ public final class App implements DesktopApp {
     private boolean register, confirming;
     boolean installed;
     private int field, download, cooldown;
+    private int installTicks=100;
+    public void installTime(int ticks) { installTicks=Math.max(1,ticks); }
+    private int installedPercent() { return 100-Math.ceilDiv(download*100,installTicks); }
     private String name="", pin="", repeat="";
     String error="";
     private boolean pending;
@@ -133,7 +136,17 @@ public final class App implements DesktopApp {
         if (record!=null) recordSources.put(game,record);
     }
     private final java.util.Map<String,java.util.function.Supplier<String>> recordSources=new java.util.HashMap<>();
-    boolean downloading() { return download>0; }
+    pixelpc.PcSpecs specs;
+    public void hardware(pixelpc.PcSpecs pc) { specs=pc; installTime(pc.installTicks()); }
+    String missing(Catalog.Entry game) {
+        return specs==null?"":pixelpc.Edition.software(game.id()).summary(specs);
+    }
+    private boolean compatible(Catalog.Entry game) {
+        if (missing(game).isEmpty()) return true;
+        error="incompatible";
+        return false;
+    }
+    public boolean downloading() { return download>0; }
     public boolean signedIn() { return profile!=null; }
 
     private void resetForm() {
@@ -703,8 +716,8 @@ public final class App implements DesktopApp {
         g.fill(6,44,418,200,0xff1d2026);
         horizontal(g,6,44,418,96,0xff0e3a6b,0xff0c1118);
         boolean active=download>0;
-        String speed=active?"2,4 "+label("mbps"):"0 "+label("bps");
-        String[][] stats={{"statNet",speed},{"statMax",active?"3,1 "+label("mbps"):"0 "+label("bps")},{"statDisk",active?"1,8 "+label("mbps"):"0 "+label("bps")}};
+        String speed=active?String.format(java.util.Locale.ROOT,"%.1f ",240.0/installTicks)+label("mbps"):"0 "+label("bps");
+        String[][] stats={{"statNet",speed},{"statMax",speed},{"statDisk",speed}};
         for (int i=0;i<3;i++) {
             int x=222+i*64;
             g.fill(x,50,x+2,56,i<2?ACCENT:GREEN);
@@ -725,7 +738,7 @@ public final class App implements DesktopApp {
         Covers.cover(g,e.id(),14,120,46f/Covers.W);
         g.disableScissor();
         text(g,e.name(),66,123,WHITE,200);
-        int pct=100-download;
+        int pct=installedPercent();
         g.fill(66,138,330,142,0xff1a1d23);
         g.fill(66,138,66+264*pct/100,142,ACCENT);
         right(g,pct+"%",404,136,TEXT);
@@ -798,10 +811,11 @@ public final class App implements DesktopApp {
         if (tab==LIBRARY_TAB) {
             Catalog.Entry e=libraryEntry();
             if (e==null) page(STORE_TAB);
+            else if (!compatible(e)) return;
             else if (!installedGame(e)) {
                 // One download at a time; a click on the running one cancels it.
                 if (download>0 && loadingGame.equals(e.id())) download=0;
-                else { loadingGame=e.id(); download=100; }
+                else { loadingGame=e.id(); download=installTicks; }
             } else {
                 Runnable open=e.medals()?launch:launchers.get(e.id());
                 if (open!=null) open.run();
@@ -954,9 +968,9 @@ public final class App implements DesktopApp {
             text(g,offer,12,204,mx>=6 && mx<146 && my>=201?WHITE:GOLD,130);
         } else text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:200);
         if (download>0) {
-            String state=label("loading")+"  "+(100-download)+"%";
+            String state=label("loading")+"  "+installedPercent()+"%";
             g.fill(150,206,220,209,0xff2a3a4a);
-            g.fill(150,206,150+70*(100-download)/100,209,ACCENT);
+            g.fill(150,206,150+70*installedPercent()/100,209,ACCENT);
             text(g,state,226,204,TEXT,136);
         } else if (error.isEmpty() && notice.isEmpty()) {
             String state=fit(label("downloads"),180);
@@ -1140,10 +1154,13 @@ public final class App implements DesktopApp {
         Covers.cover(g,e.id(),318,47,.72f);
         scaled(g,e.name(),128,96,2f,WHITE,true);
         vertical(g,119,122,418,151,0xff23272e,0xff1a1d22);
-        if (loading) {
+        if (!missing(e).isEmpty()) {
+            g.fill(PLAY.left(),PLAY.top(),PLAY.right(),PLAY.bottom(),0xff593541);
+            centered(g,label("requirements"),PLAY,WHITE);
+        } else if (loading) {
             g.fill(PLAY.left(),PLAY.top(),PLAY.right(),PLAY.bottom(),0xff102134);
-            g.fill(PLAY.left(),PLAY.top(),PLAY.left()+PLAY.width()*(100-download)/100,PLAY.bottom(),0xff146da1);
-            centered(g,(100-download)+"%   "+label("cancel"),PLAY,PLAY.contains(mx,my)?RED:WHITE);
+            g.fill(PLAY.left(),PLAY.top(),PLAY.left()+PLAY.width()*installedPercent()/100,PLAY.bottom(),0xff146da1);
+            centered(g,installedPercent()+"%   "+label("cancel"),PLAY,PLAY.contains(mx,my)?RED:WHITE);
         } else if (ready) greenButton(g,PLAY,"▶  "+caps(label(e.kind()==Catalog.Kind.APP?"launchProgram":"play")),PLAY.contains(mx,my));
         else blueButton(g,PLAY,label("download"),PLAY.contains(mx,my));
         if (ready && e.medals()) {
@@ -1159,6 +1176,12 @@ public final class App implements DesktopApp {
         boolean starHover=LIB_STAR.contains(mx,my);
         g.fill(LIB_STAR.left(),LIB_STAR.top(),LIB_STAR.right(),LIB_STAR.bottom(),starHover?0xff3d4450:0xff2a2f38);
         g.text(font(),fav(e)?"★":"☆",LIB_STAR.left()+6,LIB_STAR.top()+4,fav(e)?GOLD:starHover?WHITE:MUTED,false);
+        if (!missing(e).isEmpty()) {
+            g.fill(126,156,410,196,SIDEBAR);
+            text(g,label("incompatible"),132,163,RED,272);
+            text(g,missing(e),132,179,WHITE,272);
+            return;
+        }
         if (!e.medals()) {
             g.fill(126,156,410,196,SIDEBAR);
             g.text(font(),label("aboutGame"),132,160,WHITE,false);
@@ -1511,6 +1534,11 @@ public final class App implements DesktopApp {
         text(g,e.name(),118,102,TEXT,180-font().width(price));
         right(g,price,306,102,LIGHT);
         if (e.price()>0) right(g,label("balance")+" "+money(profile.wallet()),306,120,profile.wallet()>=e.price()?MUTED:RED);
+        if (!missing(e).isEmpty()) {
+            g.fill(106,47,318,76,0xff482e3a);
+            text(g,label("incompatible"),116,52,0xffffbba3,193);
+            text(g,missing(e),116,64,WHITE,193);
+        }
         g.fill(118,114,306,115,0xff2a3f52);
         darkButton(g,CANCEL,label("cancel"),CANCEL.contains(mx,my),TEXT);
         greenButton(g,CONFIRM,label("confirm"),CONFIRM.contains(mx,my));

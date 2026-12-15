@@ -60,6 +60,7 @@ final class LoginPanel {
     }
 
 
+    boolean retro;
     LoginPanel(Font font,UUID token) { this(font,token,false); }
     LoginPanel(Font font,UUID token,boolean terminal) { this.font=font; this.token=token; this.terminal=terminal; }
     static String tr(String key) { return Component.translatable("gui.pixelpc.id."+key).getString(); }
@@ -138,8 +139,11 @@ final class LoginPanel {
         if (quick) { lockScreen(g,mx,my); return; }
         g.fill(0,0,424,240,0x70060a1b);
         g.fill(108,17,322,230,0x55040a1c);
-        g.fill(105,13,319,226,0xff12182a);
-        g.fill(105,13,319,15,0xff818bff);
+        if (retro) {
+            Retro.bar(g,103,11,321,228,0xff3865bc,0xff1a4085);
+            Retro.bar(g,105,13,319,42,0xff569afa,0xff1251b7);
+        } else g.fill(105,13,319,226,0xff12182a);
+        g.fill(105,13,319,15,retro?0xff9adfff:0xff818bff);
         if (!saved.isEmpty()) g.text(font,"<",116,25,MINT,false);
         g.fill(184,24,196,36,MINT);
         g.fill(187,27,193,33,0xff12182a);
@@ -169,7 +173,7 @@ final class LoginPanel {
             if (remember) g.text(font,"x",122,157,0xff14192b,false);
             g.text(font,tr("remember"),136,158,WHITE,false);
         }
-        g.fill(LEFT,173,RIGHT,195,form.pending?0xff394467:inside && my>=173 && my<195?0xff727cf5:0xff555fcb);
+        g.fill(LEFT,173,RIGHT,195,form.pending?0xff394467:inside && my>=173 && my<195?0xff727cf5:retro?0xff33843c:0xff555fcb);
         center(g,form.pending?tr("waiting"):tr(form.register?"create":"enter"),MID,180,WHITE);
         if (terminal) center(g,"MineBank  /  ATM",MID,205,MINT);
         else {
@@ -197,7 +201,8 @@ final class LoginPanel {
         Locale locale=Locale.forLanguageTag(lang.replace('_','-'));
         String date=now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",locale));
         g.text(font,date,MID-font.width(date)/2,50,WHITE);
-        g.fill(133,69,291,229,0xe6111729);
+        if (retro) Retro.bar(g,133,69,291,229,0xff3865bc,0xff133574);
+        else g.fill(133,69,291,229,0xe6111729);
         avatar(g,user.name,user.avatar,192,77,40);
         if (saved.size()>1) {
             center(g,"<",154,96,MINT);
@@ -209,7 +214,7 @@ final class LoginPanel {
         g.fill(155,140,269,159,0xff202a43);
         String pin=form.pin.isEmpty()?tr("code"):"*".repeat(form.pin.length());
         center(g,pin,MID,146,form.pin.isEmpty()?MUTED:WHITE);
-        g.fill(154,166,270,188,mx>=154 && mx<270 && my>=166 && my<188?0xff727cf5:0xff555fcb);
+        g.fill(154,166,270,188,mx>=154 && mx<270 && my>=166 && my<188?0xff727cf5:retro?0xff33843c:0xff555fcb);
         center(g,tr(form.pending?"waiting":"enter"),MID,173,WHITE);
         if (!form.error.isEmpty()) {
             g.fill(112,189,312,205,0xff452335);

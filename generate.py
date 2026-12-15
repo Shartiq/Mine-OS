@@ -28,6 +28,76 @@ def save(name):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',64,64,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
 
+
+# PC-04. Original tiled landscape for the classic desktop and the CRT in the world.
+def meadow():
+    import random, math
+    rng=random.Random(486)
+    w,h=424,240
+    def blend(a,b,t):
+        t=max(0,min(1,t))
+        return bytes(round(x+(y-x)*t) for x,y in zip(bytes.fromhex(a),bytes.fromhex(b))).hex()
+    view=[[blend('1462c3','b1e6ff',y/153)]*w for y in range(h)]
+    def box(x,y,sx,sy,c):
+        for j in range(max(y,0),min(y+sy,h)):
+            view[j][max(x,0):min(w,x+sx)]=[c]*max(0,min(w,x+sx)-max(x,0))
+    for x,y,k in [(40,45,2),(149,85,1),(213,31,2),(354,69,1),(43,106,1),(278,105,1)]:
+        for left,top,width in [(0,10,42),(7,6,26),(12,0,13),(25,4,6),(40,12,8)]:
+            box(x+left*k,y+top*k,width*k,(16-top)*k,'c7e8fc')
+            box(x+left*k,y+top*k,width*k,(13-top)*k,'f9fdff')
+        box(x+4*k,y+16*k,34*k,k,'a8dbf8')
+        box(x+49*k,y+14*k,3*k,k,'e3f5ff')
+    for x in range(w):
+        ridge=145+int(6*math.sin(x/26)+3*math.sin(x/9)+2*math.sin(x/3))
+        box(x,ridge,1,24,'6aa0ac')
+        box(x,ridge+5,1,22,'4a8da1')
+    for x in range(w):
+        q=x/424
+        far=round(123+23*math.sin(5*q-0.45))
+        hill=round(157-37*math.cos(q*4.1-0.28))
+        front=round(212-43*math.sin(q*3.25-1.5))
+        for y in range(min(far,hill),h):
+            if y>=front:
+                c=blend('90cb31','297737',(y-front+7*math.sin(x/32))/62)
+            elif y>=hill:
+                c=blend('b6df44','458e29',(y-hill+9*math.sin(x/32))/57)
+            elif y>=far:
+                c=blend('a1cb42','398755',(y-far)/46)
+            else: continue
+            if rng.random()<.135: c=blend(c,'ffe96c' if rng.random()<.5 else '0d7338',.18)
+            view[y][x]=c
+    def oak(x,y,s):
+        for i in range(6): box(x-s-i*s,y+i//3*s,(13+i)*s,s,'4b842d')
+        box(x-2*s,y-14*s,4*s,15*s,'604628')
+        box(x-2*s,y-11*s,s,12*s,'976133')
+        box(x-6*s,y-10*s,5*s,2*s,'62452a')
+        for dx,dy,width,height in [(-9,-16,18,6),(-13,-19,10,7),(4,-21,8,8),(-8,-23,15,9),(-5,-26,9,5)]:
+            for j in range(height):
+                for i in range(width):
+                    palette=('91be2d','a5d73e','69ad27') if j<2 or i==0 else ('397b28','36842a','589724') if j<height-2 else ('225827','2f6926')
+                    box(x+(dx+i)*s,y+(dy+j)*s,s,s,rng.choice(palette))
+    oak(346,143,3)
+    oak(224,156,1)
+    for i in range(185):
+        x=rng.randrange(424)
+        y=rng.randrange(176,239)
+        if view[y][x].startswith('6a'): continue
+        box(x,y,1,3,'44842b')
+        if i%4==0: box(x-1,y-1,3,2,rng.choice(['fff7cc','ffd144','fffce5','fc7d53']))
+    raw=b''.join(b'\0'+bytes.fromhex(''.join(row)) for row in view)
+    path=assets/'textures/gui/meadow.png'
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
+    return view
+
+landscape=meadow()
+for lang,title,name in [('en_us','Retro PC','Meadow'),('ru_ru','Ретро-ПК','Луг'),('uk_ua','Ретро-ПК','Луг')]:
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj['block.pixelpc.computer']=title
+    obj['gui.pixelpc.meadow']=name
+    write(path,obj)
+
 cream,high,shade,dark,black = 'd9d4be','fff6dc','a39b8b','655f60','262633'
 pixels = [[cream]*64 for _ in range(64)]
 bevel(0,0,64,64,cream,high,shade)
@@ -68,13 +138,15 @@ for on in (False,True):
         inset = 2 if y in (7,48) else 1 if y in (8,47) else 0
         rect(6+inset,y,52-2*inset,1,('10454c' if y%2 else '113940') if on else ('37404a' if y<18 else '303640'))
     if on:
-        mint='85ffce'
-        for i in range(4):
-            for y in (14+i*2,26-i*2):
-                rect(13+i*2,y,3,2,mint)
-        rect(25,26,10,2,mint)
-        for i in range(8):
-            rect(13+5*i,39,4,3,mint if i<6 else '377276')
+        for y in range(38):
+            for x in range(50):
+                rect(7+x,8+y,1,1,landscape[y*220//38][x*424//50])
+        rect(7,45,50,3,'2461c9')
+        rect(7,45,10,3,'56b93d')
+        rect(49,45,8,3,'4bb8f8')
+        for y in (10,16,22):
+            rect(9,y,3,3,'f3f3db')
+            rect(9,y+2,3,1,'ffb232')
     for i in range(3):
         rect(6+i*3,56,3,4,['f57d53','efb654','58bba9'][i])
     rect(48,57,3,2,'65ffa1' if on else dark)
@@ -562,4 +634,226 @@ for lang,title in [('en_us','Webcam'),('ru_ru','Веб-камера'),('uk_ua','
     path=assets/f'lang/{lang}.json'
     obj=json.loads(path.read_text(encoding='utf8'))
     obj['item.pixelpc.webcam']=title
+    write(path,obj)
+
+# PixelCore M1. Raised heat spreader, routed substrate and a contact grid underneath.
+pixels = [['095148']*64 for _ in range(64)]
+bevel(0,0,64,64,'147963','46bd91','073e3f')
+for n in range(8,58,6):
+    for edge in (3,53):
+        rect(n,edge,2,8,'63c596')
+        rect(edge,n,8,2,'63c596')
+    for edge in (2,58):
+        bevel(n-1,edge,4,4,'e6ab45','ffed99','9f6025')
+        bevel(edge,n-1,4,4,'e6ab45','ffed99','9f6025')
+for i in range(6):
+    rect(1,62-i,6-i,1,'fff39c')
+save('cpu_board')
+pixels = [['10453e']*64 for _ in range(64)]
+for y in range(3,60,5):
+    for x in range(3,60,5):
+        if not (22<x<42 and 22<y<42):
+            bevel(x,y,4,4,'f0b338','ffe887','aa6623')
+for x in (25,33):
+    for y in (25,33):
+        bevel(x,y,6,6,'35405b','78839c','16222d')
+save('cpu_contacts')
+pixels = [['465675']*64 for _ in range(64)]
+bevel(0,0,64,64,'a7bdcf','f6ffff','677990')
+for y in range(3,61):
+    shade=228-y//2+(y%3)*3
+    rect(3,y,58,1,bytes([shade-11,shade,shade+10]).hex())
+for i,line in enumerate(('100010010','110110110','101010010','100010010','100010111')):
+    for j,bit in enumerate(line):
+        if bit=='1': rect(14+j*4,21+i*4,4,4,'253953')
+rect(14,46,36,4,'138d98')
+save('cpu_lid')
+cpu_parts=[
+    part([1,1,7.5],[15,15,8.5],'cpu_board',south='cpu_contacts'),
+    part([2.8,2.8,7],[13.2,13.2,7.5],'graphite'),
+    part([3,3,6],[13,13,7],'metal',north='cpu_lid')]
+cpu_view={'gui':{'rotation':[17,202,-12],'scale':[0.94]*3},
+          'fixed':{'rotation':[0,180,0]},'ground':{'rotation':[90,0,0],'scale':[0.48]*3}}
+for side,angle in [('righthand',155),('lefthand',205)]:
+    cpu_view['firstperson_'+side]={'rotation':[0,angle,0],'scale':[0.53]*3}
+    cpu_view['thirdperson_'+side]={'rotation':[55,180,0],'scale':[0.38]*3}
+write(assets/'models/item/cpu_m1.json',{'parent':'minecraft:block/block',
+    'textures':{'particle':'pixelpc:block/cpu_board',**{k:'pixelpc:block/'+k
+        for k in ('cpu_board','cpu_contacts','cpu_lid','graphite','metal')}},
+    'display':cpu_view,'elements':cpu_parts})
+write(assets/'items/cpu_m1.json',{'model':{'type':'minecraft:model','model':'pixelpc:item/cpu_m1'}})
+write(data/'recipe/cpu_m1.json',{'type':'minecraft:crafting_shaped','category':'misc',
+    'pattern':['GRG','CQC','GRG'],'key':{'G':'minecraft:gold_nugget','R':'minecraft:redstone',
+    'C':'minecraft:copper_ingot','Q':'minecraft:quartz'},'result':{'id':'pixelpc:cpu_m1','count':1}})
+for lang,title in [('en_us','PixelCore M1 Processor'),('ru_ru','Процессор PixelCore M1'),('uk_ua','Процесор PixelCore M1')]:
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj['item.pixelpc.cpu_m1']=title
+    write(path,obj)
+
+# PC-01 parts. Keep game IDs in sync with PcPart.
+def component(key,names,pattern,parts):
+    textures={face['texture'][1:] for el in parts for face in el['faces'].values()}
+    write(assets/f'items/{key}.json',{'model':{'type':'minecraft:model','model':'pixelpc:item/'+key}})
+    model={'parent':'minecraft:block/block','textures':{'particle':'pixelpc:block/graphite',
+        **{t:'pixelpc:block/'+t for t in sorted(textures)}},'display':cpu_view,'elements':parts}
+    path=assets/f'models/item/{key}.json'
+    path.write_text(json.dumps(model,indent=2).split('"elements":')[0]+'"elements": [\n'+
+        ',\n'.join('    '+json.dumps(el,separators=(',',':')) for el in parts)+'\n  ]\n}\n',encoding='utf8')
+    ingredients=dict(I='iron_ingot',C='copper_ingot',G='gold_ingot',D='diamond',R='redstone',
+                     Q='quartz',A='amethyst_shard',L='lapis_lazuli',N='gold_nugget',B='iron_bars')
+    write(data/f'recipe/{key}.json',{'type':'minecraft:crafting_shaped','category':'misc',
+        'pattern':pattern,'key':{k:'minecraft:'+ingredients[k] for k in sorted(set(''.join(pattern))-{' '})},
+        'result':{'id':'pixelpc:'+key,'count':1}})
+    for lang,label in zip(('en_us','ru_ru','uk_ua'),names):
+        path=assets/f'lang/{lang}.json'
+        obj=json.loads(path.read_text(encoding='utf8'))
+        obj['item.pixelpc.'+key]=label
+        write(path,obj)
+
+pixels=[['101625']*64 for _ in range(64)]
+import math
+for y in range(64):
+    for x in range(64):
+        dx,dy=x-31.5,y-31.5
+        radius=math.hypot(dx,dy)
+        if 27<radius<30: pixels[y][x]='65738a'
+        if 8<radius<=26 and (math.atan2(dy,dx)*9+radius*.13)%(2*math.pi)<4:
+            pixels[y][x]='51647a' if dx+dy>0 else '8297ae'
+        if radius<=8: pixels[y][x]='b1f4f3' if radius>6 else '22879d'
+save('pc_fan')
+pixels=[['845224']*64 for _ in range(64)]
+for x in range(0,64,4): rect(x,0,3,64,'ffcd59')
+save('pc_gold')
+for tier,(color,material) in enumerate(zip(('30e9cb','579afe','da77ff'),'CGD')):
+    accent='pc_trim'+str(tier)
+    pixels=[[color]*64 for _ in range(64)]
+    save(accent)
+    vram=4<<tier
+    gpu=[part([1,5,7],[15,11,9],'graphite'),part([1,10.6,6.7],[15,11.3,8.9],accent),
+         part([0.5,4.5,6.7],[1.2,12,9.4],'metal'),part([3,4.25,7.5],[10,5,8],'pc_gold')]
+    for j in range(tier+1):
+        x=8+(j-tier/2)*4.5
+        gpu.append(part([x-2.15,5.5,6.4],[x+2.15,9.8,7],'rubber',north='pc_fan'))
+    component('gpu_'+str(vram),[f'{s} Prism G{vram} · {vram} {u}' for s,u in
+        [('GPU','GB'),('Видеокарта','ГБ'),('Відеокарта','ГБ')]],['IBI','R'+material+'R','NQN'],gpu)
+    ram=8<<tier
+    stick=[part([1,6.5,7.5],[15,10,8.5],'cpu_board'),part([1,9.5,7],[15,10.3,8.6],accent),
+           part([1.4,5.8,7.6],[7,6.5,8.4],'pc_gold'),part([7.6,5.8,7.6],[14.6,6.5,8.4],'pc_gold')]
+    for x in range(2,14,2): stick.append(part([x,6.9,7],[x+1.5,9,7.5],'graphite'))
+    component('ram_'+str(ram),[f'{s} Pulse · {ram} {u}' for s,u in
+        [('RAM','GB'),('ОЗУ','ГБ'),('ОЗП','ГБ')]],['R'+material+'R','NNN'],stick)
+for pro in (False,True):
+    key='board_pro' if pro else 'board_mini'
+    title='Orbit Pro · 2×32' if pro else 'Orbit Mini · 1×16'
+    board=[part([1,1,7.5],[15,15,8.5],'cpu_board'),part([3,7,7],[9,13,7.5],'metal'),
+           part([3.5,7.5,6.8],[8.5,12.5,7],'cpu_contacts'),part([1,7,6.3],[2.5,14,7.5],'metal'),
+           part([2,4,6.8],[13,5,7.5],'pc_trim1'),part([8,1.6,6.8],[13,3.5,7.5],'graphite')]
+    for x in ([10,12] if pro else [11]): board.append(part([x,6,6.6],[x+1,14,7.5],'pc_trim2' if pro else 'pc_trim0'))
+    component(key,[f'{s} {title} {u}' for s,u in [('Board','GB'),('Плата','ГБ'),('Плата','ГБ')]],
+              ['CRC','QDQ' if pro else 'QIQ','GLG'],board)
+
+# PC-02. The eight steps share a base and add one model per installed slot.
+# ATM resources are maintained outside this generator.
+pickaxe=root/'data/minecraft/tags/block/mineable/pickaxe.json'
+tag=json.loads(pickaxe.read_text())
+if 'pixelpc:atm' not in tag['values']:
+    tag['values'].append('pixelpc:atm')
+    write(pickaxe,tag)
+furnish_item('assembly_bench',['PC assembly bench','Верстак для сборки ПК','Верстак для складання ПК'],
+    ['ICI','RWR','I I'],dict(I='iron_ingot',C='copper_ingot',R='redstone',W='crafting_table'))
+bench=[part([0,11,0],[16,13,16],'graphite',up='mat'),
+       part([0,10,0],[16,11,16],'pc_trim0'),part([1,2,1],[15,3,15],'carbon'),
+       part([2,4,1],[14,10,15],'rubber'),part([2,4,0.8],[14,6.8,1],'metal'),
+       part([2,7,0.8],[14,9.8,1],'metal')]
+for y in [5,8]: bench.append(part([6,y,0.45],[10,y+0.6,0.8],'silver'))
+for x in [0,14]:
+    for z in [0,14]: bench.append(part([x,0,z],[x+2,10,z+2],'graphite'))
+    bench.append(part([x,13,14],[x+2,16,16],'metal'))
+bench.extend([part([2,13,14],[14,16,16],'carbon'),part([3,14,13.8],[13,15,14],'pc_trim0')])
+furniture('assembly_bench',bench)
+steps={'assembly_bench':range(8),'assembly_case':range(1,8),'assembly_board':range(2,8),
+       'assembly_cpu':range(3,8),'assembly_ram':range(4,8),'assembly_second':[5,7],'assembly_gpu':[6,7]}
+furniture('assembly_case',[part([1,13,1],[15,13.5,13],'metal'),
+    part([1,13.5,1],[2,15,13],'rubber'),part([14,13.5,1],[15,15,13],'rubber'),
+    part([2,13.5,12],[14,15,13],'rubber')])
+furniture('assembly_board',[part([2,13.5,2],[14,13.8,12],'cpu_board'),
+    part([4,13.8,6],[9,14,11],'cpu_contacts')])
+furniture('assembly_cpu',[part([4,14,6],[9,14.6,11],'metal',up='cpu_lid')])
+for name,x in [('ram',10),('second',12)]:
+    furniture('assembly_'+name,[part([x,13.8,5],[x+0.8,15.6,11],'graphite',up='pc_trim0')])
+furniture('assembly_gpu',[part([3,13.8,2],[13,16,4],'graphite',up='pc_trim2'),
+    part([4,13.9,1.8],[6,15.9,2],'metal',north='pc_fan'),part([10,13.9,1.8],[12,15.9,2],'metal',north='pc_fan')])
+facings=['north','east','south','west']
+write(assets/'blockstates/assembly_bench.json',{'multipart':[
+    {'when':{'facing':face,'step':'|'.join(map(str,values))},'apply':{'model':'pixelpc:block/'+key,'y':i*90}}
+    for key,values in steps.items() for i,face in enumerate(facings)]})
+
+tower=[]
+for i,face in enumerate(facings):
+    for lit,suffix in [('false',''),('true','_on0')]:
+        tower.append({'when':{'facing':face,'lit':lit},'apply':{'model':'pixelpc:block/tower'+suffix,'y':i*90}})
+    for tier in range(3):
+        key='pc_graphics'+str(tier)
+        tower.append({'when':{'facing':face,'view':str(tier+1)},'apply':{'model':'pixelpc:block/'+key,'y':i*90}})
+        if i: continue
+        trim='pc_trim'+str(tier)
+        card=[part([12,3,3],[12.2,7.5,14],'graphite'),part([12.2,7,3],[12.4,7.5,14],trim),
+              part([4.5,2,0.85],[11.5,2.6,1],trim)]
+        for j in range(tier+1):
+            z=8.5+(j-tier/2)*3.5
+            card.append(part([12.2,3.4,z-1.5],[12.45,6.4,z+1.5],'metal',east='pc_fan'))
+        furniture(key,card)
+write(assets/'blockstates/tower.json',{'multipart':tower})
+
+hints={
+ 'case':['Insert a PC tower','Установи системный блок','Встанови системний блок'],
+ 'board':['Insert an Orbit board','Добавь плату Orbit','Додай плату Orbit'],
+ 'cpu':['Insert PixelCore M1','Установи PixelCore M1','Встанови PixelCore M1'],
+ 'mini':['Mini: one RAM stick, 8 or 16 GB','Mini · одна планка на 8 или 16 ГБ','Mini · одна планка на 8 або 16 ГБ'],
+ 'ram':['Insert RAM (8–32 GB)','Установи ОЗУ (8–32 ГБ)','Встанови ОЗП (8–32 ГБ)'],
+ 'more':['Add RAM or a GPU','Добавь вторую планку или видеокарту','Додай другу планку або відеокарту'],
+ 'gpu':['Insert a GPU','Установи видеокарту','Встанови відеокарту'],
+ 'full':['RAM slots full','Нет свободных слотов ОЗУ','Немає вільних слотів ОЗП'],
+ 'ready':['Empty hand: take PC · Sneak: undo','Пустая рука · ПКМ забрать ПК, Shift+ПКМ снять деталь','Порожня рука · ПКМ забрати ПК, Shift+ПКМ зняти деталь'],
+ 'invalid':['Invalid assembly','Сборка повреждена','Збірку пошкоджено'],
+ 'done':['PC assembled','ПК собран','ПК зібрано'],
+ 'bench':['Use a PC assembly bench','Используй верстак для сборки ПК','Використай верстак для складання ПК']}
+for i,lang in enumerate(('en_us','ru_ru','uk_ua')):
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj.update({'gui.pixelpc.pc.'+key:names[i] for key,names in hints.items()})
+    write(path,obj)
+
+# PC-03: retain the M1 footprint and mark the two faster processors.
+for model,digit,accent,core in [(2,('111','001','111','100','111'),'225ecc','A'),
+                                (3,('111','001','111','001','111'),'8b3bd0','D')]:
+    pixels=[['465675']*64 for _ in range(64)]
+    bevel(0,0,64,64,'a7bdcf','f6ffff','677990')
+    for y in range(3,61):
+        shade=228-y//2+(y%3)*3
+        rect(3,y,58,1,bytes([shade-11,shade,shade+10]).hex())
+    for y,m in enumerate(('10001','11011','10101','10001','10001')):
+        for x,bit in enumerate(m+'0'+digit[y]):
+            if bit=='1': rect(14+x*4,21+y*4,4,4,'253953')
+    rect(14,46,36,4,accent)
+    key='cpu_m'+str(model)
+    save(key)
+    names=[f'PixelCore M{model} Processor',f'Процессор PixelCore M{model}',f'Процесор PixelCore M{model}']
+    component(key,names,['GRG','G'+core+'G','GQG'],cpu_parts[:2]+[part([3,3,6],[13,13,7],'metal',north=key)])
+perf={
+ 'cpu':['Insert PixelCore M1, M2 or M3','Установи PixelCore M1, M2 или M3','Встанови PixelCore M1, M2 або M3'],
+ 'drive':['Storage','Накопитель','Накопичувач'],
+ 'boot':['Cold boot','Включение ПК','Увімкнення ПК'],
+ 'install':['Steamine installation','Установка игры в Steamine','Встановлення гри в Steamine'],
+ 'game':['New game launch','Запуск новой игры','Запуск нової гри'],
+ 'limit':['Game launch limited by','Запуск игры ограничивает','Запуск гри обмежує'],
+ 'tipRAM':['Close apps or install more RAM','Закрой приложения или добавь ОЗУ','Закрий застосунки або додай ОЗП'],
+ 'tipIO':['Use a faster drive for quicker loading','Установи более быстрый накопитель','Встанови швидший накопичувач'],
+ 'tipGPU':['A faster GPU loads graphics sooner','Видеокарта мощнее ускорит загрузку графики','Потужніша відеокарта швидше завантажить графіку'],
+ 'tipCPU':['A faster CPU starts games sooner','Более мощный процессор ускорит запуск','Потужніший процесор прискорить запуск']}
+for i,lang in enumerate(('en_us','ru_ru','uk_ua')):
+    path=assets/f'lang/{lang}.json'
+    obj=json.loads(path.read_text(encoding='utf8'))
+    obj.update({'gui.pixelpc.pc.'+key:names[i] for key,names in perf.items()})
     write(path,obj)

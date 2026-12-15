@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GRG",
+    "CQC",
+    "GRG"
+  ],
+  "key": {
+    "G": "minecraft:gold_nugget",
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "Q": "minecraft:quartz"
+  },
+  "result": {
+    "id": "pixelpc:cpu_m1",
+    "count": 1
+  }
+}

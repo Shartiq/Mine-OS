@@ -116,6 +116,8 @@ public final class Minecord {
         boolean guest;
         Drive disk;
         boolean readingDisk;
+        PcSpecs hardware;
+        DriveBay machine;
         Medium.Disk mounted;
         Drive mediaWriter;
         boolean hasMedia() { return mounted!=null && mounted.equals(DriveBay.find(level,pos)); }
@@ -227,7 +229,9 @@ public final class Minecord {
             var login=Workstation.resolve(profileDir,user.getUUID(),user.level().dimension().toString(),pos.asLong());
             var session=new Session(user,pos,login.account(),login.device());
             sessions.put(user,session);
-            ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token));
+            session.hardware=DriveBay.specs(user.level(),pos);
+            session.machine=DriveBay.resolve(user.level(),pos);
+            ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,session.hardware.pack()));
             var server=session.level.getServer();
             identities.saved(user.getUUID(),login.device(),locked).thenAccept(list->server.execute(()->{
                 if (sessions.get(user)!=session || session.account!=null) return;
@@ -576,6 +580,55 @@ public final class Minecord {
         }
     }
 
+    static boolean supportsGame(ServerPlayer user,String id) {
+        var s=sessions.get(user);
+        if (s==null || s.guest || s.account==null || !s.active(user)) return false;
+        var needs=Edition.software(id);
+        return needs.supports(s.hardware) && needs.supports(DriveBay.specs(s.level,s.pos));
+    }
+
+    private static void installSystem(ServerPlayer user,Session s,String name) {
+        var target=Edition.parse(name);
+        var bay=DriveBay.resolve(s.level,s.pos);
+        var current=DriveBay.specs(s.level,s.pos);
+        if (target==null || !target.needs.supports(current) || !current.equals(s.hardware) || bay!=s.machine) {
+            reply(user,"osError",s.token.toString(),"changed");
+            return;
+        }
+        for (var entry:sessions.entrySet()) {
+            var other=entry.getValue();
+            if (other==s || other.level!=s.level || !other.active(entry.getKey())) continue;
+            if (other.pos.equals(s.pos) || bay!=null && DriveBay.resolve(other.level,other.pos)==bay) {
+                reply(user,"osError",s.token.toString(),"busy");
+                return;
+            }
+        }
+        // Pre-drive saves may have no block entity until the first upgrade.
+        if (bay==null) {
+            BlockPos location=s.pos;
+            if (Hardware.monitor(s.level.getBlockState(location))) {
+                for (var dir:net.minecraft.core.Direction.values()) {
+                    var candidate=s.pos.relative(dir);
+                    var state=s.level.getBlockState(candidate);
+                    if (state.getBlock() instanceof Hardware.Tower && state.getValue(ComputerBlock.LIT)) {
+                        location=candidate;
+                        break;
+                    }
+                }
+            }
+            var state=s.level.getBlockState(location);
+            if (!(state.getBlock() instanceof ComputerBlock || state.getBlock() instanceof Hardware.Tower)
+                    || s.level.getBlockEntity(location)!=null) {
+                reply(user,"osError",s.token.toString(),"changed");
+                return;
+            }
+            bay=new DriveBay(location,state);
+            s.level.setBlockEntity(bay);
+        }
+        if (!bay.installSystem(target)) { reply(user,"osError",s.token.toString(),"changed"); return; }
+        open(user,s.pos,true);
+    }
+
     private static void control(ServerPlayer p,Control cmd) {
         if (cmd.action().equals("atmSell")) {
             var atm=terminals.get(p);
@@ -585,6 +638,10 @@ public final class Minecord {
         var s=sessions.get(p);
         if (s==null || s.guest || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
+        if (cmd.action().equals("installOS")) {
+            if (s.token.toString().equals(id)) installSystem(p,s,cmd.value());
+            return;
+        }
         if (cmd.action().equals("bank")) {
             if (s.token.toString().equals(id)) bank(p,s,cmd.value());
             return;

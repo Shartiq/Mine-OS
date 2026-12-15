@@ -9,6 +9,46 @@ final class AppSession {
     private final IntConsumer preview;
     final AppTabs<DesktopApp> tabs=new AppTabs<>();
     private int page;
+    private pixelpc.PcSpecs specs;
+    private DesktopApp pending;
+    private java.util.function.BiConsumer<DesktopApp,String> denied=(app,missing)->{};
+    void onDenied(java.util.function.BiConsumer<DesktopApp,String> listener) { denied=listener; }
+    static pixelpc.Edition.Needs requirements(DesktopApp app) {
+        var pkg=app.getClass().getPackageName();
+        String id=app instanceof pixelpc.client.apps.steamine.SteamineGame game
+                ?game.steamineId():pkg.substring(pkg.lastIndexOf('.')+1);
+        return pixelpc.Edition.software(id);
+    }
+    private pixelpc.PcSpecs.Load load;
+    private int remaining;
+    void hardware(pixelpc.PcSpecs specs) {
+        this.specs=specs;
+        if (steam!=null) steam.hardware(specs);
+        for (var app:catalog) if (app instanceof pixelpc.client.apps.snake.App snake) snake.graphics(specs.gpu());
+    }
+    private boolean game(DesktopApp app) { return app==gated || games.containsKey(app); }
+    private int demand(DesktopApp app) {
+        if (game(app)) return 6;
+        if (app instanceof pixelpc.client.apps.mineium.App) return 8;
+        if (app==steam) return 4;
+        if (app instanceof pixelpc.client.apps.minebank.App || app instanceof pixelpc.client.apps.minecord.App
+                || app instanceof pixelpc.client.apps.minetify.App) return 2;
+        return 1;
+    }
+    int memory() {
+        int used=specs==null?2:specs.system().memory;
+        for (int i=0;i<tabs.size();i++) used+=demand(tabs.at(i));
+        return used;
+    }
+    DesktopApp loading() { return pending; }
+    int progress() { return pending==null?100:100-remaining*100/load.ticks(); }
+    String limit() { return load.limit(); }
+    boolean cancelLaunch() {
+        if (pending==null) return false;
+        pending=null;
+        remaining=0;
+        return true;
+    }
     final WindowLayout layout;
     void remember(DesktopApp app) { if (app!=null) layout.remember(app,frame(app)); }
     boolean dock(int key) {
@@ -120,6 +160,22 @@ final class AppSession {
 
     void open(DesktopApp app) {
         if (app!=null && !allowed(app)) return;
+        if (app!=null && specs!=null && !requirements(app).supports(specs)) {
+            denied.accept(app,requirements(app).summary(specs));
+            return;
+        }
+        if (app!=null && app==pending) return;
+        cancelLaunch();
+        if (specs!=null && app!=null && !tabs.contains(app)) {
+            pending=app;
+            load=specs.launch(game(app),memory(),demand(app));
+            remaining=load.ticks();
+            return;
+        }
+        activate(app);
+    }
+
+    private void activate(DesktopApp app) {
         hidden=List.of();
         if (app==tabs.selected) return;
         if (tabs.selected!=null) tabs.selected.focus(false);
@@ -149,6 +205,7 @@ final class AppSession {
     }
 
     void close(DesktopApp app) {
+        if (pending==app) cancelLaunch();
         if (!tabs.contains(app)) return;
         boolean active=tabs.selected==app;
         if (active) app.focus(false);
@@ -162,6 +219,11 @@ final class AppSession {
     }
 
     void tick() {
+        if (pending!=null && --remaining<=0) {
+            var app=pending;
+            pending=null;
+            if (allowed(app)) activate(app);
+        }
         for (int i=0;i<tabs.size();i++) {
             var app=tabs.at(i);
             app.tick(app==tabs.selected);
@@ -169,6 +231,7 @@ final class AppSession {
     }
 
     void dispose() {
+        cancelLaunch();
         if (tabs.selected!=null) tabs.selected.focus(false);
         for (int i=0;i<tabs.size();i++) tabs.at(i).close();
         for (var app:catalog) app.dispose();

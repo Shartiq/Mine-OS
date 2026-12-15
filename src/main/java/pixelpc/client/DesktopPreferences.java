@@ -20,18 +20,21 @@ final class DesktopPreferences {
     boolean saveFailed;
     private final Path file;
 
-    DesktopPreferences(Path file) {
+    private final Properties p=new Properties();
+    private final String prefix;
+    DesktopPreferences(Path file) { this(file,false); }
+    DesktopPreferences(Path file,boolean retro) {
         this.file=file;
-        Properties p=new Properties();
+        prefix=retro?"retro.":"";
         try (var in=Files.newInputStream(file)) {
             p.load(in);
-            wallpaper=Math.max(0,BACKGROUNDS.indexOf(p.getProperty("wallpaper","aurora")));
-            accent=number(p,"accent",COLORS.length-1,0);
+            wallpaper=Math.max(0,BACKGROUNDS.indexOf(p.getProperty(prefix+"wallpaper","aurora")));
+            accent=number(p,prefix+"accent",COLORS.length-1,0);
             volume=number(p,"volume",100,100);
-            animations=!"false".equals(p.getProperty("animations"));
+            animations=!"false".equals(p.getProperty(prefix+"animations"));
             quiet=Boolean.parseBoolean(p.getProperty("quiet"));
             muted=Boolean.parseBoolean(p.getProperty("muted"));
-            shortcuts=!"false".equals(p.getProperty("shortcuts"));
+            shortcuts=!"false".equals(p.getProperty(prefix+"shortcuts"));
         } catch (NoSuchFileException ignored) {
             // First launch.
         } catch (IOException | IllegalArgumentException ex) {
@@ -40,14 +43,13 @@ final class DesktopPreferences {
     }
 
     void save() {
-        Properties p=new Properties();
-        p.setProperty("wallpaper",BACKGROUNDS.get(wallpaper));
-        p.setProperty("accent",Integer.toString(accent));
+        p.setProperty(prefix+"wallpaper",BACKGROUNDS.get(wallpaper));
+        p.setProperty(prefix+"accent",Integer.toString(accent));
         p.setProperty("volume",Integer.toString(volume));
-        p.setProperty("animations",Boolean.toString(animations));
+        p.setProperty(prefix+"animations",Boolean.toString(animations));
         p.setProperty("quiet",Boolean.toString(quiet));
         p.setProperty("muted",Boolean.toString(muted));
-        p.setProperty("shortcuts",Boolean.toString(shortcuts));
+        p.setProperty(prefix+"shortcuts",Boolean.toString(shortcuts));
         try {
             Files.createDirectories(file.getParent());
             Path tmp=Files.createTempFile(file.getParent(),"mine-os-", ".tmp");
