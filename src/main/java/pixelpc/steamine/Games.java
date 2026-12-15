@@ -7,8 +7,8 @@ public final class Games {
 
     public record Game(String id,long price) {}
 
-    public static final String MINE="mine", SNAKE="snake", BLASTER="blaster";
-    public static final Game[] ALL={new Game(MINE,0),new Game(SNAKE,500),new Game(BLASTER,1000)};
+    public static final String MINE="mine", SNAKE="snake", BLASTER="blaster", STUDIO="minestudio";
+    public static final Game[] ALL={new Game(MINE,0),new Game(SNAKE,500),new Game(BLASTER,1000),new Game(STUDIO,150000)};
 
     public static Game get(String id) {
         for (Game g:ALL) if (g.id().equals(id)) return g;

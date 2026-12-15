@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.37.0-mu03.jar") as jar:
+with ZipFile("dist/pixelpc-0.38.0-mu05.jar") as jar:
     assert jar.testzip() is None
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():

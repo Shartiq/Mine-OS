@@ -96,6 +96,24 @@ public final class SteamineTest {
             balances.put(account,5000L);
             a.send("me",Wire.msg());
             assert a.profile().wallet()==5000;
+            a.click(40,30);
+            a.click(119,53);
+            assert a.filtered().size()==1 && a.featuredEntry()==Catalog.STUDIO;
+            a.send("purchase",Wire.msg().put("game","minestudio"));
+            assert !a.profile().owns("minestudio") && balances.get(account)==5000;
+            balances.put(account,155000L);
+            a.send("me",Wire.msg());
+            a.click(330,185);
+            a.click(250,135);
+            assert a.owns(Catalog.STUDIO) && !a.canPlay("minestudio") && balances.get(account)==5000;
+            int[] started={0};
+            a.bindGame("minestudio",()->started[0]++,()->"");
+            a.click(150,136);
+            for (int i=0;i<200;i++) a.tick(true);
+            assert a.canPlay("minestudio");
+            a.click(150,136);
+            assert started[0]==1;
+            System.out.println("Steamine MineStudio store, purchase, install and launch OK");
             // The Steamine account's own wallet is untouched.
             assert pixelpc.steamine.Profile.access(root,"Banker","123456",false).wallet()==Profile.START_WALLET;
             System.out.println("MineBank wallet for purchases OK");

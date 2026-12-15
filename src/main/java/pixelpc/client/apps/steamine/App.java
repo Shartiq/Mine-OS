@@ -51,6 +51,8 @@ public final class App implements DesktopApp {
     private static Box dropArea(int t) { int x=tabBox(t).left(); return new Box(x,40,x+96,44+DROPDOWN[t].length*13); }
     int hoverTab=-1;
     // Store navigation and the featured capsule.
+    private boolean programs;
+    private static final Box PROGRAMS=new Box(85,46,183,62);
     private static final Box ALL=new Box(12,46,84,62), SEARCH=new Box(186,48,296,61),
         CLEAR=new Box(284,48,296,61), FIND=new Box(296,48,312,61), FAVORITES=new Box(318,46,414,62),
         CAPSULE=new Box(12,78,410,196), PRICE=new Box(326,177,406,193), RESET=new Box(150,132,270,150),
@@ -184,7 +186,7 @@ public final class App implements DesktopApp {
 
     List<Catalog.Entry> filtered() {
         var out=new java.util.ArrayList<Catalog.Entry>();
-        for (Catalog.Entry e:Catalog.ALL) if (e.matches(query) && (!favoritesOnly || fav(e))) out.add(e);
+        for (Catalog.Entry e:Catalog.ALL) if ((e.kind()==Catalog.Kind.APP)==programs && e.matches(query) && (!favoritesOnly || fav(e))) out.add(e);
         return out;
     }
 
@@ -205,6 +207,7 @@ public final class App implements DesktopApp {
     boolean matches() { return !filtered().isEmpty(); }
 
     private void resetFilters() {
+        programs=false;
         query="";
         favoritesOnly=false;
         searching=false;
@@ -731,7 +734,12 @@ public final class App implements DesktopApp {
         if (CLEAR.contains(x,y) && !query.isEmpty()) query="";
         else if (SEARCH.contains(x,y)) searching=true;
         else if (FIND.contains(x,y)) { if (matches()) openGame(); }
-        else if (ALL.contains(x,y)) favoritesOnly=false;
+        else if (ALL.contains(x,y) || PROGRAMS.contains(x,y)) {
+            resetFilters();
+            programs=PROGRAMS.contains(x,y);
+            featured=0;
+            storeScroll.reset();
+        }
         else if (FAVORITES.contains(x,y)) favoritesOnly=!favoritesOnly;
         else if (STORE_VIEW.contains(x,y)) {
             double py=storeScroll.page(y);
@@ -960,8 +968,10 @@ public final class App implements DesktopApp {
         storeScroll.end(g,STORE_VIEW,bottom+6);
         // Store navigation, painted over the page.
         vertical(g,ALL.left()-2,46,414,62,NAV,NAV_DARK);
-        if (!favoritesOnly || ALL.contains(mx,my)) g.fill(ALL.left(),46,ALL.right(),62,0xff3b78a5);
+        if ((!programs && !favoritesOnly) || ALL.contains(mx,my)) g.fill(ALL.left(),46,ALL.right(),62,0xff3b78a5);
         centered(g,label("allGames"),new Box(ALL.left(),46,ALL.right(),62),WHITE);
+        if (programs || PROGRAMS.contains(mx,my)) g.fill(85,46,183,62,0xff3b78a5);
+        centered(g,label("programs"),PROGRAMS,WHITE);
         g.fill(SEARCH.left(),SEARCH.top(),SEARCH.right(),SEARCH.bottom(),searching?0xff22405a:FIELD);
         String input=query;
         while (font().width(input)>94 && !input.isEmpty()) input=input.substring(input.offsetByCodePoints(0,1));
@@ -1019,7 +1029,7 @@ public final class App implements DesktopApp {
         g.fill(PRICE.left(),PRICE.top(),PRICE.right(),PRICE.bottom(),priceHover?0xff3d4450:0xff1c1f24);
         centered(g,owns(e)?label("owned"):Catalog.price(e.price()),PRICE,owns(e)?LIGHT:WHITE);
         // Every matching game below the capsule.
-        g.text(font(),caps(label("allGames"))+" ("+list.size()+")",12,204,MUTED,false);
+        g.text(font(),caps(label(programs?"programs":"allGames"))+" ("+list.size()+")",12,204,MUTED,false);
         for (int i=0;i<list.size();i++) {
             Catalog.Entry it=list.get(i);
             Box r=storeRow(i);
@@ -1058,9 +1068,13 @@ public final class App implements DesktopApp {
             for (Catalog.Entry e:stars) { out.add(new LibRow(e,y,null)); y+=15; }
             y+=4;
         }
-        out.add(new LibRow(null,y,"collection:"+owned.size()));
-        y+=10;
-        for (Catalog.Entry e:owned) { out.add(new LibRow(e,y,null)); y+=15; }
+        for (var kind:Catalog.Kind.values()) {
+            var group=owned.stream().filter(e->e.kind()==kind).toList();
+            if (group.isEmpty()) continue;
+            out.add(new LibRow(null,y,(kind==Catalog.Kind.APP?"programs:":"collection:")+group.size()));
+            y+=10;
+            for (Catalog.Entry e:group) { out.add(new LibRow(e,y,null)); y+=15; }
+        }
         return out;
     }
 
@@ -1113,7 +1127,7 @@ public final class App implements DesktopApp {
             g.fill(PLAY.left(),PLAY.top(),PLAY.right(),PLAY.bottom(),0xff102134);
             g.fill(PLAY.left(),PLAY.top(),PLAY.left()+PLAY.width()*(100-download)/100,PLAY.bottom(),0xff146da1);
             centered(g,(100-download)+"%   "+label("cancel"),PLAY,PLAY.contains(mx,my)?RED:WHITE);
-        } else if (ready) greenButton(g,PLAY,"▶  "+caps(label("play")),PLAY.contains(mx,my));
+        } else if (ready) greenButton(g,PLAY,"▶  "+caps(label(e.kind()==Catalog.Kind.APP?"launchProgram":"play")),PLAY.contains(mx,my));
         else blueButton(g,PLAY,label("download"),PLAY.contains(mx,my));
         if (ready && e.medals()) {
             g.text(font(),caps(label("played")),224,129,MUTED,false);
