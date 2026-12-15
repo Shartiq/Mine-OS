@@ -1004,5 +1004,12 @@
   "gui.pixelpc.dime.launch": "Запуск",
   "gui.pixelpc.dime.take": "Забрати",
   "gui.pixelpc.dime.cap": "За часом сервера. Автовиплата на 1000×.",
-  "gui.pixelpc.dime.allIn": "Усе"
+  "gui.pixelpc.dime.allIn": "Усе",
+  "gui.pixelpc.dime.risk0": "Низький",
+  "gui.pixelpc.dime.risk1": "Середній",
+  "gui.pixelpc.dime.risk2": "Високий",
+  "gui.pixelpc.dime.rows": "Ряди",
+  "gui.pixelpc.dime.drop": "Кинути кульку",
+  "gui.pixelpc.dime.falling": "Кулька падає…",
+  "gui.pixelpc.dime.plinkoHint": "Обери ризик і ряди. У комірках — множники."
 }

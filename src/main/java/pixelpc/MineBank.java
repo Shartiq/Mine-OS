@@ -188,13 +188,16 @@ final class MineBank {
             String[] parts=request.split(" ",-1);
             boolean spin=parts.length==3 && parts[0].equals("spin");
             boolean launch=parts.length==3 && parts[0].equals("launch");
-            boolean game=launch || spin;
+            boolean drop=parts.length==5 && parts[0].equals("drop")
+                && parts[3].matches("8|10|12") && parts[4].matches("[012]");
+            boolean game=launch || spin || drop;
             int start=game?1:0;
-            if (parts.length!=start+2 || !parts[start+1].matches(game?"[1-9][0-9]{0,17}":"[1-9][0-9]{0,9}")) status="invalid";
+            if (parts.length!=(drop?5:start+2) || !parts[start+1].matches(game?"[1-9][0-9]{0,17}":"[1-9][0-9]{0,9}")) status="invalid";
             else if (!parts[start].equals(Long.toString(rev))) status="stale";
             else {
                 long amount=Long.parseLong(parts[start+1]);
-                int gain=launch?Crash.MAX/100-1:spin?Slots.TRIPLES.getLast()-1:1;
+                Plinko board=drop?new Plinko(Integer.parseInt(parts[3]),Integer.parseInt(parts[4]),0):null;
+                int gain=drop?board.factor(0)/10-1:launch?Crash.MAX/100-1:spin?Slots.TRIPLES.getLast()-1:1;
                 if (game && amount>balance) status="low";
                 else if (!game && amount>main.balance()) status="funds";
                 // Check the largest possible payout before drawing, so no outcome is discarded.
@@ -211,7 +214,14 @@ final class MineBank {
                         return new DimeResult("active "+rev+" "+main.balance()+" "+balance+" "+round.id()+" 0 "+amount+"\n"+data.getProperty(journal,""),null);
                     }
                     String row;
-                    if (spin) {
+                    if (drop) {
+                        Plinko result=board.drop();
+                        long delta=result.payout(amount)-amount;
+                        balance+=delta;
+                        row=now+" "+delta+" "+balance+" "+amount+" plinko "+result.rows()+" "+result.risk()+" "+result.path();
+                        next.setProperty("rev."+id,Long.toString(rev+1));
+                        status="dropped";
+                    } else if (spin) {
                         Slots result=Slots.spin();
                         long paid=amount*result.multiplier();
                         balance+=paid-amount;

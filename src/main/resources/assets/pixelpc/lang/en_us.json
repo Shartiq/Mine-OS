@@ -1004,5 +1004,12 @@
   "gui.pixelpc.dime.launch": "Launch",
   "gui.pixelpc.dime.take": "Cash out",
   "gui.pixelpc.dime.cap": "Server time counts. Auto payout at 1000×.",
-  "gui.pixelpc.dime.allIn": "All in"
+  "gui.pixelpc.dime.allIn": "All in",
+  "gui.pixelpc.dime.risk0": "Low",
+  "gui.pixelpc.dime.risk1": "Medium",
+  "gui.pixelpc.dime.risk2": "High",
+  "gui.pixelpc.dime.rows": "Rows",
+  "gui.pixelpc.dime.drop": "Drop ball",
+  "gui.pixelpc.dime.falling": "Ball in play…",
+  "gui.pixelpc.dime.plinkoHint": "Choose risk and rows. Bins show multipliers."
 }
