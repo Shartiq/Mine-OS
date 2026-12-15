@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.38.0-mu05
+# Mine-OS · Pixel PC 0.39.0-ec02
 
 Основная валюта MineBank и Steamine — эмер (EMR, Ɛ). После обновления все накопления остаются в MineBank. Кошелёк Steamine начинает с 0 Ɛ.
 
@@ -16,7 +16,7 @@
 
 Minecraft Java 26.1.2 · Fabric Loader 0.20.1 · Java 25
 
-Поставь `dist/pixelpc-0.38.0-mu05.jar` и Fabric API для 26.1.2 в папку `mods` профиля Fabric. Для сетевой игры нужны одинаковые версии на клиенте и сервере. Старый JAR отключи. Для сайтов добавь на клиент [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b). При первом запуске потребуется загрузка Chromium. Для выделенного сервера Rinku не нужен.
+Поставь `dist/pixelpc-0.39.0-ec02.jar` и Fabric API для 26.1.2 в папку `mods` профиля Fabric. Для сетевой игры нужны одинаковые версии на клиенте и сервере. Старый JAR отключи. Для сайтов добавь на клиент [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b). При первом запуске потребуется загрузка Chromium. Для выделенного сервера Rinku не нужен.
 
 ![Предпросмотр моделей комплекта](docs/setup.png)
 

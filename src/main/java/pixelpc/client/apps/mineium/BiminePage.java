@@ -64,10 +64,13 @@ final class BiminePage {
     private void message(String text) { notice=text; messageTicks=70; }
     void receive(Control cmd) {
         if (token==null || !cmd.target().equals(token.toString()) || !cmd.action().equals("bimine")) return;
+        response(cmd.value());
+    }
+    void response(String data) {
         wait=0;
-        if (cmd.value().equals("busy")) { refresh=10; message("Банк занят. Обновляю данные"); return; }
+        if (data.equals("busy")) { refresh=10; message("Банк занят. Обновляю данные"); return; }
         try {
-            String[] lines=cmd.value().split("\n");
+            String[] lines=data.split("\n");
             String[] h=lines[0].split(" ");
             name=h[1]; bank=Long.parseLong(h[2]); cash=Long.parseLong(h[3]);
             seq=Long.parseLong(h[4]); joined=Boolean.parseBoolean(h[5]);
@@ -129,7 +132,8 @@ final class BiminePage {
         leave();
     }
     private void submit() {
-        if (wait>0 || amount()<=0) { message("Введи сумму"); return; }
+        if (wait>0) return;
+        if (amount()<=0) { message("Введи сумму"); return; }
         if (total()==0) { message("Измени объём, минимум расчёта 1 EMR"); return; }
         if (!confirm) { confirm=true; return; }
         String op=tab==1?(mode==0?"buy":"sell"):OPS[mode];
@@ -137,6 +141,7 @@ final class BiminePage {
     }
     void click(int x,int y) {
         if (rows==null) return;
+        messageTicks=0;
         typing=false;
         if (y<75) {
             if (x>=136 && x<346) page((x-136)/70);
@@ -288,7 +293,8 @@ final class BiminePage {
         if (split>71) g.fill(71,231,split,235,RED);
         text(g,"Продажи "+sells,71,242,164,RED);
         text(g,"Покупки "+buys,242,242,165,GREEN);
-        text(g,"Запас   "+fmt(r.free()/1000.0)+" "+coin,71,261,330,WHITE);
+        text(g,"Запас   "+fmt(r.free()/1000.0)+" "+coin,71,261,166,WHITE);
+        text(g,"Объём   "+(buys+sells)+" EMR",242,261,165,WHITE);
         text(g,"Цена меняется после сделок игроков этого мира",71,277,337,GRAY);
     }
 
@@ -301,6 +307,10 @@ final class BiminePage {
         text(g,(input.isEmpty()?"0":input)+(typing?"_ ":" ")+unit,left+5,127,400-left,typing?GOLD:WHITE);
         String note=tab==1?(mode==0?"−":"+")+total()+" EMR":
             new String[]{"MineBank → Bimine","Bimine → MineBank","Bimine → Steamine"}[mode];
+        if (tab==1 && amount()>0 && total()>0) {
+            String avg=fmt(total()*1000.0/amount());
+            note+="   @ "+avg;
+        }
         text(g,note,left+3,149,401-left,GRAY);
         button(g,wait>0?"...":confirm?"Подтвердить":"Проверить",left,166,405-left,21,true);
     }
