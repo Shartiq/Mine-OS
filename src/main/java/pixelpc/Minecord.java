@@ -164,6 +164,11 @@ public final class Minecord {
         ServerPlayConnectionEvents.JOIN.register((handler,sender,server)->announce(current.getOrDefault(handler.player.getUUID(),handler.player.getUUID())));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { close(handler.player); broadcasts.remove(handler.player); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (identities!=null && server.getTickCount()%1200==0)
+                identities.advanceMarket().exceptionally(error->{
+                    LOG.log(System.Logger.Level.WARNING,"Bimine market update failed",error);
+                    return null;
+                });
             for (var entry:sessions.entrySet()) {
                 var s=entry.getValue();
                 if (s.video && (!chat(entry.getKey(),s) || !s.cameraReady())) stopVideo(entry.getKey(),s);
@@ -449,6 +454,10 @@ public final class Minecord {
     // Steamine charges or pays a MineID wallet; open MineBank windows of that account refresh.
     static java.util.concurrent.CompletableFuture<MineBank.Funding> fund(UUID account,long amount,long revision) {
         return identities.fund(account,amount,revision);
+    }
+
+    static java.util.concurrent.CompletableFuture<Bimine.Funding> coinFund(UUID id,int coin,long amount,long seq,long key) {
+        return identities.coinFund(id,coin,amount,seq,key);
     }
 
     static java.util.concurrent.CompletableFuture<Long> steamine(UUID account,long delta) {

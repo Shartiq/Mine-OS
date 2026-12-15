@@ -109,12 +109,32 @@ final class MineIdStore implements AutoCloseable {
         });
     }
 
+    CompletableFuture<Void> advanceMarket() {
+        return run(()->{
+            try { bank.market(System.currentTimeMillis()/1000,ThreadLocalRandom.current()); return null; }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
+    CompletableFuture<Bimine.Funding> coinFund(UUID id,int coin,long amount,long seq,long key) {
+        return run(()->{
+            try { return bank.coinFund(id,coin,amount,seq,key); }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
     CompletableFuture<MineBank.Result> banking(UUID owner,UUID account,String request) {
         return run(()->{
             try {
                 load();
                 var sender=index.values().stream().filter(x->x.id.equals(account) && x.owner.equals(owner))
                     .findFirst().orElseThrow();
+                if (request.startsWith("bi:profile ")) {
+                    String name=request.substring(11);
+                    var target=name.matches("[A-Za-z0-9_]{3,16}")?index.get(name):null;
+                    String response=bank.profile(account,target==null?null:new MineBank.User(target.id,target.name));
+                    return new MineBank.Result(response,null,null,null);
+                }
                 if (request.startsWith("bi:"))
                     return bank.bimine(new MineBank.User(account,sender.name),request.substring(3),System.currentTimeMillis()/1000);
                 return bank.execute(owner,new MineBank.User(account,sender.name),request,name->{

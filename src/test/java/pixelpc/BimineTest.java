@@ -31,9 +31,23 @@ public class BimineTest {
         assert call(bank,a,"sync","sync").split("\n")[1].startsWith("10 ");
         call(bank,a,"sell 3 0 9990 10","ok");
         call(bank,a,"out 4 0 0 600","ok");
-        call(bank,a,"store 5 0 0 300","ok");
-        call(bank,a,"store 5 0 0 300","stale");
-        assert bank.steamine(a.id(),0)==300 && bank.library(a.id(),false).balance()==700;
+        call(bank,a,"store 5 0 0 300","invalid");
+        call(bank,a,"redeem 5 0 10000 100","invalid");
+        call(bank,a,"buy 5 0 10000 6","ok");
+        assert bank.profile(b.id(),a).equals("hidden");
+        call(bank,a,"privacy 6 0 0 2","ok");
+        String view=bank.profile(b.id(),a);
+        assert view.startsWith("profile Alpha false true ") && !view.contains(a.id().toString());
+        assert !view.contains("buy") && !view.contains("out") && !view.contains("700 ");
+        assert bank.profile(a.id(),a).startsWith("profile Alpha true true ");
+        assert bank.coinFund(a.id(),0,500,7,9994).status().equals("coins");
+        assert bank.coinFund(a.id(),0,100,7,9994).status().equals("ok");
+        assert bank.coinFund(a.id(),0,100,7,9994).status().equals("stale");
+        assert bank.steamine(a.id(),0)==100 && bank.library(a.id(),false).balance()==700;
+        call(bank,a,"sell 8 0 9997 3","ok");
+        assert call(bank,a,"sync","sync").startsWith("sync Alpha 700 200 ");
+        call(bank,a,"privacy 9 0 0 1","ok");
+        assert bank.profile(b.id(),a).equals("hidden");
         assert bank.steamine(b.id(),0)==0 && bank.library(b.id(),false).balance()==100;
         for (var c:Bimine.Coin.values()) {
             long n=c.initial,x=n/10;
@@ -49,6 +63,34 @@ public class BimineTest {
         String report=call(bank,b,"sync","sync");
         assert report.split("\n")[1].split(",").length==96 && report.lines().count()==36;
         assert report.split(" ")[3].equals("900");
+        var rng=new java.util.Random(27);
+        bank.market(10060,rng);
+        var quote=bank.coinFund(b.id(),0,0,0,0);
+        for (var c:Bimine.Coin.values()) {
+            long key=quote.keys()[c.ordinal()];
+            assert c.stock(key)==c.initial && c.price(key)!=c.price(c.initial);
+            assert c.quote(key,c.initial/2)>2*c.quote(key,c.initial/4);
+        }
+        assert call(bank,b,"sync","sync").equals(call(new MineBank(path),b,"sync","sync"));
+        call(bank,b,"buy 122 0 10000 1","stale");
+        call(bank,b,"buy 122 0 "+quote.keys()[0]+" 2","ok");
+        bank.market(10120,rng);
+        assert bank.coinFund(b.id(),0,10,123,quote.keys()[0]-2).status().equals("stale");
+        assert bank.steamine(b.id(),0)==0;
+        var states=new java.util.Properties();
+        var regimes=new java.util.HashSet<String>();
+        boolean up=false,down=false;
+        long last=10000;
+        for (int i=0;i<500;i++) {
+            Bimine.advance(states,i,rng);
+            regimes.add(states.getProperty("bi.trend.DOG"));
+            long bp=Long.parseLong(states.getProperty("bi.bp.DOG"));
+            assert bp>=6000 && bp<=15000;
+            up|=bp-last>200; down|=last-bp>200;
+            last=bp;
+        }
+        assert up && down && regimes.size()==3;
+        assert states.getProperty("bi.timeline").split(",").length==64;
         System.out.println("Bimine: shared quotes, conservation, replay, history, restart, MineBank and Steamine OK");
     }
 }

@@ -135,6 +135,25 @@ final class MineBank {
         data.setProperty("rev."+id,Long.toString(number(data,"rev."+id)+1));
     }
 
+    synchronized void market(long now,java.util.random.RandomGenerator rng) throws IOException {
+        var next=(Properties)read().clone();
+        Bimine.advance(next,now,rng);
+        commit(next);
+    }
+
+    synchronized String profile(UUID requester,User target) throws IOException {
+        if (target==null) return "hidden";
+        return new Bimine.Account(read(),target.id(),0,0).profile(target.name(),requester.equals(target.id()));
+    }
+
+    synchronized Bimine.Funding coinFund(UUID id,int coin,long amount,long seq,long key) throws IOException {
+        var next=amount==0?read():(Properties)read().clone();
+        var account=new Bimine.Account(next,id,0,System.currentTimeMillis()/1000);
+        String status=amount==0?"sync":account.store(coin,amount,seq,key);
+        if (status.equals("ok")) commit(next);
+        return account.funding(status);
+    }
+
     synchronized Result bimine(User user,String request,long now) throws IOException {
         var data=read();
         UUID id=user.id();
