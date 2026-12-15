@@ -154,7 +154,7 @@ public final class App implements DesktopApp {
         return new java.math.BigDecimal(input.replace(',','.')).movePointRight(2).longValueExact();
     }
     private static String money(long value) {
-        return String.format(Locale.ROOT,"%d.%02d MC",value/100,value%100);
+        return String.format(Locale.ROOT,"%d.%02d Ɛ",value/100,value%100);
     }
     private void transfer() {
         long sum=cents(amount);
@@ -345,7 +345,7 @@ public final class App implements DesktopApp {
             button(g,tr(confirm?"send":"review"),268,153,137,25,mx,my,enabled);
         } else if (tab==2) {
             button(g,tr("allJobs"),309,27,96,19,mx,my,enabled);
-            String dailyText=tr("daily")+" +10 MC   "+(left(daily)>0?timer(left(daily)):tr("claim"));
+            String dailyText=tr("daily")+" +10 Ɛ   "+(left(daily)>0?timer(left(daily)):tr("claim"));
             button(g,dailyText,158,50,247,20,mx,my,enabled && left(daily)==0);
             var career=Career.values()[role];
             long count=counts[role];
@@ -358,7 +358,7 @@ public final class App implements DesktopApp {
             text(g,tr("completed")+" "+count+"   +"+money(career.pay(count)),158,109,247,TEAL);
             text(g,tr(career+"Hint"),158,125,247,MUTED);
             if (career.interactive()) {
-                text(g,level==Career.TOP?tr("maxLevel"):tr("nextLevel")+" "+(5-count%5)+"   +0.50 MC",158,140,246,INK);
+                text(g,level==Career.TOP?tr("maxLevel"):tr("nextLevel")+" "+(5-count%5)+"   +0.50 Ɛ",158,140,246,INK);
                 text(g,left(job)>0?timer(left(job)):tr("ready"),158,166,103,MUTED);
                 button(g,tr("start"),268,158,137,25,mx,my,enabled);
                 return;
@@ -369,7 +369,7 @@ public final class App implements DesktopApp {
         } else if (tab==3 || tab==5) {
             for (int i=0;i<2;i++) button(g,tr("card")+" "+(i+1),158+126*i,51,121,20,mx,my,slot==i);
             boolean issued=cards[slot]!=0;
-            String number=issued?"MC  ••••  "+cards[slot]:tr("noCard");
+            String number=issued?"EMR  ••••  "+cards[slot]:tr("noCard");
             if (tab==3) {
                 g.fill(158,77,405,144,frozen[slot]?MUTED:slot==0?NAVY:0xff493672);
                 g.fill(158,77,162,144,slot==0?MINT:0xffffce86);

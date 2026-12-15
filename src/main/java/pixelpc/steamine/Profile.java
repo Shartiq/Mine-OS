@@ -15,7 +15,7 @@ public final class Profile {
     // RGB565 images in Base64, as produced by the Minecord image picker.
     public static final int AVATAR_B64=48*48*2*4/3, BACKGROUND_B64=180*48*2*4/3;
     private static final int START_POINTS=100, MEDAL_POINTS=100, MINUTE_POINTS=5;
-    // Starting MineCoin balance in cents, a placeholder until the server economy exists.
+    // Starting Emer balance in cents, a placeholder until the server economy exists.
     public static final long START_WALLET=5000;
 
     // Everything another player may see. Never contains the PIN hash.
@@ -151,7 +151,7 @@ public final class Profile {
 
     public void purchase() throws IOException { purchase(Games.MINE); }
 
-    // Buys a game license, paying its price from the wallet. Returns false without enough MineCoin.
+    // Buys a game license, paying its price from the wallet. Returns false without enough Emer.
     public boolean purchase(String id) throws IOException {
         Games.Game game=Games.get(id);
         if (game==null) throw new IllegalStateException("Unknown game");
@@ -320,7 +320,7 @@ public final class Profile {
 
     // ---------------------------------------------------------------- wallet and launches
 
-    // MineCoin balance in cents.
+    // Emer balance in cents.
     public long wallet() {
         String value=data.getProperty("wallet");
         return value==null?START_WALLET:count(data,"wallet");
@@ -328,7 +328,7 @@ public final class Profile {
 
     void addWallet(long delta) throws IOException {
         long next=wallet()+delta;
-        if (next<0) throw new IllegalStateException("Not enough MineCoin");
+        if (next<0) throw new IllegalStateException("Not enough Emer");
         update(Map.of("wallet",Long.toString(next)));
     }
 

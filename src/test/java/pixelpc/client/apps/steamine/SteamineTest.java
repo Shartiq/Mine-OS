@@ -451,7 +451,7 @@ public final class SteamineTest {
         b.click(40,30);
         b.click(100,120);
         assert b.game.reviews.size()==1 && b.game.reviews.get(0).author().equals("Marmello") && !b.game.canReview();
-        // Market: Marmello sells the Fire frame for 10 MC, Someone buys it.
+        // Market: Marmello sells the Fire frame for 10 Ɛ, Someone buys it.
         a.click(170,30);
         tabClick(a,CommunityPage.MARKET);
         assert a.showingMarket() && a.market.listings.isEmpty();

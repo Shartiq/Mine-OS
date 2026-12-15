@@ -1,6 +1,6 @@
 package pixelpc;
 
-// Prices and payouts in hundredths of a MineCoin. No client-supplied prices.
+// Prices and payouts in hundredths of an Emer. No client-supplied prices.
 public final class BankRules {
     private BankRules() {}
     public enum Product {

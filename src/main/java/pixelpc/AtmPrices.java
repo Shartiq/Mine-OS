@@ -2,7 +2,7 @@ package pixelpc;
 
 import java.util.*;
 
-// Vanilla item paths only. One hundred units equal 1 MC.
+// Vanilla item paths only. One hundred units equal 1 Ɛ.
 public final class AtmPrices {
     private AtmPrices() {}
     public static final Map<String,Integer> ITEMS;

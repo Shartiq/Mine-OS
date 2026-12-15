@@ -5,7 +5,7 @@ import java.util.List;
 import pixelpc.steamine.Items;
 import pixelpc.steamine.Wire;
 
-// Community market: players sell paid profile items to each other for MineCoin.
+// Community market: players sell paid profile items to each other for Emer.
 // The server moves items and coins; a listed item leaves the seller's inventory.
 final class Market {
     record Listing(String id,String seller,String display,Items.Item item,long price,long time) {}
@@ -13,7 +13,7 @@ final class Market {
     private final App app;
     List<Listing> listings=List.of();
     boolean loaded;
-    // Selling: chosen item and the price being typed in whole MineCoins.
+    // Selling: chosen item and the price being typed in whole Emers.
     Items.Item selling;
     String price="";
     boolean typing;

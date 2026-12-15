@@ -599,7 +599,7 @@ final class CommunityPage {
             text(g,label(item.key()),b.left()+20,b.top()+6,TEXT,b.width()-22);
         }
         if (m.selling!=null) {
-            field(g,PRICE,m.price,label("priceMc"),m.typing);
+            field(g,PRICE,m.price,label("priceEmer"),m.typing);
             greenButton(g,LIST,label("listItem"),LIST.contains(mx,my));
         }
         if (!m.message.isEmpty()) text(g,label("market_"+m.message),306,148,m.message.equals("listed") || m.message.equals("soldTo")?GREEN:RED,108);

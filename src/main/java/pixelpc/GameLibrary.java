@@ -10,7 +10,7 @@ public record GameLibrary(long balance,boolean mine) {
     public static final GameLibrary EMPTY=new GameLibrary(0,false);
 
     public GameLibrary {
-        if (balance<0) throw new IllegalArgumentException("Negative MineCoin balance");
+        if (balance<0) throw new IllegalArgumentException("Negative Emer balance");
     }
 
     public String encode() { return "v1 "+balance+" "+(mine?"1":"0"); }

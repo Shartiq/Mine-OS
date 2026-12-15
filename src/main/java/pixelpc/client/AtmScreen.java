@@ -90,7 +90,7 @@ final class AtmScreen extends Screen {
     private float scale() { return Math.min(width/436f,height/252f); }
     private boolean survival() { return minecraft.gameMode!=null && minecraft.gameMode.getPlayerMode()==GameType.SURVIVAL; }
     private static String tr(String key) { return Component.translatable("gui.pixelpc.atm."+key).getString(); }
-    private static String mc(long n) { return String.format(Locale.ROOT,"%d.%02d MC",n/100,n%100); }
+    private static String money(long n) { return String.format(Locale.ROOT,"%d.%02d Ɛ",n/100,n%100); }
     private void text(GuiGraphicsExtractor g,String s,int x,int y,int w,int color) {
         g.text(font,font.plainSubstrByWidth(s,w),x,y,color,false);
     }
@@ -121,7 +121,7 @@ final class AtmScreen extends Screen {
     private void draw(GuiGraphicsExtractor g) {
         text(g,"MineBank  /  ATM",12,12,123,MINT);
         text(g,"@"+account,138,12,125,WHITE);
-        right(g,mc(balance),383,12,MINT);
+        right(g,money(balance),383,12,MINT);
         button(g,"×",393,6,24,20,true);
         g.fill(0,32,424,240,PAPER);
         button(g,tr("inventory"),10,40,112,21,!catalog);
@@ -137,7 +137,7 @@ final class AtmScreen extends Screen {
             g.item(row.stack,14,y+3);
             text(g,row.stack.getHoverName().getString(),35,y+7,catalog?135:107,INK);
             if (!catalog) right(g,"×"+row.count(),163,y+7,MUTED);
-            right(g,mc(row.price()),233,y+7,GREEN);
+            right(g,money(row.price()),233,y+7,GREEN);
         }
         button(g,"▲",10,209,33,22,offset>0);
         button(g,"▼",205,209,33,22,offset+6<list.size());
@@ -147,14 +147,14 @@ final class AtmScreen extends Screen {
             text(g,tr(catalog?"unit":"choose"),255,54,152,INK);
             text(g,tr(catalog?"browse":"plain"),255,75,152,MUTED);
             if (status.equals("sold")) {
-                text(g,"+"+mc(paid),255,114,150,GREEN);
+                text(g,"+"+money(paid),255,114,150,GREEN);
                 text(g,tr("balance"),255,143,150,MUTED);
-                text(g,mc(balance),255,157,150,INK);
+                text(g,money(balance),255,157,150,INK);
             }
         } else {
             g.item(selected.stack,255,48);
             text(g,selected.stack.getHoverName().getString(),276,52,134,INK);
-            text(g,mc(selected.price())+" × "+quantity,255,76,150,MUTED);
+            text(g,money(selected.price())+" × "+quantity,255,76,150,MUTED);
             if (!confirm) {
                 button(g,"−",255,92,30,22,quantity>1);
                 button(g,"+",289,92,30,22,quantity<selected.count());
@@ -162,7 +162,7 @@ final class AtmScreen extends Screen {
                 button(g,tr("all"),359,92,46,22,true);
             } else text(g,tr("confirm"),255,99,150,RED);
             text(g,tr("receive"),255,124,150,MUTED);
-            text(g,"+"+mc(selected.price()*quantity),255,139,150,GREEN);
+            text(g,"+"+money(selected.price()*quantity),255,139,150,GREEN);
             boolean enabled=survival() && waiting==0 && !timeout;
             if (confirm) button(g,tr("cancel"),255,168,69,26,enabled);
             button(g,tr(confirm?"sell":"review"),confirm?328:255,168,confirm?77:150,26,enabled);

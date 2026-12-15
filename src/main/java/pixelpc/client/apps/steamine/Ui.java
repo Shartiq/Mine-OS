@@ -41,7 +41,7 @@ final class Ui {
 
     static String caps(String text) { return text.toUpperCase(Locale.ROOT); }
 
-    // MineCoin amount from cents: 1234 -> "12,34 MC".
+    // Emer amount from cents: 1234 -> "12,34 Ɛ".
     static String money(long cents) { return amount(cents)+" "+label("currency"); }
 
     // 1234 -> "12,34"

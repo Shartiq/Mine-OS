@@ -51,7 +51,7 @@ public final class App implements DesktopApp {
         boolean dark=bank!=null && bank.owns(midnight) && !classic;
         if (dark) g.fill(89,21,336,214,0xff11152a);
         if (bank!=null) {
-            String hint=bank.owns(midnight)?(dark?"◀ Classic":"Midnight ▶"):"Midnight    •    3.50 MC";
+            String hint=bank.owns(midnight)?(dark?"◀ Classic":"Midnight ▶"):"Midnight    •    3.50 Ɛ";
             g.text(font,hint,98,23,dark?0xffbba6ff:INK,false);
         }
         g.fill(96,34,329,60,dark?0xffb4eced:0xffc6e2cd);

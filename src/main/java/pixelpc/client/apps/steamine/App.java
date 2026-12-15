@@ -115,7 +115,7 @@ public final class App implements DesktopApp {
     private pixelpc.client.apps.minebank.App bank;
     private boolean classic;
     private boolean goldTheme() { return bank!=null && bank.owns(gold) && !classic; }
-    // MineBank of this desktop: the gold theme, and a nudge to refresh the MineCoin balance.
+    // MineBank of this desktop: the gold theme, and a nudge to refresh the Emer balance.
     public void bindBank(pixelpc.client.apps.minebank.App bank) { this.bank=bank; }
     public Window window() { return Window.FULL; }
     public void onAccessChanged(Runnable callback) { refresh=callback; }
@@ -925,7 +925,7 @@ public final class App implements DesktopApp {
         String notice=chat.toastTicks>0?chat.notice():"";
         if (!notice.isEmpty() && error.isEmpty()) text(g,"✉ "+notice,12,204,GOLD,200);
         else if (bank!=null && error.isEmpty()) {
-            String offer=bank.owns(gold)?(classic?"★ Gold":"◀ Classic"):"★ Gold    •    8 MC";
+            String offer=bank.owns(gold)?(classic?"★ Gold":"◀ Classic"):"★ Gold    •    8 Ɛ";
             text(g,offer,12,204,mx>=6 && mx<146 && my>=201?WHITE:GOLD,130);
         } else text(g,hint,12,204,error.isEmpty()?MUTED:RED,error.isEmpty()?110:200);
         if (download>0) {

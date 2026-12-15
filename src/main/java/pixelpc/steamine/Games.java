@@ -1,6 +1,6 @@
 package pixelpc.steamine;
 
-// Games sold in Steamine: id and price in MineCoin cents. The server charges these prices;
+// Games sold in Steamine: id and price in Emer cents. The server charges these prices;
 // the client catalog adds titles, art and store texts.
 public final class Games {
     private Games() {}
