@@ -124,7 +124,7 @@ final class BiminePage {
         if (rows!=null && (tab==0 || joined)) offset=Math.clamp(offset-(int)Math.signum(delta)*23,0,maxScroll());
         return true;
     }
-    private int maxScroll() { return tab==0?24:tab==1?90:174+log.length*16; }
+    private int maxScroll() { return tab==0?122:tab==1?90:174+log.length*16; }
     private void page(int next) {
         tab=next;
         offset=mode=0;
@@ -196,14 +196,12 @@ final class BiminePage {
         g.pose().pushMatrix();
         g.pose().translate(0,-offset);
         my+=offset;
-        if (tab==0) overview(g);
-        else if (!joined) {
-            text(g,"Профиль Bimine через MineID и MineBank",124,106,276,WHITE);
-            button(g,"Создать профиль",148,130,185,25,true);
-        } else if (tab==1) exchange(g);
-        else wallet(g);
-        g.pose().popMatrix();
-        g.disableScissor();
+        try {
+            content(g);
+        } finally {
+            g.pose().popMatrix();
+            g.disableScissor();
+        }
         if (tab==0 || joined) {
             int thumb=139*139/(139+maxScroll()),top=75+offset*(139-thumb)/maxScroll();
             g.fill(413,top,415,top+thumb,GRAY);
@@ -212,6 +210,15 @@ final class BiminePage {
             g.fill(67,196,411,213,LINE);
             text(g,notice,74,201,331,GOLD);
         }
+    }
+
+    private void content(GuiGraphicsExtractor g) {
+        if (tab==0) overview(g);
+        else if (!joined) {
+            text(g,"Профиль Bimine через MineID и MineBank",124,106,276,WHITE);
+            button(g,"Создать профиль",148,130,185,25,true);
+        } else if (tab==1) exchange(g);
+        else wallet(g);
     }
 
     private void overview(GuiGraphicsExtractor g) {
@@ -233,6 +240,42 @@ final class BiminePage {
             chart(g,i,328,y+4,74,12,96,tint);
         }
         text(g,"Изменение за последние 96 точек рынка",73,217,330,GRAY);
+        long buys=0,sells=0,largest=0;
+        int leader=0;
+        for (int i=0;i<rows.length;i++) {
+            long sum=0;
+            for (Point point:rows[i].points) {
+                buys+=Math.max(0,point.flow);
+                sells+=Math.max(0,-point.flow);
+                sum+=Math.abs(point.flow);
+            }
+            if (sum>largest) { largest=sum; leader=i; }
+        }
+        long volume=buys+sells;
+        g.fill(68,234,409,327,PANEL);
+        text(g,"Активность рынка",79,243,210,WHITE);
+        if (volume==0) {
+            text(g,"Пока нет сделок",79,265,280,GOLD);
+            text(g,"Графики обновятся после первого обмена",79,283,318,GRAY);
+            return;
+        }
+        int share=(int)Math.round(100.0*buys/volume);
+        for (int i=0;i<=100;i++) {
+            double angle=Math.PI*i/100;
+            int x=133-(int)Math.round(45*Math.cos(angle)),y=311-(int)Math.round(45*Math.sin(angle));
+            int tint=i<30?RED:i<50?0xffff9847:i<70?GOLD:GREEN;
+            g.fill(x-2,y-2,x+3,y+3,tint);
+        }
+        double angle=Math.PI*share/100;
+        int x=133-(int)Math.round(45*Math.cos(angle)),y=311-(int)Math.round(45*Math.sin(angle));
+        g.fill(x-3,y-3,x+4,y+4,WHITE);
+        text(g,share+"%",121,295,49,WHITE);
+        text(g,"Покупки "+share+"%",200,263,101,GREEN);
+        text(g,"Продажи "+(100-share)+"%",305,263,100,RED);
+        g.fill(200,279,400,283,RED);
+        if (share>0) g.fill(200,279,200+2*share,283,GREEN);
+        text(g,"Оборот "+volume+" EMR",200,291,202,WHITE);
+        text(g,"Лидер по объёму   "+COINS[leader],200,307,202,GOLD);
     }
 
     private void chart(GuiGraphicsExtractor g,int index,int x,int y,int width,int h,int limit,int color) {
