@@ -31,7 +31,7 @@ final class Apps {
     private final pixelpc.client.apps.notes.App notes;
     private final pixelpc.client.apps.files.App files;
     private final Drive personal;
-    private Drive desktop,portable;
+    private Drive desktop,portable,cloud;
     private boolean diskError;
     final NotificationLog notifications=new NotificationLog();
     private int menuX=-1,menuY;
@@ -74,6 +74,12 @@ final class Apps {
         files=find(pixelpc.client.apps.files.App.class);
         files.hardware(specs);
         personal=notes.drive();
+        if (signed) {
+            var bank=find(pixelpc.client.apps.minebank.App.class);
+            files.backups(find(pixelpc.client.apps.mine.App.class));
+            files.cloudCheckout(plan->bank.buyCloud(plan,status->
+                notifications.post("MineCloud",Component.translatable("gui.pixelpc.bank."+status).getString(),files)));
+        }
         if (!guest) {
             var cord=find(pixelpc.client.apps.minecord.App.class);
             cord.onMessage(()->notifications.post("Minecord",tr("newMessage"),cord));
@@ -99,12 +105,13 @@ final class Apps {
     Drive currentVolume() { return notes.drive(); }
     Drive nextVolume(Drive d) {
         if (guest) return personal;
-        if (d==personal) return desktop!=null?desktop:portable!=null?portable:personal;
-        return d==desktop && portable!=null?portable:personal;
+        if (d==personal && desktop!=null) return desktop;
+        if ((d==personal || d==desktop) && portable!=null) return portable;
+        return d!=cloud && cloud!=null?cloud:personal;
     }
-    boolean hasPersonal() { return !guest && (desktop!=null || portable!=null); }
+    boolean hasPersonal() { return !guest && (desktop!=null || portable!=null || cloud!=null); }
     String searchScope(Drive disk) {
-        return disk.medium()!=null?disk.medium().label():tr(guest?"guest":disk==personal?"private":"shared");
+        return disk.plan()!=null?"MineCloud":disk.medium()!=null?disk.medium().label():tr(guest?"guest":disk==personal?"private":"shared");
     }
     void index(QuickSearch search,Drive disk) {
         disk.load();
@@ -126,6 +133,18 @@ final class Apps {
     void receive(CustomPacketPayload packet) {
         if (packet instanceof DiskPacket disk) {
             if (!token.equals(disk.session()) || guest) return;
+            if (disk.action().matches("(r?cloud|plan)[0-3]")) {
+                int tier=disk.action().charAt(disk.action().length()-1)-'0';
+                var plan=pixelpc.CloudPlan.of(tier);
+                if (disk.action().startsWith("plan")) {
+                    if (cloud!=null && plan.capacity>cloud.capacity()) cloud.upgrade(plan);
+                } else try {
+                    cloud=Drive.remote(disk.data(),disk.action().startsWith("r")?null:
+                        data->ClientPlayNetworking.send(new DiskPacket(token,"cwrite",data)),null,plan);
+                    files.switcher(this::volume,nextVolume(notes.drive()));
+                } catch (java.io.IOException bad) { notifications.post("MineCloud",tr("error"),files); }
+                return;
+            }
             var model=pixelpc.Medium.fromPacket(disk.action());
             if (model!=null) {
                 try {
@@ -146,8 +165,13 @@ final class Apps {
                         volume(desktop);
                     } catch (java.io.IOException bad) { diskError=true; }
                 }
-                case "change","mchange" -> {
-                    Drive target=disk.action().equals("change")?desktop:portable;
+                case "cok" -> { if (cloud!=null) cloud.acknowledge(); }
+                case "cerror" -> {
+                    if (cloud!=null) cloud.reject();
+                    notifications.post("MineCloud",tr("error"),files);
+                }
+                case "change","mchange","cchange" -> {
+                    Drive target=disk.action().equals("cchange")?cloud:disk.action().equals("change")?desktop:portable;
                     if (target==null || !target.readOnly() || target.failed()) return;
                     int current=target.current();
                     if (!target.follow(disk.data())) {

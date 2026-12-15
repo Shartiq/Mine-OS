@@ -103,7 +103,7 @@ final class Mine {
         return file.resolveSibling(file.getFileName()+".bak");
     }
 
-    void save(Path file) throws IOException {
+    private Properties properties() {
         var data=new Properties();
         data.setProperty("strikes",Long.toString(strikes));
         data.setProperty("mined",Long.toString(mined));
@@ -115,6 +115,27 @@ final class Mine {
         data.setProperty("shaft",Integer.toString(shaft));
         for(int i=0;i<levels.length;i++) data.setProperty("level"+i,Integer.toString(levels[i]));
         data.setProperty("statsVersion","1");
+        return data;
+    }
+
+    String exportSave() throws IOException {
+        var out=new java.io.StringWriter();
+        properties().store(out,"MineCloud");
+        return out.toString();
+    }
+
+    static Mine importSave(String text,long now) throws IOException {
+        if (!text.startsWith("#MineCloud\n") && !text.startsWith("#MineCloud\r\n"))
+            throw new InvalidSave("Not a MineCloud save");
+        var data=new Properties();
+        try { data.load(new java.io.StringReader(text)); }
+        catch (IllegalArgumentException bad) { throw new InvalidSave(bad); }
+        if (!"1".equals(data.getProperty("statsVersion"))) throw new InvalidSave("Missing stats");
+        return decode(data,now);
+    }
+
+    void save(Path file) throws IOException {
+        var data=properties();
         // Commit the primary first. A failed write must never damage both copies.
         write(file,data);
         write(backup(file),data);
@@ -164,6 +185,12 @@ final class Mine {
         var data=new Properties();
         try (var in=Files.newInputStream(file)) {
             data.load(in);
+        } catch (IllegalArgumentException e) { throw new InvalidSave(e); }
+        return decode(data,now);
+    }
+
+    private static Mine decode(Properties data,long now) throws IOException {
+        try {
             if (data.containsKey("statsVersion") && !"1".equals(data.getProperty("statsVersion")))
                 throw new IOException("Unsupported mine statistics version");
             Mine m=new Mine(read(data,"last",now+86400000));

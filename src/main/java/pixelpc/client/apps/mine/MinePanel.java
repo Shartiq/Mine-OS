@@ -39,6 +39,23 @@ final class MinePanel {
         catch (IOException e) { return null; }
     }
 
+    String exportSave() throws IOException {
+        return (game!=null?game:Mine.load(path,System.currentTimeMillis())).exportSave();
+    }
+
+    void importSave(String text) throws IOException {
+        long now=System.currentTimeMillis();
+        Mine incoming=Mine.importSave(text,now);
+        Mine previous=game!=null?game:Mine.load(path,now);
+        previous.save(path.resolveSibling("mine-before-cloud-"+now+".properties"));
+        incoming.save(path);
+        game=incoming;
+        medals=new MedalNotices(game.stats());
+        confirm=hit=notice=glow=0;
+        restoredTicks=80;
+        failed=false;
+    }
+
     void open() {
         long now=System.currentTimeMillis();
         try {

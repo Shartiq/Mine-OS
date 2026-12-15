@@ -120,6 +120,8 @@ public final class Minecord {
         DriveBay machine;
         Medium.Disk mounted;
         Drive mediaWriter;
+        Drive cloud;
+        boolean cloudWriter;
         boolean hasMedia() { return mounted!=null && mounted.equals(DriveBay.find(level,pos)); }
         long diskWindow=-1;
         int diskWrites;
@@ -338,9 +340,39 @@ public final class Minecord {
             if (sessions.get(player)!=s || !s.active(player)) return;
             s.bankPending=false;
             if (error!=null) LOG.log(System.Logger.Level.WARNING,"MineBank unavailable",error);
-            else reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
+            else {
+                reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
+                if (ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) cloudOpen(player,s,result.plan());
+            }
             reply(player,"bank",s.token.toString(),error==null?result.message():"error");
         }));
+    }
+
+    // MineID and the paid plan both come from the authenticated bank session.
+    private static void cloudOpen(ServerPlayer player,Session s,CloudPlan plan) {
+        if (s.guest || s.login.isEmpty() || s.account==null) return;
+        try {
+            var existing=sessions.values().stream()
+                .filter(o->o.cloud!=null && s.account.equals(o.account)).findFirst();
+            Drive cloud=existing.isPresent()?existing.get().cloud:Drive.cloud(profileDir.getParent(),s.account,plan);
+            cloud.load();
+            if (cloud.failed()) throw new java.io.IOException("Unreadable MineCloud");
+            if (cloud.plan().capacity<plan.capacity) {
+                cloud.upgrade(plan);
+                sessions.forEach((viewer,o)->{
+                    if (o.cloud==cloud && o.active(viewer))
+                        ServerPlayNetworking.send(viewer,new DiskPacket(o.token,"plan"+plan.ordinal()));
+                });
+            }
+            if (s.cloud!=null) return;
+            boolean writer=sessions.values().stream().noneMatch(o->o.cloud==cloud && o.cloudWriter);
+            String action=(writer?"cloud":"rcloud")+cloud.plan().ordinal();
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,action,cloud.snapshot()));
+            s.cloud=cloud;
+            s.cloudWriter=writer;
+        } catch (java.io.IOException bad) {
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,"cerror"));
+        }
     }
 
     private static void diskOpen(ServerPlayer player,Session s) {
@@ -396,25 +428,28 @@ public final class Minecord {
         var s=sessions.get(player);
         if (s==null || s.guest || s.account==null || !s.token.equals(packet.session()) || !s.active(player)) return;
         boolean media=packet.action().equals("mwrite");
-        if (!media && !packet.action().equals("write")) return;
-        var target=media?s.mediaWriter:s.disk;
+        boolean cloud=packet.action().equals("cwrite");
+        if (cloud && !s.cloudWriter || !cloud && !media && !packet.action().equals("write")) return;
+        var target=cloud?s.cloud:media?s.mediaWriter:s.disk;
         if (target==null) return;
         if (media && !s.hasMedia()) { detach(player,s); return; }
         long window=s.level.getGameTime()/20;
         if (s.diskWindow!=window) { s.diskWindow=window; s.diskWrites=0; }
         if (++s.diskWrites>24 || !target.apply(packet.data())) {
-            if (media) { s.mediaWriter=null; s.mounted=null; }
+            if (cloud) { s.cloudWriter=false; s.cloud=null; }
+            else if (media) { s.mediaWriter=null; s.mounted=null; }
             else s.disk=null;
-            ServerPlayNetworking.send(player,new DiskPacket(s.token,media?"merror":"error"));
+            ServerPlayNetworking.send(player,new DiskPacket(s.token,cloud?"cerror":media?"merror":"error"));
             return;
         }
-        ServerPlayNetworking.send(player,new DiskPacket(s.token,media?"mok":"ok"));
+        ServerPlayNetworking.send(player,new DiskPacket(s.token,cloud?"cok":media?"mok":"ok"));
         sessions.forEach((viewer,other)->{
             if (other==s || other.guest || other.account==null) return;
-            boolean subscribed=media?s.mounted.equals(other.mounted) && other.mediaWriter==null && other.hasMedia()
+            boolean subscribed=cloud?other.cloud==target && s.account.equals(other.account)
+                :media?s.mounted.equals(other.mounted) && other.mediaWriter==null && other.hasMedia()
                 :other.readingDisk && other.level==s.level && other.pos.equals(s.pos);
             if (subscribed && other.active(viewer))
-                ServerPlayNetworking.send(viewer,new DiskPacket(other.token,media?"mchange":"change",packet.data()));
+                ServerPlayNetworking.send(viewer,new DiskPacket(other.token,cloud?"cchange":media?"mchange":"change",packet.data()));
         });
     }
 

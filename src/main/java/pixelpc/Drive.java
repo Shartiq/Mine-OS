@@ -26,12 +26,27 @@ public class Drive {
     private boolean shared,readOnly;
     private int pending;
     private Medium medium;
+    private CloudPlan cloud;
+    public CloudPlan plan() { return cloud; }
+    public int capacity() { return cloud!=null?cloud.capacity:medium!=null?medium.capacity:0; }
+    public void upgrade(CloudPlan plan) {
+        if (cloud==null || plan.capacity<cloud.capacity) throw new IllegalArgumentException();
+        cloud=plan;
+    }
+    public static Drive cloud(Path world,UUID account,CloudPlan plan) {
+        var d=server(world.resolve("mine-cloud").resolve(account+".vfs"));
+        d.cloud=plan;
+        return d;
+    }
+    private int cost(String body) {
+        return cloud==null?Medium.cost(body):Math.max(1,Math.ceilDiv(body.length(),256));
+    }
     private boolean noSpace;
     public Medium medium() { return medium; }
     public boolean noSpace() { return noSpace; }
-    public int used() { return entries.values().stream().mapToInt(e->Medium.cost(e.body)).sum(); }
+    public int used() { return entries.values().stream().mapToInt(e->cost(e.body)).sum(); }
     private boolean fits(Entry prev,String body) {
-        return medium==null || used()-(prev==null?0:Medium.cost(prev.body))+Medium.cost(body)<=medium.capacity;
+        return capacity()==0 || used()-(prev==null?0:cost(prev.body))+cost(body)<=capacity();
     }
     public static Drive mounted(Path world,Medium.Disk disk) {
         var d=server(disk.path(world));
@@ -50,8 +65,12 @@ public class Drive {
         return remote(snapshot,send,null);
     }
     public static Drive remote(byte[] snapshot,java.util.function.Consumer<byte[]> send,Medium medium) throws IOException {
+        return remote(snapshot,send,medium,null);
+    }
+    public static Drive remote(byte[] snapshot,java.util.function.Consumer<byte[]> send,Medium medium,CloudPlan plan) throws IOException {
         Drive d=new Drive();
         d.medium=medium;
+        d.cloud=plan;
         d.shared=true;
         d.sender=send;
         d.readOnly=send==null;
@@ -84,7 +103,7 @@ public class Drive {
         next=1;
         try {
             if (temporary() || Files.notExists(file)) {
-                if (medium==null) {
+                if (capacity()==0) {
                     String body=old==null?"":migrate();
                     entries.put(1,new Entry(1,0,"Notes.txt",false,body));
                     next=2;
@@ -110,7 +129,7 @@ public class Drive {
             if ((!e.folder && !e.name.endsWith(".txt")) || e.body.length()>LIMIT || (e.folder && !e.body.isEmpty()) || e.id<1 || e.id>=Integer.MAX_VALUE || entries.put(e.id,e)!=null) throw new IOException();
             next=Math.max(next,e.id+1);
         }
-        if (in.read()!=-1 || medium!=null && used()>medium.capacity) throw new IOException();
+        if (in.read()!=-1 || capacity()!=0 && used()>capacity()) throw new IOException();
         for (Entry e:entries.values())
             if (!validChain(e.id,e.parent) || !validName(e.name) || (e.parent>=0 && duplicate(e.id,e.parent,e.name)))
                 throw new IOException();

@@ -80,6 +80,22 @@ public final class App implements DesktopApp {
         confirm=false;
         recipient=amount=answer="";
     }
+    private Consumer<String> cloudReply;
+    public void buyCloud(pixelpc.CloudPlan plan,Consumer<String> notify) {
+        if (pending>0 || send==null || !ready) {
+            notify.accept(pending>0?"loading":"error");
+            if (pending==0) request("sync");
+            return;
+        }
+        cloudReply=notify;
+        request("cloud "+rev+" "+plan.ordinal());
+    }
+    private void finishCloud() {
+        if (cloudReply==null) return;
+        var callback=cloudReply;
+        cloudReply=null;
+        callback.accept(status.isEmpty()?"error":status);
+    }
     private void request(String command) {
         if (send==null || pending>0) return;
         pending=200;
@@ -89,7 +105,7 @@ public final class App implements DesktopApp {
     }
     public void tick(boolean visible) {
         if (visible && shift!=null && pending==0) shift.tick();
-        if (pending>0 && --pending==0) { leaveShift(); ready=false; status="error"; }
+        if (pending>0 && --pending==0) { leaveShift(); ready=false; status="error"; finishCloud(); }
         if (visible && dirty && pending==0 && !confirm) request("sync");
     }
     public void receive(CustomPacketPayload packet) {
@@ -143,6 +159,7 @@ public final class App implements DesktopApp {
                 if (tab==1 || tab==5) tab=0;
             }
         } catch (NumberFormatException bad) { status="error"; }
+        finally { finishCloud(); }
     }
 
     private long left(long seconds) { return Math.max(0,seconds-(System.nanoTime()-received)/1_000_000_000L); }
