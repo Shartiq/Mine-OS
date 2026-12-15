@@ -1,0 +1,19 @@
+package pixelpc.client;
+
+public final class CallTest {
+    private static void check(boolean ok) { if (!ok) throw new AssertionError(); }
+    public static void main(String[] args) {
+        var pads=new Soundboard();
+        check(pads.tick()==null);
+        pads.cycle(0,-1);
+        check(pads.pad(0)==7 && pads.pad(1)==1);
+        pads.trigger(0);
+        for (int i=0;i<6;i++) {
+            pads.trigger(1);
+            byte[] frame=pads.tick();
+            check(frame.length==1600 && !java.util.Arrays.equals(frame,new byte[1600]));
+        }
+        check(pads.tick()==null);
+        System.out.println("Minecord call checks passed");
+    }
+}

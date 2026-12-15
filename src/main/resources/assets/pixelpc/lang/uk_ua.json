@@ -766,5 +766,15 @@
   "gui.pixelpc.fs.wifi": "Налаштування мережі згодом",
   "gui.pixelpc.fs.layout": "Розкладка клавіатури",
   "gui.pixelpc.fs.unknownLayout": "Розкладка недоступна",
-  "gui.pixelpc.fs.winSpace": "Змінити у Windows — Win + Пробіл"
+  "gui.pixelpc.fs.winSpace": "Змінити у Windows — Win + Пробіл",
+  "gui.pixelpc.pads": "Звуки",
+  "gui.pixelpc.padHint": "Натисни для звуку · Колесо змінює мелодію",
+  "gui.pixelpc.pad0": "Вгору",
+  "gui.pixelpc.pad1": "Вниз",
+  "gui.pixelpc.pad2": "Луна",
+  "gui.pixelpc.pad3": "Дзвін",
+  "gui.pixelpc.pad4": "Пінг",
+  "gui.pixelpc.pad5": "Бас",
+  "gui.pixelpc.pad6": "Зірка",
+  "gui.pixelpc.pad7": "Бувай"
 }

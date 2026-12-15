@@ -766,5 +766,15 @@
   "gui.pixelpc.fs.wifi": "Network settings coming soon",
   "gui.pixelpc.fs.layout": "Keyboard layout",
   "gui.pixelpc.fs.unknownLayout": "Layout unavailable",
-  "gui.pixelpc.fs.winSpace": "Switch with Win + Space"
+  "gui.pixelpc.fs.winSpace": "Switch with Win + Space",
+  "gui.pixelpc.pads": "Sounds",
+  "gui.pixelpc.padHint": "Click to play · Scroll to change",
+  "gui.pixelpc.pad0": "Up",
+  "gui.pixelpc.pad1": "Down",
+  "gui.pixelpc.pad2": "Echo",
+  "gui.pixelpc.pad3": "Chime",
+  "gui.pixelpc.pad4": "Ping",
+  "gui.pixelpc.pad5": "Bass",
+  "gui.pixelpc.pad6": "Star",
+  "gui.pixelpc.pad7": "Bye"
 }
