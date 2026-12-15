@@ -77,11 +77,22 @@ public final class Minetify {
         info=sharing?"Live • "+MusicRange.RADIUS+"m":state.equals("missing")?"No speakers < 3m":"Private";
         headphones.close();
     }
+    private static double roomGain(Minecraft mc,BlockPos source) {
+        double distance=mc.player.position().distanceTo(source.getCenter());
+        if (distance>=MusicRange.RADIUS || mc.level==null) return 0;
+        var hit=mc.level.clip(new net.minecraft.world.level.ClipContext(
+            mc.player.getEyePosition(),source.getCenter(),
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,
+            net.minecraft.world.level.ClipContext.Fluid.NONE,mc.player));
+        boolean wall=hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK
+            && !hit.getBlockPos().equals(source);
+        return mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS)*MusicRange.gain(distance,wall);
+    }
+
     public void receive(Minecraft mc,MusicFrame packet) {
         if (mc.player==null || packet.pcm().length!=MusicFrame.SIZE) return;
         if (!mc.player.getUUID().equals(packet.sender()) && mc.isBlocked(packet.sender())) return;
-        double distance=mc.player.position().distanceTo(packet.source().getCenter());
-        double gain=mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS)*MusicRange.gain(distance);
+        double gain=roomGain(mc,packet.source());
         if (gain>0) {
             sources.put(packet.sender(),packet.source());
             speakers.play(packet.sender(),AudioTrack.mix(packet.pcm(),gain,false));
@@ -163,8 +174,7 @@ public final class Minetify {
             ClientPlayNetworking.send(new MusicFrame(LOCAL,net.minecraft.core.BlockPos.ZERO,AudioTrack.mix(frame,volume,true)));
             return;
         }
-        double distance=mc.player.position().distanceTo(origin.getCenter());
-        double gain=MusicRange.gain(distance)*mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS);
+        double gain=roomGain(mc,origin);
         if (gain<=0) {
             headphones.silence(LOCAL);
             return;
