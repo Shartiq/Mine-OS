@@ -40,6 +40,20 @@ public class MineIdStoreTest {
                 var second=store.submit(owner,true,"Alex_Work","012345").join();
                 assert second.status().equals("ok") && !second.account().equals(first.account());
                 assert MineProfile.load(root,second.account()).equals(MineProfile.DEFAULT);
+                var id=first.account();
+                var viewer=second.account();
+                assert store.banking(owner,id,"bi:open 0 0 0 1").join().message().startsWith("ok ");
+                assert store.banking(owner,id,"bi:profile alex").join().message().startsWith("profile Alex true false ");
+                assert store.banking(owner,viewer,"bi:profile Alex").join().message().equals("hidden");
+                assert store.banking(owner,id,"bi:privacy 1 0 0 2").join().message().startsWith("ok ");
+                assert store.banking(owner,viewer,"bi:profile aLeX").join().message().startsWith("profile Alex false true ");
+                assert store.banking(owner,viewer,"bi:profile Unknown").join().message().equals("hidden");
+                try {
+                    store.banking(other,id,"bi:privacy 2 0 0 1").join();
+                    throw new AssertionError("Owner mismatch accepted");
+                } catch (java.util.concurrent.CompletionException expected) {
+                    assert expected.getCause() instanceof NoSuchElementException;
+                }
                 assert !Files.readAllLines(root.resolve("id-alex.txt")).get(4)
                     .equals(Files.readAllLines(root.resolve("id-alex_work.txt")).get(4));
             }

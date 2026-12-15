@@ -351,6 +351,7 @@ public final class App implements DesktopApp {
                 else if (!status.equals("ok")) error=status.equals("signedOut")?"":status;
             }
             case "fund" -> { if (funding!=null) funding.receive(m); }
+            case "coinFund" -> { if (funding!=null) funding.coins(m); }
             case "me" -> {
                 banked=m.flag("bank");
                 boolean first=profile==null;

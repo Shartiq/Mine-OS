@@ -37,6 +37,10 @@ final class SteamineServer {
             service=new Service(server.getWorldPath(LevelResource.ROOT).resolve("steamine"),slow,server::execute);
             // Store credit follows the signed-in MineID. Only confirmed deposits debit MineBank.
             service.bank(new Service.Wallet() {
+                public java.util.concurrent.CompletableFuture<Bimine.Funding> coinFund(
+                        UUID id,int coin,long amount,long revision,long key) {
+                    return Minecord.coinFund(id,coin,amount,revision,key);
+                }
                 public UUID account(UUID player) {
                     ServerPlayer p=server.getPlayerList().getPlayer(player);
                     return p==null?null:Minecord.desktopAccount(p);

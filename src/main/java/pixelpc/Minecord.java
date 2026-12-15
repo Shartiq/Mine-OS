@@ -168,6 +168,11 @@ public final class Minecord {
         ServerPlayConnectionEvents.JOIN.register((handler,sender,server)->announce(current.getOrDefault(handler.player.getUUID(),handler.player.getUUID())));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { close(handler.player); broadcasts.remove(handler.player); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (identities!=null && server.getTickCount()%1200==0)
+                identities.advanceMarket().exceptionally(error->{
+                    LOG.log(System.Logger.Level.WARNING,"Bimine market update failed",error);
+                    return null;
+                });
             for (var entry:sessions.entrySet()) {
                 var s=entry.getValue();
                 if (s.video && (!chat(entry.getKey(),s) || !s.cameraReady())) stopVideo(entry.getKey(),s);
@@ -325,7 +330,11 @@ public final class Minecord {
     }
 
     private static void bank(ServerPlayer player,Session s,String request) {
-        if (s.bankPending || s.login.isEmpty() || request.length()>256) return;
+        boolean exchange=request.startsWith("bi:");
+        if (s.bankPending || s.login.isEmpty() || request.length()>256) {
+            if (exchange) reply(player,"bimine",s.token.toString(),"busy");
+            return;
+        }
         s.bankPending=true;
         var server=s.level.getServer();
         identities.banking(player.getUUID(),s.account,request).whenComplete((result,error)->server.execute(()->{
@@ -340,7 +349,15 @@ public final class Minecord {
             if (sessions.get(player)!=s || !s.active(player)) return;
             s.bankPending=false;
             if (error!=null) LOG.log(System.Logger.Level.WARNING,"MineBank unavailable",error);
-            else {
+            if (exchange) {
+                if (error==null && result.message().startsWith("ok ")) {
+                    reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
+                    reply(player,"bankRefresh",s.token.toString(),"");
+                }
+                reply(player,"bimine",s.token.toString(),error==null?result.message():"error");
+                return;
+            }
+            if (error==null) {
                 reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
                 if (ServerPlayNetworking.canSend(player,DiskPacket.TYPE)) cloudOpen(player,s,result.plan());
             }
@@ -476,6 +493,10 @@ public final class Minecord {
     // Steamine charges or pays a MineID wallet; open MineBank windows of that account refresh.
     static java.util.concurrent.CompletableFuture<MineBank.Funding> fund(UUID account,long amount,long revision) {
         return identities.fund(account,amount,revision);
+    }
+
+    static java.util.concurrent.CompletableFuture<Bimine.Funding> coinFund(UUID id,int coin,long amount,long seq,long key) {
+        return identities.coinFund(id,coin,amount,seq,key);
     }
 
     static java.util.concurrent.CompletableFuture<Long> steamine(UUID account,long delta) {
@@ -686,7 +707,7 @@ public final class Minecord {
                     bankChanged(account,result.debit());
                     sessions.forEach((other,remote)->{
                         if (account.equals(remote.account) && remote.active(other))
-                            reply(other,"bankDebit",remote.token.toString(),"");
+                            reply(other,"bankRefresh",remote.token.toString(),"");
                     });
                 }
                 if (sessions.get(p)==s && account.equals(s.account) && s.active(p))

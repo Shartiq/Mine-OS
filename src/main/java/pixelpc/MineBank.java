@@ -42,6 +42,15 @@ final class MineBank {
 
     private void commit(Properties data) throws IOException {
         data.setProperty("version","1");
+        String record=null;
+        Path archive=dir.resolve("bimine-prices.csv");
+        long offset=0;
+        if (saved!=null && number(data,"bi.step")>number(saved,"bi.step")) {
+            String timeline=data.getProperty("bi.timeline");
+            record=timeline.substring(timeline.lastIndexOf(',')+1).replace(':',',')+"\n";
+            if (Files.exists(archive)) offset=Math.min(Files.size(archive),number(saved,"bi.archiveBytes"));
+            data.setProperty("bi.archiveBytes",Long.toString(offset+record.length()));
+        }
         var buffer=new ByteArrayOutputStream();
         data.store(buffer,"MineBank");
         byte[] bytes=buffer.toByteArray();
@@ -53,6 +62,15 @@ final class MineBank {
             try (var out=new DataOutputStream(Files.newOutputStream(tmp))) {
                 out.writeLong(crc.getValue());
                 out.write(bytes);
+            }
+            // The committed offset makes any interrupted append disposable on retry.
+            if (record!=null) {
+                try (var journal=new RandomAccessFile(archive.toFile(),"rw")) {
+                    journal.setLength(offset);
+                    journal.seek(offset);
+                    journal.writeBytes(record);
+                    journal.getFD().sync();
+                }
             }
             Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             saved=data;
@@ -170,6 +188,45 @@ final class MineBank {
         String history=data.getProperty(key,"");
         data.setProperty(key,row+history.lines().limit(49).map(s->"\n"+s).collect(java.util.stream.Collectors.joining()));
         data.setProperty("rev."+id,Long.toString(number(data,"rev."+id)+1));
+    }
+
+    synchronized void market(long now,java.util.random.RandomGenerator rng) throws IOException {
+        var next=(Properties)read().clone();
+        Bimine.advance(next,now,rng);
+        commit(next);
+    }
+
+    synchronized String profile(UUID requester,User target) throws IOException {
+        if (target==null) return "hidden";
+        return new Bimine.Account(read(),target.id(),0,0).profile(target.name(),requester.equals(target.id()));
+    }
+
+    synchronized Bimine.Funding coinFund(UUID id,int coin,long amount,long seq,long key) throws IOException {
+        var next=amount==0?read():(Properties)read().clone();
+        var account=new Bimine.Account(next,id,0,System.currentTimeMillis()/1000);
+        String status=amount==0?"sync":account.store(coin,amount,seq,key);
+        if (status.equals("ok")) commit(next);
+        return account.funding(status);
+    }
+
+    synchronized Result bimine(User user,String request,long now) throws IOException {
+        var data=read();
+        UUID id=user.id();
+        var wallet=wallet(data,id);
+        boolean sync=request.equals("sync");
+        var next=sync?data:(Properties)data.clone();
+        var account=new Bimine.Account(next,id,wallet.balance(),now);
+        String status=sync?"sync":account.apply(request);
+        if (status.equals("ok")) {
+            long delta=account.bank-wallet.balance();
+            if (delta!=0) {
+                wallet=new GameLibrary(account.bank,wallet.mine());
+                next.setProperty("wallet."+id,wallet.encode());
+                record(next,id,now,delta>0?"receive":"topup","Bimine",delta);
+            }
+            commit(next);
+        }
+        return new Result(account.snapshot(user.name(),status),wallet,null,null,null);
     }
 
     synchronized Result execute(UUID owner,User user,String request,Function<String,User> lookup,long now) throws IOException {

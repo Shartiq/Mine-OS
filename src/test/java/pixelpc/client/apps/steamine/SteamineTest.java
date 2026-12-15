@@ -78,7 +78,19 @@ public final class SteamineTest {
             var account=java.util.UUID.randomUUID();
             var balances=new java.util.HashMap<java.util.UUID,Long>(java.util.Map.of(account,0L));
             service.bank(new pixelpc.steamine.Service.Wallet() {
-                long mainFunds=1000, revision;
+                long mainFunds=1000, revision, coinRevision;
+                public java.util.concurrent.CompletableFuture<pixelpc.Bimine.Funding> coinFund(
+                        java.util.UUID id,int coin,long amount,long rev,long key) {
+                    assert id.equals(account);
+                    if (amount!=0) {
+                        assert coin==1 && rev==coinRevision && key==179000 && amount==125;
+                        coinRevision++;
+                        balances.merge(id,amount,Long::sum);
+                    }
+                    return java.util.concurrent.CompletableFuture.completedFuture(new pixelpc.Bimine.Funding(
+                        amount==0?"sync":"ok",coinRevision,balances.get(id),
+                        new long[]{10000,179000,350000,1800000,50000000},new long[]{0,1000,0,0,0}));
+                }
                 public java.util.UUID account(java.util.UUID player) { return account; }
                 public java.util.concurrent.CompletableFuture<pixelpc.steamine.Service.Funding> fund(java.util.UUID id,long amount,long rev) {
                     if (amount>0) {
@@ -114,6 +126,18 @@ public final class SteamineTest {
             assert a.profile().owns("snake") && a.profile().wallet()==200 && balances.get(account)==200;
             a.send("purchase",Wire.msg().put("game","blaster"));
             assert !a.profile().owns("blaster") && a.profile().wallet()==200;
+            a.click(340,30);
+            a.click(300,App.menuRow(2).top()+4);
+            a.click(250,55);
+            a.click(151,70);
+            a.type("1,25");
+            a.click(240,165);
+            assert a.profile().wallet()==200;
+            a.click(240,165);
+            assert a.profile().wallet()==325;
+            a.click(240,165);
+            assert balances.get(account)==325;
+            a.click(120,165);
             // A credit to the Steamine wallet is visible on refresh.
             balances.put(account,5000L);
             a.send("me",Wire.msg());
