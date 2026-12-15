@@ -83,6 +83,33 @@ public final class App implements DesktopApp {
         g.text(font,fit,x+(w-font.width(fit))/2,y+(h-8)/2,fg,false);
     }
     private int edge() { return ui.compact?30:88; }
+    private static final int[] STAR={16,16,56,511,254,124,124,238,130};
+    private void starIcon(GuiGraphicsExtractor g,int x,int y,int color) {
+        for (int i=0;i<STAR.length;i++) for (int j=0;j<9;j++)
+            if ((STAR[i] & (1<<j))!=0) g.fill(x+j,y+i,x+j+1,y+i+1,color);
+    }
+    private void navIcon(GuiGraphicsExtractor g,int page,int y,int color) {
+        int x=16;
+        y+=8;
+        if (page==0) {
+            for (int i=0;i<5;i++) g.fill(x-i,y-5+i,x+i+1,y-4+i,color);
+            g.fill(x-3,y,x+4,y+4,color);
+            g.fill(x,y+1,x+2,y+4,NAV);
+        } else if (page==1) {
+            starIcon(g,12,y-5,color);
+        } else if (page==2) {
+            box(g,x-4,y-5,10,10,color);
+            box(g,x-3,y-4,8,8,NAV);
+            g.fill(x,y-3,x+1,y+1,color);
+            g.fill(x,y,x+3,y+1,color);
+        } else {
+            for (int i=0;i<3;i++) {
+                int yy=y-4+4*i,xx=x+(i==1?2:-2);
+                g.fill(x-4,yy,x+6,yy+1,color);
+                g.fill(xx,yy-1,xx+2,yy+2,color);
+            }
+        }
+    }
     private void sidebar(GuiGraphicsExtractor g) {
         int e=edge();
         g.fill(4,21,e,216,NAV);
@@ -92,7 +119,7 @@ public final class App implements DesktopApp {
             int y=i==3?196:50+18*i;
             boolean on=ui.game<0 && ui.section==i;
             if (on || hover(7,y,e-10,16)) box(g,7,y,e-10,16,on?0xff423875:HOVER);
-            text(g,switch(i){case 0->"⌂";case 1->"★";case 2->"◷";default->"⚙";},12,y+4,12,on?GOLD:SUB);
+            navIcon(g,i,y,on?GOLD:SUB);
             if (!ui.compact) text(g,tr(PAGES[i]),26,y+4,e-30,on?WHITE:SUB);
         }
         g.fill(10,106,e-6,107,TILE);
@@ -122,10 +149,6 @@ public final class App implements DesktopApp {
         if (ui.section==SETTINGS && ui.game<0) settings(g,x);
         else content(g,x);
     }
-    private void content(GuiGraphicsExtractor g,int x) {
-        art(g,HERO[ui.hero],x,30,316,52);
-        for (int i=0;i<5;i++) art(g,COVER[i],x+64*i,98,60,75);
-    }
     public void click(double dx,double dy) {
         int x=(int)dx,y=(int)dy;
         if (x<edge()) {
@@ -143,5 +166,184 @@ public final class App implements DesktopApp {
             save(); feedback();
         } else select(x,y);
     }
-    private void select(int x,int y) {}
+    private int cardWidth() { return (416-edge()-8)/5-4; }
+    private int top(int i) { return 216+i*26; }
+    private int limit() {
+        if (ui.section==SETTINGS || ui.game>=0 || ui.games().length==0) return 0;
+        return Math.max(0,top(ui.games().length)+4-216);
+    }
+    private void content(GuiGraphicsExtractor g,int x) {
+        int w=412-x;
+        if (ui.game>=0) {
+            detail(g,x,w);
+            return;
+        }
+        box(g,x,27,w-91,18,ui.search?0xff394263:TILE);
+        if (ui.search) g.fill(x+2,44,319,45,BLUE);
+        text(g,ui.query.isEmpty() && !ui.search?tr("search"):ui.query+(ui.search?"_":""),x+6,32,295-x,ui.search?WHITE:SUB);
+        text(g,ui.query.isEmpty()?"Ctrl+F":"×",ui.query.isEmpty()?282:308,32,37,SUB);
+        box(g,326,27,86,18,TILE);
+        text(g,tr("wallet")+"  —",332,32,76,GOLD);
+        int[] list=ui.games();
+        ui.offset=Math.min(ui.offset,limit());
+        int y=51-ui.offset;
+        g.enableScissor(x-1,48,418,216);
+        g.pose().pushMatrix();
+        if (ui.animations) {
+            double t=Math.clamp((System.nanoTime()-transition)/170000000.0,0,1);
+            g.pose().translate(0,(float)(4*(1-t)*(1-t)));
+        }
+        if (list.length==0) {
+            text(g,tr(PAGES[ui.section]),x,61,w,WHITE);
+            box(g,x,79,w,81,NAV);
+            text(g,tr(!ui.query.isEmpty()?"none":ui.section==FAV?"starHint":"recentHint"),x+9,96,w-18,SUB);
+            button(g,x+9,120,105,22,tr("all"),BLUE,WHITE);
+        } else {
+            int featured=list[Math.floorMod(ui.hero,list.length)];
+            art(g,HERO[featured],x,y,w,52);
+            text(g,"DIME  /  "+tr("preview"),x+10,y+6,182,GOLD);
+            g.pose().pushMatrix();
+            g.pose().translate(x+9,y+18);
+            g.pose().scale(1.7f,1.7f);
+            text(g,TITLES[featured],0,0,101,WHITE);
+            g.pose().popMatrix();
+            text(g,tr("tag"+featured),x+10,y+37,194,SUB);
+            if (list.length>1) {
+                button(g,390,y+5,17,18,"<",NAV,WHITE);
+                button(g,390,y+29,17,18,">",NAV,WHITE);
+            }
+            text(g,tr(ui.section==HOME?"all":PAGES[ui.section])+"  /  0"+list.length,x,y+61,179,WHITE);
+            String label=tr("overview");
+            text(g,label,411-ctx.mc().font.width(label),y+61,130,SUB);
+            int cw=cardWidth();
+            for (int i=0;i<list.length;i++) {
+                int id=list[i],left=x+i*(cw+4),cy=y+76;
+                boolean hot=my>=48 && hover(left,cy,cw,75);
+                if (hot && ui.animations) cy-=2;
+                if (hot) box(g,left-1,cy-1,cw+2,77,ACCENT[id]);
+                art(g,COVER[id],left,cy,cw,75);
+                boolean star=ui.favorites.contains(id);
+                if (star || hot) {
+                    box(g,left+cw-16,cy+2,14,13,0xe0151826);
+                    starIcon(g,left+cw-14,cy+4,star?GOLD:WHITE);
+                }
+                int row=top(i)-ui.offset;
+                box(g,x,row,w,24,hover(x,row,w,24)?HOVER:NAV);
+                g.fill(x+1,row+3,x+3,row+21,ACCENT[id]);
+                text(g,TITLES[id],x+8,row+8,70,WHITE);
+                text(g,tr("tag"+id),x+85,row+8,w-109,SUB);
+                text(g,">",399,row+8,10,GOLD);
+            }
+        }
+        g.pose().popMatrix();
+        g.disableScissor();
+        if (limit()>0) {
+            int sy=51+ui.offset*114/limit();
+            g.fill(415,51,417,213,NAV);
+            g.fill(415,sy,417,sy+48,0xff526782);
+        }
+    }
+    private void detail(GuiGraphicsExtractor g,int x,int w) {
+        int id=ui.game;
+        button(g,x,27,77,18,"< "+tr("back"),TILE,WHITE);
+        text(g,"DIME   /   "+TITLES[id],x+85,32,180,SUB);
+        box(g,386,27,26,18,hover(386,27,26,18)?HOVER:TILE);
+        starIcon(g,395,31,ui.favorites.contains(id)?GOLD:SUB);
+        art(g,COVER[id],x,54,112,140);
+        int left=x+122;
+        box(g,left,54,w-122,140,NAV);
+        text(g,tr("preview"),left+9,64,163,ACCENT[id]);
+        g.pose().pushMatrix();
+        g.pose().translate(left+9,80);
+        g.pose().scale(1.6f,1.6f);
+        text(g,TITLES[id],0,0,100,WHITE);
+        g.pose().popMatrix();
+        int y=103;
+        String line="";
+        for (String part:tr("info"+id).split(" ")) {
+            if (ctx.mc().font.width(line+part)>w-142) {
+                text(g,line,left+9,y,w-140,SUB);
+                y+=11; line="";
+            }
+            line+=part+" ";
+        }
+        text(g,line,left+9,y,w-140,SUB);
+        box(g,left+8,164,w-138,21,TILE);
+        text(g,tr("soon"),left+14,171,w-150,GOLD);
+        button(g,x,198,82,16,"< "+tr("prev"),TILE,WHITE);
+        button(g,323,198,89,16,tr("next")+" >",TILE,WHITE);
+        text(g,"0"+(id+1)+" / 05",x+w/2-17,202,48,SUB);
+    }
+    private void show(int id) { ui.view(Math.floorMod(id,5)); feedback(); }
+    private void star(int id) { ui.star(id); save(); feedback(); }
+    private void select(int x,int y) {
+        int left=edge()+8;
+        if (x<left || x>=412) return;
+        if (ui.game>=0) {
+            if (y>=27 && y<45) {
+                if (x<left+77) { ui.back(); feedback(); }
+                else if (x>=386) star(ui.game);
+            } else if (y>=198 && y<214) {
+                if (x<left+82) show(ui.game-1);
+                else if (x>=323) show(ui.game+1);
+            }
+            return;
+        }
+        ui.search=false;
+        if (y>=27 && y<45 && x<321) {
+            if (x>=302 && !ui.query.isEmpty()) ui.query="";
+            ui.search=true; ui.offset=0;
+            return;
+        }
+        if (y<48) return;
+        int[] list=ui.games();
+        if (list.length==0) {
+            if (x>=left+9 && x<left+114 && y>=120 && y<142) { ui.go(HOME); feedback(); }
+            return;
+        }
+        y+=ui.offset;
+        if (y>=51 && y<103) {
+            if (list.length>1 && x>=390) {
+                ui.hero=Math.floorMod(ui.hero+(y<77?-1:1),list.length);
+                feedback();
+            } else show(list[Math.floorMod(ui.hero,list.length)]);
+        } else if (y>=127 && y<202) {
+            int stride=cardWidth()+4,i=(x-left)/stride,local=(x-left)%stride;
+            if (i<list.length && local<cardWidth()) {
+                if (local>=cardWidth()-16 && y<143) star(list[i]);
+                else show(list[i]);
+            }
+        } else if (y>=216) {
+            int i=(y-216)/26;
+            if (i<list.length && y<top(i)+24) show(list[i]);
+        }
+    }
+    public boolean scroll(double x,double y,double delta) {
+        if (x<edge() || y<48 || ui.game>=0 || ui.section==SETTINGS) return false;
+        ui.offset=Math.clamp(ui.offset-(int)Math.signum(delta)*26,0,limit());
+        return true;
+    }
+    public boolean type(String input) {
+        if (!ui.search) return false;
+        if (ui.query.length()+input.length()<=24 && input.chars().noneMatch(Character::isISOControl))
+            ui.query+=input;
+        ui.offset=0;
+        return true;
+    }
+    public boolean key(KeyEvent e) {
+        int key=e.key();
+        if (key==256) return ui.back();
+        if (key==70 && (e.modifiers()&2)!=0) {
+            ui.go(HOME); ui.search=true;
+            return true;
+        }
+        if (ui.game>=0 && (key==263 || key==262)) {
+            show(ui.game+(key==263?-1:1));
+            return true;
+        }
+        if (!ui.search) return false;
+        if (key==259 && !ui.query.isEmpty()) ui.query=ui.query.substring(0,ui.query.offsetByCodePoints(ui.query.length(),-1));
+        if (key==257 && ui.games().length>0) show(ui.games()[0]);
+        return true;
+    }
 }

@@ -32,8 +32,8 @@ final class Lobby {
     }
     void star(int i) { if (!favorites.remove(i)) favorites.add(i); }
     boolean back() {
-        if (search || !query.isEmpty()) { search=false; query=""; offset=0; }
-        else if (game>=0) game=-1;
+        if (game>=0) game=-1;
+        else if (search || !query.isEmpty()) { search=false; query=""; offset=0; }
         else if (section!=HOME) go(HOME);
         else return false;
         return true;
