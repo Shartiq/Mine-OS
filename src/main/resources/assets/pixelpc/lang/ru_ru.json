@@ -764,5 +764,16 @@
   "gui.pixelpc.fs.wifi": "Настройка сети появится позже",
   "gui.pixelpc.fs.layout": "Раскладка клавиатуры",
   "gui.pixelpc.fs.unknownLayout": "Раскладка недоступна",
-  "gui.pixelpc.fs.winSpace": "Сменить в Windows — Win + Пробел"
+  "gui.pixelpc.fs.winSpace": "Сменить в Windows — Win + Пробел",
+  "gui.pixelpc.steamine.fundTitle": "Кошелёк Steamine",
+  "gui.pixelpc.steamine.fundAdd": "Пополнить",
+  "gui.pixelpc.steamine.fundConfirm": "Подтвердить",
+  "gui.pixelpc.steamine.fundDebit": "Списать",
+  "gui.pixelpc.steamine.fundAmount": "Сумма, EMR",
+  "gui.pixelpc.steamine.fundAfter": "Балансы после перевода",
+  "gui.pixelpc.steamine.fundHint": "Введи сумму или выбери вариант",
+  "gui.pixelpc.steamine.bankLow": "Недостаточно средств в MineBank",
+  "gui.pixelpc.steamine.invalidSum": "Проверь сумму и лимит кошелька",
+  "gui.pixelpc.steamine.changed": "Баланс изменился. Проверь снова",
+  "gui.pixelpc.steamine.funded": "Кошелёк пополнен"
 }

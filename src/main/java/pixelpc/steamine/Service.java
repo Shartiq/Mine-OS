@@ -15,9 +15,11 @@ public final class Service {
         void send(String op,Wire.Msg msg);
     }
 
-    // MineBank behind Steamine: the wallet of the MineID signed in on the player's desktop.
+    // MineBank behind Steamine: the store credit of the MineID signed in on the player's desktop.
     // Without one (tests, preview, no MineID) the Steamine account's own wallet is used.
+    public record Funding(long bank,long credit,long revision,String status) {}
     public interface Wallet {
+        java.util.concurrent.CompletableFuture<Funding> fund(UUID account,long amount,long revision);
         UUID account(UUID player);
         // Adds delta (negative to charge). Completes with the new balance, or -1 if refused.
         java.util.concurrent.CompletableFuture<Long> pay(UUID account,long delta);
@@ -37,7 +39,7 @@ public final class Service {
         Client client;
         Profile profile;
         boolean pending;
-        // MineID wallet of this desktop, its last known balance and a payment in flight.
+        // Steamine credit of this MineID, its last known balance and a payment in flight.
         UUID account;
         long balance=-1;
         boolean paying;
@@ -60,12 +62,33 @@ public final class Service {
 
     private long wallet(Session s) { return banked(s)?Math.max(0,s.balance):s.profile.wallet(); }
 
-    // Reads the MineBank balance again and sends fresh private state.
+    // Reads the store balance again and sends fresh private state.
     private void balance(Session s) {
         if (!banked(s)) { me(s); return; }
         bank.pay(s.account,0).whenComplete((value,error)->main.execute(()->{
             if (error==null && value>=0) s.balance=value;
             if (s.profile!=null) me(s);
+        }));
+    }
+
+    private void fund(Session s,Wire.Msg msg) {
+        if (!banked(s) || !s.account.equals(bank.account(s.client.player()))) { error(s,"denied"); return; }
+        if (s.paying) { error(s,"busy"); return; }
+        long amount=msg.big("amount",-1), revision=msg.big("revision",-1);
+        if (amount<0 || (amount>0 && revision<0)) { error(s,"invalidSum"); return; }
+        var profile=s.profile;
+        UUID id=s.account;
+        s.paying=true;
+        bank.fund(id,amount,revision).whenComplete((result,failure)->main.execute(()->{
+            s.paying=false;
+            if (s.profile!=profile || !id.equals(s.account) || sessions.get(s.client.player())!=s) return;
+            if (failure!=null) { error(s,"io"); return; }
+            for (Session other:sessions.values()) if (id.equals(other.account) && other.profile!=null) {
+                other.balance=result.credit();
+                me(other);
+            }
+            s.client.send("fund",Wire.msg().put("bank",result.bank()).put("revision",result.revision())
+                .put("status",result.status()));
         }));
     }
 
@@ -153,6 +176,7 @@ public final class Service {
             if (me==null) { client.send("login",Wire.msg().put("status","signedOut")); return; }
             switch (op) {
                 case "me" -> balance(s);
+                case "fund" -> fund(s,m);
                 case "purchase" -> {
                     String game=game(m);
                     if (Games.get(game)==null) { error(s,"unknown"); return; }
@@ -513,7 +537,7 @@ public final class Service {
 
     // ---------------------------------------------------------------- market
 
-    // account: the seller's MineID wallet that receives the money, or null for the Steamine wallet.
+    // account: the seller's MineID store credit that receives the money, or null for the Steamine wallet.
     record Listing(String id,String seller,String item,long price,long time,UUID account) {}
 
     private Path marketFile() { return root.resolve("market.txt"); }

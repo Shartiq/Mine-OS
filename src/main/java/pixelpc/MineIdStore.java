@@ -95,7 +95,14 @@ final class MineIdStore implements AutoCloseable {
     }
 
     // MineBank wallet of a MineID for Steamine; delta 0 only reads it.
-    CompletableFuture<GameLibrary> steamine(UUID account,long delta) {
+    CompletableFuture<MineBank.Funding> fund(UUID account,long amount,long revision) {
+        return run(()->{
+            try { return bank.fund(account,amount,revision); }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
+    CompletableFuture<Long> steamine(UUID account,long delta) {
         return run(()->{
             try { return bank.steamine(account,delta); }
             catch (IOException e) { throw new CompletionException(e); }

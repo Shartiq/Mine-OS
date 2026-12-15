@@ -764,5 +764,16 @@
   "gui.pixelpc.fs.wifi": "Network settings coming soon",
   "gui.pixelpc.fs.layout": "Keyboard layout",
   "gui.pixelpc.fs.unknownLayout": "Layout unavailable",
-  "gui.pixelpc.fs.winSpace": "Switch with Win + Space"
+  "gui.pixelpc.fs.winSpace": "Switch with Win + Space",
+  "gui.pixelpc.steamine.fundTitle": "Steamine wallet",
+  "gui.pixelpc.steamine.fundAdd": "Add funds",
+  "gui.pixelpc.steamine.fundConfirm": "Confirm",
+  "gui.pixelpc.steamine.fundDebit": "Debit",
+  "gui.pixelpc.steamine.fundAmount": "Amount, EMR",
+  "gui.pixelpc.steamine.fundAfter": "Balances shown after transfer",
+  "gui.pixelpc.steamine.fundHint": "Enter amount or pick a preset",
+  "gui.pixelpc.steamine.bankLow": "Insufficient MineBank funds",
+  "gui.pixelpc.steamine.invalidSum": "Check the amount or wallet limit",
+  "gui.pixelpc.steamine.changed": "Balance changed. Check again",
+  "gui.pixelpc.steamine.funded": "Funds added"
 }

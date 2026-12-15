@@ -211,6 +211,7 @@ public final class App implements DesktopApp {
     }
 
     public boolean type(String input) {
+        if (funding!=null) { funding.type(input); return true; }
         if (profile==null) {
             if (pending) return true;
             if (field==0 && input.matches("[A-Za-z0-9_]+") && name.length()+input.length()<=16) name+=input;
@@ -333,7 +334,9 @@ public final class App implements DesktopApp {
                 if (status.equals("wait")) { error="wait"; cooldown=(int)m.big("seconds",30)*20; }
                 else if (!status.equals("ok")) error=status.equals("signedOut")?"":status;
             }
+            case "fund" -> { if (funding!=null) funding.receive(m); }
             case "me" -> {
+                banked=m.flag("bank");
                 boolean first=profile==null;
                 if (first) profile=new Account(m);
                 else profile.update(m);
@@ -401,6 +404,7 @@ public final class App implements DesktopApp {
             case "saved" -> { if (editor!=null) editor.saved(); }
             case "bought" -> { if (editor!=null) editor.bought(m.flag("ok")); }
             case "error" -> {
+                if (funding!=null) { funding.fail(m.get("code")); return; }
                 String code=m.get("code");
                 if (game!=null && code.startsWith("review")) game.message=code;
                 else if (editor!=null && code.equals("denied")) editor.failed("denied");
@@ -478,6 +482,7 @@ public final class App implements DesktopApp {
     }
 
     public void tick(boolean visible) {
+        if (funding!=null) funding.tick();
         if (cooldown>0) cooldown--;
         if (editor!=null) editor.tick();
         chat.tick();
@@ -520,6 +525,7 @@ public final class App implements DesktopApp {
     boolean inLibrary() { return added; }
 
     public void close() {
+        funding=null;
         flushPlay();
         page(STORE_TAB);
         panel.close();
@@ -535,6 +541,7 @@ public final class App implements DesktopApp {
     public void dispose() { if (textures!=null) textures.trim(0); }
 
     public boolean scroll(double x,double y,double delta) {
+        if (funding!=null) return true;
         if (profile==null || confirming) return false;
         if (panel.open && FriendsPanel.AREA.contains(x,y)) return panel.wheel(x,y,delta);
         if (editor!=null) return editor.wheel(x,y,delta);
@@ -550,6 +557,7 @@ public final class App implements DesktopApp {
     }
 
     public void click(double x,double y) {
+        if (funding!=null) { funding.click(x,y); return; }
         if (bank!=null && profile!=null && !confirming && !menu && !panel.open && !notes.open && error.isEmpty()
                 && chat.toastTicks==0 && x>=6 && x<146 && y>=201 && y<214) {
             if (bank.owns(gold)) classic=!classic;
@@ -626,11 +634,18 @@ public final class App implements DesktopApp {
         else if (e.medals() && LIB_MEDALS.contains(x,y)) page(PROFILE_TAB);
     }
 
+    FundingDialog funding;
+    private boolean banked;
     private void menuAction(int row) {
         switch (row) {
             case 0 -> page(PROFILE_TAB);
             case 1 -> { page(PROFILE_TAB); editor=new Editor(this,Editor.BASIC); }
-            case 2 -> { page(PROFILE_TAB); editor=new Editor(this,Editor.SHOP); }
+            case 2 -> {
+                if (banked) {
+                    funding=new FundingDialog(this);
+                    funding.request(0);
+                } else { page(PROFILE_TAB); editor=new Editor(this,Editor.SHOP); }
+            }
             default -> logout();
         }
     }
@@ -639,7 +654,7 @@ public final class App implements DesktopApp {
 
     // Follows the mouse: a header tab opens its dropdown, which stays while the mouse is on it.
     void hover(double x,double y) {
-        if (menu || confirming || profile==null || notes.open) { hoverTab=-1; return; }
+        if (funding!=null || menu || confirming || profile==null || notes.open) { hoverTab=-1; return; }
         for (int t=STORE_TAB;t<=PROFILE_TAB;t++) if (tabBox(t).contains(x,y)) { hoverTab=t; return; }
         if (hoverTab>=0 && dropArea(hoverTab).contains(x,y)) return;
         hoverTab=-1;
@@ -788,6 +803,7 @@ public final class App implements DesktopApp {
     }
 
     public boolean key(KeyEvent event) {
+        if (funding!=null) { funding.key(event.key()); return true; }
         if ((event.modifiers() & (CTRL | ALT | SUPER))!=0) return false;
         int key=event.key();
         if (profile==null) return authKey(key);
@@ -873,6 +889,7 @@ public final class App implements DesktopApp {
         if (notes.open) notes.drawDropdown(g,mx,my);
         if (menu) drawMenu(g,mx,my);
         if (confirming) drawConfirm(g,mx,my);
+        if (funding!=null) funding.draw(g,mx,my,profile.wallet());
     }
 
     private void drawHeader(GuiGraphicsExtractor g,int mx,int my) {
@@ -899,7 +916,7 @@ public final class App implements DesktopApp {
         Box last=menuRow(MENU_ROWS-1);
         g.fill(272,42,416,last.bottom()+4,0xff3d4450);
         g.fill(273,43,415,last.bottom()+3,0xff3a3f4b);
-        String[] rows={label("menuProfile"),label("menuAccount")+" ",label("menuWallet")+" ",
+        String[] rows={label("menuProfile"),label("menuAccount")+" ",label(banked?"fundAdd":"menuWallet")+" ",
             label("menuSwitch"),label("menuLogout")};
         String[] extra={"",profile.name(),money(profile.wallet()),"",""};
         for (int i=0;i<MENU_ROWS;i++) {

@@ -764,5 +764,16 @@
   "gui.pixelpc.fs.wifi": "Налаштування мережі згодом",
   "gui.pixelpc.fs.layout": "Розкладка клавіатури",
   "gui.pixelpc.fs.unknownLayout": "Розкладка недоступна",
-  "gui.pixelpc.fs.winSpace": "Змінити у Windows — Win + Пробіл"
+  "gui.pixelpc.fs.winSpace": "Змінити у Windows — Win + Пробіл",
+  "gui.pixelpc.steamine.fundTitle": "Гаманець Steamine",
+  "gui.pixelpc.steamine.fundAdd": "Поповнити",
+  "gui.pixelpc.steamine.fundConfirm": "Підтвердити",
+  "gui.pixelpc.steamine.fundDebit": "Списати",
+  "gui.pixelpc.steamine.fundAmount": "Сума, EMR",
+  "gui.pixelpc.steamine.fundAfter": "Баланси після переказу",
+  "gui.pixelpc.steamine.fundHint": "Введи суму або обери варіант",
+  "gui.pixelpc.steamine.bankLow": "Недостатньо коштів у MineBank",
+  "gui.pixelpc.steamine.invalidSum": "Перевір суму та ліміт гаманця",
+  "gui.pixelpc.steamine.changed": "Баланс змінився. Перевір ще раз",
+  "gui.pixelpc.steamine.funded": "Гаманець поповнено"
 }

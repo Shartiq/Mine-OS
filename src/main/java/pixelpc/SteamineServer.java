@@ -35,16 +35,19 @@ final class SteamineServer {
                 return t;
             });
             service=new Service(server.getWorldPath(LevelResource.ROOT).resolve("steamine"),slow,server::execute);
-            // Money lives in MineBank: purchases and sales use the MineID signed in on the PC.
+            // Store credit follows the signed-in MineID. Only confirmed deposits debit MineBank.
             service.bank(new Service.Wallet() {
                 public UUID account(UUID player) {
                     ServerPlayer p=server.getPlayerList().getPlayer(player);
                     return p==null?null:Minecord.desktopAccount(p);
                 }
                 public java.util.concurrent.CompletableFuture<Long> pay(UUID account,long delta) {
-                    return Minecord.steamine(account,delta).thenApply(wallet->{
-                        if (wallet!=null && delta!=0) server.execute(()->Minecord.bankChanged(account,wallet));
-                        return wallet==null?-1L:wallet.balance();
+                    return Minecord.steamine(account,delta);
+                }
+                public java.util.concurrent.CompletableFuture<Service.Funding> fund(UUID account,long amount,long revision) {
+                    return Minecord.fund(account,amount,revision).thenApply(result->{
+                        if (result.status().equals("funded")) server.execute(()->Minecord.bankChanged(account,result.bank()));
+                        return new Service.Funding(result.bank().balance(),result.credit(),result.revision(),result.status());
                     });
                 }
             });
