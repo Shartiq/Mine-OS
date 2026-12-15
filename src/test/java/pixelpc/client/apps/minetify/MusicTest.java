@@ -10,6 +10,10 @@ public final class MusicTest {
     public static void main(String[] args) throws Exception {
         check(MusicRange.gain(6,false)==.25 && MusicRange.gain(6,true)==.07);
         check(MusicRange.gain(10,true)==0 && MusicRange.gain(2,false)==1);
+        byte[] pcm={100,0,-100,-1};
+        check(java.util.Arrays.equals(MusicRange.stereo(pcm,1,2,0,0),new byte[]{100,0,20,0,-100,-1,-20,-1}));
+        check(java.util.Arrays.equals(MusicRange.stereo(pcm,1,2,0,180),new byte[]{20,0,100,0,-20,-1,-100,-1}));
+        check(java.util.Arrays.equals(MusicRange.stereo(pcm,.5,0,3,0),new byte[]{50,0,50,0,-50,-1,-50,-1}));
         var dir=Files.createTempDirectory("minetify-test");
         var store=new TrackStore(dir);
         UUID owner=UUID.randomUUID(), id=UUID.randomUUID();
