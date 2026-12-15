@@ -257,7 +257,7 @@ final class Mineium {
         if (tab!=null) { press(x,y,0); return; }
         if (nativeSite() && x>=64 && x<416 && y>=53 && y<214) {
             if (page==MAIL || mail.auth) mail.click(x,y,page==MAIL);
-            else if (dime.lobby() && localX(x)>=326 && localX(x)<412 && localY(y)>=27 && localY(y)<45)
+            else if (dime.lobby() && localX(x)>=(mail.registered()?392:326) && localX(x)<412 && localY(y)>=27 && localY(y)<45)
                 mail.login();
             else if (dime.walletButton(localX(x),localY(y)) && !mail.registered()) mail.login();
             else dime.click(localX(x),localY(y));

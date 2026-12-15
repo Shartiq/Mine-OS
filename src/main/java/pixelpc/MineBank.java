@@ -158,6 +158,12 @@ final class MineBank {
     }
 
     synchronized DimeResult dimeAt(UUID id,String request,long millis) throws IOException {
+        if (request.equals("profile")) {
+            // Settle an expired Crash first. Return a consistent wallet and profile snapshot.
+            var sync=dimeAt(id,"sync",millis);
+            var stats=DimeStats.read(read(),"dimeHistory."+id);
+            return new DimeResult("profile\n"+stats.encode()+"\n--\n"+sync.message(),null);
+        }
         long now=millis/1000;
         Properties data=read();
         String key="dime."+id, journal="dimeHistory."+id;
@@ -325,6 +331,7 @@ final class MineBank {
     }
 
     private static void appendDime(Properties data,String journal,String row) {
+        DimeStats.record(data,journal,row);
         String previous=data.getProperty(journal,"").lines().limit(49)
             .collect(java.util.stream.Collectors.joining("\n"));
         data.setProperty(journal,row+(previous.isEmpty()?"":"\n"+previous));

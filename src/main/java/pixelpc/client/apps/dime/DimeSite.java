@@ -24,6 +24,7 @@ import pixelpc.Roulette;
 
 public final class DimeSite {
     private boolean wallet,linked,confirm;
+    private final DimeProfile profile=new DimeProfile(this);
     private String amount="",notice="";
     private int waiting,offset;
     private long revision=-1,bank,balance;
@@ -93,10 +94,11 @@ public final class DimeSite {
 
     public void registration(boolean registered) {
         linked=registered;
-        if (linked) request("sync");
+        if (linked) request(profile.visible?"profile":"sync");
         else {
             wallet=confirm=false;
             revision=-1;
+            profile.close();
             entries=java.util.List.of();
             cards.reset();
             wheel.clear();
@@ -142,7 +144,18 @@ public final class DimeSite {
         }
         waiting=0;
         confirm=false;
-        String[] lines=cmd.value().split("\n");
+        String response=cmd.value();
+        boolean snapshot=response.startsWith("profile\n");
+        if (snapshot) {
+            int split=response.indexOf("\n--\n");
+            if (split<0) { failed(); return; }
+            try {
+                var stats=pixelpc.DimeStats.decode(response.substring(8,split));
+                if (profile.visible) profile.load(stats);
+            } catch (RuntimeException bad) { failed(); return; }
+            response=response.substring(split+4);
+        }
+        String[] lines=response.split("\n");
         String[] header=lines[0].split(" ");
         boolean playing=header.length==8 && header[4].equals("bj");
         if (header.length!=(playing?8:header[0].equals("active")?7:4) || lines.length>51) { failed(); return; }
@@ -208,6 +221,7 @@ public final class DimeSite {
                 if (!ui.animations && ui.game==2 && !wallet) tone(1.3f);
             }
             if (notice.equals("done")) { amount=""; feedback(); }
+            if (profile.visible && !snapshot) request("profile");
         } catch (IllegalArgumentException | java.time.DateTimeException e) { failed(); }
     }
     public boolean walletButton(double x,double y) {
@@ -315,6 +329,7 @@ public final class DimeSite {
             try { ui.load(prefs); } catch (IOException | IllegalArgumentException ex) { saveError=true; }
             loaded=true;
         }
+        profile.close();
         editingBet=false;
         wallet=confirm=false;
         amount="";
@@ -330,12 +345,12 @@ public final class DimeSite {
         if (ui.sound && !DesktopAudio.muted()) ctx.mc().getSoundManager().play(
             SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(),1.62f,.09f));
     }
-    private String tr(String id) { return Component.translatable("gui.pixelpc.dime."+id).getString(); }
+    String tr(String id) { return Component.translatable("gui.pixelpc.dime."+id).getString(); }
     private void art(GuiGraphicsExtractor g,Identifier id,int x,int y,int w,int h) {
         g.blit(RenderPipelines.GUI_TEXTURED,id,x,y,0f,0f,w,h,w,h);
     }
     public void icon(GuiGraphicsExtractor g) { art(g,ICON,0,0,21,21); }
-    private void text(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
+    void text(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
         var font=ctx.mc().font;
         if (font.width(s)>width && (s.contains("Ɛ") || s.endsWith("×") || s.endsWith("_"))) {
             g.pose().pushMatrix();
@@ -345,15 +360,15 @@ public final class DimeSite {
             g.pose().popMatrix();
         } else g.text(font,font.plainSubstrByWidth(s,width),x,y,color,false);
     }
-    private void box(GuiGraphicsExtractor g,int x,int y,int w,int h,int color) {
+    void box(GuiGraphicsExtractor g,int x,int y,int w,int h,int color) {
         g.fill(x+1,y,x+w-1,y+h,color);
         g.fill(x,y+1,x+1,y+h-1,color);
         g.fill(x+w-1,y+1,x+w,y+h-1,color);
     }
-    private boolean hover(int x,int y,int w,int h) {
+    boolean hover(int x,int y,int w,int h) {
         return mx>=x && mx<x+w && my>=y && my<y+h;
     }
-    private void button(GuiGraphicsExtractor g,int x,int y,int w,int h,String label,int bg,int fg) {
+    void button(GuiGraphicsExtractor g,int x,int y,int w,int h,String label,int bg,int fg) {
         box(g,x,y,w,h,hover(x,y,w,h)?HOVER:bg);
         var font=ctx.mc().font;
         if (label.contains("Ɛ") && font.width(label)>w-5) {
@@ -363,7 +378,7 @@ public final class DimeSite {
         String fit=font.plainSubstrByWidth(label,w-3);
         g.text(font,fit,x+(w-font.width(fit))/2,y+(h-8)/2,fg,false);
     }
-    public boolean lobby() { return !wallet && ui.game<0 && ui.section!=SETTINGS; }
+    public boolean lobby() { return !profile.visible && !wallet && ui.game<0 && ui.section!=SETTINGS; }
     private int edge() { return ui.compact?30:88; }
     private static final int[] STAR={16,16,56,511,254,124,124,238,130};
     private void starIcon(GuiGraphicsExtractor g,int x,int y,int color) {
@@ -428,13 +443,27 @@ public final class DimeSite {
         g.fill(4,21,420,216,BG);
         sidebar(g);
         int x=edge()+8;
-        if (wallet) drawWallet(g,x);
+        if (profile.visible) profile.draw(g,x,account,balance,waiting>0,revision<0);
+        else if (wallet) drawWallet(g,x);
         else if (ui.section==SETTINGS && ui.game<0) settings(g,x);
         else content(g,x);
     }
     public void click(double dx,double dy) {
         int x=(int)dx,y=(int)dy;
         if (!finishBet()) return;
+        if (profile.visible) {
+            if (x>=edge()) {
+                if (profile.click(x,y,edge()+8)) request("profile");
+                return;
+            }
+            profile.close();
+        }
+        if (linked && lobby() && x>=326 && x<390 && y>=27 && y<45) {
+            ui.search=false;
+            profile.open();
+            if (waiting==0) request("profile");
+            return;
+        }
         if (walletButton(x,y) && linked) {
             wallet=true;
             ui.search=false;
@@ -476,8 +505,10 @@ public final class DimeSite {
         text(g,ui.query.isEmpty() && !ui.search?tr("search"):ui.query+(ui.search?"_":""),x+6,32,190-x,ui.search?WHITE:SUB);
         text(g,ui.query.isEmpty()?"Ctrl+F":"×",ui.query.isEmpty()?181:209,32,37,SUB);
         button(g,227,27,95,18,"+ "+(revision<0?tr("wallet"):format(balance)),0xff423875,GOLD);
-        box(g,326,27,86,18,TILE);
-        text(g,account,332,32,76,GOLD);
+        if (linked) {
+            button(g,326,27,64,18,tr("profile"),TILE,GOLD);
+            button(g,392,27,20,18,"@",TILE,SUB);
+        } else button(g,326,27,86,18,account,TILE,GOLD);
         int[] list=ui.games();
         ui.offset=Math.min(ui.offset,limit());
         int y=51-ui.offset;
@@ -888,6 +919,7 @@ public final class DimeSite {
         }
     }
     public boolean scroll(double x,double y,double delta) {
+        if (profile.visible) { profile.scroll(delta); return true; }
         if (wallet) {
             offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,entries.size()-4));
             return true;
@@ -897,6 +929,7 @@ public final class DimeSite {
         return true;
     }
     public boolean type(String input) {
+        if (profile.visible) return true;
         if (wallet) { change(amount+input); return true; }
         if (editingBet) { editBet(draft+input); return true; }
         if (!ui.search) return false;
@@ -907,6 +940,7 @@ public final class DimeSite {
     }
     public boolean key(KeyEvent e) {
         int key=e.key();
+        if (profile.visible) { if (key==256) profile.back(); return true; }
         if (wallet) {
             if (key==256) { wallet=confirm=false; return true; }
             if (key==259 && !amount.isEmpty()) change(amount.substring(0,amount.length()-1));
