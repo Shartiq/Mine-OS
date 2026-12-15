@@ -106,6 +106,9 @@ public final class Minecord {
             if (second!=window) { frames=commands=0; window=second; }
             return audio ? ++frames<=25 : ++commands<=24;
         }
+        int trackRequests;
+        long lastTrack=-1;
+        int trackStarts;
         long nextPost, nextProfile;
 
         final UUID token=UUID.randomUUID();
@@ -414,6 +417,18 @@ public final class Minecord {
     // Device of the player's open workstation, for other services. Null without a usable
     // signed-in (non-guest) desktop.
     // MineID signed in on the player's open workstation, for Steamine payments.
+    static String trackAuthor(ServerPlayer player,boolean chunk) {
+        var s=sessions.get(player);
+        if (s==null) return null;
+        long now=s.level.getGameTime();
+        if (now/20!=s.lastTrack/20) s.trackStarts=0;
+        if (!chunk && ++s.trackStarts>8) return null;
+        if (now!=s.lastTrack) s.trackRequests=0;
+        if (++s.trackRequests>3) return null;
+        s.lastTrack=now;
+        return s.login;
+    }
+
     static UUID desktopAccount(ServerPlayer player) {
         var s=sessions.get(player);
         return s!=null && !s.guest && s.account!=null && !s.login.isEmpty() && s.active(player)?s.account:null;

@@ -6,6 +6,10 @@ public final class MusicRange {
 
     private MusicRange() {}
 
+    public static double gain(double distance,boolean obstructed) {
+        return gain(distance)*(obstructed?.28:1);
+    }
+
     public static double gain(double distance) {
         double remaining=Math.clamp((RADIUS-distance)/(RADIUS-NEAR),0,1);
         return remaining*remaining;

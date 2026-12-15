@@ -3,7 +3,7 @@ package pixelpc.client.apps.steamine;
 import java.util.Locale;
 import pixelpc.steamine.Games;
 
-// Store catalog. Steamine sells games and apps; only games list system requirements.
+// Store catalog. Steamine sells games and apps; both can list system requirements.
 // Prices come from pixelpc.steamine.Games, which the server charges.
 final class Catalog {
     private Catalog() {}
@@ -57,7 +57,15 @@ final class Catalog {
         new String[]{"featSingle","featRecord","featMouse"},
         requirements("reqRamSmallMin","reqRamSmallRec","reqDiskSmallMin","reqDiskSmallRec"));
 
-    static final Entry[] ALL={MINE,SNAKE,BLASTER};
+    static final Entry STUDIO=new Entry(Games.STUDIO,"gui.pixelpc.steamine.studioTitle",
+        new String[]{"minestudio","mine studio","музыка","музика","студия","студія","music","piano roll"},
+        Kind.APP,"musicGenre","MineSoft","MineSoft","15.12.2026",
+        new String[]{"studioAbout","studioBeats","studioPiano","studioMix","studioSave"},
+        new String[]{"musicGenre","studioBeats","studioPiano"},
+        new String[]{"featKeyboard","featMouse","featSaves","featOffline"},
+        requirements("reqRamSmallMin","reqRamRec","reqDiskSmallMin","reqDiskRec"));
+
+    static final Entry[] ALL={MINE,SNAKE,BLASTER,STUDIO};
 
     static Entry get(String id) {
         for (Entry e:ALL) if (e.id().equals(id)) return e;

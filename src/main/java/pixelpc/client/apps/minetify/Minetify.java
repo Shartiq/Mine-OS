@@ -27,6 +27,49 @@ public final class Minetify {
     private final VoiceAudio headphones=new VoiceAudio(AudioTrack.FORMAT);
     private final VoiceAudio speakers=new VoiceAudio();
     private boolean sharing;
+    private final Releases releases=new Releases();
+    private final Equalizer eq=new Equalizer();
+    private int page;
+    private void adjust(double x,double y) {
+        if (x>=69 && x<304 && y>=96 && y<137) {
+            eq.set((int)(x-69)/47,Math.round((float)(116-y)*.6f));
+        }
+    }
+    boolean canDrag() { return page==2 && confirm==null && deletion==null; }
+    void drag(double x,double y) {
+        if (page==2 && confirm==null && deletion==null) adjust(x,y);
+    }
+    private Releases.Row deletion;
+    private AudioTrack confirm;
+    private String publicationTitle;
+    private static String tr(String key) { return Releases.tr(key); }
+    void leave() {
+        page=0;
+        releases.reset();
+        releases.rows.clear();
+        confirm=null;
+        deletion=null;
+    }
+    public void releasePacket(pixelpc.TrackPacket p) { releases.receive(p,this); }
+    void worldSong(Releases.Row row,byte[] data) {
+        stop();
+        anchor();
+        song=new AudioTrack(row.title(),null,null,-2);
+        eq.reset();
+        audio=new AudioTrack.DecoderTask(data);
+        info=row.author();
+        playing=true;
+    }
+    private void requestPublish() {
+        if (song==null || song.path()==null || audio==null || !audio.done || audio.failed ||
+                audio.length<=0 || audio.length>pixelpc.TrackStore.MAX/1600) {
+            releases.status=tr("limit");
+            return;
+        }
+        publicationTitle=song.title().replaceFirst("[.][^.]+$","").replace('|',' ').replace('§',' ').strip();
+        if (publicationTitle.length()>48) publicationTitle=publicationTitle.substring(0,48);
+        confirm=song;
+    }
     private BlockPos monitor, origin;
     private ResourceKey<Level> dimension;
     private final java.util.Map<UUID,BlockPos> sources=new java.util.HashMap<>();
@@ -61,10 +104,16 @@ public final class Minetify {
         } catch (IOException e) { info="Folder error"; }
     }
     boolean scroll(double delta) {
-        offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,tracks.size()-5));
+        if (page==2) return true;
+        if (page==1) {
+            releases.offset=Math.clamp(releases.offset-(int)Math.signum(delta),0,Math.max(0,releases.rows.size()-4));
+            return true;
+        }
+        offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,tracks.size()-4));
         return true;
     }
     public void disconnect() {
+        leave();
         sharing=false;
         sources.clear();
         speakers.close();
@@ -77,11 +126,22 @@ public final class Minetify {
         info=sharing?"Live • "+MusicRange.RADIUS+"m":state.equals("missing")?"No speakers < 3m":"Private";
         headphones.close();
     }
+    private static double roomGain(Minecraft mc,BlockPos source) {
+        double distance=mc.player.position().distanceTo(source.getCenter());
+        if (distance>=MusicRange.RADIUS || mc.level==null) return 0;
+        var hit=mc.level.clip(new net.minecraft.world.level.ClipContext(
+            mc.player.getEyePosition(),source.getCenter(),
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,
+            net.minecraft.world.level.ClipContext.Fluid.NONE,mc.player));
+        boolean wall=hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK
+            && !hit.getBlockPos().equals(source);
+        return mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS)*MusicRange.gain(distance,wall);
+    }
+
     public void receive(Minecraft mc,MusicFrame packet) {
         if (mc.player==null || packet.pcm().length!=MusicFrame.SIZE) return;
         if (!mc.player.getUUID().equals(packet.sender()) && mc.isBlocked(packet.sender())) return;
-        double distance=mc.player.position().distanceTo(packet.source().getCenter());
-        double gain=mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS)*MusicRange.gain(distance);
+        double gain=roomGain(mc,packet.source());
         if (gain>0) {
             sources.put(packet.sender(),packet.source());
             speakers.play(packet.sender(),AudioTrack.mix(packet.pcm(),gain,false));
@@ -108,11 +168,12 @@ public final class Minetify {
         }
         if (audio!=null) audio.close();
         song=tracks.get(i);
+        eq.reset();
         audio=new AudioTrack.DecoderTask(song);
         playing=true;
         headphones.resetFailure();
         info=song.radio()!=null?"LIVE":song.demo()>=0?"Mine-OS":"Local";
-        if (i<offset || i>=offset+5) offset=Math.max(0,i-2);
+        if (i<offset || i>=offset+4) offset=Math.max(0,i-2);
         scroll(0);
     }
     void toggle() {
@@ -123,6 +184,7 @@ public final class Minetify {
         }
     }
     public void tick(Minecraft mc) {
+        releases.tick();
         if (download!=null && download.isDone()) {
             download=null;
             refresh();
@@ -152,19 +214,20 @@ public final class Minetify {
                 song=null;
                 return;
             }
+            if (song.demo()==-2) { stop(); return; }
             int next=tracks.indexOf(song)+1;
             if (next>=tracks.size() || tracks.get(next).radio()!=null
                     || (tracks.get(next).demo()<0)!=(song.demo()<0)) { stop(); return; }
             select(next);
             return;
         }
+        frame=eq.apply(frame);
         if (sharing) {
             if (!ClientPlayNetworking.canSend(MusicFrame.TYPE)) { output("lost"); return; }
             ClientPlayNetworking.send(new MusicFrame(LOCAL,net.minecraft.core.BlockPos.ZERO,AudioTrack.mix(frame,volume,true)));
             return;
         }
-        double distance=mc.player.position().distanceTo(origin.getCenter());
-        double gain=MusicRange.gain(distance)*mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS);
+        double gain=roomGain(mc,origin);
         if (gain<=0) {
             headphones.silence(LOCAL);
             return;
@@ -175,17 +238,56 @@ public final class Minetify {
 
     void click(double x,double y) {
         if (x<64 || x>=311 || y<25 || y>=211) return;
-        if (missing && y>=61 && y<76 && x>=115 && x<230 && download==null) {
+        if (confirm!=null || deletion!=null) {
+            if (y>=132 && y<153 && x>=72 && x<183) {
+                if (deletion!=null) releases.remove(deletion);
+                else if (confirm==song && audio!=null) {
+                    page=1;
+                    releases.publish(publicationTitle,audio);
+                } else releases.status=tr("limit");
+            }
+            confirm=null;
+            deletion=null;
+            return;
+        }
+        if (y>=77 && y<95) {
+            if (releases.busy()) {
+                if (x<129) { releases.reset(); page=0; }
+                return;
+            }
+            releases.status="";
+            if (x<129) page=0;
+            else if (x<191) { page=1; releases.list(); }
+            else if (x<273) requestPublish();
+            else page=2;
+            return;
+        }
+        if (y>=95 && y<155 && page!=0) {
+            if (page==2) {
+                if (y>=140 && x>=69 && x<305) eq.preset((int)(x-69)/59);
+                else adjust(x,y);
+            } else if (page==1 && !releases.busy()) {
+                int i=releases.offset+(int)(y-95)/15;
+                if (i<releases.rows.size()) {
+                    var row=releases.rows.get(i);
+                    if (x>=285 && row.mine()) deletion=row;
+                    else releases.play(row);
+                }
+            }
+            return;
+        }
+        if (missing && releases.status.isEmpty() && song==null && y>=61 && y<76 && x>=115 && x<230 && download==null) {
             download=AudioCodecs.install(folder);
         } else if (y<47) {
             if (x>=280) refresh();
             else if (x>=223) { refresh(); Util.getPlatform().openPath(folder); }
-        } else if (y>=80 && y<155) {
-            int i=offset+(int)(y-80)/15;
+        } else if (y>=95 && y<155) {
+            int i=offset+(int)(y-95)/15;
             if (i>=tracks.size()) return;
             if (tracks.get(i).equals(song)) toggle();
             else start(i);
         } else if (y>=158 && y<175 && audio!=null && song.radio()==null) {
+            eq.reset();
             audio.cursor=(int)(audio.length*Math.clamp((x-72)/230,0,0.9999));
         } else if (y>=179 && y<204) {
             if (x<98) start(tracks.indexOf(song)-1);
@@ -231,13 +333,52 @@ public final class Minetify {
         }
         g.text(f,f.plainSubstrByWidth(title,180),116,50,WHITE,false);
         String progress=audio==null || song.radio()!=null?"":"   "+time(audio.cursor)+" / "+time(audio.length);
-        if (missing) g.text(f,AudioCodecs.status,116,63,GREEN,false);
+        if (!releases.status.isEmpty()) g.text(f,f.plainSubstrByWidth(releases.status,188),116,63,GREEN,false);
+        else if (missing && song==null) g.text(f,AudioCodecs.status,116,63,GREEN,false);
         else g.text(f,f.plainSubstrByWidth(info+progress,188),116,63,GREY,false);
         g.text(f,"Library  "+tracks.size(),116,33,GREEN,false);
         g.text(f,"Folder",232,33,WHITE,false);
         g.text(f,"[R]",283,33,GREEN,false);
-        for (int row=0;row<5 && row+offset<tracks.size();row++) {
-            int y=80+15*row;
+        int[] edges={68,129,191,273,308};
+        String[] tabs={tr("local"),tr("world"),tr("publish"),"EQ"};
+        for (int i=0;i<4;i++) {
+            boolean active=i==page && i<2 || page==2 && i==3;
+            g.fill(edges[i],78,edges[i+1]-2,93,active?0xff235442:0xff203232);
+            g.text(f,f.plainSubstrByWidth(tabs[i],edges[i+1]-edges[i]-6),edges[i]+3,81,active?GREEN:WHITE,false);
+        }
+        if (confirm!=null || deletion!=null) {
+            g.text(f,tr(deletion==null?"ask":"delete"),73,99,WHITE,false);
+            g.text(f,f.plainSubstrByWidth(deletion==null?publicationTitle:deletion.title(),222),73,115,GREEN,false);
+            g.fill(72,132,183,153,0xff286247);
+            g.fill(188,132,301,153,0xff324342);
+            g.text(f,tr("yes"),80,138,WHITE,false);
+            g.text(f,tr("no"),197,138,WHITE,false);
+        } else if (page==2) {
+            String[] labels={"80","300","1k","3k","9k"};
+            for (int i=0;i<5;i++) {
+                int x=69+47*i, y=116-Math.round(eq.db[i]/.6f);
+                g.fill(x+6,96,x+9,137,0xff43514e);
+                g.fill(x+2,y-1,x+13,y+2,GREEN);
+                g.text(f,labels[i],x+16,100,WHITE,false);
+                g.text(f,(eq.db[i]>0?"+":"")+eq.db[i],x+16,120,GREEN,false);
+            }
+            for (int i=0;i<4;i++) {
+                int x=69+59*i;
+                boolean active=java.util.Arrays.equals(eq.db,Equalizer.PRESETS[i]);
+                g.fill(x,140,x+56,155,active?0xff235442:0xff203232);
+                g.text(f,tr("eq"+i),x+4,143,active?GREEN:WHITE,false);
+            }
+        } else if (page==1) {
+            for (int i=0;i<4 && i+releases.offset<releases.rows.size();i++) {
+                var row=releases.rows.get(i+releases.offset);
+                int y=95+i*15;
+                if (my>=y && my<y+15) g.fill(69,y,305,y+14,0xff233635);
+                g.text(f,f.plainSubstrByWidth(row.title(),125),72,y+3,WHITE,false);
+                g.text(f,f.plainSubstrByWidth(row.author(),78),202,y+3,GREEN,false);
+                if (row.mine()) g.text(f,"[x]",286,y+3,GREY,false);
+            }
+        } else for (int row=0;row<4 && row+offset<tracks.size();row++) {
+            int y=95+15*row;
             var item=tracks.get(row+offset);
             boolean active=item.equals(song);
             if (active || (mx>=69 && mx<306 && my>=y && my<y+15)) g.fill(69,y,305,y+14,0xff233635);

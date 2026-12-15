@@ -13,7 +13,28 @@ final class MinecordPanel {
     private static final int WHITE=0xfff4f6ff, GREY=0xffadb5cc, ACCENT=0xff6975f6, GREEN=0xff60dfb4;
     private final Minecraft mc;
     private final Font font;
+    private final pixelpc.client.Soundboard pads=new pixelpc.client.Soundboard();
+    private final pixelpc.client.CallControls controls=new pixelpc.client.CallControls();
+    private boolean padsOpen, consent, automatic;
+    private void stopInput() {
+        consent=automatic=false;
+        audio.release();
+        pads.stop();
+    }
     private final VoiceAudio audio=new VoiceAudio();
+    // The roster contains display names only. Voice packets identify Minecraft players.
+    private final List<UUID> heard=new ArrayList<>();
+    private final Map<UUID,Integer> speaking=new LinkedHashMap<>();
+    private int speakerIndex;
+    private boolean adjusting;
+    private void resetSpeakers() {
+        padsOpen=false;
+        stopInput();
+        speaking.clear();
+        heard.clear();
+        speakerIndex=0;
+        adjusting=false;
+    }
     private final List<Rooms.Guild> guilds=new ArrayList<>();
     private final List<Minecord.Message> messages=new ArrayList<>();
     private final Set<String> unread=new HashSet<>();
@@ -32,7 +53,7 @@ final class MinecordPanel {
     private final Map<Integer,Minecord.Message> authors=new HashMap<>();
     private final ProfileTextures textures=new ProfileTextures();
     private final ProfileCard card;
-    void dispose() { feeds.clear(); textures.trim(0); }
+    void dispose() { stopInput(); audio.close(); feeds.clear(); textures.trim(0); }
     private static final MineProfile OFFLINE=MineProfile.DEFAULT.forViewer(false);
     private MineProfile profile(UUID id) {
         return profiles.getOrDefault(id,mc.player!=null && accountId.equals(id)?MineProfile.DEFAULT:OFFLINE);
@@ -83,7 +104,7 @@ final class MinecordPanel {
     void focus(boolean show) {
         visible=show;
         if (show) newMessage=false;
-        else { audio.release(); stopCamera(); feeds.clear(); }
+        else { stopInput(); padsOpen=false; stopCamera(); feeds.clear(); }
     }
 
     void open(boolean show) {
@@ -95,6 +116,7 @@ final class MinecordPanel {
             card.close();
             if (!voice.isEmpty()) command("voice","","");
             voice="";
+            resetSpeakers();
             audio.close();
             return;
         }
@@ -107,6 +129,7 @@ final class MinecordPanel {
 
     void tick() {
         ticks++;
+        speaking.values().removeIf(until->until<=ticks);
         card.tick();
         feeds.expire(ticks);
         if (cameraWait>0 && --cameraWait==0) { command("camera","off",""); notice("camError"); }
@@ -114,14 +137,26 @@ final class MinecordPanel {
         textures.trim(64);
         if (cooldown>0) cooldown--;
         if (!active || voice.isEmpty()) return;
-        if (!mc.isWindowActive() || !available()) {
-            audio.release();
+        if (controls.blocked() || !visible || !mc.isWindowActive() || !available()) {
+            stopInput();
+            return;
+        }
+        if (automatic && !audio.talking()) automatic=false;
+        byte[] tone=pads.tick();
+        if (tone!=null) {
+            while (audio.poll()!=null) {} // Never replay speech delayed by a pad.
+            audio.play(mc.player.getUUID(),tone);
+            ClientPlayNetworking.send(new Voice(mc.player.getUUID(),voice,tone));
             return;
         }
         for (byte[] frame;(frame=audio.poll())!=null;)
             ClientPlayNetworking.send(new Voice(mc.player.getUUID(),voice,frame));
     }
-    void release() { audio.release(); }
+    void release() { adjusting=false; if (!automatic) audio.release(); }
+    void move(double x) {
+        if (adjusting && !heard.isEmpty())
+            audio.volume(heard.get(speakerIndex),Math.clamp(Math.round(x-270),0,100));
+    }
 
     private void notice(String key) {
         error=tr(key);
@@ -165,8 +200,12 @@ final class MinecordPanel {
     }
 
     void receive(Voice packet) {
-        if (active && !voice.isEmpty() && voice.equals(packet.channel()) && available()
-                && !mc.isBlocked(packet.sender()) && packet.pcm().length==Voice.SIZE) audio.play(packet);
+        if (!controls.deaf() && active && !voice.isEmpty() && voice.equals(packet.channel()) && available()
+                && !mc.isBlocked(packet.sender()) && packet.pcm().length==Voice.SIZE) {
+            if (!heard.contains(packet.sender())) heard.add(packet.sender());
+            if (VoiceAudio.rms(packet.pcm())>200) speaking.put(packet.sender(),ticks+8);
+            audio.play(packet);
+        }
     }
 
     void receive(Minecord.Message msg) {
@@ -265,6 +304,7 @@ final class MinecordPanel {
                 audio.close();
                 if (!active && !id.isEmpty()) { command("voice","",""); return; }
                 voice=id;
+                resetSpeakers();
                 roster="";
             }
             case "roster" -> { if (voice.equals(id)) roster=value; }
@@ -521,15 +561,77 @@ final class MinecordPanel {
 
     private int controlsY() { return feeds.showing()?190:160; }
 
-    private void call(GuiGraphicsExtractor g) {
+    private void call(GuiGraphicsExtractor g,int mx,int my) {
         int y=controlsY();
+        int bar=y-31;
+        g.fill(SIDE,bar,420,y-14,0xff101c28);
+        g.fill(159,bar+1,213,bar+16,padsOpen?ACCENT:0xff384769);
+        centered(g,tr("pads"),159,213,bar+5,WHITE);
+        g.fill(215,bar+1,255,bar+16,controls.blocked()?0xffa13754:0xff285457);
+        centered(g,controls.blocked()?"Mute x":"Mute",215,255,bar+5,WHITE);
+        g.fill(257,bar+1,307,bar+16,controls.deaf()?0xffa13754:0xff285457);
+        centered(g,controls.deaf()?"Deaf x":"Deafen",257,307,bar+5,WHITE);
+        if (!speaking.isEmpty()) {
+            var names=new ArrayList<String>();
+            for (UUID id:speaking.keySet()) {
+                var player=mc.getConnection().getPlayerInfo(id);
+                names.add(player==null?id.toString().substring(0,8):player.getProfile().name());
+            }
+            label(g,"> "+String.join(", ",names),311,bar+5,103,GREEN);
+            if (!padsOpen && mx>=309 && mx<415 && my>=bar && my<bar+17) {
+                int top=bar-12*Math.min(6,names.size());
+                for (int i=0;i<Math.min(6,names.size());i++) {
+                    g.fill(216,top,415,top+12,0xff101c28);
+                    label(g,names.get(i),221,top+2,190,GREEN);
+                    top+=12;
+                }
+            }
+        }
+        if (padsOpen) {
+            g.fill(SIDE,bar-33,420,bar,0xff141829);
+            label(g,tr("padHint"),160,bar-30,252,GREY);
+            for (int i=0;i<4;i++) {
+                int left=159+i*64;
+                g.fill(left,bar-18,left+61,bar-2,0xff444b88);
+                centered(g,tr("pad"+pads.pad(i)),left,left+61,bar-14,WHITE);
+            }
+        }
         g.fill(SIDE,y-14,420,y+25,0xff162e34);
         String room="";
         for (var server:guilds) for (var c:server.channels()) if (voice.equals(c.id())) room=c.name();
-        for (int i=0;i<3;i++) g.fill(160+i*3,y-6-2*i,162+i*3,y-3,GREEN);
-        label(g,audio.failed()?tr("audioError"):room+"   /   "+roster,174,y-11,238,GREEN);
-        g.fill(159,y,279,y+20,audio.talking()?0xff168768:0xff285457);
-        centered(g,audio.talking()?tr("talking"):tr("hold"),159,279,y+6,WHITE);
+        if (heard.isEmpty()) {
+            for (int i=0;i<3;i++) g.fill(160+i*3,y-6-2*i,162+i*3,y-3,GREEN);
+            label(g,audio.failed()?tr("audioError"):room+"   /   "+roster,174,y-11,238,GREEN);
+        } else {
+            UUID id=heard.get(speakerIndex);
+            var info=mc.getConnection().getPlayerInfo(id);
+            String name=info==null?id.toString().substring(0,8):info.getProfile().name();
+            int level=audio.volume(id);
+            centered(g,"<",158,174,y-11,WHITE);
+            label(g,name,175,y-11,76,WHITE);
+            centered(g,">",252,268,y-11,WHITE);
+            g.fill(270,y-8,371,y-5,0xff486065);
+            g.fill(270,y-8,270+level,y-5,GREEN);
+            g.fill(268+level,y-11,272+level,y-2,WHITE);
+            boolean hover=mx>=373 && mx<416 && my>=y-14 && my<y;
+            g.fill(373,y-13,416,y-1,hover?0xff414965:0xff243f48);
+            centered(g,level+"%",373,416,y-11,level==0?0xffffa4a4:GREEN);
+            if (audio.failed() || (mx>=158 && mx<416 && my>=y-14 && my<y && !adjusting)) {
+                g.fill(155,y-80,417,y-65,0xff080b15);
+                String hint=mx>=268?tr(level==0?"restoreVoice":"adjustVoice"):room+" / "+roster;
+                label(g,audio.failed()?tr("audioError"):hint,160,y-77,253,GREEN);
+            }
+        }
+        g.fill(159,y,238,y+20,controls.blocked()?0xff4b3545:audio.transmitting()?0xff168768:0xff285457);
+        String status=controls.blocked()?"Mute":automatic?(audio.transmitting()?tr("onAir"):tr("micOn")):
+            audio.talking()?tr("onAir"):tr("ptt");
+        centered(g,status,159,238,y+6,WHITE);
+        g.fill(240,y,279,y+20,automatic?0xffa13754:0xff414965);
+        centered(g,automatic?"Stop":"Auto",240,279,y+6,WHITE);
+        if (automatic && mx>=159 && mx<279 && my>=y && my<y+20) {
+            g.fill(155,y-48,417,y-32,0xff080b15);
+            label(g,tr("threshold")+" "+audio.threshold(),160,y-44,250,GREEN);
+        }
         g.fill(283,y,362,y+20,camera!=null?0xff995072:0xff384769);
         centered(g,camera!=null?tr("stopCam"):cameraWait>0?"...":tr("startCam"),283,362,y+6,WHITE);
         g.fill(366,y,412,y+20,0xffa33956);
@@ -549,8 +651,8 @@ final class MinecordPanel {
         }
         authors.clear();
         if (feeds.showing()) feeds.render(g,(id,name)->profile(contacts.getOrDefault(id,id)).display(name));
-        else history(g,mx,my,heading,voice.isEmpty()?185:146);
-        if (!voice.isEmpty()) call(g);
+        else history(g,mx,my,heading,voice.isEmpty()?185:129);
+        if (!voice.isEmpty()) call(g,mx,my);
         if (!feeds.showing()) {
             g.fill(159,188,350,210,0xff333b51);
             g.fill(353,188,412,210,cooldown>0?0xff414864:ACCENT);
@@ -562,6 +664,15 @@ final class MinecordPanel {
         if (!create.isEmpty() || ticks<errorUntil) {
             g.fill(155,47,416,65,0xff394571);
             label(g,ticks<errorUntil?error:tr("new"+create),162,52,249,WHITE);
+        }
+        if (consent) {
+            g.fill(155,65,418,128,0xff111728);
+            label(g,tr("allowMic"),161,71,251,WHITE);
+            label(g,tr("allowInfo"),161,85,251,GREY);
+            g.fill(161,101,282,122,0xff168768);
+            g.fill(286,101,411,122,0xff414965);
+            centered(g,tr("enableMic"),161,282,107,WHITE);
+            centered(g,tr("noMic"),286,411,107,WHITE);
         }
         if (!card.open() && mx>=6 && mx<37) {
             int index=rail+(my-52)/26;
@@ -584,6 +695,15 @@ final class MinecordPanel {
     void click(double x,double y) {
         if (!available()) return;
         if (card.open()) { card.click(x-PROFILE_X,y-PROFILE_Y); return; }
+        if (consent) {
+            consent=false;
+            if (visible && !voice.isEmpty() && !controls.blocked() && mc.isWindowActive()
+                    && x>=161 && x<282 && y>=101 && y<122) {
+                automatic=true;
+                audio.activate();
+            }
+            return;
+        }
         UUID self=accountId;
         if (x>=39 && x<SIDE && y>=184 && y<216) {
             card.show(self,mc.player.getGameProfile().name(),profile(self),true);
@@ -618,20 +738,57 @@ final class MinecordPanel {
             } else if (entry.voice) {
                 stopCamera();
                 feeds.clear();
+                stopInput();
                 audio.close();
                 command("voice",entry.id.equals(voice)?"":entry.id,"");
             } else select(entry.id);
             return;
         }
         int yCall=controlsY();
+        int bar=yCall-31;
+        if (!voice.isEmpty() && x>=SIDE && x<420) {
+            if (y>=bar && y<bar+17) {
+                if (x>=159 && x<213) padsOpen=!padsOpen;
+                if (x>=215 && x<255) controls.mute();
+                if (x>=257 && x<307) controls.deafen();
+                if (controls.blocked()) {
+                    stopInput();
+                }
+                if (controls.deaf()) {
+                    speaking.clear();
+                    audio.close();
+                }
+                return;
+            }
+            if (padsOpen && y>=bar-33 && y<bar) {
+                if (!controls.blocked() && x>=159 && x<415 && y>=bar-18) pads.trigger((int)(x-159)/64);
+                return;
+            }
+        }
+        if (!voice.isEmpty() && !heard.isEmpty() && y>=yCall-14 && y<yCall) {
+            if (x>=158 && x<174) speakerIndex=Math.floorMod(speakerIndex-1,heard.size());
+            else if (x>=252 && x<268) speakerIndex=(speakerIndex+1)%heard.size();
+            else if (x>=268 && x<373) { adjusting=true; move(x); }
+            else if (x>=373 && x<416) audio.toggleVolume(heard.get(speakerIndex));
+            return;
+        }
         if (!voice.isEmpty() && y>=yCall && y<yCall+20) {
-            if (x>=159 && x<279 && mc.isWindowActive()) audio.press();
+            if (!controls.blocked() && visible && mc.isWindowActive()) {
+                if (x>=159 && x<238 && !automatic) audio.press();
+                if (x>=240 && x<279) {
+                    boolean ask=!automatic;
+                    stopInput();
+                    padsOpen=false;
+                    consent=ask;
+                }
+            }
             if (x>=283 && x<362) toggleCamera();
             if (x>=366 && x<412) {
                 stopCamera();
                 feeds.clear();
                 audio.close();
                 voice="";
+                resetSpeakers();
                 command("voice","","");
             }
             return;
@@ -641,7 +798,7 @@ final class MinecordPanel {
             return;
         }
         if (x>=353 && x<412 && y>=188 && y<210) { send(); return; }
-        if (x>=156 && x<416 && y>=49 && y<(voice.isEmpty()?185:146)
+        if (x>=156 && x<416 && y>=49 && y<(voice.isEmpty()?185:129)
                 && (y>=65 || create.isEmpty() && ticks>=errorUntil)) {
             int header=49+((int)y-49)/12*12;
             var message=authors.get(header);
@@ -651,14 +808,28 @@ final class MinecordPanel {
     }
 
 
-    void scroll(double x,int delta) {
+    void scroll(double x,double y,int delta) {
         if (card.open()) return;
+        int bottom=controlsY();
+        if (automatic && x>=159 && x<279 && y>=bottom && y<bottom+20) {
+            audio.adjust(delta);
+            return;
+        }
+        if (padsOpen && x>=159 && x<415 && y>=bottom-49 && y<bottom-31) {
+            pads.cycle((int)(x-159)/64,delta);
+            return;
+        }
+        if (!voice.isEmpty() && !heard.isEmpty() && x>=268 && x<416 && y>=bottom-14 && y<bottom) {
+            if (!adjusting) audio.stepVolume(heard.get(speakerIndex),delta);
+            return;
+        }
         if (x<39) rail=Math.clamp(rail+delta,0,Math.max(0,guilds.size()-5));
         else if (x<SIDE) list=Math.clamp(list+delta,0,Math.max(0,navigation().size()-COUNT));
         else scroll+=delta*3;
     }
 
     boolean cancel() {
+        if (consent) { consent=false; return true; }
         if (card.open()) { card.close(); return true; }
         if (create.isEmpty()) return false;
         create=draft="";

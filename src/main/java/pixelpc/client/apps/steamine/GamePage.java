@@ -148,7 +148,7 @@ final class GamePage {
         scroll.begin(g,VIEW);
 
         // Breadcrumb and title.
-        String all=label("allGames");
+        String all=label(game.kind()==Catalog.Kind.APP?"programs":"allGames");
         g.text(font(),all,BACK.left(),BACK.top(),BACK.contains(mx,py)?WHITE:MUTED,false);
         g.text(font()," › "+label(game.kind()==Catalog.Kind.GAME?"kindGame":"kindApp")+" › "+game.name(),
             BACK.left()+font().width(all),BACK.top(),MUTED,false);
@@ -229,12 +229,12 @@ final class GamePage {
         }
 
         // About this game.
-        heading(g,label("aboutGame"),12,ABOUT,262);
+        heading(g,label(game.kind()==Catalog.Kind.APP?"aboutProgram":"aboutGame"),12,ABOUT,262);
         String[] about=game.about();
         for (int i=0;i<about.length;i++) text(g,label(about[i]),12,ABOUT+16+i*12,i==0?WHITE:TEXT,250);
 
-        // System requirements (games only).
-        if (game.kind()==Catalog.Kind.GAME) {
+        // System requirements.
+        if (game.requirements().length>0) {
             heading(g,label("requirements"),12,REQS,262);
             g.fill(12,REQS+15,62,REQS+27,0xff2a475e);
             g.text(font(),"Mine-OS",16,REQS+17,LIGHT,false);

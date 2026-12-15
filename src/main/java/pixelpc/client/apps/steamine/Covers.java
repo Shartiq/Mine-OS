@@ -9,12 +9,24 @@ final class Covers {
 
     private Covers() {}
 
-    static void cover(GuiGraphicsExtractor g,String id,int x,int y,float scale) {
-        if (id.equals(Games.MINE)) { App.cover(g,x,y,scale,false); return; }
+    static void cover(GuiGraphicsExtractor g,String id,int left,int y,float scale) {
+        if (id.equals(Games.MINE)) { App.cover(g,left,y,scale,false); return; }
         g.pose().pushMatrix();
-        g.pose().translate(x,y);
+        g.pose().translate(left,y);
         g.pose().scale(scale,scale);
-        if (id.equals(Games.SNAKE)) snake(g); else blaster(g);
+        if (id.equals(Games.STUDIO)) {
+            g.fill(0,0,W,H,0xff141126);
+            for (int i=0;i<18;i++) {
+                int h=4+(int)(27*Math.abs(Math.sin(i*.54)*Math.cos(i*.23)));
+                int x=5+i*6;
+                g.fill(x,39-h,x+4,39+h,i<6?0xffa585ff:i<12?0xff55e6cf:0xffff9876);
+            }
+            for (int i=0;i<14;i++) {
+                int x=3+i*8;
+                g.fill(x,75,x+7,95,0xffe8e6ff);
+                if (i%7!=2 && i%7!=6) g.fill(x+5,75,x+8,87,0xff141126);
+            }
+        } else if (id.equals(Games.SNAKE)) snake(g); else blaster(g);
         g.pose().popMatrix();
     }
 

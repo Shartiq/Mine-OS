@@ -22,6 +22,7 @@ public final class PixelPC implements ModInitializer {
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
         Minecord.register();
+        TrackServer.register();
         SteamineServer.register();
         Seat.register();
         var cameraKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","webcam"));
