@@ -173,7 +173,7 @@ final class MineBank {
                 return new DimeResult("active "+rev+" "+main.balance()+" "+balance+" "+flight+"\n"+data.getProperty(journal,""),null);
             }
             // Resolve the old round only, even if this request tried to open a new one.
-            long paid=round.stake()*Math.max(outcome,0)/100;
+            long paid=Crash.payout(round.stake(),Math.max(outcome,0));
             balance+=paid;
             var next=(Properties)data.clone();
             next.remove(active);
@@ -190,15 +190,15 @@ final class MineBank {
             boolean launch=parts.length==3 && parts[0].equals("launch");
             boolean game=launch || spin;
             int start=game?1:0;
-            if (parts.length!=start+2 || !parts[start+1].matches("[1-9][0-9]{0,9}")) status="invalid";
+            if (parts.length!=start+2 || !parts[start+1].matches(game?"[1-9][0-9]{0,17}":"[1-9][0-9]{0,9}")) status="invalid";
             else if (!parts[start].equals(Long.toString(rev))) status="stale";
             else {
                 long amount=Long.parseLong(parts[start+1]);
-                if (game && (amount>Integer.MAX_VALUE || !Slots.STAKES.contains((int)amount))) status="invalid";
-                else if (game && amount>balance) status="low";
+                int gain=launch?Crash.MAX/100-1:spin?Slots.TRIPLES.getLast()-1:1;
+                if (game && amount>balance) status="low";
                 else if (!game && amount>main.balance()) status="funds";
                 // Check the largest possible payout before drawing, so no outcome is discarded.
-                else if ((launch?amount*(Crash.MAX/100-1):spin?amount*(Slots.TRIPLES.getLast()-1):amount)>MAX-balance) status="limit";
+                else if (amount>(Long.MAX_VALUE-balance)/gain) status="limit";
                 else {
                     Properties next=(Properties)data.clone();
                     if (launch) {

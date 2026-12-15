@@ -1003,5 +1003,6 @@
   "gui.pixelpc.dime.estimate": "Примерная выплата",
   "gui.pixelpc.dime.launch": "Запуск",
   "gui.pixelpc.dime.take": "Забрать",
-  "gui.pixelpc.dime.cap": "По времени сервера. Автовыплата на 10×."
+  "gui.pixelpc.dime.cap": "По времени сервера. Автовыплата на 1000×.",
+  "gui.pixelpc.dime.allIn": "Всё"
 }

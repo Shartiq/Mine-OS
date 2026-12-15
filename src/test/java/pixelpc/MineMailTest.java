@@ -66,7 +66,7 @@ public final class MineMailTest {
         assert total==115 && pairs==20 && triples==5;
         try (var store=new MineIdStore(dir)) {
             assert store.dime(b,"spin 0 10").join().message().equals("login");
-            for (String bad:new String[]{"spin 53 11","spin 53 -1","spin 53 0","spin 53 10 124","spin 53 4294967306"})
+            for (String bad:new String[]{"spin 53 1.1","spin 53 -1","spin 53 0","spin 53 10 124","spin 53 9223372036854775808"})
                 assert store.dime(a,bad).join().message().startsWith("invalid ");
             assert store.dime(a,"spin 53 200").join().message().startsWith("low ");
             var first=store.dime(a,"spin 53 25");

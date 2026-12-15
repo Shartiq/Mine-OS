@@ -4,6 +4,9 @@ import java.nio.file.Files;
 
 public final class LobbyTest {
     public static void main(String[] args) throws Exception {
+        assert DimeMoney.bet("0,01")==1 && DimeMoney.bet("12345678912345.67")==1234567891234567L;
+        assert DimeMoney.bet("9999999999999999.99")==999999999999999999L;
+        assert DimeMoney.bet("10000000000000000")==0 && DimeMoney.bet("-2")==0;
         assert DimeMoney.parse("1,25")==125 && DimeMoney.parse("0.01")==1 && DimeMoney.parse("9.5")==950;
         assert DimeMoney.parse("99999999.99")==9999999999L && DimeMoney.format(125).equals("1.25 Ɛ");
         for (String bad:new String[]{"","0","-1","1.234","1e5","100000000"}) assert DimeMoney.parse(bad)==0;

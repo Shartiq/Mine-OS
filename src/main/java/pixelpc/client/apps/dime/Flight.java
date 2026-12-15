@@ -39,10 +39,12 @@ final class Flight {
             g.fill(u,54,u+1,146,0xff28344c);
         }
         int last=145,px=x+6;
-        double progress=Math.log10(value/100.0);
+        double decades=Math.log10(value/100.0);
+        double scale=1+decades*2/3;
+        double progress=decades/scale;
         int width=(int)Math.round((w-12)*progress);
         for (int i=0;i<=width;i++) {
-            int y=145-(int)Math.round(84*(Math.pow(10,i/(double)(w-12))-1)/9);
+            int y=145-(int)Math.round(84*(Math.pow(10,scale*i/(w-12))-1)/(Math.pow(10,scale)-1));
             px=x+6+i;
             g.fill(px,y,px+1,146,0x256e9eff);
             g.fill(px,y-1,px+1,last+1,color);

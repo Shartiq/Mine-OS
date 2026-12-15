@@ -6,7 +6,6 @@ import java.util.List;
 /** One equally likely base-five digit per reel. Payout includes the stake. */
 public record Slots(int code) {
     private static final SecureRandom RANDOM=new SecureRandom();
-    public static final List<Integer> STAKES=List.of(10,25,50,100,200,500,1000);
     public static final List<Integer> TRIPLES=List.of(5,8,12,20,30);
     public static final int PAIR=2;
     public Slots {
