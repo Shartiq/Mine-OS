@@ -973,7 +973,7 @@
   "gui.pixelpc.dime.confirm": "Подтвердить",
   "gui.pixelpc.dime.oneway": "Только из MineBank в Dime. Обратного вывода нет.",
   "gui.pixelpc.dime.done": "Эмеры зачислены в Dime",
-  "gui.pixelpc.dime.journal": "Пополнения из MineBank",
+  "gui.pixelpc.dime.journal": "Операции · MB = MineBank",
   "gui.pixelpc.dime.after": "Остаток",
   "gui.pixelpc.dime.empty": "Пополнений пока нет",
   "gui.pixelpc.dime.loading": "Обновление…",
@@ -981,5 +981,17 @@
   "gui.pixelpc.dime.invalid": "Введи сумму от 0,01 Ɛ",
   "gui.pixelpc.dime.stale": "Баланс изменился. Проверь сумму.",
   "gui.pixelpc.dime.limit": "Превышен лимит баланса",
-  "gui.pixelpc.dime.funds": "Недостаточно эмеров в MineBank"
+  "gui.pixelpc.dime.funds": "Недостаточно эмеров в MineBank",
+  "gui.pixelpc.dime.playable": "ИГРАТЬ",
+  "gui.pixelpc.dime.low": "Мало средств в Dime. Нажми + у баланса.",
+  "gui.pixelpc.dime.pays": "Три в ряд",
+  "gui.pixelpc.dime.pair": "Пара слева",
+  "gui.pixelpc.dime.center": "Один клик — один раунд",
+  "gui.pixelpc.dime.signin": "Войди через MineMail для игры",
+  "gui.pixelpc.dime.rolling": "Барабаны вращаются…",
+  "gui.pixelpc.dime.bet": "Ставка",
+  "gui.pixelpc.dime.paid": "Выплата",
+  "gui.pixelpc.dime.miss": "Без выигрыша",
+  "gui.pixelpc.dime.line": "Средний ряд. Выплата со ставкой. RTP 92%",
+  "gui.pixelpc.dime.spin": "Крутить"
 }

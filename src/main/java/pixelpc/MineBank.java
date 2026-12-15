@@ -156,26 +156,42 @@ final class MineBank {
         String status="ok";
         if (!request.equals("sync")) {
             String[] parts=request.split(" ",-1);
-            if (parts.length!=2 || !parts[1].matches("[1-9][0-9]{0,9}")) status="invalid";
-            else if (!parts[0].equals(Long.toString(rev))) status="stale";
+            boolean spin=parts.length==3 && parts[0].equals("spin");
+            int start=spin?1:0;
+            if (parts.length!=start+2 || !parts[start+1].matches("[1-9][0-9]{0,9}")) status="invalid";
+            else if (!parts[start].equals(Long.toString(rev))) status="stale";
             else {
-                long amount=Long.parseLong(parts[1]);
-                if (amount>main.balance()) status="funds";
-                else if (amount>MAX-balance) status="limit";
+                long amount=Long.parseLong(parts[start+1]);
+                if (spin && (amount>Integer.MAX_VALUE || !Slots.STAKES.contains((int)amount))) status="invalid";
+                else if (spin && amount>balance) status="low";
+                else if (!spin && amount>main.balance()) status="funds";
+                // Check the largest possible payout before drawing, so no outcome is discarded.
+                else if ((spin?amount*(Slots.TRIPLES.getLast()-1):amount)>MAX-balance) status="limit";
                 else {
                     Properties next=(Properties)data.clone();
-                    balance+=amount;
-                    debit=main=new GameLibrary(main.balance()-amount,main.mine());
-                    next.setProperty("wallet."+id,main.encode());
+                    String row;
+                    if (spin) {
+                        Slots result=Slots.spin();
+                        long paid=amount*result.multiplier();
+                        balance+=paid-amount;
+                        row=now+" "+(paid-amount)+" "+balance+" "+amount+" "+result.code();
+                        next.setProperty("rev."+id,Long.toString(rev+1));
+                        status="spun";
+                    } else {
+                        balance+=amount;
+                        debit=main=new GameLibrary(main.balance()-amount,main.mine());
+                        next.setProperty("wallet."+id,main.encode());
+                        record(next,id,now,"dime","Dime",-amount);
+                        row=now+" "+amount+" "+balance;
+                        status="done";
+                    }
                     next.setProperty(key,Long.toString(balance));
-                    record(next,id,now,"dime","Dime",-amount);
                     String previous=data.getProperty(journal,"").lines().limit(49)
                         .collect(java.util.stream.Collectors.joining("\n"));
-                    next.setProperty(journal,now+" "+amount+" "+balance+(previous.isEmpty()?"":"\n"+previous));
+                    next.setProperty(journal,row+(previous.isEmpty()?"":"\n"+previous));
                     commit(next);
                     data=next;
                     rev++;
-                    status="done";
                 }
             }
         }

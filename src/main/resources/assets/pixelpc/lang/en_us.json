@@ -973,7 +973,7 @@
   "gui.pixelpc.dime.confirm": "Confirm",
   "gui.pixelpc.dime.oneway": "MineBank → Dime only. No withdrawals.",
   "gui.pixelpc.dime.done": "Transfer complete",
-  "gui.pixelpc.dime.journal": "MineBank deposits",
+  "gui.pixelpc.dime.journal": "History · MB = MineBank",
   "gui.pixelpc.dime.after": "Balance after",
   "gui.pixelpc.dime.empty": "No deposits yet",
   "gui.pixelpc.dime.loading": "Updating…",
@@ -981,5 +981,17 @@
   "gui.pixelpc.dime.invalid": "Enter at least 0.01 Ɛ",
   "gui.pixelpc.dime.stale": "Balance changed. Check the amount.",
   "gui.pixelpc.dime.limit": "Balance limit reached",
-  "gui.pixelpc.dime.funds": "Insufficient funds in MineBank"
+  "gui.pixelpc.dime.funds": "Insufficient funds in MineBank",
+  "gui.pixelpc.dime.playable": "PLAY",
+  "gui.pixelpc.dime.low": "Low Dime balance. Use + above.",
+  "gui.pixelpc.dime.pays": "Three alike",
+  "gui.pixelpc.dime.pair": "Left pair",
+  "gui.pixelpc.dime.center": "One spin per click",
+  "gui.pixelpc.dime.signin": "Sign in with MineMail to play",
+  "gui.pixelpc.dime.rolling": "Reels spinning…",
+  "gui.pixelpc.dime.bet": "Bet",
+  "gui.pixelpc.dime.paid": "Payout",
+  "gui.pixelpc.dime.miss": "No win",
+  "gui.pixelpc.dime.line": "Middle row only. Payout includes bet. RTP 92%",
+  "gui.pixelpc.dime.spin": "Spin"
 }

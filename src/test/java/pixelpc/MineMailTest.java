@@ -52,6 +52,34 @@ public final class MineMailTest {
         var history=new MineBank(dir).dime(a,"sync",1100).message();
         assert history.lines().count()==51 && history.startsWith("ok 53 824 176\n1053 1 176\n");
         System.out.println("Dime wallet: registration, funds, replay, history, isolation and restart OK");
+        int total=0,pairs=0,triples=0;
+        for (int i=0;i<125;i++) {
+            Slots s=new Slots(i);
+            int left=s.symbol(0),second=s.symbol(1),third=s.symbol(2);
+            assert 25*left+5*second+third==i;
+            int expected=left!=second?0:second!=third?2:new int[]{5,8,12,20,30}[left];
+            assert s.multiplier()==expected;
+            total+=expected;
+            if (expected==2) pairs++;
+            if (expected>2) triples++;
+        }
+        assert total==115 && pairs==20 && triples==5;
+        try (var store=new MineIdStore(dir)) {
+            assert store.dime(b,"spin 0 10").join().message().equals("login");
+            for (String bad:new String[]{"spin 53 11","spin 53 -1","spin 53 0","spin 53 10 124","spin 53 4294967306"})
+                assert store.dime(a,bad).join().message().startsWith("invalid ");
+            assert store.dime(a,"spin 53 200").join().message().startsWith("low ");
+            var first=store.dime(a,"spin 53 25");
+            var replay=store.dime(a,"spin 53 25");
+            var response=first.join();
+            assert response.debit()==null && response.message().startsWith("spun 54 824 ");
+            assert replay.join().message().startsWith("stale 54 824 ");
+            var row=response.message().lines().skip(1).findFirst().orElseThrow().split(" ");
+            int delta=25*(new Slots(Integer.parseInt(row[4])).multiplier()-1);
+            assert row[3].equals("25") && Integer.parseInt(row[1])==delta && Integer.parseInt(row[2])==176+delta;
+            assert new MineBank(dir).dime(a,"sync",1101).message().equals(response.message().replaceFirst("spun","ok"));
+        }
+        System.out.println("Slots: all 125 outcomes, RTP, wallet, authorization, replay and restart OK");
         Files.delete(dir.resolve("bank.dat"));
         Files.delete(dir.resolve("minemail.properties"));
         Files.delete(dir);
