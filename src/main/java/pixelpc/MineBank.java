@@ -42,6 +42,15 @@ final class MineBank {
 
     private void commit(Properties data) throws IOException {
         data.setProperty("version","1");
+        String record=null;
+        Path archive=dir.resolve("bimine-prices.csv");
+        long offset=0;
+        if (saved!=null && number(data,"bi.step")>number(saved,"bi.step")) {
+            String timeline=data.getProperty("bi.timeline");
+            record=timeline.substring(timeline.lastIndexOf(',')+1).replace(':',',')+"\n";
+            if (Files.exists(archive)) offset=Math.min(Files.size(archive),number(saved,"bi.archiveBytes"));
+            data.setProperty("bi.archiveBytes",Long.toString(offset+record.length()));
+        }
         var buffer=new ByteArrayOutputStream();
         data.store(buffer,"MineBank");
         byte[] bytes=buffer.toByteArray();
@@ -53,6 +62,15 @@ final class MineBank {
             try (var out=new DataOutputStream(Files.newOutputStream(tmp))) {
                 out.writeLong(crc.getValue());
                 out.write(bytes);
+            }
+            // The committed offset makes any interrupted append disposable on retry.
+            if (record!=null) {
+                try (var journal=new RandomAccessFile(archive.toFile(),"rw")) {
+                    journal.setLength(offset);
+                    journal.seek(offset);
+                    journal.writeBytes(record);
+                    journal.getFD().sync();
+                }
             }
             Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             saved=data;

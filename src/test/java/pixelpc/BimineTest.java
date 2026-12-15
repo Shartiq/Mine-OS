@@ -80,15 +80,30 @@ public class BimineTest {
         var states=new java.util.Properties();
         var regimes=new java.util.HashSet<String>();
         boolean up=false,down=false;
+        var marketModes=new java.util.HashSet<String>();
+        int strong=0,extreme=0;
+        var archive=path.resolve("bimine-prices.csv");
+        long count=Files.readAllLines(archive).size();
+        assert count>96;
+        Files.writeString(archive,"unfinished",java.nio.file.StandardOpenOption.APPEND);
+        new MineBank(path).market(10180,rng);
+        assert Files.readAllLines(archive).size()==count+1 && !Files.readString(archive).contains("unfinished");
         long last=10000;
-        for (int i=0;i<500;i++) {
+        for (int i=0;i<1500;i++) {
             Bimine.advance(states,i,rng);
             regimes.add(states.getProperty("bi.trend.DOG"));
             long bp=Long.parseLong(states.getProperty("bi.bp.DOG"));
-            assert bp>=6000 && bp<=15000;
+            assert bp>=1800 && bp<=42000;
+            marketModes.add(states.getProperty("bi.regime"));
+            double change=Math.abs((double)bp/last-1);
+            if (change>.35) extreme++;
+            else if (change>.05) strong++;
+            assert change<=.601;
             up|=bp-last>200; down|=last-bp>200;
             last=bp;
         }
+        assert strong>70 && extreme>0 && extreme<strong/4;
+        assert marketModes.containsAll(java.util.List.of("bull","bear","crash","recovery","sideways"));
         assert up && down && regimes.size()==3;
         assert states.getProperty("bi.timeline").split(",").length==64;
         System.out.println("Bimine: shared quotes, conservation, replay, history, restart, MineBank and Steamine OK");

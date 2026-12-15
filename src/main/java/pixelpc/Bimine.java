@@ -64,32 +64,65 @@ public final class Bimine {
         append(data,"bi.timeline",row.toString(),64,"");
     }
 
-    // One world step per minute of running server time. Regimes last 6–18 steps.
+    // One step per 1,200 running ticks. Persist the regime and decaying corrections.
     static void advance(Properties data,long now,java.util.random.RandomGenerator rng) {
+        long left=get(data,"bi.regimeLeft",0);
+        String regime=data.getProperty("bi.regime","mixed");
+        if (regime.equals("crash")) {
+            regime="recovery";
+            left=rng.nextInt(4,10);
+        } else if (rng.nextDouble()<.011) {
+            regime="crash";
+            left=1;
+        } else if (left<=0) {
+            regime=switch(rng.nextInt(6)) {
+                case 0 -> "bull";
+                case 1 -> "bear";
+                case 2 -> "sideways";
+                default -> "mixed";
+            };
+            left=rng.nextInt(4,13);
+        }
+        data.setProperty("bi.regime",regime);
+        put(data,"bi.regimeLeft",left-1);
+        double crash=regime.equals("crash")?rng.nextDouble(.17,.33):0;
         for (Coin c:Coin.values()) {
-            int volatility=switch(c) { case MTC->12; case ETR->19; case BMB->15; case SOL->28; case DOG->44; };
+            double risk=switch(c) { case MTC->.55; case BMB->.72; case ETR->.85; case SOL->1.12; case DOG->1.4; };
             long bp=get(data,"bi.bp."+c,10000);
-            long remaining=get(data,"bi.left."+c,0);
-            long trend=get(data,"bi.trend."+c,0);
+            long remaining=get(data,"bi.left."+c,0),trend=get(data,"bi.trend."+c,0);
             if (remaining<=0) {
-                remaining=rng.nextInt(6,19);
+                remaining=rng.nextInt(4,13);
                 trend=rng.nextInt(-1,2);
                 put(data,"bi.trend."+c,trend);
             }
             put(data,"bi.left."+c,remaining-1);
-            double noise=volatility*(rng.nextDouble()+rng.nextDouble()-1);
-            long velocity=Math.round(.58*get(data,"bi.velocity."+c,0)+.42*trend*volatility+noise);
-            put(data,"bi.velocity."+c,velocity);
-            long shock=get(data,"bi.shock."+c,0);
-            int jump=0;
-            if (shock<=0) {
-                if (data.containsKey("bi.shock."+c)) jump=(rng.nextBoolean()?1:-1)*volatility*rng.nextInt(8,15);
-                shock=rng.nextInt(35,111);
-            }
-            put(data,"bi.shock."+c,shock-1);
-            long move=Math.round(velocity+jump+(10000-bp)*.012);
-            if (move==0) move=rng.nextBoolean()?1:-1;
-            put(data,"bi.bp."+c,Math.clamp(bp+move,6000,15000));
+            double bias=switch(regime) {
+                case "bull","recovery" -> .72;
+                case "bear" -> -.72;
+                case "sideways" -> 0;
+                default -> trend*.39;
+            };
+            double sign=rng.nextDouble()<(1+bias)/2?1:-1;
+            double drift=get(data,"bi.revert."+c,0)/1e6;
+            double move=sign*rng.nextDouble(.002,.014)*risk;
+            boolean flat=regime.equals("sideways");
+            double roll=rng.nextDouble()/(risk*(flat?.32:1));
+            if (crash>0) move=-crash*(.65+.36*risk);
+            else if (roll<.004) move=sign*rng.nextDouble(.35,.60);
+            else if (roll<.026) move=sign*rng.nextDouble(.15,.35);
+            else if (roll<.106) move=sign*rng.nextDouble(.05,.15);
+            else if (roll<.29) move=sign*rng.nextDouble(.02,.05);
+            else if (flat) move*=.45;
+            // Relative returns with a soft pull towards the reference level.
+            double pull=Math.clamp(Math.log(10000.0/bp)*.024,-.024,.024);
+            double change=Math.clamp(move+drift+pull,-.60,.60);
+            long next=Math.clamp(Math.round(bp*(1+change)),1800,42000);
+            if (next==bp) next+=bp>10000?-1:1;
+            double actual=(double)next/bp-1;
+            double correction=drift*.7-(Math.abs(actual)>=.05?.122*actual:0);
+            put(data,"bi.revert."+c,Math.round(1e6*Math.clamp(correction,-.07,.07)));
+            put(data,"bi.bp."+c,next);
+            data.setProperty("bi.event."+c,actual>=.15?"pump":actual<=-.15?"dump":regime);
             point(data,c,now,0);
         }
         sample(data,now);
