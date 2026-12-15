@@ -35,6 +35,13 @@ public class BimineTest {
         assert java.util.Arrays.equals(java.util.Arrays.copyOfRange(position,10,13),new String[]{"100","200","400"});
         data.remove("bi."+id+".basis.MTC");
         assert java.util.Arrays.equals(stats(a,10),position); // 0.40 log recovery
+        var incomplete=(java.util.Properties)data.clone();
+        incomplete.remove("bi."+id+".log");
+        var legacy=new Bimine.Account(incomplete,id,0,1);
+        assert stats(legacy,10)[0].equals("-1") && stats(legacy,9)[0].equals("-1");
+        assert stats(legacy,9)[2].equals(stats(a,9)[2]);
+        assert legacy.apply("sell 4 0 "+(second-300)+" 400").equals("ok");
+        assert stats(legacy,9)[0].equals("0");
         long key=second-300,sale=-c.quote(key,-200);
         assert a.apply("sell 4 0 "+key+" 200").equals("ok");
         assert stats(a,10)[2].equals(position[2]);
@@ -148,6 +155,15 @@ public class BimineTest {
         }
         assert strong>70 && extreme>0 && extreme<strong/4;
         assert marketModes.containsAll(java.util.List.of("bull","bear","crash","recovery","sideways"));
+        for (var coin:Bimine.Coin.values()) {
+            for (long bp:new long[]{1800,10000,42000}) {
+                long f=bp*100000000+coin.initial;
+                long qty=coin.initial*9/10;
+                assert coin.quote(f,qty)>0;
+                assert coin.quote(f,qty)==-coin.quote(f-qty,-qty);
+                assert coin.quote(f,qty+1)==0;
+            }
+        }
         assert up && down && regimes.size()==3;
         assert states.getProperty("bi.timeline").split(",").length==64;
         System.out.println("Bimine: shared quotes, conservation, replay, history, restart, MineBank and Steamine OK");

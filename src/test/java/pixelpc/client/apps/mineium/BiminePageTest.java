@@ -56,6 +56,29 @@ public final class BiminePageTest {
         page.click(350,80);
         page.click(150,168);
         assert requests.isEmpty();
+        String stats="sync Alice 388 500 3 true 0 0 1 0:0:0:0:0:500:bull"
+            +" 0:0:0:0:0:0:pump:2:5:10:3:6:12".repeat(5)+market.toString().replace("0 0:10000:0","12 0:9988:0");
+        page.click(200,60);
+        for (int side=0;side<2;side++) {
+            for (int i=0;i<3;i++) {
+                page.response(stats);
+                page.click(300+62*side,100);
+                page.click(300+41*i,136);
+                assert requests.isEmpty();
+                page.click(301,172);
+                assert requests.isEmpty();
+                page.click(301,172);
+                int qty=new int[]{2,5,10,3,6,12}[side*3+i];
+                assert requests.removeFirst().equals("bi:"+(side==0?"buy":"sell")+" 3 0 9988 "+qty);
+            }
+        }
+        page.response(stats);
+        page.click(300,100);
+        page.click(382,136);
+        page.response(stats.replace(":5:10:",":5:9:"));
+        page.click(301,172);
+        page.click(301,172);
+        assert requests.removeFirst().equals("bi:buy 3 0 9988 9");
         page.tick(false);
         assert requests.isEmpty();
         System.out.println("Bimine page: MineID, registration, scroll, decimal input, confirmation and stale quote OK");

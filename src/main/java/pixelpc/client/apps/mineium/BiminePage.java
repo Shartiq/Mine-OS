@@ -41,6 +41,47 @@ final class BiminePage {
         }
     }
 
+    private record Position(long cost,long worth,long average,long spot,long pnl,long percent,String event,long[] quick) {
+        static Position parse(String raw) {
+            var a=raw.split(":");
+            long[] quick=new long[6];
+            for (int i=0;i<6;i++) quick[i]=Long.parseLong(a[7+i]);
+            return new Position(Long.parseLong(a[0]),Long.parseLong(a[1]),Long.parseLong(a[2]),
+                Long.parseLong(a[3]),Long.parseLong(a[4]),Long.parseLong(a[5]),a[6],quick);
+        }
+    }
+    private record Summary(long cost,long worth,long pnl,long realized,long open,long balance,String regime) {
+        static Summary parse(String raw) {
+            var a=raw.split(":");
+            return new Summary(Long.parseLong(a[0]),Long.parseLong(a[1]),Long.parseLong(a[2]),
+                Long.parseLong(a[3]),Long.parseLong(a[4]),Long.parseLong(a[5]),a[6]);
+        }
+    }
+    private Summary summary;
+    private final Position[] assets=new Position[5];
+    private int shortcut=-1;
+    private static final String[] QUICK={"25%","50%","MAX"};
+    private void choose(int index) {
+        confirm=typing=false;
+        shortcut=index;
+        long lots=assets[selected].quick[mode*3+index];
+        input=lots==0?"":BigDecimal.valueOf(lots,3).stripTrailingZeros().toPlainString();
+        if (lots==0) { shortcut=-1; message("Недостаточно средств для этого объёма"); }
+    }
+    private static int tint(long value) { return value>0?GREEN:value<0?RED:GRAY; }
+    private static String event(String value) {
+        return switch(value) {
+            case "bull" -> "Рост";
+            case "bear" -> "Спад";
+            case "crash" -> "Обвал";
+            case "recovery" -> "Восстановление";
+            case "sideways" -> "Боковой тренд";
+            case "pump" -> "Резкий рост";
+            case "dump" -> "Резкое падение";
+            default -> "Смешанный рынок";
+        };
+    }
+
     private final Font font;
     private UUID token;
     private Consumer<String> send;
@@ -119,7 +160,11 @@ final class BiminePage {
             visible=h.length>8 && h[8].equals("1");
             Market[] updated=new Market[COINS.length];
             for (int i=0;i<COINS.length;i++) updated[i]=Market.read(lines[i+1]);
+            summary=h.length>=15?Summary.parse(h[9]):null;
+            for (int i=0;i<5;i++) assets[i]=summary==null?null:Position.parse(h[i+10]);
             rows=updated;
+            if (tab==1 && shortcut>=0 && summary!=null && h[0].equals("sync")) choose(shortcut);
+            else shortcut=-1;
             log=Arrays.copyOfRange(lines,1+rows.length,lines.length);
             if (tab==4 && joined && !typing) refresh=1;
             if (!h[0].equals("sync")) {
@@ -183,13 +228,17 @@ final class BiminePage {
         return switch(tab) {
             case 0 -> 96;
             case 1 -> 66;
-            case 2 -> 22;
+            case 2 -> {
+                int count=0;
+                if (rows!=null) for (Market row:rows) if (row.held>0) count++;
+                yield summary==null || count==0?0:8+56*count+(summary.cost<0?14:0);
+            }
             case 3 -> Math.max(0,log.length*16-116);
             default -> profile==null?0:90;
         };
     }
     private void page(int next) {
-        tab=next; offset=mode=0;
+        tab=next; offset=mode=0; shortcut=-1;
         input=target="";
         leave();
     }
@@ -249,10 +298,14 @@ final class BiminePage {
         int left=tab==1?284:69;
         int split=tab==1?346:144;
         if (y>=94 && y<109 && x>=left && x<(tab==1?408:219)) {
+            if (shortcut>=0) input="";
+            shortcut=-1;
             mode=x<split?0:1;
             confirm=false;
         } else if (x>=left && x<(tab==1?408:219) && y>=112 && y<128) {
-            confirm=false; typing=true;
+            shortcut=-1; confirm=false; typing=true;
+        } else if (tab==1 && summary!=null && x>=284 && x<407 && y>=130 && y<145) {
+            choose((x-284)/41);
         } else if (x>=left && x<(tab==1?408:219) && y>=161 && y<178) submit();
         else confirm=false;
     }
@@ -327,13 +380,16 @@ final class BiminePage {
             g.fill(68,y,409,y+19,my>=y && my<y+20?LINE:PANEL);
             g.fill(68,y,70,y+19,COLORS[i]);
             text(g,coin.name(),74,y+6,24,COLORS[i]);
-            text(g,coin.title,99,y+6,52,WHITE);
+            String move=summary==null?"":assets[i].event;
+            if (move.equals("pump") || move.equals("dump")) text(g,move.toUpperCase(Locale.ROOT),99,y+6,52,move.equals("pump")?GREEN:RED);
+            else text(g,coin.title,99,y+6,52,WHITE);
             right(g,price(coin.price(r.free())),222,y+6,69,WHITE);
             right(g,pct(change),277,y+6,53,tint);
             right(g,money(r.volume()),346,y+6,67,WHITE);
             chart(g,i,352,y+4,52,10,96,tint);
         }
-        text(g,"За 96 точек   /   Объём в EMR",72,197,329,GRAY);
+        text(g,"96 точек   /   Объём в EMR",72,197,178,GRAY);
+        if (summary!=null) right(g,event(summary.regime),406,197,155,GOLD);
         long buys=0,sells=0,largest=0;
         int leader=0;
         for (int i=0;i<rows.length;i++) {
@@ -423,7 +479,7 @@ final class BiminePage {
             buys+=Math.max(0,p.flow); sells+=Math.max(0,-p.flow);
             lo=Math.min(lo,coin.price(p.free)); hi=Math.max(hi,coin.price(p.free));
         }
-        text(g,"Мин. "+price(lo)+"   Макс. "+price(hi)+" EMR",71,201,336,GRAY);
+        text(g,"Мин. "+price(lo)+"   Макс. "+price(hi)+" EMR",71,201,208,GRAY);
         int split=71+(int)(334*sells/Math.max(1,buys+sells));
         g.fill(71,222,405,226,buys+sells==0?LINE:GREEN);
         if (split>71) g.fill(71,222,split,226,RED);
@@ -442,26 +498,49 @@ final class BiminePage {
         text(g,(input.isEmpty()?"0":input)+(typing?"_ ":" ")+unit,left+4,116,w*2-8,typing?GOLD:WHITE);
         String note=trade?(mode==0?"−":"+")+money(total())+" EMR":
             (mode==0?"MineBank → Bimine":"Bimine → MineBank");
-        text(g,note,left+2,133,w*2-5,GRAY);
-        if (trade && total()>0) text(g,"Сред. "+price(total()*1000.0/amount()),left+2,146,120,WHITE);
+        if (trade && summary!=null) {
+            for (int i=0;i<3;i++) button(g,QUICK[i],left+i*41,130,39,15,shortcut==i);
+        }
+        text(g,note,left+2,trade?148:133,w*2-5,GRAY);
+        if (trade && total()>0) text(g,"Сред. "+price(total()*1000.0/amount()),left+2,201,120,WHITE);
         button(g,wait>0?"...":confirm?"Подтвердить":"Проверить",left,161,w*2-2,17,true);
     }
     private void wallet(GuiGraphicsExtractor g) {
         text(g,"MineBank  "+money(bank)+" EMR",69,78,169,GRAY);
         right(g,"Bimine  "+money(cash)+" EMR",407,78,167,GOLD);
         form(g,false);
-        long value=0;
+        if (summary==null) return;
+        boolean known=summary.cost>=0;
+        text(g,"Портфель  /  EMR",228,95,178,GOLD);
+        metric(g,"Вложено",summary.cost,110,known,WHITE);
+        metric(g,"Стоимость",summary.worth,124,true,WHITE);
+        metric(g,"Закрытый P&L",summary.realized,138,known,tint(summary.realized));
+        metric(g,"Открытый P&L",summary.open,152,known,tint(summary.open));
+        metric(g,"Итого P&L",summary.pnl,166,true,tint(summary.pnl));
+        text(g,"Сделок  "+trades,70,185,118,GRAY);
+        right(g,"С учётом EMR   "+money(summary.balance),407,185,210,WHITE);
+        text(g,"Пополнение Steamine доступно в магазине",70,200,335,GRAY);
+        int y=218;
         for (int i=0;i<5;i++) {
-            Market r=rows[i];
-            long worth=-COINS[i].quote(r.free(),-r.held);
-            value+=worth;
-            int y=98+i*16;
-            text(g,COINS[i].name()+" "+fmt(r.held/1000.0),229,y,91,COLORS[i]);
-            right(g,money(worth),406,y,84,WHITE);
+            if (rows[i].held==0) continue;
+            var a=assets[i];
+            boolean valid=a.cost>=0;
+            g.fill(68,y,409,y+52,PANEL);
+            g.fill(68,y,70,y+52,COLORS[i]);
+            text(g,COINS[i]+"   "+fmt(rows[i].held/1000.0),75,y+5,128,COLORS[i]);
+            String profit=valid?money(a.pnl)+" EMR   "+pct(a.percent/100.0):"P&L н/д";
+            right(g,profit,403,y+5,198,valid?tint(a.pnl):GRAY);
+            text(g,"Средняя   "+(valid?price(a.average/1e6):"н/д"),75,y+22,158,GRAY);
+            text(g,"Курс   "+price(a.spot/1e6),242,y+22,161,WHITE);
+            text(g,"Вложено   "+(valid?money(a.cost):"н/д"),75,y+37,158,GRAY);
+            text(g,"Стоимость   "+money(a.worth),242,y+37,161,WHITE);
+            y+=56;
         }
-        text(g,"Итого "+money(cash+value)+" EMR",70,187,167,WHITE);
-        right(g,"P/L "+money(net+value)+" EMR",407,187,167,net+value<0?RED:GREEN);
-        text(g,"Сделок "+trades+"    /    Пополнение Steamine доступно в магазине",70,205,338,GRAY);
+        if (!known) text(g,"н/д — неполная история старых покупок",71,y,338,GRAY);
+    }
+    private void metric(GuiGraphicsExtractor g,String label,long value,int y,boolean known,int color) {
+        text(g,label,228,y,84,GRAY);
+        right(g,known?money(value):"н/д",407,y,94,known?color:GRAY);
     }
 
     private void history(GuiGraphicsExtractor g) {
@@ -505,7 +584,7 @@ final class BiminePage {
         text(g,profile.user,71,100,100,GOLD);
         text(g,money(sum)+" EMR",174,100,112,WHITE);
         long pnl=profile.net+sum;
-        right(g,"P/L "+money(pnl),407,100,119,pnl>=0?GREEN:RED);
+        right(g,"P/L "+money(pnl),407,100,119,tint(pnl));
         int x=70;
         for (int i=0;i<5;i++) {
             int y=128+14*i;
