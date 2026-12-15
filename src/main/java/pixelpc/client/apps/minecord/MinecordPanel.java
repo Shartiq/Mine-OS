@@ -18,11 +18,13 @@ final class MinecordPanel {
     private final VoiceAudio audio=new VoiceAudio();
     // The roster contains display names only. Voice packets identify Minecraft players.
     private final List<UUID> heard=new ArrayList<>();
+    private final Map<UUID,Integer> speaking=new LinkedHashMap<>();
     private int speakerIndex;
     private boolean adjusting;
     private void resetSpeakers() {
         padsOpen=false;
         pads.stop();
+        speaking.clear();
         heard.clear();
         speakerIndex=0;
         adjusting=false;
@@ -121,6 +123,7 @@ final class MinecordPanel {
 
     void tick() {
         ticks++;
+        speaking.values().removeIf(until->until<=ticks);
         card.tick();
         feeds.expire(ticks);
         if (cameraWait>0 && --cameraWait==0) { command("camera","off",""); notice("camError"); }
@@ -194,6 +197,7 @@ final class MinecordPanel {
         if (active && !voice.isEmpty() && voice.equals(packet.channel()) && available()
                 && !mc.isBlocked(packet.sender()) && packet.pcm().length==Voice.SIZE) {
             if (!heard.contains(packet.sender())) heard.add(packet.sender());
+            if (VoiceAudio.rms(packet.pcm())>200) speaking.put(packet.sender(),ticks+8);
             audio.play(packet);
         }
     }
@@ -557,6 +561,22 @@ final class MinecordPanel {
         g.fill(SIDE,bar,420,y-14,0xff101c28);
         g.fill(159,bar+1,213,bar+16,padsOpen?ACCENT:0xff384769);
         centered(g,tr("pads"),159,213,bar+5,WHITE);
+        if (!speaking.isEmpty()) {
+            var names=new ArrayList<String>();
+            for (UUID id:speaking.keySet()) {
+                var player=mc.getConnection().getPlayerInfo(id);
+                names.add(player==null?id.toString().substring(0,8):player.getProfile().name());
+            }
+            label(g,"> "+String.join(", ",names),217,bar+5,196,GREEN);
+            if (mx>=215 && mx<415 && my>=bar && my<bar+17) {
+                int top=bar-12*Math.min(6,names.size());
+                for (int i=0;i<Math.min(6,names.size());i++) {
+                    g.fill(216,top,415,top+12,0xff101c28);
+                    label(g,names.get(i),221,top+2,190,GREEN);
+                    top+=12;
+                }
+            }
+        }
         if (padsOpen) {
             g.fill(SIDE,bar-33,420,bar,0xff141829);
             label(g,tr("padHint"),160,bar-30,252,GREY);

@@ -14,6 +14,8 @@ public final class CallTest {
             check(frame.length==1600 && !java.util.Arrays.equals(frame,new byte[1600]));
         }
         check(pads.tick()==null);
+        check(VoiceAudio.rms(new byte[1600])==0);
+        check(VoiceAudio.rms(new byte[]{0,-128,0,-128})==32768);
         System.out.println("Minecord call checks passed");
     }
 }

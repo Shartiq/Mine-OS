@@ -26,6 +26,15 @@ public final class VoiceAudio {
     public boolean failed() { return failed; }
     private long deadline;
 
+    public static int rms(byte[] frame) {
+        long sum=0;
+        for (int i=0;i+1<frame.length;i+=2) {
+            int sample=(frame[i]&255) | (frame[i+1]<<8);
+            sum+=(long)sample*sample;
+        }
+        return (int)Math.sqrt(sum/Math.max(1,frame.length/2));
+    }
+
     public boolean talking() { return talking; }
 
     public void press() {
