@@ -566,6 +566,17 @@ public final class Minecord {
         var s=sessions.get(p);
         if (s==null || s.guest || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
+        if (cmd.action().equals("mail")) {
+            if (s.login.isEmpty()) { reply(p,"mail",s.account.toString(),"|0|login|"); return; }
+            if (cmd.value().length()>32 || !java.util.Set.of("status","create","inbox","send","verify").contains(id)) return;
+            var server=s.level.getServer();
+            var account=s.account;
+            identities.mail(account,id,cmd.value()).whenComplete((result,error)->server.execute(()->{
+                if (sessions.get(p)==s && account.equals(s.account) && s.active(p))
+                    reply(p,"mail",account.toString(),error==null?result:"|0|io|");
+            }));
+            return;
+        }
         if (cmd.action().equals("bank")) {
             if (s.token.toString().equals(id)) bank(p,s,cmd.value());
             return;

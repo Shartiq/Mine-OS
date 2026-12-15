@@ -20,7 +20,18 @@ import net.minecraft.network.chat.Component;
 
 final class Mineium {
     private static final int INK=0xff1b3051, BLUE=0xff4158cc, WHITE=0xffffffff;
-    private static final String[] PAGES={"home","setup","discs","music","mine"};
+    private static final int DIME=5, MAIL=6;
+    private static final String[] PAGES={"home","setup","discs","music","mine","dime","minemail"};
+    private final pixelpc.client.apps.dime.DimeSite dime;
+    private final MailSite mail;
+    private boolean nativeSite() { return tab==null && !bookmarks && (page==DIME || page==MAIL); }
+    private static double localX(double x) { return 4+(x-64)*416/352; }
+    private static double localY(double y) { return 21+(y-53)*195/161; }
+    void receive(pixelpc.Control cmd) { mail.receive(cmd); }
+    private void showSite() {
+        if (page==DIME) { dime.open(); mail.refresh(false); }
+        if (page==MAIL) mail.refresh(true);
+    }
     private static final int[] COLORS={BLUE,0xff4193ed,0xff8c68db,0xff178965,0xffbd6a30};
     private final Minecraft mc;
     private final ArrayDeque<Integer> history=new ArrayDeque<>();
@@ -34,8 +45,10 @@ final class Mineium {
     private String status="URL / Search   •   Alt+L";
     private boolean bookmarks;
 
-    Mineium(Minecraft mc) {
-        this.mc=mc;
+    Mineium(pixelpc.client.DesktopApp.Context ctx) {
+        this.mc=ctx.mc();
+        dime=new pixelpc.client.apps.dime.DimeSite(ctx);
+        mail=new MailSite(ctx,()->visit(MAIL),()->visit(DIME));
         if (Files.isRegularFile(favorites)) try (var lines=Files.lines(favorites)) {
             lines.filter(Mineium::http).limit(10).forEach(links::add);
         } catch (IOException ignored) {}
@@ -77,6 +90,7 @@ final class Mineium {
     }
 
     void close() {
+        mail.clearInput();
         if (tab!=null) tab.browser.close();
         tab=null;
         editing=bookmarks=false;
@@ -120,6 +134,8 @@ final class Mineium {
         if (tab!=null && button<=2) tab.browser.sendMouseRelease(px(x),py(y),button);
     }
     boolean scroll(double x,double y,double delta) {
+        if (nativeSite() && page==DIME && !mail.auth && y>=53)
+            return dime.scroll(localX(x),localY(y),delta);
         if (!inside(x,y)) return false;
         tab.browser.sendMouseWheel(px(x),py(y),delta,0);
         return true;
@@ -130,7 +146,7 @@ final class Mineium {
         return true;
     }
 
-    void tick() { ticks++; if (tab!=null) tab.syncMute(); }
+    void tick() { ticks++; mail.tick(); if (tab!=null) tab.syncMute(); }
     private String tr(String key) { return Component.translatable("gui.pixelpc.web."+key).getString(); }
 
     private void visit(int next) {
@@ -140,10 +156,15 @@ final class Mineium {
             page=next;
         }
         editing=false;
+        showSite();
     }
     private void navigate() {
         String address=input.strip().toLowerCase(Locale.ROOT);
         if (address.startsWith("mine://")) address=address.substring(7);
+        if (address.endsWith("/")) address=address.substring(0,address.length()-1);
+        if (address.equals("dime casino") || address.equals("dime.casino")) address="dime";
+        if (address.equals("mail")) address="minemail";
+        if (address.endsWith("@minemail")) address="minemail";
         for(int i=0;i<PAGES.length;i++) {
             if (address.equals(PAGES[i]) || address.equals(tr(PAGES[i]).toLowerCase(Locale.ROOT))) {
                 close();
@@ -151,10 +172,12 @@ final class Mineium {
                 return;
             }
         }
+        if (input.strip().toLowerCase(Locale.ROOT).startsWith("mine://")) { status=tr("missing"); editing=false; return; }
         if (!address.isEmpty()) browse(resolve(input));
     }
     boolean type(String text) {
         if (!editing) {
+            if (nativeSite()) return page==MAIL || mail.auth?mail.type(text,page==MAIL):dime.type(text);
             if (tab==null || bookmarks) return false;
             for (char c:text.toCharArray()) tab.browser.sendKeyTyped(c,0);
             return true;
@@ -167,6 +190,11 @@ final class Mineium {
         if (e.key()==76 && (e.modifiers()&4)!=0) { input=""; editing=true; return true; }
         if (e.key()==256 && bookmarks) { bookmarks=false; return true; }
         if (!editing) {
+            if (nativeSite()) {
+                if (e.key()==294) { mail.refresh(page==MAIL); return true; }
+                if (page==MAIL || mail.auth) return mail.key(e,page==MAIL);
+                return dime.key(e);
+            }
             if (tab==null || bookmarks || e.key()==256) return false;
             if (e.key()==294) tab.browser.reload();
             else tab.browser.sendKeyPress(e.key(),e.scancode(),e.modifiers());
@@ -182,6 +210,7 @@ final class Mineium {
     void click(double x,double y) {
         if (y>=30 && y<48 && x>=334 && x<413) {
             if (x>=387) bookmarks=!bookmarks;
+            else if (nativeSite() && x>=351 && x<367) mail.refresh(page==MAIL);
             else if (tab!=null) {
                 if (x>=367) saveLink();
                 else if (x>=351) tab.browser.reload();
@@ -202,7 +231,7 @@ final class Mineium {
                 if (tab.browser.canGoBack()) tab.browser.goBack(); else close();
                 return;
             }
-            if (x>=68 && x<87 && !history.isEmpty()) page=history.removeLast();
+            if (x>=68 && x<87 && !history.isEmpty()) { page=history.removeLast(); showSite(); }
         }
         if (bookmarks) {
             int index=(int)(y-70)/14;
@@ -210,6 +239,14 @@ final class Mineium {
             return;
         }
         if (tab!=null) { press(x,y,0); return; }
+        if (nativeSite() && x>=64 && x<416 && y>=53 && y<214) {
+            if (page==MAIL || mail.auth) mail.click(x,y,page==MAIL);
+            else if (dime.lobby() && localX(x)>=326 && localX(x)<412 && localY(y)>=27 && localY(y)<45)
+                mail.login();
+            else dime.click(localX(x),localY(y));
+            return;
+        }
+        if (page==0 && y>=59 && y<84 && x>=78 && x<402) { visit(x<242?MAIL:DIME); return; }
         if (page==0 && y>=113 && y<181 && (y-113)%36<32 && x>=78 && x<402 && (x-78)%164<160)
             visit(1+(int)(x-78)/164+2*((int)(y-113)/36));
     }
@@ -242,8 +279,28 @@ final class Mineium {
             else g.text(f,"Chromium...",207,124,BLUE,false);
             return;
         }
+        if (nativeSite()) {
+            if (page==MAIL || mail.auth) mail.draw(g,page==MAIL);
+            else {
+                dime.account(mail.badge());
+                g.enableScissor(64,53,416,214);
+                g.pose().pushMatrix();
+                g.pose().translate(64,53);
+                g.pose().scale(352f/416,161f/195);
+                g.pose().translate(-4,-21);
+                dime.render(g,(int)localX(mx),(int)localY(my));
+                g.pose().popMatrix();
+                g.disableScissor();
+            }
+            return;
+        }
         if (page==0) {
-            g.text(f,"Mineium",240-f.width("Mineium")/2,75,BLUE,false);
+            g.fill(78,59,238,84,0xff335dbc);
+            g.fill(242,59,402,84,0xff271e46);
+            g.text(f,"MineMail",88,67,WHITE,false);
+            g.text(f,"@minemail",168,67,0xffcce1ff,false);
+            g.text(f,"DIME  CASINO",252,67,0xffffce65,false);
+            g.text(f,">",389,67,WHITE,false);
             String title=tr("home");
             g.text(f,title,240-f.width(title)/2,91,INK,false);
             for(int i=0;i<4;i++) {

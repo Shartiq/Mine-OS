@@ -226,7 +226,7 @@ final class DesktopScreen extends Screen {
             g.text(font,"Mine-OS",68,86,WHITE);
             g.fill(242,84,255,96,0xffd7482e);
             g.text(font,"x",246,85,WHITE,false);
-            centered(g,"Pixel PC   /   Mine-OS 0.40.0-dc02",108,INK);
+            centered(g,"Pixel PC   /   Mine-OS 0.41.0-dc03",108,INK);
             centered(g,label("power"),129,INK);
             g.pose().popMatrix();
         }

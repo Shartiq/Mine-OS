@@ -15,7 +15,9 @@ import pixelpc.client.DesktopAudio;
 
 import static pixelpc.client.apps.dime.Lobby.*;
 
-public final class App implements DesktopApp {
+public final class DimeSite {
+    private String account="";
+    public void account(String label) { account=label; }
     private static final int BG=0xff10151f, NAV=0xff181f2b, TILE=0xff232d3c, HOVER=0xff344357,
         WHITE=0xfff4f7ff, SUB=0xffb3c4da, GOLD=0xffffcc64, BLUE=0xff8965fb;
     private static final int[] ACCENT={0xffffbb55,0xffff709a,0xffbc98ff,0xff58ecc5,0xff7ac4ff};
@@ -28,19 +30,19 @@ public final class App implements DesktopApp {
     static {
         for (int i=0;i<5;i++) { COVER[i]=texture("game"+i); HERO[i]=texture("hero"+i); }
     }
-    private final Context ctx;
+    private final DesktopApp.Context ctx;
     private final Lobby ui=new Lobby();
     private final Path prefs;
     private boolean loaded,saveError;
     private int mx,my;
     private long transition;
-    public App(Context ctx) {
+    public DimeSite(DesktopApp.Context ctx) {
         this.ctx=ctx;
         prefs=FabricLoader.getInstance().getConfigDir().resolve("dime").resolve(ctx.account()+".properties");
     }
     public String title() { return "Dime Casino"; }
     public int order() { return 53; }
-    public Window window() { return Window.FULL; }
+
     public int background() { return BG; }
     public void open() {
         if (!loaded) {
@@ -82,6 +84,7 @@ public final class App implements DesktopApp {
         String fit=font.plainSubstrByWidth(label,w-3);
         g.text(font,fit,x+(w-font.width(fit))/2,y+(h-8)/2,fg,false);
     }
+    public boolean lobby() { return ui.game<0 && ui.section!=SETTINGS; }
     private int edge() { return ui.compact?30:88; }
     private static final int[] STAR={16,16,56,511,254,124,124,238,130};
     private void starIcon(GuiGraphicsExtractor g,int x,int y,int color) {
@@ -183,7 +186,7 @@ public final class App implements DesktopApp {
         text(g,ui.query.isEmpty() && !ui.search?tr("search"):ui.query+(ui.search?"_":""),x+6,32,295-x,ui.search?WHITE:SUB);
         text(g,ui.query.isEmpty()?"Ctrl+F":"×",ui.query.isEmpty()?282:308,32,37,SUB);
         box(g,326,27,86,18,TILE);
-        text(g,tr("wallet")+"  —",332,32,76,GOLD);
+        text(g,account,332,32,76,GOLD);
         int[] list=ui.games();
         ui.offset=Math.min(ui.offset,limit());
         int y=51-ui.offset;
