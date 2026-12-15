@@ -100,7 +100,7 @@ final class Apps {
         if (disk.dirty) disk.save();
         if (disk.dirty || files.copying()) return false;
         for (var app:catalog) if (app instanceof pixelpc.client.apps.steamine.App steam && steam.downloading()) return false;
-        return (desktop==null || !desktop.pending()) && (portable==null || !portable.pending());
+        return (cloud==null || !cloud.pending()) && (desktop==null || !desktop.pending()) && (portable==null || !portable.pending());
     }
     Drive currentVolume() { return notes.drive(); }
     Drive nextVolume(Drive d) {

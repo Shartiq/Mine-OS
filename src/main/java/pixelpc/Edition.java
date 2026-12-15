@@ -56,6 +56,7 @@ public enum Edition {
 
     public static Needs software(String id) {
         return switch(id) {
+            case "minestudio" -> new Needs(LITE,1,4,4,false);
             case "minetify" -> new Needs(LITE,0,4,0,false);
             case "mineium" -> new Needs(STANDARD,0,8,0,false);
             case "mine" -> new Needs(LITE,0,8,0,false);

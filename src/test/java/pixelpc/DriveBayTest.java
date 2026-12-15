@@ -20,6 +20,8 @@ public class DriveBayTest implements ModInitializer {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             try (var report = new java.io.PrintWriter("drive-check.txt")) {
                 try {
+                    TrackTransferTest.verify();
+                    report.println("Track upload, restart, author and download passed");
                     verify();
                     report.println("OS install, fallback, Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
                 } catch (Throwable failure) {

@@ -1,0 +1,498 @@
+package pixelpc.client.apps.dime;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import pixelpc.client.DesktopApp;
+import pixelpc.client.DesktopAudio;
+
+import static pixelpc.client.apps.dime.Lobby.*;
+import static pixelpc.client.apps.dime.DimeMoney.*;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import pixelpc.Control;
+
+public final class DimeSite {
+    private boolean wallet,linked,confirm;
+    private String amount="",notice="";
+    private int waiting,offset;
+    private long revision=-1,bank,balance;
+    private record Entry(String date,String amount,String after) {}
+    private java.util.List<Entry> entries=java.util.List.of();
+    private static final java.time.format.DateTimeFormatter DATE=java.time.format.DateTimeFormatter
+        .ofPattern("dd.MM.yy HH:mm").withZone(java.time.ZoneId.systemDefault());
+
+    public void registration(boolean registered) {
+        linked=registered;
+        if (linked) request("sync");
+        else {
+            wallet=confirm=false;
+            revision=-1;
+            entries=java.util.List.of();
+        }
+    }
+    public void tick() {
+        if (waiting>0 && --waiting==0) failed();
+    }
+    private void failed() {
+        revision=-1;
+        notice="unavailable";
+        confirm=false;
+    }
+    private void request(String value) {
+        if (!linked || waiting>0) return;
+        if (!ClientPlayNetworking.canSend(Control.TYPE)) { failed(); return; }
+        confirm=false;
+        waiting=160;
+        notice="loading";
+        ClientPlayNetworking.send(new Control("dime",ctx.account().toString(),value));
+    }
+    public void receive(Control cmd) {
+        if (!linked || !cmd.target().equals(ctx.account().toString())) return;
+        waiting=0;
+        confirm=false;
+        String[] lines=cmd.value().split("\n");
+        String[] header=lines[0].split(" ");
+        if (header.length!=4 || lines.length>51) { failed(); return; }
+        try {
+            var rows=new java.util.ArrayList<Entry>();
+            for (int i=1;i<lines.length;i++) {
+                String[] fields=lines[i].split(" ");
+                if (fields.length!=3) { failed(); return; }
+                rows.add(new Entry(DATE.format(java.time.Instant.ofEpochSecond(Long.parseLong(fields[0]))),
+                    "+"+format(Long.parseLong(fields[1])),format(Long.parseLong(fields[2]))));
+            }
+            revision=Long.parseLong(header[1]);
+            bank=Long.parseLong(header[2]);
+            balance=Long.parseLong(header[3]);
+            entries=rows;
+            offset=0;
+            notice=header[0].equals("ok")?"":header[0];
+            if (notice.equals("done")) { amount=""; feedback(); }
+        } catch (IllegalArgumentException | java.time.DateTimeException e) { failed(); }
+    }
+    public boolean walletButton(double x,double y) {
+        return lobby() && x>=227 && x<322 && y>=27 && y<45;
+    }
+    private void deposit() {
+        if (waiting>0 || revision<0) return;
+        long sum=parse(amount);
+        if (sum==0) notice="invalid";
+        else if (sum>bank) notice="funds";
+        else if (confirm) request(revision+" "+sum);
+        else { confirm=true; notice="oneway"; }
+    }
+    private void change(String value) {
+        if (waiting!=0 || !value.matches("[0-9]{0,8}([.,][0-9]{0,2})?")) return;
+        amount=value;
+        confirm=false;
+        notice="";
+    }
+    private void walletClick(int x,int y) {
+        if (y>=27 && y<45) {
+            if (x<edge()+85) wallet=false;
+            else if (x>=326) request("sync");
+        } else if (y>=89 && y<109) {
+            if (x>=305 && x<412) deposit();
+            else if (x>=200 && x<302) change(new String[]{"1","5","10"}[(x-200)/34]);
+            else if (x<200) change("");
+        }
+    }
+    private void drawWallet(GuiGraphicsExtractor g,int x) {
+        button(g,x,27,77,18,"< "+tr("back"),TILE,WHITE);
+        text(g,tr("wallet"),x+86,32,120,GOLD);
+        button(g,326,27,86,18,tr("refresh"),TILE,WHITE);
+        int w=(408-x)/2;
+        for (int i=0;i<2;i++) {
+            int left=x+i*(w+4);
+            box(g,left,50,w,34,i==0?0xff392f64:TILE);
+            text(g,i==0?"Dime Casino":"MineBank",left+7,55,w-12,SUB);
+            text(g,revision<0?"—":format(i==0?balance:bank),left+7,69,w-12,i==0?GOLD:WHITE);
+        }
+        box(g,x,89,196-x,20,TILE);
+        text(g,amount.isEmpty()?"0.00 Ɛ":amount+(confirm?" Ɛ":"_"),x+5,95,188-x,WHITE);
+        for (int i=0;i<3;i++) button(g,200+i*34,89,32,20,(i==0?"1":i==1?"5":"10")+" Ɛ",TILE,GOLD);
+        button(g,305,89,107,20,tr(confirm?"confirm":"deposit"),waiting>0?TILE:BLUE,WHITE);
+        text(g,tr(notice.isEmpty()?"oneway":notice),x,114,412-x,notice.equals("done")?ACCENT[3]:confirm?GOLD:SUB);
+        text(g,tr("journal"),x,130,202,WHITE);
+        text(g,tr("after"),320,130,92,SUB);
+        if (entries.isEmpty()) text(g,tr("empty"),x,153,280,SUB);
+        for (int i=0;i<4 && offset+i<entries.size();i++) {
+            Entry row=entries.get(offset+i);
+            int y=142+i*18;
+            box(g,x,y,408-x,16,TILE);
+            text(g,row.date,x+5,y+4,96,SUB);
+            text(g,row.amount,211,y+4,104,ACCENT[3]);
+            text(g,row.after,320,y+4,87,WHITE);
+        }
+        if (entries.size()>4) {
+            int y=142+offset*60/(entries.size()-4);
+            g.fill(410,y,413,y+10,BLUE);
+        }
+    }
+
+    private String account="";
+    public void account(String label) { account=label; }
+    private static final int BG=0xff10151f, NAV=0xff181f2b, TILE=0xff232d3c, HOVER=0xff344357,
+        WHITE=0xfff4f7ff, SUB=0xffb3c4da, GOLD=0xffffcc64, BLUE=0xff8965fb;
+    private static final int[] ACCENT={0xffffbb55,0xffff709a,0xffbc98ff,0xff58ecc5,0xff7ac4ff};
+    private static final String[] PAGES={"home","favorites","recent","settings"};
+    private static Identifier texture(String name) {
+        return Identifier.fromNamespaceAndPath("pixelpc","textures/gui/dime/"+name+".png");
+    }
+    private static final Identifier LOGO=texture("logo"), ICON=texture("icon");
+    private static final Identifier[] COVER=new Identifier[5], HERO=new Identifier[5];
+    static {
+        for (int i=0;i<5;i++) { COVER[i]=texture("game"+i); HERO[i]=texture("hero"+i); }
+    }
+    private final DesktopApp.Context ctx;
+    private final Lobby ui=new Lobby();
+    private final Path prefs;
+    private boolean loaded,saveError;
+    private int mx,my;
+    private long transition;
+    public DimeSite(DesktopApp.Context ctx) {
+        this.ctx=ctx;
+        prefs=FabricLoader.getInstance().getConfigDir().resolve("dime").resolve(ctx.account()+".properties");
+    }
+    public String title() { return "Dime Casino"; }
+    public int order() { return 53; }
+
+    public int background() { return BG; }
+    public void open() {
+        if (!loaded) {
+            try { ui.load(prefs); } catch (IOException | IllegalArgumentException ex) { saveError=true; }
+            loaded=true;
+        }
+        wallet=confirm=false;
+        amount="";
+        ui.go(HOME);
+        feedback();
+    }
+    public void focus(boolean active) { if (!active) ui.search=false; }
+    private void save() {
+        try { ui.save(prefs); saveError=false; } catch (IOException ex) { saveError=true; }
+    }
+    private void feedback() {
+        transition=System.nanoTime();
+        if (ui.sound && !DesktopAudio.muted()) ctx.mc().getSoundManager().play(
+            SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(),1.62f,.09f));
+    }
+    private String tr(String id) { return Component.translatable("gui.pixelpc.dime."+id).getString(); }
+    private void art(GuiGraphicsExtractor g,Identifier id,int x,int y,int w,int h) {
+        g.blit(RenderPipelines.GUI_TEXTURED,id,x,y,0f,0f,w,h,w,h);
+    }
+    public void icon(GuiGraphicsExtractor g) { art(g,ICON,0,0,21,21); }
+    private void text(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
+        var font=ctx.mc().font;
+        g.text(font,font.plainSubstrByWidth(s,width),x,y,color,false);
+    }
+    private void box(GuiGraphicsExtractor g,int x,int y,int w,int h,int color) {
+        g.fill(x+1,y,x+w-1,y+h,color);
+        g.fill(x,y+1,x+1,y+h-1,color);
+        g.fill(x+w-1,y+1,x+w,y+h-1,color);
+    }
+    private boolean hover(int x,int y,int w,int h) {
+        return mx>=x && mx<x+w && my>=y && my<y+h;
+    }
+    private void button(GuiGraphicsExtractor g,int x,int y,int w,int h,String label,int bg,int fg) {
+        box(g,x,y,w,h,hover(x,y,w,h)?HOVER:bg);
+        var font=ctx.mc().font;
+        String fit=font.plainSubstrByWidth(label,w-3);
+        g.text(font,fit,x+(w-font.width(fit))/2,y+(h-8)/2,fg,false);
+    }
+    public boolean lobby() { return !wallet && ui.game<0 && ui.section!=SETTINGS; }
+    private int edge() { return ui.compact?30:88; }
+    private static final int[] STAR={16,16,56,511,254,124,124,238,130};
+    private void starIcon(GuiGraphicsExtractor g,int x,int y,int color) {
+        for (int i=0;i<STAR.length;i++) for (int j=0;j<9;j++)
+            if ((STAR[i] & (1<<j))!=0) g.fill(x+j,y+i,x+j+1,y+i+1,color);
+    }
+    private void navIcon(GuiGraphicsExtractor g,int page,int y,int color) {
+        int x=16;
+        y+=8;
+        if (page==0) {
+            for (int i=0;i<5;i++) g.fill(x-i,y-5+i,x+i+1,y-4+i,color);
+            g.fill(x-3,y,x+4,y+4,color);
+            g.fill(x,y+1,x+2,y+4,NAV);
+        } else if (page==1) {
+            starIcon(g,12,y-5,color);
+        } else if (page==2) {
+            box(g,x-4,y-5,10,10,color);
+            box(g,x-3,y-4,8,8,NAV);
+            g.fill(x,y-3,x+1,y+1,color);
+            g.fill(x,y,x+3,y+1,color);
+        } else {
+            for (int i=0;i<3;i++) {
+                int yy=y-4+4*i,xx=x+(i==1?2:-2);
+                g.fill(x-4,yy,x+6,yy+1,color);
+                g.fill(xx,yy-1,xx+2,yy+2,color);
+            }
+        }
+    }
+    private void sidebar(GuiGraphicsExtractor g) {
+        int e=edge();
+        g.fill(4,21,e,216,NAV);
+        if (!ui.compact) art(g,LOGO,10,28,52,16);
+        button(g,e-21,27,17,16,ui.compact?">":"<",TILE,WHITE);
+        for (int i=0;i<4;i++) {
+            int y=i==3?196:50+18*i;
+            boolean on=ui.game<0 && ui.section==i;
+            if (on || hover(7,y,e-10,16)) box(g,7,y,e-10,16,on?0xff423875:HOVER);
+            navIcon(g,i,y,on?GOLD:SUB);
+            if (!ui.compact) text(g,tr(PAGES[i]),26,y+4,e-30,on?WHITE:SUB);
+        }
+        g.fill(10,106,e-6,107,TILE);
+        for (int i=0;i<5;i++) {
+            int y=110+16*i;
+            if (ui.game==i || hover(7,y,e-10,15)) box(g,7,y,e-10,15,ui.game==i?HOVER:TILE);
+            art(g,COVER[i],11,y+1,11,13);
+            if (!ui.compact) text(g,TITLES[i],26,y+4,57,ui.game==i?WHITE:SUB);
+        }
+    }
+    private void settings(GuiGraphicsExtractor g,int x) {
+        text(g,tr("settings"),x,36,240,GOLD);
+        for (int i=0;i<2;i++) {
+            int y=58+i*34;
+            boolean on=i==0?ui.sound:ui.animations;
+            box(g,x,y,410-x,28,TILE);
+            text(g,tr(i==0?"sound":"animations"),x+9,y+10,205,WHITE);
+            button(g,345,y+5,57,18,tr(on?"yes":"no"),on?BLUE:BG,WHITE);
+        }
+        text(g,tr(saveError?"error":"local"),x,137,410-x,saveError?0xffff8383:SUB);
+    }
+    public void render(GuiGraphicsExtractor g,int mx,int my) {
+        this.mx=mx; this.my=my;
+        g.fill(4,21,420,216,BG);
+        sidebar(g);
+        int x=edge()+8;
+        if (wallet) drawWallet(g,x);
+        else if (ui.section==SETTINGS && ui.game<0) settings(g,x);
+        else content(g,x);
+    }
+    public void click(double dx,double dy) {
+        int x=(int)dx,y=(int)dy;
+        if (walletButton(x,y) && linked) {
+            wallet=true;
+            ui.search=false;
+            amount="";
+            request("sync");
+            return;
+        }
+        if (wallet && x>=edge()) { walletClick(x,y); return; }
+        if (x<edge()) {
+            wallet=confirm=false;
+            if (y>=27 && y<43 && x>=edge()-21) { ui.compact=!ui.compact; save(); }
+            else if (y>=50 && y<104) ui.go((y-50)/18);
+            else if (y>=110 && y<190) ui.view((y-110)/16);
+            else if (y>=196 && y<212) ui.go(SETTINGS);
+            else return;
+            feedback();
+        } else if (ui.section==SETTINGS && ui.game<0) {
+            if (x<345 || x>=402) return;
+            if (y>=63 && y<81) ui.sound=!ui.sound;
+            else if (y>=97 && y<115) ui.animations=!ui.animations;
+            else return;
+            save(); feedback();
+        } else select(x,y);
+    }
+    private int cardWidth() { return (416-edge()-8)/5-4; }
+    private int top(int i) { return 216+i*26; }
+    private int limit() {
+        if (ui.section==SETTINGS || ui.game>=0 || ui.games().length==0) return 0;
+        return Math.max(0,top(ui.games().length)+4-216);
+    }
+    private void content(GuiGraphicsExtractor g,int x) {
+        int w=412-x;
+        if (ui.game>=0) {
+            detail(g,x,w);
+            return;
+        }
+        box(g,x,27,222-x,18,ui.search?0xff394263:TILE);
+        if (ui.search) g.fill(x+2,44,222,45,BLUE);
+        text(g,ui.query.isEmpty() && !ui.search?tr("search"):ui.query+(ui.search?"_":""),x+6,32,190-x,ui.search?WHITE:SUB);
+        text(g,ui.query.isEmpty()?"Ctrl+F":"×",ui.query.isEmpty()?181:209,32,37,SUB);
+        button(g,227,27,95,18,"+ "+(revision<0?tr("wallet"):format(balance)),0xff423875,GOLD);
+        box(g,326,27,86,18,TILE);
+        text(g,account,332,32,76,GOLD);
+        int[] list=ui.games();
+        ui.offset=Math.min(ui.offset,limit());
+        int y=51-ui.offset;
+        g.enableScissor(x-1,48,418,216);
+        g.pose().pushMatrix();
+        if (ui.animations) {
+            double t=Math.clamp((System.nanoTime()-transition)/170000000.0,0,1);
+            g.pose().translate(0,(float)(4*(1-t)*(1-t)));
+        }
+        if (list.length==0) {
+            text(g,tr(PAGES[ui.section]),x,61,w,WHITE);
+            box(g,x,79,w,81,NAV);
+            text(g,tr(!ui.query.isEmpty()?"none":ui.section==FAV?"starHint":"recentHint"),x+9,96,w-18,SUB);
+            button(g,x+9,120,105,22,tr("all"),BLUE,WHITE);
+        } else {
+            int featured=list[Math.floorMod(ui.hero,list.length)];
+            art(g,HERO[featured],x,y,w,52);
+            text(g,"DIME  /  "+tr("preview"),x+10,y+6,182,GOLD);
+            g.pose().pushMatrix();
+            g.pose().translate(x+9,y+18);
+            g.pose().scale(1.7f,1.7f);
+            text(g,TITLES[featured],0,0,101,WHITE);
+            g.pose().popMatrix();
+            text(g,tr("tag"+featured),x+10,y+37,194,SUB);
+            if (list.length>1) {
+                button(g,390,y+5,17,18,"<",NAV,WHITE);
+                button(g,390,y+29,17,18,">",NAV,WHITE);
+            }
+            text(g,tr(ui.section==HOME?"all":PAGES[ui.section])+"  /  0"+list.length,x,y+61,179,WHITE);
+            String label=tr("overview");
+            text(g,label,411-ctx.mc().font.width(label),y+61,130,SUB);
+            int cw=cardWidth();
+            for (int i=0;i<list.length;i++) {
+                int id=list[i],left=x+i*(cw+4),cy=y+76;
+                boolean hot=my>=48 && hover(left,cy,cw,75);
+                if (hot && ui.animations) cy-=2;
+                if (hot) box(g,left-1,cy-1,cw+2,77,ACCENT[id]);
+                art(g,COVER[id],left,cy,cw,75);
+                boolean star=ui.favorites.contains(id);
+                if (star || hot) {
+                    box(g,left+cw-16,cy+2,14,13,0xe0151826);
+                    starIcon(g,left+cw-14,cy+4,star?GOLD:WHITE);
+                }
+                int row=top(i)-ui.offset;
+                box(g,x,row,w,24,hover(x,row,w,24)?HOVER:NAV);
+                g.fill(x+1,row+3,x+3,row+21,ACCENT[id]);
+                text(g,TITLES[id],x+8,row+8,70,WHITE);
+                text(g,tr("tag"+id),x+85,row+8,w-109,SUB);
+                text(g,">",399,row+8,10,GOLD);
+            }
+        }
+        g.pose().popMatrix();
+        g.disableScissor();
+        if (limit()>0) {
+            int sy=51+ui.offset*114/limit();
+            g.fill(415,51,417,213,NAV);
+            g.fill(415,sy,417,sy+48,0xff526782);
+        }
+    }
+    private void detail(GuiGraphicsExtractor g,int x,int w) {
+        int id=ui.game;
+        button(g,x,27,77,18,"< "+tr("back"),TILE,WHITE);
+        text(g,"DIME   /   "+TITLES[id],x+85,32,180,SUB);
+        box(g,386,27,26,18,hover(386,27,26,18)?HOVER:TILE);
+        starIcon(g,395,31,ui.favorites.contains(id)?GOLD:SUB);
+        art(g,COVER[id],x,54,112,140);
+        int left=x+122;
+        box(g,left,54,w-122,140,NAV);
+        text(g,tr("preview"),left+9,64,163,ACCENT[id]);
+        g.pose().pushMatrix();
+        g.pose().translate(left+9,80);
+        g.pose().scale(1.6f,1.6f);
+        text(g,TITLES[id],0,0,100,WHITE);
+        g.pose().popMatrix();
+        int y=103;
+        String line="";
+        for (String part:tr("info"+id).split(" ")) {
+            if (ctx.mc().font.width(line+part)>w-142) {
+                text(g,line,left+9,y,w-140,SUB);
+                y+=11; line="";
+            }
+            line+=part+" ";
+        }
+        text(g,line,left+9,y,w-140,SUB);
+        box(g,left+8,164,w-138,21,TILE);
+        text(g,tr("soon"),left+14,171,w-150,GOLD);
+        button(g,x,198,82,16,"< "+tr("prev"),TILE,WHITE);
+        button(g,323,198,89,16,tr("next")+" >",TILE,WHITE);
+        text(g,"0"+(id+1)+" / 05",x+w/2-17,202,48,SUB);
+    }
+    private void show(int id) { ui.view(Math.floorMod(id,5)); feedback(); }
+    private void star(int id) { ui.star(id); save(); feedback(); }
+    private void select(int x,int y) {
+        int left=edge()+8;
+        if (x<left || x>=412) return;
+        if (ui.game>=0) {
+            if (y>=27 && y<45) {
+                if (x<left+77) { ui.back(); feedback(); }
+                else if (x>=386) star(ui.game);
+            } else if (y>=198 && y<214) {
+                if (x<left+82) show(ui.game-1);
+                else if (x>=323) show(ui.game+1);
+            }
+            return;
+        }
+        ui.search=false;
+        if (y>=27 && y<45 && x<222) {
+            if (x>=198 && !ui.query.isEmpty()) ui.query="";
+            ui.search=true; ui.offset=0;
+            return;
+        }
+        if (y<48) return;
+        int[] list=ui.games();
+        if (list.length==0) {
+            if (x>=left+9 && x<left+114 && y>=120 && y<142) { ui.go(HOME); feedback(); }
+            return;
+        }
+        y+=ui.offset;
+        if (y>=51 && y<103) {
+            if (list.length>1 && x>=390) {
+                ui.hero=Math.floorMod(ui.hero+(y<77?-1:1),list.length);
+                feedback();
+            } else show(list[Math.floorMod(ui.hero,list.length)]);
+        } else if (y>=127 && y<202) {
+            int stride=cardWidth()+4,i=(x-left)/stride,local=(x-left)%stride;
+            if (i<list.length && local<cardWidth()) {
+                if (local>=cardWidth()-16 && y<143) star(list[i]);
+                else show(list[i]);
+            }
+        } else if (y>=216) {
+            int i=(y-216)/26;
+            if (i<list.length && y<top(i)+24) show(list[i]);
+        }
+    }
+    public boolean scroll(double x,double y,double delta) {
+        if (wallet) {
+            offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,entries.size()-4));
+            return true;
+        }
+        if (x<edge() || y<48 || ui.game>=0 || ui.section==SETTINGS) return false;
+        ui.offset=Math.clamp(ui.offset-(int)Math.signum(delta)*26,0,limit());
+        return true;
+    }
+    public boolean type(String input) {
+        if (wallet) { change(amount+input); return true; }
+        if (!ui.search) return false;
+        if (ui.query.length()+input.length()<=24 && input.chars().noneMatch(Character::isISOControl))
+            ui.query+=input;
+        ui.offset=0;
+        return true;
+    }
+    public boolean key(KeyEvent e) {
+        int key=e.key();
+        if (wallet) {
+            if (key==256) { wallet=confirm=false; return true; }
+            if (key==259 && !amount.isEmpty()) change(amount.substring(0,amount.length()-1));
+            if (e.isPaste()) change(ctx.mc().keyboardHandler.getClipboard().strip());
+            if ((key==257 || key==335) && !confirm) deposit();
+            return true;
+        }
+        if (key==256) return ui.back();
+        if (key==70 && (e.modifiers()&2)!=0) {
+            ui.go(HOME); ui.search=true;
+            return true;
+        }
+        if (ui.game>=0 && (key==263 || key==262)) {
+            show(ui.game+(key==263?-1:1));
+            return true;
+        }
+        if (!ui.search) return false;
+        if (key==259 && !ui.query.isEmpty()) ui.query=ui.query.substring(0,ui.query.offsetByCodePoints(ui.query.length(),-1));
+        if (key==257 && ui.games().length>0) show(ui.games()[0]);
+        return true;
+    }
+}

@@ -677,6 +677,34 @@ public final class Minecord {
             if (s.token.toString().equals(id)) installSystem(p,s,cmd.value());
             return;
         }
+        if (cmd.action().equals("dime")) {
+            var account=s.account;
+            if (s.login.isEmpty() || !account.toString().equals(id) || cmd.value().length()>32) return;
+            var server=s.level.getServer();
+            identities.dime(account,cmd.value()).whenComplete((result,error)->server.execute(()->{
+                if (error==null && result.debit()!=null) {
+                    bankChanged(account,result.debit());
+                    sessions.forEach((other,remote)->{
+                        if (account.equals(remote.account) && remote.active(other))
+                            reply(other,"bankDebit",remote.token.toString(),"");
+                    });
+                }
+                if (sessions.get(p)==s && account.equals(s.account) && s.active(p))
+                    reply(p,"dime",id,error==null?result.message():"io");
+            }));
+            return;
+        }
+        if (cmd.action().equals("mail")) {
+            if (s.login.isEmpty()) { reply(p,"mail",s.account.toString(),"|0|login|"); return; }
+            if (cmd.value().length()>32 || !java.util.Set.of("status","create","inbox","send","verify").contains(id)) return;
+            var server=s.level.getServer();
+            var account=s.account;
+            identities.mail(account,id,cmd.value()).whenComplete((result,error)->server.execute(()->{
+                if (sessions.get(p)==s && account.equals(s.account) && s.active(p))
+                    reply(p,"mail",account.toString(),error==null?result:"|0|io|");
+            }));
+            return;
+        }
         if (cmd.action().equals("bank")) {
             if (s.token.toString().equals(id)) bank(p,s,cmd.value());
             return;

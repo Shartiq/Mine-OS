@@ -1,6 +1,6 @@
 package pixelpc;
 
-// Permanent account upgrades. Prices are cumulative, in hundredths of a MineCoin.
+// Permanent account upgrades. Prices are cumulative, in hundredths of an Emer.
 public enum CloudPlan {
     Free(5,0), Basic(50,500), Plus(200,1500), Premium(1024,4000);
     public final int capacity, price;

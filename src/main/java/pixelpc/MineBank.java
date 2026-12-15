@@ -127,6 +127,43 @@ final class MineBank {
         return after.balance();
     }
 
+    record DimeResult(String message,GameLibrary debit) {}
+
+    // One atomic replacement covers both wallets, both journals and the replay guard.
+    synchronized DimeResult dime(UUID id,String request,long now) throws IOException {
+        Properties data=read();
+        String key="dime."+id, journal="dimeHistory."+id;
+        GameLibrary main=wallet(data,id), debit=null;
+        long balance=number(data,key), rev=number(data,"rev."+id);
+        String status="ok";
+        if (!request.equals("sync")) {
+            String[] parts=request.split(" ",-1);
+            if (parts.length!=2 || !parts[1].matches("[1-9][0-9]{0,9}")) status="invalid";
+            else if (!parts[0].equals(Long.toString(rev))) status="stale";
+            else {
+                long amount=Long.parseLong(parts[1]);
+                if (amount>main.balance()) status="funds";
+                else if (amount>MAX-balance) status="limit";
+                else {
+                    Properties next=(Properties)data.clone();
+                    balance+=amount;
+                    debit=main=new GameLibrary(main.balance()-amount,main.mine());
+                    next.setProperty("wallet."+id,main.encode());
+                    next.setProperty(key,Long.toString(balance));
+                    record(next,id,now,"dime","Dime",-amount);
+                    String previous=data.getProperty(journal,"").lines().limit(49)
+                        .collect(java.util.stream.Collectors.joining("\n"));
+                    next.setProperty(journal,now+" "+amount+" "+balance+(previous.isEmpty()?"":"\n"+previous));
+                    commit(next);
+                    data=next;
+                    rev++;
+                    status="done";
+                }
+            }
+        }
+        return new DimeResult(status+" "+rev+" "+main.balance()+" "+balance+"\n"+data.getProperty(journal,""),debit);
+    }
+
     private static void record(Properties data,UUID id,long now,String type,String peer,long delta) {
         String key="history."+id;
         String row=now+" "+type+" "+peer+" "+delta;

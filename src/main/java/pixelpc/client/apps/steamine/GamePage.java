@@ -252,7 +252,7 @@ final class GamePage {
                 text(g,value.isEmpty()?"—":value,12,ry+10,ok?0xff9fd566:0xffff9276,122);
                 g.text(font(),name,140,ry,MUTED,false);
                 String recommended=switch(i) {
-                    case 0 -> "Standard+";
+                    case 0 -> game.kind()==Catalog.Kind.APP?"Pro":"Standard+";
                     case 1 -> "M2+";
                     case 2 -> "16 GB";
                     case 3 -> "G8+";
