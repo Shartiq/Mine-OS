@@ -135,6 +135,26 @@ final class MineBank {
         data.setProperty("rev."+id,Long.toString(number(data,"rev."+id)+1));
     }
 
+    synchronized Result bimine(User user,String request,long now) throws IOException {
+        var data=read();
+        UUID id=user.id();
+        var wallet=wallet(data,id);
+        boolean sync=request.equals("sync");
+        var next=sync?data:(Properties)data.clone();
+        var account=new Bimine.Account(next,id,wallet.balance(),now);
+        String status=sync?"sync":account.apply(request);
+        if (status.equals("ok")) {
+            long delta=account.bank-wallet.balance();
+            if (delta!=0) {
+                wallet=new GameLibrary(account.bank,wallet.mine());
+                next.setProperty("wallet."+id,wallet.encode());
+                record(next,id,now,delta>0?"receive":"topup","Bimine",delta);
+            }
+            commit(next);
+        }
+        return new Result(account.snapshot(user.name(),status),wallet,null,null);
+    }
+
     synchronized Result execute(UUID owner,User user,String request,Function<String,User> lookup,long now) throws IOException {
         UUID id=user.id();
         var data=read();

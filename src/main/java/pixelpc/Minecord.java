@@ -319,7 +319,11 @@ public final class Minecord {
     }
 
     private static void bank(ServerPlayer player,Session s,String request) {
-        if (s.bankPending || s.login.isEmpty() || request.length()>256) return;
+        boolean exchange=request.startsWith("bi:");
+        if (s.bankPending || s.login.isEmpty() || request.length()>256) {
+            if (exchange) reply(player,"bimine",s.token.toString(),"busy");
+            return;
+        }
         s.bankPending=true;
         var server=s.level.getServer();
         identities.banking(player.getUUID(),s.account,request).whenComplete((result,error)->server.execute(()->{
@@ -334,7 +338,15 @@ public final class Minecord {
             if (sessions.get(player)!=s || !s.active(player)) return;
             s.bankPending=false;
             if (error!=null) LOG.log(System.Logger.Level.WARNING,"MineBank unavailable",error);
-            else reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
+            if (exchange) {
+                if (error==null && result.message().startsWith("ok ")) {
+                    reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
+                    reply(player,"bankRefresh",s.token.toString(),"");
+                }
+                reply(player,"bimine",s.token.toString(),error==null?result.message():"error");
+                return;
+            }
+            if (error==null) reply(player,"bankBalance",s.token.toString(),result.wallet().encode());
             reply(player,"bank",s.token.toString(),error==null?result.message():"error");
         }));
     }

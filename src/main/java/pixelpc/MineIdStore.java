@@ -115,6 +115,8 @@ final class MineIdStore implements AutoCloseable {
                 load();
                 var sender=index.values().stream().filter(x->x.id.equals(account) && x.owner.equals(owner))
                     .findFirst().orElseThrow();
+                if (request.startsWith("bi:"))
+                    return bank.bimine(new MineBank.User(account,sender.name),request.substring(3),System.currentTimeMillis()/1000);
                 return bank.execute(owner,new MineBank.User(account,sender.name),request,name->{
                     var target=index.get(name);
                     return target==null?null:new MineBank.User(target.id,target.name);
