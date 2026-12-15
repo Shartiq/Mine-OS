@@ -17,7 +17,14 @@ public final class App implements DesktopApp {
     public void dispose() { music.leave(); }
     public void open() { music.refresh(); }
     public boolean scroll(double x,double y,double delta) { return music.scroll(delta); }
-    public void click(double x,double y) { music.click(x-25,y); }
+    private boolean dragging;
+    public void click(double x,double y) {
+        dragging=music.canDrag() && y>=96 && y<137;
+        music.click(x-25,y);
+    }
+    public void move(double x,double y) { if (dragging) music.drag(x-25,y); }
+    public void release(double x,double y,int button) { dragging=false; }
+    public void focus(boolean visible) { if (!visible) dragging=false; }
     public void render(GuiGraphicsExtractor g,int mx,int my) {
         g.pose().pushMatrix();
         g.pose().translate(25,0);

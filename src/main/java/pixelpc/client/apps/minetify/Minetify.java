@@ -28,7 +28,17 @@ public final class Minetify {
     private final VoiceAudio speakers=new VoiceAudio();
     private boolean sharing;
     private final Releases releases=new Releases();
+    private final Equalizer eq=new Equalizer();
     private int page;
+    private void adjust(double x,double y) {
+        if (x>=69 && x<304 && y>=96 && y<137) {
+            eq.set((int)(x-69)/47,Math.round((float)(116-y)*.6f));
+        }
+    }
+    boolean canDrag() { return page==2 && confirm==null && deletion==null; }
+    void drag(double x,double y) {
+        if (page==2 && confirm==null && deletion==null) adjust(x,y);
+    }
     private Releases.Row deletion;
     private AudioTrack confirm;
     private String publicationTitle;
@@ -45,6 +55,7 @@ public final class Minetify {
         stop();
         anchor();
         song=new AudioTrack(row.title(),null,null,-2);
+        eq.reset();
         audio=new AudioTrack.DecoderTask(data);
         info=row.author();
         playing=true;
@@ -93,6 +104,7 @@ public final class Minetify {
         } catch (IOException e) { info="Folder error"; }
     }
     boolean scroll(double delta) {
+        if (page==2) return true;
         if (page==1) {
             releases.offset=Math.clamp(releases.offset-(int)Math.signum(delta),0,Math.max(0,releases.rows.size()-4));
             return true;
@@ -156,6 +168,7 @@ public final class Minetify {
         }
         if (audio!=null) audio.close();
         song=tracks.get(i);
+        eq.reset();
         audio=new AudioTrack.DecoderTask(song);
         playing=true;
         headphones.resetFailure();
@@ -208,6 +221,7 @@ public final class Minetify {
             select(next);
             return;
         }
+        frame=eq.apply(frame);
         if (sharing) {
             if (!ClientPlayNetworking.canSend(MusicFrame.TYPE)) { output("lost"); return; }
             ClientPlayNetworking.send(new MusicFrame(LOCAL,net.minecraft.core.BlockPos.ZERO,AudioTrack.mix(frame,volume,true)));
@@ -245,11 +259,14 @@ public final class Minetify {
             if (x<129) page=0;
             else if (x<191) { page=1; releases.list(); }
             else if (x<273) requestPublish();
-            else page=0;
+            else page=2;
             return;
         }
         if (y>=95 && y<155 && page!=0) {
-            if (page==1 && !releases.busy()) {
+            if (page==2) {
+                if (y>=140 && x>=69 && x<305) eq.preset((int)(x-69)/59);
+                else adjust(x,y);
+            } else if (page==1 && !releases.busy()) {
                 int i=releases.offset+(int)(y-95)/15;
                 if (i<releases.rows.size()) {
                     var row=releases.rows.get(i);
@@ -259,7 +276,7 @@ public final class Minetify {
             }
             return;
         }
-        if (missing && song==null && y>=61 && y<76 && x>=115 && x<230 && download==null) {
+        if (missing && releases.status.isEmpty() && song==null && y>=61 && y<76 && x>=115 && x<230 && download==null) {
             download=AudioCodecs.install(folder);
         } else if (y<47) {
             if (x>=280) refresh();
@@ -270,6 +287,7 @@ public final class Minetify {
             if (tracks.get(i).equals(song)) toggle();
             else start(i);
         } else if (y>=158 && y<175 && audio!=null && song.radio()==null) {
+            eq.reset();
             audio.cursor=(int)(audio.length*Math.clamp((x-72)/230,0,0.9999));
         } else if (y>=179 && y<204) {
             if (x<98) start(tracks.indexOf(song)-1);
@@ -322,7 +340,7 @@ public final class Minetify {
         g.text(f,"Folder",232,33,WHITE,false);
         g.text(f,"[R]",283,33,GREEN,false);
         int[] edges={68,129,191,273,308};
-        String[] tabs={tr("local"),tr("world"),tr("publish"),""};
+        String[] tabs={tr("local"),tr("world"),tr("publish"),"EQ"};
         for (int i=0;i<4;i++) {
             boolean active=i==page && i<2 || page==2 && i==3;
             g.fill(edges[i],78,edges[i+1]-2,93,active?0xff235442:0xff203232);
@@ -335,6 +353,21 @@ public final class Minetify {
             g.fill(188,132,301,153,0xff324342);
             g.text(f,tr("yes"),80,138,WHITE,false);
             g.text(f,tr("no"),197,138,WHITE,false);
+        } else if (page==2) {
+            String[] labels={"80","300","1k","3k","9k"};
+            for (int i=0;i<5;i++) {
+                int x=69+47*i, y=116-Math.round(eq.db[i]/.6f);
+                g.fill(x+6,96,x+9,137,0xff43514e);
+                g.fill(x+2,y-1,x+13,y+2,GREEN);
+                g.text(f,labels[i],x+16,100,WHITE,false);
+                g.text(f,(eq.db[i]>0?"+":"")+eq.db[i],x+16,120,GREEN,false);
+            }
+            for (int i=0;i<4;i++) {
+                int x=69+59*i;
+                boolean active=java.util.Arrays.equals(eq.db,Equalizer.PRESETS[i]);
+                g.fill(x,140,x+56,155,active?0xff235442:0xff203232);
+                g.text(f,tr("eq"+i),x+4,143,active?GREEN:WHITE,false);
+            }
         } else if (page==1) {
             for (int i=0;i<4 && i+releases.offset<releases.rows.size();i++) {
                 var row=releases.rows.get(i+releases.offset);

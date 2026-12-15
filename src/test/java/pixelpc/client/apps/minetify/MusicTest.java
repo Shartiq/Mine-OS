@@ -28,6 +28,23 @@ public final class MusicTest {
         store.remove(id,owner);
         check(new TrackStore(dir).list().isEmpty());
         Files.delete(dir);
+        var eq=new Equalizer();
+        byte[] tone=new byte[6400];
+        for (int i=0;i<1600;i++) {
+            int n=(int)(3000*Math.sin(i*2*Math.PI*1000/32000));
+            tone[i*4]=(byte)n;
+            tone[i*4+1]=(byte)(n>>8);
+        }
+        check(eq.apply(tone)==tone);
+        eq.set(2,18);
+        check(eq.db[2]==12);
+        byte[] boosted=eq.apply(tone);
+        check(boosted[6002]==0 && boosted[6003]==0);
+        check(pixelpc.client.VoiceAudio.rms(boosted)>3*pixelpc.client.VoiceAudio.rms(tone));
+        eq.set(2,-12);
+        check(pixelpc.client.VoiceAudio.rms(eq.apply(tone))<pixelpc.client.VoiceAudio.rms(tone)/2);
+        eq.preset(0);
+        check(eq.apply(tone)==tone);
         System.out.println("Minetify checks passed");
     }
 }

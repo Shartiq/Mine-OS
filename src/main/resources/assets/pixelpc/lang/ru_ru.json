@@ -796,5 +796,9 @@
   "gui.pixelpc.mu.empty": "Пока нет публикаций",
   "gui.pixelpc.mu.error": "Проверь MineID, имя и лимит",
   "gui.pixelpc.mu.sending": "Публикация",
-  "gui.pixelpc.mu.loading": "Загрузка"
+  "gui.pixelpc.mu.loading": "Загрузка",
+  "gui.pixelpc.mu.eq0": "Сброс",
+  "gui.pixelpc.mu.eq1": "Бас",
+  "gui.pixelpc.mu.eq2": "Вокал",
+  "gui.pixelpc.mu.eq3": "Яркость"
 }

@@ -796,5 +796,9 @@
   "gui.pixelpc.mu.empty": "No releases yet",
   "gui.pixelpc.mu.error": "Check MineID, title and quota",
   "gui.pixelpc.mu.sending": "Publishing",
-  "gui.pixelpc.mu.loading": "Loading"
+  "gui.pixelpc.mu.loading": "Loading",
+  "gui.pixelpc.mu.eq0": "Flat",
+  "gui.pixelpc.mu.eq1": "Bass",
+  "gui.pixelpc.mu.eq2": "Vocal",
+  "gui.pixelpc.mu.eq3": "Bright"
 }

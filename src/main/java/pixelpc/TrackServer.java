@@ -5,7 +5,6 @@ import java.util.concurrent.*;
 import java.io.IOException;
 import net.fabricmc.fabric.api.event.lifecycle.v1.*;
 import net.fabricmc.fabric.api.networking.v1.*;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 
 // Catalogue and disk access are confined to a single worker per world.
@@ -13,6 +12,8 @@ final class TrackServer {
     private final ExecutorService io=Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("Minetify releases").factory());
     private final Map<UUID,Transfer> transfers=new HashMap<>();
     private TrackStore store;
+    TrackServer(TrackStore store) { this.store=store; }
+
     private static TrackServer current;
     private static final class Transfer {
         UUID account;
@@ -25,7 +26,7 @@ final class TrackServer {
         PayloadTypeRegistry.serverboundPlay().register(TrackPacket.TYPE,TrackPacket.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TrackPacket.TYPE,TrackPacket.CODEC);
         ServerLifecycleEvents.SERVER_STARTED.register(server->{
-            var hub=current=new TrackServer();
+            var hub=current=new TrackServer(null);
             var root=server.getWorldPath(LevelResource.ROOT).resolve("minetify-releases");
             hub.io.execute(()->{
                 try { hub.store=new TrackStore(root); }
@@ -45,8 +46,12 @@ final class TrackServer {
             var hub=current;
             var player=ctx.player();
             UUID account=Minecord.desktopAccount(player);
-            String author=Minecord.trackAuthor(player);
-            if (hub==null || account==null || author==null || !ServerPlayNetworking.canSend(player,TrackPacket.TYPE)) return;
+            String author=Minecord.trackAuthor(player,packet.action().equals("part") || packet.action().equals("more"));
+            if (hub==null || !ServerPlayNetworking.canSend(player,TrackPacket.TYPE)) return;
+            if (account==null || author==null) {
+                ServerPlayNetworking.send(player,new TrackPacket("error","",0));
+                return;
+            }
             UUID id=player.getUUID();
             var server=ctx.server();
             hub.io.execute(()->{
@@ -64,7 +69,7 @@ final class TrackServer {
             });
         });
     }
-    private void handle(UUID id,UUID owner,String name,TrackPacket p,List<TrackPacket> out) throws IOException {
+    void handle(UUID id,UUID owner,String name,TrackPacket p,List<TrackPacket> out) throws IOException {
         long now=System.nanoTime();
         transfers.values().removeIf(t->now>t.expires);
         switch (p.action()) {
