@@ -776,5 +776,13 @@
   "gui.pixelpc.pad4": "Пинг",
   "gui.pixelpc.pad5": "Бас",
   "gui.pixelpc.pad6": "Звезда",
-  "gui.pixelpc.pad7": "Пока"
+  "gui.pixelpc.pad7": "Пока",
+  "gui.pixelpc.ptt": "Удерживай",
+  "gui.pixelpc.onAir": "В эфире",
+  "gui.pixelpc.micOn": "Микр. вкл.",
+  "gui.pixelpc.threshold": "Колесо мыши · Порог голоса",
+  "gui.pixelpc.allowMic": "Включить микрофон и передавать речь?",
+  "gui.pixelpc.allowInfo": "Только пока Minecord в фокусе.",
+  "gui.pixelpc.enableMic": "Включить",
+  "gui.pixelpc.noMic": "Отмена"
 }

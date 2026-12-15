@@ -15,7 +15,12 @@ final class MinecordPanel {
     private final Font font;
     private final pixelpc.client.Soundboard pads=new pixelpc.client.Soundboard();
     private final pixelpc.client.CallControls controls=new pixelpc.client.CallControls();
-    private boolean padsOpen;
+    private boolean padsOpen, consent, automatic;
+    private void stopInput() {
+        consent=automatic=false;
+        audio.release();
+        pads.stop();
+    }
     private final VoiceAudio audio=new VoiceAudio();
     // The roster contains display names only. Voice packets identify Minecraft players.
     private final List<UUID> heard=new ArrayList<>();
@@ -24,7 +29,7 @@ final class MinecordPanel {
     private boolean adjusting;
     private void resetSpeakers() {
         padsOpen=false;
-        pads.stop();
+        stopInput();
         speaking.clear();
         heard.clear();
         speakerIndex=0;
@@ -48,7 +53,7 @@ final class MinecordPanel {
     private final Map<Integer,Minecord.Message> authors=new HashMap<>();
     private final ProfileTextures textures=new ProfileTextures();
     private final ProfileCard card;
-    void dispose() { feeds.clear(); textures.trim(0); }
+    void dispose() { stopInput(); audio.close(); feeds.clear(); textures.trim(0); }
     private static final MineProfile OFFLINE=MineProfile.DEFAULT.forViewer(false);
     private MineProfile profile(UUID id) {
         return profiles.getOrDefault(id,mc.player!=null && accountId.equals(id)?MineProfile.DEFAULT:OFFLINE);
@@ -99,7 +104,7 @@ final class MinecordPanel {
     void focus(boolean show) {
         visible=show;
         if (show) newMessage=false;
-        else { pads.stop(); padsOpen=false; audio.release(); stopCamera(); feeds.clear(); }
+        else { stopInput(); padsOpen=false; stopCamera(); feeds.clear(); }
     }
 
     void open(boolean show) {
@@ -132,11 +137,11 @@ final class MinecordPanel {
         textures.trim(64);
         if (cooldown>0) cooldown--;
         if (!active || voice.isEmpty()) return;
-        if (controls.blocked() || !mc.isWindowActive() || !available()) {
-            pads.stop();
-            audio.release();
+        if (controls.blocked() || !visible || !mc.isWindowActive() || !available()) {
+            stopInput();
             return;
         }
+        if (automatic && !audio.talking()) automatic=false;
         byte[] tone=pads.tick();
         if (tone!=null) {
             while (audio.poll()!=null) {} // Never replay speech delayed by a pad.
@@ -147,7 +152,7 @@ final class MinecordPanel {
         for (byte[] frame;(frame=audio.poll())!=null;)
             ClientPlayNetworking.send(new Voice(mc.player.getUUID(),voice,frame));
     }
-    void release() { adjusting=false; audio.release(); }
+    void release() { adjusting=false; if (!automatic) audio.release(); }
     void move(double x) {
         if (adjusting && !heard.isEmpty())
             audio.volume(heard.get(speakerIndex),Math.clamp(Math.round(x-270),0,100));
@@ -617,8 +622,16 @@ final class MinecordPanel {
                 label(g,audio.failed()?tr("audioError"):hint,160,y-77,253,GREEN);
             }
         }
-        g.fill(159,y,279,y+20,audio.talking()?0xff168768:0xff285457);
-        centered(g,audio.talking()?tr("talking"):tr("hold"),159,279,y+6,WHITE);
+        g.fill(159,y,238,y+20,controls.blocked()?0xff4b3545:audio.transmitting()?0xff168768:0xff285457);
+        String status=controls.blocked()?"Mute":automatic?(audio.transmitting()?tr("onAir"):tr("micOn")):
+            audio.talking()?tr("onAir"):tr("ptt");
+        centered(g,status,159,238,y+6,WHITE);
+        g.fill(240,y,279,y+20,automatic?0xffa13754:0xff414965);
+        centered(g,automatic?"Stop":"Auto",240,279,y+6,WHITE);
+        if (automatic && mx>=159 && mx<279 && my>=y && my<y+20) {
+            g.fill(155,y-48,417,y-32,0xff080b15);
+            label(g,tr("threshold")+" "+audio.threshold(),160,y-44,250,GREEN);
+        }
         g.fill(283,y,362,y+20,camera!=null?0xff995072:0xff384769);
         centered(g,camera!=null?tr("stopCam"):cameraWait>0?"...":tr("startCam"),283,362,y+6,WHITE);
         g.fill(366,y,412,y+20,0xffa33956);
@@ -652,6 +665,15 @@ final class MinecordPanel {
             g.fill(155,47,416,65,0xff394571);
             label(g,ticks<errorUntil?error:tr("new"+create),162,52,249,WHITE);
         }
+        if (consent) {
+            g.fill(155,65,418,128,0xff111728);
+            label(g,tr("allowMic"),161,71,251,WHITE);
+            label(g,tr("allowInfo"),161,85,251,GREY);
+            g.fill(161,101,282,122,0xff168768);
+            g.fill(286,101,411,122,0xff414965);
+            centered(g,tr("enableMic"),161,282,107,WHITE);
+            centered(g,tr("noMic"),286,411,107,WHITE);
+        }
         if (!card.open() && mx>=6 && mx<37) {
             int index=rail+(my-52)/26;
             String hint=my>=188 && my<210?tr("addServer"):my>=25 && my<44?tr("dm"):
@@ -673,6 +695,15 @@ final class MinecordPanel {
     void click(double x,double y) {
         if (!available()) return;
         if (card.open()) { card.click(x-PROFILE_X,y-PROFILE_Y); return; }
+        if (consent) {
+            consent=false;
+            if (visible && !voice.isEmpty() && !controls.blocked() && mc.isWindowActive()
+                    && x>=161 && x<282 && y>=101 && y<122) {
+                automatic=true;
+                audio.activate();
+            }
+            return;
+        }
         UUID self=accountId;
         if (x>=39 && x<SIDE && y>=184 && y<216) {
             card.show(self,mc.player.getGameProfile().name(),profile(self),true);
@@ -707,6 +738,7 @@ final class MinecordPanel {
             } else if (entry.voice) {
                 stopCamera();
                 feeds.clear();
+                stopInput();
                 audio.close();
                 command("voice",entry.id.equals(voice)?"":entry.id,"");
             } else select(entry.id);
@@ -720,8 +752,7 @@ final class MinecordPanel {
                 if (x>=215 && x<255) controls.mute();
                 if (x>=257 && x<307) controls.deafen();
                 if (controls.blocked()) {
-                    pads.stop();
-                    audio.release();
+                    stopInput();
                 }
                 if (controls.deaf()) {
                     speaking.clear();
@@ -742,7 +773,15 @@ final class MinecordPanel {
             return;
         }
         if (!voice.isEmpty() && y>=yCall && y<yCall+20) {
-            if (!controls.blocked() && x>=159 && x<279 && mc.isWindowActive()) audio.press();
+            if (!controls.blocked() && visible && mc.isWindowActive()) {
+                if (x>=159 && x<238 && !automatic) audio.press();
+                if (x>=240 && x<279) {
+                    boolean ask=!automatic;
+                    stopInput();
+                    padsOpen=false;
+                    consent=ask;
+                }
+            }
             if (x>=283 && x<362) toggleCamera();
             if (x>=366 && x<412) {
                 stopCamera();
@@ -772,6 +811,10 @@ final class MinecordPanel {
     void scroll(double x,double y,int delta) {
         if (card.open()) return;
         int bottom=controlsY();
+        if (automatic && x>=159 && x<279 && y>=bottom && y<bottom+20) {
+            audio.adjust(delta);
+            return;
+        }
         if (padsOpen && x>=159 && x<415 && y>=bottom-49 && y<bottom-31) {
             pads.cycle((int)(x-159)/64,delta);
             return;
@@ -786,6 +829,7 @@ final class MinecordPanel {
     }
 
     boolean cancel() {
+        if (consent) { consent=false; return true; }
         if (card.open()) { card.close(); return true; }
         if (create.isEmpty()) return false;
         create=draft="";

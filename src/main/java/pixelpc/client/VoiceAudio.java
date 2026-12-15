@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit;
 import javax.sound.sampled.*;
 import pixelpc.Voice;
 
-// Device access stays on daemon threads. Only the explicit talk button starts capture.
+// Device access stays on daemon threads. Capture requires a held button or explicit voice activation.
 public final class VoiceAudio {
     private static final AudioFormat FORMAT=new AudioFormat(16000,16,1,true,false);
     private final AudioFormat output;
@@ -37,8 +37,27 @@ public final class VoiceAudio {
 
     public boolean talking() { return talking; }
 
-    public void press() {
+    private volatile int threshold=900;
+    private volatile long lastSpeech;
+    public boolean transmitting() { return talking && System.nanoTime()-lastSpeech<150_000_000L; }
+    public int threshold() { return threshold; }
+    public void adjust(int step) { threshold=Math.clamp(threshold+step*100,100,5000); }
+
+    static final class Gate {
+        private int tail;
+        boolean pass(byte[] data,int threshold) {
+            if (rms(data)>=threshold) tail=7;
+            if (tail==0) return false;
+            tail--;
+            return true;
+        }
+    }
+
+    public void press() { start(false); }
+    public void activate() { start(true); }
+    private synchronized void start(boolean automatic) {
         if (talking) return;
+        lastSpeech=System.nanoTime()-1_000_000_000L;
         failed=false;
         int id=++generation;
         deadline=System.nanoTime()+30_000_000_000L;
@@ -49,17 +68,21 @@ public final class VoiceAudio {
                 mic.open(FORMAT,Voice.SIZE*4);
                 if (id!=generation) return;
                 mic.start();
-                while (id==generation && System.nanoTime()<deadline) {
+                var gate=new Gate();
+                while (id==generation && (automatic || System.nanoTime()<deadline)) {
                     byte[] data=new byte[Voice.SIZE];
                     if (mic.read(data,0,data.length)!=data.length) break;
                     synchronized(this) {
-                        if (id==generation) outgoing.offer(data);
+                        if (id==generation && (!automatic || gate.pass(data,threshold))) {
+                            lastSpeech=System.nanoTime();
+                            outgoing.offer(data);
+                        }
                     }
                 }
             } catch (LineUnavailableException | RuntimeException ex) {
                 if (id==generation) failed=true;
             } finally {
-                if (id==generation) talking=false;
+                synchronized(this) { if (id==generation) talking=false; }
             }
         });
     }

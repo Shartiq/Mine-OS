@@ -28,6 +28,18 @@ public final class CallTest {
         check(!control.muted() && control.blocked());
         control.deafen();
         check(!control.blocked());
+        var gate=new VoiceAudio.Gate();
+        byte[] quiet={0,0};
+        check(!gate.pass(quiet,900));
+        check(gate.pass(new byte[]{0,4},900));
+        for (int i=0;i<6;i++) check(gate.pass(quiet,900));
+        check(!gate.pass(quiet,900));
+        check(!gate.pass(new byte[]{0,4},1200));
+        var audio=new VoiceAudio();
+        audio.adjust(-100);
+        check(audio.threshold()==100 && !audio.talking());
+        audio.adjust(100);
+        check(audio.threshold()==5000 && audio.poll()==null);
         System.out.println("Minecord call checks passed");
     }
 }

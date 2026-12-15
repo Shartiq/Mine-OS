@@ -776,5 +776,13 @@
   "gui.pixelpc.pad4": "Пінг",
   "gui.pixelpc.pad5": "Бас",
   "gui.pixelpc.pad6": "Зірка",
-  "gui.pixelpc.pad7": "Бувай"
+  "gui.pixelpc.pad7": "Бувай",
+  "gui.pixelpc.ptt": "Утримуй",
+  "gui.pixelpc.onAir": "В ефірі",
+  "gui.pixelpc.micOn": "Мікр. увімк.",
+  "gui.pixelpc.threshold": "Колесо миші · Поріг голосу",
+  "gui.pixelpc.allowMic": "Увімкнути мікрофон і передавати голос?",
+  "gui.pixelpc.allowInfo": "Лише поки Minecord у фокусі.",
+  "gui.pixelpc.enableMic": "Увімкнути",
+  "gui.pixelpc.noMic": "Скасувати"
 }
