@@ -13,6 +13,8 @@ public class DesktopPreferencesTest {
             assert DesktopPreferences.BACKGROUNDS.getFirst().equals("aurora");
             prefs.shortcuts=false;
             prefs.animations=false;
+            assert prefs.bar(123)==123;
+            prefs.taskbar=4;
             prefs.accent=3;
             prefs.quiet=prefs.muted=true;
             prefs.volume=65;
@@ -20,14 +22,18 @@ public class DesktopPreferencesTest {
                 prefs.wallpaper=i;
                 prefs.save();
                 var next=new DesktopPreferences(file);
+                assert next.taskbar==4 && next.bar(123)==DesktopPreferences.BARS[4];
                 assert next.volume==65 && next.output()==0 && next.quiet && !next.animations && next.accent==3;
                 assert next.wallpaper==i && !next.shortcuts && !prefs.saveFailed;
             }
             var retro=new DesktopPreferences(file,true);
             assert retro.output()==0 && retro.wallpaper==0 && retro.shortcuts;
+            assert retro.taskbar==0;
+            retro.taskbar=7;
             retro.wallpaper=4;
             retro.save();
             var modern=new DesktopPreferences(file);
+            assert modern.taskbar==4 && new DesktopPreferences(file,true).taskbar==7;
             assert modern.wallpaper==8 && !modern.shortcuts && modern.output()==0;
             modern.save();
             assert new DesktopPreferences(file,true).wallpaper==4;

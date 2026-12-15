@@ -12,6 +12,7 @@ public final class BiminePageTest {
         assert requests.isEmpty();
         page.bind(UUID.randomUUID(),requests::add);
         page.tick(true);
+        assert page.showProgress();
         assert requests.removeFirst().equals("bi:sync");
         StringBuilder market=new StringBuilder();
         for (var c:Coin.values()) market.append("\n0 0:").append(c.initial).append(":0");
@@ -22,9 +23,13 @@ public final class BiminePageTest {
         page.response("ok Alice 888 0 1 true 0 0"+market);
         page.click(120,118);
         page.type("5,00");
+        for (int i=0;i<60;i++) page.tick(true);
+        assert requests.removeFirst().equals("bi:sync") && !page.showProgress();
         page.click(150,168);
+        page.response("sync Alice 888 0 1 true 0 0"+market);
         assert requests.isEmpty();
         page.click(150,168);
+        assert page.showProgress();
         assert requests.removeFirst().equals("bi:in 1 0 10000 500");
         page.response("ok Alice 388 500 2 true 0 0"+market);
         page.click(140,61);

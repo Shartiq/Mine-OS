@@ -263,11 +263,42 @@ final class Mineium {
             else dime.click(localX(x),localY(y));
             return;
         }
-        if (page==0 && y>=59 && y<84 && x>=78 && x<402) { visit(x<242?MAIL:DIME); return; }
         if (bimine() && y>=53) { exchange.click((int)x,(int)y); return; }
-        if (page==0 && x>=78 && x<402 && y>=185 && y<211) { visit(BIMINE); return; }
-        if (page==0 && y>=113 && y<181 && (y-113)%36<32 && x>=78 && x<402 && (x-78)%164<160)
-            visit(1+(int)(x-78)/164+2*((int)(y-113)/36));
+        if (page==0) {
+            int destination=homeLink(x,y);
+            if (destination>=0) visit(destination);
+        }
+    }
+
+    private static final int[] SERVICES={MAIL,DIME,BIMINE};
+    private static final String[] NAMES={"MineMail","Dime Casino","BiMine"};
+    private static final int[] TINT={0xff335dbc,0xff512e89,0xff1b2434};
+    private static final int[] LIGHT={0xffa4e2ff,0xffdab4ff,0xffffc753};
+    static int homeLink(double x,double y) {
+        if (x<78 || x>=402) return -1;
+        if (y>=75 && y<115 && (x-78)%110<104) return SERVICES[(int)(x-78)/110];
+        if (y>=137 && y<207 && (y-137)%37<33 && (x-78)%164<160)
+            return 1+(int)(x-78)/164+2*((int)(y-137)/37);
+        return -1;
+    }
+    private void serviceIcon(GuiGraphicsExtractor g,int id,int x,int y) {
+        int color=LIGHT[id];
+        if (id==0) {
+            g.fill(x,y+2,x+14,y+12,color);
+            for (int i=0;i<7;i++) {
+                g.fill(x+i,y+2+i,x+i+1,y+4+i,TINT[id]);
+                g.fill(x+13-i,y+2+i,x+14-i,y+4+i,TINT[id]);
+            }
+        } else if (id==1) {
+            g.fill(x,y,x+14,y+14,color);
+            for (int i=0;i<5;i++) {
+                int u=x+2+i%2*8,v=y+2+i/2*8;
+                if (i==4) { u=x+6; v=y+6; }
+                g.fill(u,v,u+2,v+2,TINT[id]);
+            }
+        } else {
+            for (int i=0;i<3;i++) g.fill(x+i*5,y+9-i*4,x+i*5+3,y+14,color);
+        }
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
@@ -315,18 +346,21 @@ final class Mineium {
         }
         if (bimine()) { exchange.render(g,mx,my); return; }
         if (page==0) {
-            g.fill(78,59,238,84,0xff335dbc);
-            g.fill(242,59,402,84,0xff271e46);
-            g.text(f,"MineMail",88,67,WHITE,false);
-            g.text(f,"@minemail",168,67,0xffcce1ff,false);
-            g.text(f,"DIME  CASINO",252,67,0xffffce65,false);
-            g.text(f,">",389,67,WHITE,false);
-            String title=tr("home");
-            g.text(f,title,240-f.width(title)/2,91,INK,false);
+            int hot=homeLink(mx,my);
+            g.text(f,tr("services"),78,61,INK,false);
+            for (int i=0;i<3;i++) {
+                int x=78+110*i;
+                g.fill(x,75,x+104,115,TINT[i]);
+                if (hot==SERVICES[i]) g.fill(x,75,x+104,115,0x23ffffff);
+                serviceIcon(g,i,x+7,81);
+                g.text(f,NAMES[i],x+26,84,WHITE,false);
+                g.text(f,"mine://"+PAGES[SERVICES[i]],x+7,101,LIGHT[i],false);
+            }
+            g.text(f,tr("home"),78,123,INK,false);
             for(int i=0;i<4;i++) {
-                int x=78+i%2*164,y=113+i/2*36;
-                g.fill(x,y,x+160,y+32,mx>=x && mx<x+160 && my>=y && my<y+32?0xffdce4ff:WHITE);
-                g.fill(x,y,x+3,y+32,COLORS[i+1]);
+                int x=78+i%2*164,y=137+i/2*37;
+                g.fill(x,y,x+160,y+33,hot==i+1?0xffdce4ff:WHITE);
+                g.fill(x,y,x+3,y+33,COLORS[i+1]);
                 g.text(f,f.plainSubstrByWidth(tr(PAGES[i+1]),144),x+8,y+6,INK,false);
                 g.text(f,"mine://"+PAGES[i+1],x+8,y+18,0xff597498,false);
             }
@@ -340,11 +374,6 @@ final class Mineium {
                 y+=12;
             }
         }
-        if (page==0) {
-            g.fill(78,185,402,211,0xff171b24);
-            g.text(f,"BIMINE",86,194,0xffffcb42,false);
-            g.text(f,"mine://bimine",158,194,WHITE,false);
-            g.text(f,">",384,194,0xffffcb42,false);
-        } else g.text(f,status,78,193,0xff516888,false);
+        if (page!=0) g.text(f,status,78,193,0xff516888,false);
     }
 }

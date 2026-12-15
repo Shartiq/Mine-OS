@@ -993,5 +993,7 @@
   "gui.pixelpc.dime.paid": "Выплата",
   "gui.pixelpc.dime.miss": "Без выигрыша",
   "gui.pixelpc.dime.line": "Средний ряд. Выплата со ставкой. RTP 92%",
-  "gui.pixelpc.dime.spin": "Крутить"
+  "gui.pixelpc.dime.spin": "Крутить",
+  "gui.pixelpc.fs.taskbar": "Цвет панели задач",
+  "gui.pixelpc.web.services": "Сервисы"
 }

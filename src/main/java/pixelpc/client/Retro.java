@@ -42,10 +42,10 @@ final class Retro {
         g.text(font,specs.processor()+"   /   "+specs.ram()+" GB   /   "+specs.graphics(),12,218,0xffb4bbcb,false);
     }
 
-    static void taskbar(GuiGraphicsExtractor g,Font font,String start,boolean hover) {
-        bar(g,-1,220,425,241,0xff4797ff,0xff114cc4);
+    static void taskbar(GuiGraphicsExtractor g,Font font,String start,int tint,boolean hover) {
+        bar(g,-1,220,425,241,tint==0?0xff4797ff:tint+0x242424,tint==0?0xff114cc4:tint);
         g.fill(0,224,424,226,0x25002a98);
-        bar(g,283,220,427,241,0xff44c5ff,0xff0274bc);
+        bar(g,283,220,427,241,tint==0?0xff44c5ff:tint+0x383838,tint==0?0xff0274bc:tint);
         g.fill(284,222,285,239,0xffb1e9ff);
         bar(g,-2,220,58,241,hover?0xffa8f579:0xff7fcd50,hover?0xff20862a:0xff116d28);
         g.fill(56,224,59,237,0xff227b2c);

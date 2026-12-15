@@ -8,7 +8,10 @@ final class DesktopPreferences {
     static final java.util.List<String> BACKGROUNDS=java.util.List.of(
         "aurora","frontier","campfire","outpost","crescent","spire","mesa","portal","village");
     static final int[] COLORS={0xff83cbff,0xff78ffd1,0xffffbd68,0xffff8bae,0xffbc9aff,0xffc8f072};
-    int wallpaper,accent,volume=100;
+    // Zero keeps the current OS theme, including the classic blue gradient.
+    static final int[] BARS={0,0xff12182a,0xff234687,0xff302058,0xff0c4349,0xff174a36,0xff652640,0xff57331d};
+    int wallpaper,accent,taskbar,volume=100;
+    int bar(int system) { return taskbar==0?system:BARS[taskbar]; }
     boolean animations=true,quiet,muted;
     int color() { return COLORS[accent]; }
     int output() { return muted?0:volume; }
@@ -29,6 +32,7 @@ final class DesktopPreferences {
         try (var in=Files.newInputStream(file)) {
             p.load(in);
             wallpaper=Math.max(0,BACKGROUNDS.indexOf(p.getProperty(prefix+"wallpaper","aurora")));
+            taskbar=number(p,prefix+"taskbar",BARS.length-1,0);
             accent=number(p,prefix+"accent",COLORS.length-1,0);
             volume=number(p,"volume",100,100);
             animations=!"false".equals(p.getProperty(prefix+"animations"));
@@ -44,6 +48,7 @@ final class DesktopPreferences {
 
     void save() {
         p.setProperty(prefix+"wallpaper",BACKGROUNDS.get(wallpaper));
+        p.setProperty(prefix+"taskbar",Integer.toString(taskbar));
         p.setProperty(prefix+"accent",Integer.toString(accent));
         p.setProperty("volume",Integer.toString(volume));
         p.setProperty(prefix+"animations",Boolean.toString(animations));

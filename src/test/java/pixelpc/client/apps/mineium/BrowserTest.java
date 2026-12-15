@@ -8,6 +8,9 @@ public final class BrowserTest {
                 || Mineium.http("file:///test")
                 || Mineium.http("javascript:alert(1)")
                 || Mineium.http("https://name:secret@example.org")) throw new AssertionError();
+        assert Mineium.homeLink(80,80)==6 && Mineium.homeLink(190,90)==5 && Mineium.homeLink(306,111)==7;
+        assert Mineium.homeLink(183,80)==-1 && Mineium.homeLink(238,138)==-1 && Mineium.homeLink(80,171)==-1;
+        assert Mineium.homeLink(80,139)==1 && Mineium.homeLink(400,205)==4;
         System.out.println("Mineium navigation passed");
     }
 }

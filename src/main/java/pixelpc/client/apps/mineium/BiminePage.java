@@ -91,6 +91,8 @@ final class BiminePage {
     private long bank,cash,seq,trades,net;
     private int tab,selected,mode,offset,wait,refresh,messageTicks,range=96;
     private boolean joined,confirm,typing;
+    private boolean background,previewAfterRefresh;
+    boolean showProgress() { return wait>0 && !background; }
     private int mx,my;
     private boolean visible,searching;
     private String target="";
@@ -120,16 +122,20 @@ final class BiminePage {
 
     BiminePage(Font font) { this.font=font; }
     void bind(UUID id,Consumer<String> sender) { token=id; send=sender; }
-    void leave() { typing=confirm=false; refresh=0; profile=null; }
+    void leave() { previewAfterRefresh=false; typing=confirm=false; refresh=0; profile=null; }
     void tick(boolean shown) {
         if (messageTicks>0) messageTicks--;
-        if (wait>0 && --wait==0) { searching=false; profile=null; rows=null; message("Нет ответа сервера"); }
+        if (wait>0 && --wait==0) { previewAfterRefresh=background=false; searching=false; profile=null; rows=null; message("Нет ответа сервера"); }
         if (shown && send!=null && !confirm && wait==0 && --refresh<=0) {
-            if (tab==4 && rows!=null && joined && !typing) lookup();
-            else request("sync");
+            if (tab==4 && rows!=null && joined && !typing) {
+                searching=true;
+                request("profile "+(target.isEmpty()?name:target),profile!=null);
+            } else request("sync",rows!=null);
         }
     }
-    private void request(String action) {
+    private void request(String action) { request(action,false); }
+    private void request(String action,boolean silent) {
+        background=silent;
         wait=120;
         refresh=60;
         confirm=false;
@@ -142,9 +148,11 @@ final class BiminePage {
     }
     void response(String data) {
         wait=0;
+        boolean preview=previewAfterRefresh, silent=background;
+        previewAfterRefresh=background=false;
         boolean lookup=searching;
         searching=false;
-        if (data.equals("busy")) { refresh=10; message("Банк занят. Обновляю данные"); return; }
+        if (data.equals("busy")) { refresh=10; if (!silent || preview) message("Банк занят. Обновляю данные"); return; }
         try {
             if (lookup) {
                 if (tab!=4) return;
@@ -167,6 +175,8 @@ final class BiminePage {
             else shortcut=-1;
             log=Arrays.copyOfRange(lines,1+rows.length,lines.length);
             if (tab==4 && joined && !typing) refresh=1;
+            // A click during polling can only open a preview at the refreshed quote.
+            if (preview && h[0].equals("sync") && !confirm) submit();
             if (!h[0].equals("sync")) {
                 if (h[0].equals("ok")) input="";
                 message(switch(h[0]) {
@@ -254,7 +264,10 @@ final class BiminePage {
         lookup();
     }
     private void submit() {
-        if (wait>0) return;
+        if (wait>0) {
+            previewAfterRefresh=background && !searching && !confirm;
+            return;
+        }
         if (amount()<=0) { message("Введи сумму"); return; }
         if (total()==0) { message("Измени объём, минимум 0,01 EMR"); return; }
         if (!confirm) { confirm=true; return; }
@@ -264,6 +277,7 @@ final class BiminePage {
     void click(int x,int y) {
         if (rows==null) return;
         messageTicks=0;
+        previewAfterRefresh=false;
         typing=false;
         if (y<72) {
             if (x>=126 && x<411 && y>=54) page((x-126)/57);
@@ -329,7 +343,7 @@ final class BiminePage {
         offset=Math.min(offset,maxScroll());
         g.fill(64,53,416,214,BG);
         text(g,"BIMINE",70,58,50,GOLD);
-        if (wait>0) g.fill(69,69,69+wait*49/120,70,GOLD);
+        if (showProgress()) g.fill(69,69,69+wait*49/120,70,GOLD);
         for (int i=0;i<5;i++) {
             int left=126+i*57;
             button(g,TABS[i],left,54,56,15,false);
@@ -503,7 +517,7 @@ final class BiminePage {
         }
         text(g,note,left+2,trade?148:133,w*2-5,GRAY);
         if (trade && total()>0) text(g,"Сред. "+price(total()*1000.0/amount()),left+2,201,120,WHITE);
-        button(g,wait>0?"...":confirm?"Подтвердить":"Проверить",left,161,w*2-2,17,true);
+        button(g,showProgress()?"...":confirm?"Подтвердить":"Проверить",left,161,w*2-2,17,true);
     }
     private void wallet(GuiGraphicsExtractor g) {
         text(g,"MineBank  "+money(bank)+" EMR",69,78,169,GRAY);

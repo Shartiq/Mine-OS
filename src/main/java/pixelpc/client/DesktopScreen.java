@@ -253,18 +253,18 @@ final class DesktopScreen extends Screen {
     private void desktop(GuiGraphicsExtractor g, int mx, int my) {
         g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(prefs.wallpaper),0,0,0f,0f,W,H,W,H);
         if (apps==null) { login.render(g,mx,my); return; }
-        if (specs.classic()) Retro.taskbar(g,font,label("start"),menu || (mx>=0 && mx<58 && my>=BAR));
+        if (specs.classic()) Retro.taskbar(g,font,label("start"),prefs.bar(0),menu || (mx>=0 && mx<58 && my>=BAR));
         else modernBar(g,mx,my);
         clock(g);
         drawDesktop(g,mx,my);
     }
 
     private void modernBar(GuiGraphicsExtractor g,int mx,int my) {
-        g.fill(0,BAR,W,H,switch(specs.system()) {
+        g.fill(0,BAR,W,H,prefs.bar(switch(specs.system()) {
             case PRO -> 0xff302058;
             case LITE -> 0xff0c4349;
             default -> 0xff12182a;
-        });
+        }));
         g.fill(0,BAR,W,BAR+2,0xff373f59);
         g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff5360bc : 0xff262f52);
         g.fill(0,BAR,58,BAR+2,prefs.color());
@@ -324,7 +324,7 @@ final class DesktopScreen extends Screen {
         }
     }
 
-    private static final int CLOSE=-2, SHORTCUTS=-3, ANIMATIONS=-4, QUIET=-5, COLOR=-10;
+    private static final int CLOSE=-2, SHORTCUTS=-3, ANIMATIONS=-4, QUIET=-5, COLOR=-10, TASKBAR=-20;
     private static int tileX(int index) { return 153+86*(index%3); }
     private static int tileY(int index) { return 31+51*(index/3); }
 
@@ -332,6 +332,8 @@ final class DesktopScreen extends Screen {
         if (x>=394 && x<410 && y>=8 && y<24) return CLOSE;
         if (x>=153 && x<405 && y>=186 && y<206) return SHORTCUTS;
         if (x>=18 && x<141) {
+            if (y>=172 && y<208 && (x-18)%31<28 && (y-172)%18<15)
+                return TASKBAR-(int)((x-18)/31)-4*(int)((y-172)/18);
             if (y>=104 && y<126) return ANIMATIONS;
             if (y>=130 && y<152) return QUIET;
             if (y>=50 && y<98 && (x-18)%41<37 && (y-50)%24<20)
@@ -366,6 +368,14 @@ final class DesktopScreen extends Screen {
             g.fill(119,y+6,136,y+16,enabled?prefs.color():0xff505973);
             int left=enabled?128:121;
             g.fill(left,y+8,left+6,y+14,INK);
+        }
+        g.text(font,ui("taskbar"),18,158,WHITE,false);
+        for (int i=0;i<DesktopPreferences.BARS.length;i++) {
+            int x=18+i%4*31,y=172+i/4*18;
+            g.fill(x,y,x+28,y+15,prefs.taskbar==i?WHITE:hover==TASKBAR-i?prefs.color():0xff49536d);
+            g.fill(x+1,y+1,x+27,y+14,i==0?0xff303b56:DesktopPreferences.BARS[i]);
+            if (i==0) g.text(font,"OS",x+8,y+4,WHITE,false);
+            else if (prefs.taskbar==i) g.fill(x+12,y+6,x+16,y+10,WHITE);
         }
         int tile=hover>=0?hover:prefs.wallpaper;
         String name=label(specs.classic() && tile==0?"meadow":DesktopPreferences.BACKGROUNDS.get(tile));
@@ -448,6 +458,7 @@ final class DesktopScreen extends Screen {
                 if (action==SHORTCUTS) prefs.shortcuts=!prefs.shortcuts;
                 else if (action==ANIMATIONS) prefs.animations=!prefs.animations;
                 else if (action==QUIET) prefs.quiet=!prefs.quiet;
+                else if (action<=TASKBAR) prefs.taskbar=TASKBAR-action;
                 else if (action<=COLOR) prefs.accent=COLOR-action;
                 else prefs.wallpaper=action;
                 if (!guest) prefs.save();

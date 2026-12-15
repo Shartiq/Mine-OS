@@ -993,5 +993,7 @@
   "gui.pixelpc.dime.paid": "Payout",
   "gui.pixelpc.dime.miss": "No win",
   "gui.pixelpc.dime.line": "Middle row only. Payout includes bet. RTP 92%",
-  "gui.pixelpc.dime.spin": "Spin"
+  "gui.pixelpc.dime.spin": "Spin",
+  "gui.pixelpc.fs.taskbar": "Taskbar color",
+  "gui.pixelpc.web.services": "Services"
 }
