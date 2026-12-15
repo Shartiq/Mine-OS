@@ -784,5 +784,17 @@
   "gui.pixelpc.allowMic": "Включить микрофон и передавать речь?",
   "gui.pixelpc.allowInfo": "Только пока Minecord в фокусе.",
   "gui.pixelpc.enableMic": "Включить",
-  "gui.pixelpc.noMic": "Отмена"
+  "gui.pixelpc.noMic": "Отмена",
+  "gui.pixelpc.mu.local": "Локально",
+  "gui.pixelpc.mu.world": "Мир",
+  "gui.pixelpc.mu.publish": "Публикация",
+  "gui.pixelpc.mu.ask": "Открыть трек миру от своего MineID?",
+  "gui.pixelpc.mu.delete": "Удалить публикацию?",
+  "gui.pixelpc.mu.yes": "Подтвердить",
+  "gui.pixelpc.mu.no": "Отмена",
+  "gui.pixelpc.mu.limit": "Загрузи локальный файл до 5 мин",
+  "gui.pixelpc.mu.empty": "Пока нет публикаций",
+  "gui.pixelpc.mu.error": "Проверь MineID, имя и лимит",
+  "gui.pixelpc.mu.sending": "Публикация",
+  "gui.pixelpc.mu.loading": "Загрузка"
 }

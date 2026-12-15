@@ -55,6 +55,31 @@ record AudioTrack(String title, Path path, URI radio, int demo) {
         volatile int length;
         int cursor;
 
+        DecoderTask(byte[] mono) {
+            stream=false;
+            worker=Thread.ofPlatform().daemon().name("Minetify world track").start(()->{
+                try {
+                    for (int off=0;off<mono.length;off+=1600) {
+                        byte[] pcm=new byte[SIZE];
+                        for (int i=0;i<SIZE;i+=2) {
+                            int index=off+(i/8)*2;
+                            pcm[i]=mono[index];
+                            pcm[i+1]=mono[index+1];
+                        }
+                        append(pcm);
+                    }
+                } catch (Exception e) { failed=true; }
+                finally { done=true; }
+            });
+        }
+        byte[] chunk(int offset) {
+            int size=Math.min(pixelpc.TrackStore.CHUNK,length*1600-offset);
+            byte[] result=new byte[size];
+            for (int i=0;i<size;i+=1600)
+                System.arraycopy(mix(local.get((offset+i)/1600),1,true),0,result,i,1600);
+            return result;
+        }
+
         DecoderTask(AudioTrack song) {
             stream=song.radio!=null;
             worker=Thread.ofPlatform().daemon().name("Minetify decoder").start(()->{

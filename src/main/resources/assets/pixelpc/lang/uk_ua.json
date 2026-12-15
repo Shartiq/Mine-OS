@@ -784,5 +784,17 @@
   "gui.pixelpc.allowMic": "Увімкнути мікрофон і передавати голос?",
   "gui.pixelpc.allowInfo": "Лише поки Minecord у фокусі.",
   "gui.pixelpc.enableMic": "Увімкнути",
-  "gui.pixelpc.noMic": "Скасувати"
+  "gui.pixelpc.noMic": "Скасувати",
+  "gui.pixelpc.mu.local": "Локально",
+  "gui.pixelpc.mu.world": "Світ",
+  "gui.pixelpc.mu.publish": "Публікація",
+  "gui.pixelpc.mu.ask": "Відкрити трек світу від свого MineID?",
+  "gui.pixelpc.mu.delete": "Видалити публікацію?",
+  "gui.pixelpc.mu.yes": "Підтвердити",
+  "gui.pixelpc.mu.no": "Скасувати",
+  "gui.pixelpc.mu.limit": "Завантаж файл до 5 хв",
+  "gui.pixelpc.mu.empty": "Публікацій ще немає",
+  "gui.pixelpc.mu.error": "Перевір MineID, назву й ліміт",
+  "gui.pixelpc.mu.sending": "Публікація",
+  "gui.pixelpc.mu.loading": "Завантаження"
 }

@@ -784,5 +784,17 @@
   "gui.pixelpc.allowMic": "Enable mic and send speech to the call?",
   "gui.pixelpc.allowInfo": "Only while Minecord is in focus.",
   "gui.pixelpc.enableMic": "Enable mic",
-  "gui.pixelpc.noMic": "Cancel"
+  "gui.pixelpc.noMic": "Cancel",
+  "gui.pixelpc.mu.local": "Local",
+  "gui.pixelpc.mu.world": "World",
+  "gui.pixelpc.mu.publish": "Publish",
+  "gui.pixelpc.mu.ask": "Share audio with this world as MineID?",
+  "gui.pixelpc.mu.delete": "Remove this release?",
+  "gui.pixelpc.mu.yes": "Confirm",
+  "gui.pixelpc.mu.no": "Cancel",
+  "gui.pixelpc.mu.limit": "Load local file up to 5 min",
+  "gui.pixelpc.mu.empty": "No releases yet",
+  "gui.pixelpc.mu.error": "Check MineID, title and quota",
+  "gui.pixelpc.mu.sending": "Publishing",
+  "gui.pixelpc.mu.loading": "Loading"
 }

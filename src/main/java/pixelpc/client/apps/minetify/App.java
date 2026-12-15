@@ -13,6 +13,8 @@ public final class App implements DesktopApp {
     private static final int[] BARS={6,12,16,8,12};
     private final Minetify music=Minetify.INSTANCE;
     public App(Context c) { music.desktop(c.pos()); }
+    public void close() { music.leave(); }
+    public void dispose() { music.leave(); }
     public void open() { music.refresh(); }
     public boolean scroll(double x,double y,double delta) { return music.scroll(delta); }
     public void click(double x,double y) { music.click(x-25,y); }
