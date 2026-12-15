@@ -764,5 +764,15 @@
   "gui.pixelpc.fs.wifi": "Настройка сети появится позже",
   "gui.pixelpc.fs.layout": "Раскладка клавиатуры",
   "gui.pixelpc.fs.unknownLayout": "Раскладка недоступна",
-  "gui.pixelpc.fs.winSpace": "Сменить в Windows — Win + Пробел"
+  "gui.pixelpc.fs.winSpace": "Сменить в Windows — Win + Пробел",
+  "gui.pixelpc.dime.home": "Главная",
+  "gui.pixelpc.dime.favorites": "Избранное",
+  "gui.pixelpc.dime.recent": "Недавние",
+  "gui.pixelpc.dime.settings": "Настройки",
+  "gui.pixelpc.dime.sound": "Звуки меню",
+  "gui.pixelpc.dime.animations": "Анимации",
+  "gui.pixelpc.dime.yes": "Вкл.",
+  "gui.pixelpc.dime.no": "Выкл.",
+  "gui.pixelpc.dime.local": "Настройки сохранены на устройстве",
+  "gui.pixelpc.dime.error": "Ошибка сохранения"
 }

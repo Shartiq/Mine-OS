@@ -764,5 +764,15 @@
   "gui.pixelpc.fs.wifi": "Налаштування мережі згодом",
   "gui.pixelpc.fs.layout": "Розкладка клавіатури",
   "gui.pixelpc.fs.unknownLayout": "Розкладка недоступна",
-  "gui.pixelpc.fs.winSpace": "Змінити у Windows — Win + Пробіл"
+  "gui.pixelpc.fs.winSpace": "Змінити у Windows — Win + Пробіл",
+  "gui.pixelpc.dime.home": "Головна",
+  "gui.pixelpc.dime.favorites": "Обране",
+  "gui.pixelpc.dime.recent": "Недавні",
+  "gui.pixelpc.dime.settings": "Налаштув.",
+  "gui.pixelpc.dime.sound": "Звуки меню",
+  "gui.pixelpc.dime.animations": "Анімації",
+  "gui.pixelpc.dime.yes": "Увімк.",
+  "gui.pixelpc.dime.no": "Вимк.",
+  "gui.pixelpc.dime.local": "Параметри збережено на пристрої",
+  "gui.pixelpc.dime.error": "Помилка запису"
 }
