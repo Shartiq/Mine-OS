@@ -1011,5 +1011,21 @@
   "gui.pixelpc.dime.rows": "Ряды",
   "gui.pixelpc.dime.drop": "Бросить шарик",
   "gui.pixelpc.dime.falling": "Шарик падает…",
-  "gui.pixelpc.dime.plinkoHint": "Выбери риск и ряды. В ячейках — множители."
+  "gui.pixelpc.dime.plinkoHint": "Выбери риск и ряды. В ячейках — множители.",
+  "gui.pixelpc.dime.dealer": "Дилер",
+  "gui.pixelpc.dime.player": "Ты",
+  "gui.pixelpc.dime.deal": "Раздать",
+  "gui.pixelpc.dime.dealing": "Раздача…",
+  "gui.pixelpc.dime.hit": "Ещё карту",
+  "gui.pixelpc.dime.stand": "Хватит",
+  "gui.pixelpc.dime.double": "Удвоить",
+  "gui.pixelpc.dime.turn": "Твой ход",
+  "gui.pixelpc.dime.win": "Победа",
+  "gui.pixelpc.dime.loss": "Проигрыш",
+  "gui.pixelpc.dime.push": "Ничья",
+  "gui.pixelpc.dime.natural": "Блэкджек",
+  "gui.pixelpc.dime.bjActive": "Заверши раздачу в Blackjack",
+  "gui.pixelpc.dime.bjHint": "Набери больше дилера, не превышая 21",
+  "gui.pixelpc.dime.bjRules": "Блэкджек 3:2  /  Дилер останавливается на 17",
+  "gui.pixelpc.dime.noDouble": "Для удвоения нужны две карты и ещё одна ставка"
 }

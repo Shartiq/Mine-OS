@@ -1011,5 +1011,21 @@
   "gui.pixelpc.dime.rows": "Rows",
   "gui.pixelpc.dime.drop": "Drop ball",
   "gui.pixelpc.dime.falling": "Ball in play…",
-  "gui.pixelpc.dime.plinkoHint": "Choose risk and rows. Bins show multipliers."
+  "gui.pixelpc.dime.plinkoHint": "Choose risk and rows. Bins show multipliers.",
+  "gui.pixelpc.dime.dealer": "Dealer",
+  "gui.pixelpc.dime.player": "You",
+  "gui.pixelpc.dime.deal": "Deal",
+  "gui.pixelpc.dime.dealing": "Dealing…",
+  "gui.pixelpc.dime.hit": "Hit",
+  "gui.pixelpc.dime.stand": "Stand",
+  "gui.pixelpc.dime.double": "Double",
+  "gui.pixelpc.dime.turn": "Your move",
+  "gui.pixelpc.dime.win": "Win",
+  "gui.pixelpc.dime.loss": "Loss",
+  "gui.pixelpc.dime.push": "Push",
+  "gui.pixelpc.dime.natural": "Blackjack",
+  "gui.pixelpc.dime.bjActive": "Finish Blackjack first",
+  "gui.pixelpc.dime.bjHint": "Get closer to 21 without going over",
+  "gui.pixelpc.dime.bjRules": "Blackjack 3:2  /  Dealer stands on 17",
+  "gui.pixelpc.dime.noDouble": "Double requires two cards and a second stake"
 }

@@ -1011,5 +1011,21 @@
   "gui.pixelpc.dime.rows": "Ряди",
   "gui.pixelpc.dime.drop": "Кинути кульку",
   "gui.pixelpc.dime.falling": "Кулька падає…",
-  "gui.pixelpc.dime.plinkoHint": "Обери ризик і ряди. У комірках — множники."
+  "gui.pixelpc.dime.plinkoHint": "Обери ризик і ряди. У комірках — множники.",
+  "gui.pixelpc.dime.dealer": "Дилер",
+  "gui.pixelpc.dime.player": "Ти",
+  "gui.pixelpc.dime.deal": "Роздати",
+  "gui.pixelpc.dime.dealing": "Роздача…",
+  "gui.pixelpc.dime.hit": "Ще карту",
+  "gui.pixelpc.dime.stand": "Досить",
+  "gui.pixelpc.dime.double": "Подвоїти",
+  "gui.pixelpc.dime.turn": "Твій хід",
+  "gui.pixelpc.dime.win": "Перемога",
+  "gui.pixelpc.dime.loss": "Програш",
+  "gui.pixelpc.dime.push": "Нічия",
+  "gui.pixelpc.dime.natural": "Блекджек",
+  "gui.pixelpc.dime.bjActive": "Заверши роздачу в Blackjack",
+  "gui.pixelpc.dime.bjHint": "Набери більше за дилера, не перевищуючи 21",
+  "gui.pixelpc.dime.bjRules": "Блекджек 3:2  /  Дилер зупиняється на 17",
+  "gui.pixelpc.dime.noDouble": "Для подвоєння потрібні дві карти й ще одна ставка"
 }

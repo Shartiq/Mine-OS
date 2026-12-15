@@ -184,6 +184,9 @@ final class MineBank {
             commit(next);
             data=next;
             status=outcome<0?"bust":"cashed";
+        } else if (data.containsKey("bj."+id) || request.startsWith("deal ") || request.startsWith("hit ")
+                || request.startsWith("double ") || request.startsWith("stand ")) {
+            return blackjack(id,request,now,data,main.balance(),balance,rev);
         } else if (!request.equals("sync") && !request.startsWith("watch ")) {
             String[] parts=request.split(" ",-1);
             boolean spin=parts.length==3 && parts[0].equals("spin");
@@ -245,6 +248,59 @@ final class MineBank {
             }
         }
         return new DimeResult(status+" "+rev+" "+main.balance()+" "+balance+"\n"+data.getProperty(journal,""),debit);
+    }
+
+    private DimeResult blackjack(UUID id,String request,long now,Properties data,long bank,long balance,long rev) throws IOException {
+        String key="bj."+id, journal="dimeHistory."+id;
+        String[] args=request.split(" ",-1);
+        String action=args[0],status="ok";
+        Blackjack.Hand hand=data.containsKey(key)?Blackjack.Hand.load(data.getProperty(key)):null;
+        boolean changed=false;
+        if (request.equals("sync") || request.startsWith("watch ")) {
+            // Reopening a table never draws a new card.
+        } else if (args.length<2 || !args[1].equals(Long.toString(rev))) status="stale";
+        else if (hand==null) {
+            if (!action.equals("deal") || args.length!=3 || !args[2].matches("[1-9][0-9]{0,17}")) status="invalid";
+            else {
+                long stake=Long.parseLong(args[2]);
+                if (stake>balance) status="low";
+                else if (stake+stake/2>Long.MAX_VALUE-balance) status="limit";
+                else {
+                    hand=Blackjack.Hand.deal(stake,Blackjack.shuffle());
+                    balance-=stake;
+                    changed=true;
+                }
+            }
+        } else if (args.length!=2 || !(action.equals("hit") || action.equals("stand") || action.equals("double"))) status="bjActive";
+        else if (action.equals("double") && hand.player().length()!=2) status="invalid";
+        else if (action.equals("double") && hand.stake()>balance) status="low";
+        else if (action.equals("double") && hand.stake()*3>Long.MAX_VALUE-balance) status="limit";
+        else {
+            if (action.equals("double")) balance-=hand.stake();
+            hand=hand.play(action);
+            changed=true;
+        }
+        if (changed) {
+            var next=(Properties)data.clone();
+            if (hand.outcome().equals("turn")) {
+                next.setProperty(key,hand.save());
+                status="dealt";
+            } else {
+                next.remove(key);
+                long paid=hand.payout();
+                balance+=paid;
+                appendDime(next,journal,now+" "+(paid-hand.stake())+" "+balance+" "+hand.stake()
+                    +" bj "+hand.player()+" "+hand.dealer()+" "+hand.outcome());
+                status="settled";
+            }
+            next.setProperty("dime."+id,Long.toString(balance));
+            next.setProperty("rev."+id,Long.toString(++rev));
+            commit(next);
+            data=next;
+        }
+        // Never send the dealer hole card or the remaining deck during a hand.
+        String open=data.containsKey(key)?" bj "+hand.stake()+" "+hand.player()+" "+hand.dealer().charAt(0):"";
+        return new DimeResult(status+" "+rev+" "+bank+" "+balance+open+"\n"+data.getProperty(journal,""),null);
     }
 
     private static void appendDime(Properties data,String journal,String row) {
