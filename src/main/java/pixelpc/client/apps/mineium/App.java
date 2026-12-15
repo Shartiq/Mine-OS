@@ -12,7 +12,7 @@ public final class App implements DesktopApp {
     private final Mineium web;
     public App(Context c) { web=new Mineium(c); }
     public void receive(net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
-        if (packet instanceof pixelpc.Control cmd && cmd.action().equals("mail")) web.receive(cmd);
+        if (packet instanceof pixelpc.Control cmd && (cmd.action().equals("mail") || cmd.action().equals("dime"))) web.receive(cmd);
     }
     public void tick(boolean visible) { web.tick(); }
     public void focus(boolean visible) { web.focus(visible); }

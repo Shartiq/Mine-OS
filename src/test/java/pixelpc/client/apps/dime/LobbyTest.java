@@ -4,6 +4,9 @@ import java.nio.file.Files;
 
 public final class LobbyTest {
     public static void main(String[] args) throws Exception {
+        assert DimeMoney.parse("1,25")==125 && DimeMoney.parse("0.01")==1 && DimeMoney.parse("9.5")==950;
+        assert DimeMoney.parse("99999999.99")==9999999999L && DimeMoney.format(125).equals("1.25 Ɛ");
+        for (String bad:new String[]{"","0","-1","1.234","1e5","100000000"}) assert DimeMoney.parse(bad)==0;
         Lobby l=new Lobby();
         assert l.games().length==5;
         l.query="РУЛЕТ";

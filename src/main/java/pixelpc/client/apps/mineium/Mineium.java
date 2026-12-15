@@ -27,7 +27,13 @@ final class Mineium {
     private boolean nativeSite() { return tab==null && !bookmarks && (page==DIME || page==MAIL); }
     private static double localX(double x) { return 4+(x-64)*416/352; }
     private static double localY(double y) { return 21+(y-53)*195/161; }
-    void receive(pixelpc.Control cmd) { mail.receive(cmd); }
+    void receive(pixelpc.Control cmd) {
+        if (cmd.action().equals("dime")) dime.receive(cmd);
+        else {
+            mail.receive(cmd);
+            if (nativeSite() && page==DIME) dime.registration(mail.registered());
+        }
+    }
     private void showSite() {
         if (page==DIME) { dime.open(); mail.refresh(false); }
         if (page==MAIL) mail.refresh(true);
@@ -146,7 +152,7 @@ final class Mineium {
         return true;
     }
 
-    void tick() { ticks++; mail.tick(); if (tab!=null) tab.syncMute(); }
+    void tick() { ticks++; mail.tick(); dime.tick(); if (tab!=null) tab.syncMute(); }
     private String tr(String key) { return Component.translatable("gui.pixelpc.web."+key).getString(); }
 
     private void visit(int next) {
@@ -243,6 +249,7 @@ final class Mineium {
             if (page==MAIL || mail.auth) mail.click(x,y,page==MAIL);
             else if (dime.lobby() && localX(x)>=326 && localX(x)<412 && localY(y)>=27 && localY(y)<45)
                 mail.login();
+            else if (dime.walletButton(localX(x),localY(y)) && !mail.registered()) mail.login();
             else dime.click(localX(x),localY(y));
             return;
         }

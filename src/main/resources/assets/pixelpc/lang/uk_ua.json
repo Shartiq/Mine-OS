@@ -828,5 +828,19 @@
   "gui.pixelpc.mail.expired": "Запроси новий код",
   "gui.pixelpc.mail.locked": "Спроби вичерпано. Запроси новий код",
   "gui.pixelpc.mail.wrong": "Хибний код",
-  "gui.pixelpc.mail.verified": "Підтверджено"
+  "gui.pixelpc.mail.verified": "Підтверджено",
+  "gui.pixelpc.dime.refresh": "Оновити",
+  "gui.pixelpc.dime.deposit": "Поповнити",
+  "gui.pixelpc.dime.confirm": "Підтвердити",
+  "gui.pixelpc.dime.oneway": "Лише з MineBank у Dime. Зворотного виведення немає.",
+  "gui.pixelpc.dime.done": "Емери зараховано в Dime",
+  "gui.pixelpc.dime.journal": "Поповнення з MineBank",
+  "gui.pixelpc.dime.after": "Залишок",
+  "gui.pixelpc.dime.empty": "Поповнень ще немає",
+  "gui.pixelpc.dime.loading": "Оновлення…",
+  "gui.pixelpc.dime.unavailable": "Перевір баланс кнопкою «Оновити»",
+  "gui.pixelpc.dime.invalid": "Введи суму від 0,01 Ɛ",
+  "gui.pixelpc.dime.stale": "Баланс змінився. Перевір суму.",
+  "gui.pixelpc.dime.limit": "Перевищено ліміт балансу",
+  "gui.pixelpc.dime.funds": "Недостатньо емерів у MineBank"
 }

@@ -84,6 +84,15 @@ final class MineIdStore implements AutoCloseable {
         catch (RejectedExecutionException full) { return CompletableFuture.failedFuture(full); }
     }
 
+    CompletableFuture<MineBank.DimeResult> dime(UUID id,String request) {
+        return run(()->{
+            try {
+                if (!mail.registered(id)) return new MineBank.DimeResult("login",null);
+                return bank.dime(id,request,System.currentTimeMillis()/1000);
+            } catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
     CompletableFuture<String> mail(UUID id,String op,String value) {
         return run(()->{
             try { return mail.request(id,op,value,System.nanoTime()/1_000_000_000L); }

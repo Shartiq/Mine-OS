@@ -14,8 +14,129 @@ import pixelpc.client.DesktopApp;
 import pixelpc.client.DesktopAudio;
 
 import static pixelpc.client.apps.dime.Lobby.*;
+import static pixelpc.client.apps.dime.DimeMoney.*;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import pixelpc.Control;
 
 public final class DimeSite {
+    private boolean wallet,linked,confirm;
+    private String amount="",notice="";
+    private int waiting,offset;
+    private long revision=-1,bank,balance;
+    private record Entry(String date,String amount,String after) {}
+    private java.util.List<Entry> entries=java.util.List.of();
+    private static final java.time.format.DateTimeFormatter DATE=java.time.format.DateTimeFormatter
+        .ofPattern("dd.MM.yy HH:mm").withZone(java.time.ZoneId.systemDefault());
+
+    public void registration(boolean registered) {
+        linked=registered;
+        if (linked) request("sync");
+        else {
+            wallet=confirm=false;
+            revision=-1;
+            entries=java.util.List.of();
+        }
+    }
+    public void tick() {
+        if (waiting>0 && --waiting==0) failed();
+    }
+    private void failed() {
+        revision=-1;
+        notice="unavailable";
+        confirm=false;
+    }
+    private void request(String value) {
+        if (!linked || waiting>0) return;
+        if (!ClientPlayNetworking.canSend(Control.TYPE)) { failed(); return; }
+        confirm=false;
+        waiting=160;
+        notice="loading";
+        ClientPlayNetworking.send(new Control("dime",ctx.account().toString(),value));
+    }
+    public void receive(Control cmd) {
+        if (!linked || !cmd.target().equals(ctx.account().toString())) return;
+        waiting=0;
+        confirm=false;
+        String[] lines=cmd.value().split("\n");
+        String[] header=lines[0].split(" ");
+        if (header.length!=4 || lines.length>51) { failed(); return; }
+        try {
+            var rows=new java.util.ArrayList<Entry>();
+            for (int i=1;i<lines.length;i++) {
+                String[] fields=lines[i].split(" ");
+                if (fields.length!=3) { failed(); return; }
+                rows.add(new Entry(DATE.format(java.time.Instant.ofEpochSecond(Long.parseLong(fields[0]))),
+                    "+"+format(Long.parseLong(fields[1])),format(Long.parseLong(fields[2]))));
+            }
+            revision=Long.parseLong(header[1]);
+            bank=Long.parseLong(header[2]);
+            balance=Long.parseLong(header[3]);
+            entries=rows;
+            offset=0;
+            notice=header[0].equals("ok")?"":header[0];
+            if (notice.equals("done")) { amount=""; feedback(); }
+        } catch (IllegalArgumentException | java.time.DateTimeException e) { failed(); }
+    }
+    public boolean walletButton(double x,double y) {
+        return lobby() && x>=227 && x<322 && y>=27 && y<45;
+    }
+    private void deposit() {
+        if (waiting>0 || revision<0) return;
+        long sum=parse(amount);
+        if (sum==0) notice="invalid";
+        else if (sum>bank) notice="funds";
+        else if (confirm) request(revision+" "+sum);
+        else { confirm=true; notice="oneway"; }
+    }
+    private void change(String value) {
+        if (waiting!=0 || !value.matches("[0-9]{0,8}([.,][0-9]{0,2})?")) return;
+        amount=value;
+        confirm=false;
+        notice="";
+    }
+    private void walletClick(int x,int y) {
+        if (y>=27 && y<45) {
+            if (x<edge()+85) wallet=false;
+            else if (x>=326) request("sync");
+        } else if (y>=89 && y<109) {
+            if (x>=305 && x<412) deposit();
+            else if (x>=200 && x<302) change(new String[]{"1","5","10"}[(x-200)/34]);
+            else if (x<200) change("");
+        }
+    }
+    private void drawWallet(GuiGraphicsExtractor g,int x) {
+        button(g,x,27,77,18,"< "+tr("back"),TILE,WHITE);
+        text(g,tr("wallet"),x+86,32,120,GOLD);
+        button(g,326,27,86,18,tr("refresh"),TILE,WHITE);
+        int w=(408-x)/2;
+        for (int i=0;i<2;i++) {
+            int left=x+i*(w+4);
+            box(g,left,50,w,34,i==0?0xff392f64:TILE);
+            text(g,i==0?"Dime Casino":"MineBank",left+7,55,w-12,SUB);
+            text(g,revision<0?"—":format(i==0?balance:bank),left+7,69,w-12,i==0?GOLD:WHITE);
+        }
+        box(g,x,89,196-x,20,TILE);
+        text(g,amount.isEmpty()?"0.00 Ɛ":amount+(confirm?" Ɛ":"_"),x+5,95,188-x,WHITE);
+        for (int i=0;i<3;i++) button(g,200+i*34,89,32,20,(i==0?"1":i==1?"5":"10")+" Ɛ",TILE,GOLD);
+        button(g,305,89,107,20,tr(confirm?"confirm":"deposit"),waiting>0?TILE:BLUE,WHITE);
+        text(g,tr(notice.isEmpty()?"oneway":notice),x,114,412-x,notice.equals("done")?ACCENT[3]:confirm?GOLD:SUB);
+        text(g,tr("journal"),x,130,202,WHITE);
+        text(g,tr("after"),320,130,92,SUB);
+        if (entries.isEmpty()) text(g,tr("empty"),x,153,280,SUB);
+        for (int i=0;i<4 && offset+i<entries.size();i++) {
+            Entry row=entries.get(offset+i);
+            int y=142+i*18;
+            box(g,x,y,408-x,16,TILE);
+            text(g,row.date,x+5,y+4,96,SUB);
+            text(g,row.amount,211,y+4,104,ACCENT[3]);
+            text(g,row.after,320,y+4,87,WHITE);
+        }
+        if (entries.size()>4) {
+            int y=142+offset*60/(entries.size()-4);
+            g.fill(410,y,413,y+10,BLUE);
+        }
+    }
+
     private String account="";
     public void account(String label) { account=label; }
     private static final int BG=0xff10151f, NAV=0xff181f2b, TILE=0xff232d3c, HOVER=0xff344357,
@@ -49,6 +170,8 @@ public final class DimeSite {
             try { ui.load(prefs); } catch (IOException | IllegalArgumentException ex) { saveError=true; }
             loaded=true;
         }
+        wallet=confirm=false;
+        amount="";
         ui.go(HOME);
         feedback();
     }
@@ -84,7 +207,7 @@ public final class DimeSite {
         String fit=font.plainSubstrByWidth(label,w-3);
         g.text(font,fit,x+(w-font.width(fit))/2,y+(h-8)/2,fg,false);
     }
-    public boolean lobby() { return ui.game<0 && ui.section!=SETTINGS; }
+    public boolean lobby() { return !wallet && ui.game<0 && ui.section!=SETTINGS; }
     private int edge() { return ui.compact?30:88; }
     private static final int[] STAR={16,16,56,511,254,124,124,238,130};
     private void starIcon(GuiGraphicsExtractor g,int x,int y,int color) {
@@ -149,12 +272,22 @@ public final class DimeSite {
         g.fill(4,21,420,216,BG);
         sidebar(g);
         int x=edge()+8;
-        if (ui.section==SETTINGS && ui.game<0) settings(g,x);
+        if (wallet) drawWallet(g,x);
+        else if (ui.section==SETTINGS && ui.game<0) settings(g,x);
         else content(g,x);
     }
     public void click(double dx,double dy) {
         int x=(int)dx,y=(int)dy;
+        if (walletButton(x,y) && linked) {
+            wallet=true;
+            ui.search=false;
+            amount="";
+            request("sync");
+            return;
+        }
+        if (wallet && x>=edge()) { walletClick(x,y); return; }
         if (x<edge()) {
+            wallet=confirm=false;
             if (y>=27 && y<43 && x>=edge()-21) { ui.compact=!ui.compact; save(); }
             else if (y>=50 && y<104) ui.go((y-50)/18);
             else if (y>=110 && y<190) ui.view((y-110)/16);
@@ -181,10 +314,11 @@ public final class DimeSite {
             detail(g,x,w);
             return;
         }
-        box(g,x,27,w-91,18,ui.search?0xff394263:TILE);
-        if (ui.search) g.fill(x+2,44,319,45,BLUE);
-        text(g,ui.query.isEmpty() && !ui.search?tr("search"):ui.query+(ui.search?"_":""),x+6,32,295-x,ui.search?WHITE:SUB);
-        text(g,ui.query.isEmpty()?"Ctrl+F":"×",ui.query.isEmpty()?282:308,32,37,SUB);
+        box(g,x,27,222-x,18,ui.search?0xff394263:TILE);
+        if (ui.search) g.fill(x+2,44,222,45,BLUE);
+        text(g,ui.query.isEmpty() && !ui.search?tr("search"):ui.query+(ui.search?"_":""),x+6,32,190-x,ui.search?WHITE:SUB);
+        text(g,ui.query.isEmpty()?"Ctrl+F":"×",ui.query.isEmpty()?181:209,32,37,SUB);
+        button(g,227,27,95,18,"+ "+(revision<0?tr("wallet"):format(balance)),0xff423875,GOLD);
         box(g,326,27,86,18,TILE);
         text(g,account,332,32,76,GOLD);
         int[] list=ui.games();
@@ -293,8 +427,8 @@ public final class DimeSite {
             return;
         }
         ui.search=false;
-        if (y>=27 && y<45 && x<321) {
-            if (x>=302 && !ui.query.isEmpty()) ui.query="";
+        if (y>=27 && y<45 && x<222) {
+            if (x>=198 && !ui.query.isEmpty()) ui.query="";
             ui.search=true; ui.offset=0;
             return;
         }
@@ -322,11 +456,16 @@ public final class DimeSite {
         }
     }
     public boolean scroll(double x,double y,double delta) {
+        if (wallet) {
+            offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,entries.size()-4));
+            return true;
+        }
         if (x<edge() || y<48 || ui.game>=0 || ui.section==SETTINGS) return false;
         ui.offset=Math.clamp(ui.offset-(int)Math.signum(delta)*26,0,limit());
         return true;
     }
     public boolean type(String input) {
+        if (wallet) { change(amount+input); return true; }
         if (!ui.search) return false;
         if (ui.query.length()+input.length()<=24 && input.chars().noneMatch(Character::isISOControl))
             ui.query+=input;
@@ -335,6 +474,13 @@ public final class DimeSite {
     }
     public boolean key(KeyEvent e) {
         int key=e.key();
+        if (wallet) {
+            if (key==256) { wallet=confirm=false; return true; }
+            if (key==259 && !amount.isEmpty()) change(amount.substring(0,amount.length()-1));
+            if (e.isPaste()) change(ctx.mc().keyboardHandler.getClipboard().strip());
+            if ((key==257 || key==335) && !confirm) deposit();
+            return true;
+        }
         if (key==256) return ui.back();
         if (key==70 && (e.modifiers()&2)!=0) {
             ui.go(HOME); ui.search=true;

@@ -94,7 +94,7 @@ public final class App implements DesktopApp {
     }
     public void receive(CustomPacketPayload packet) {
         if (token==null || !(packet instanceof Control c) || !token.toString().equals(c.target())) return;
-        if (c.action().equals("bankChanged")) dirty=true;
+        if (c.action().equals("bankChanged") || c.action().equals("bankDebit")) dirty=true;
         if (c.action().equals("bank")) response(c.value());
     }
     void response(String value) {

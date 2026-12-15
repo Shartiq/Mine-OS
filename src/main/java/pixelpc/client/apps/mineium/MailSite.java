@@ -20,6 +20,7 @@ final class MailSite {
     MailSite(DesktopApp.Context ctx,Runnable inbox,Runnable dime) {
         this.ctx=ctx; this.inbox=inbox; this.dime=dime;
     }
+    boolean registered() { return linked; }
     String badge() { return linked?address.split("@")[0]:tr("enter"); }
     private static String tr(String key) {
         return Component.translatable("gui.pixelpc.mail."+key).getString();

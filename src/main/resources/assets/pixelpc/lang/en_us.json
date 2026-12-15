@@ -828,5 +828,19 @@
   "gui.pixelpc.mail.expired": "Request a new code",
   "gui.pixelpc.mail.locked": "Too many attempts. Request a new code",
   "gui.pixelpc.mail.wrong": "Incorrect code",
-  "gui.pixelpc.mail.verified": "Verified"
+  "gui.pixelpc.mail.verified": "Verified",
+  "gui.pixelpc.dime.refresh": "Refresh",
+  "gui.pixelpc.dime.deposit": "Top up",
+  "gui.pixelpc.dime.confirm": "Confirm",
+  "gui.pixelpc.dime.oneway": "MineBank → Dime only. No withdrawals.",
+  "gui.pixelpc.dime.done": "Transfer complete",
+  "gui.pixelpc.dime.journal": "MineBank deposits",
+  "gui.pixelpc.dime.after": "Balance after",
+  "gui.pixelpc.dime.empty": "No deposits yet",
+  "gui.pixelpc.dime.loading": "Updating…",
+  "gui.pixelpc.dime.unavailable": "Check balance with Refresh",
+  "gui.pixelpc.dime.invalid": "Enter at least 0.01 Ɛ",
+  "gui.pixelpc.dime.stale": "Balance changed. Check the amount.",
+  "gui.pixelpc.dime.limit": "Balance limit reached",
+  "gui.pixelpc.dime.funds": "Insufficient funds in MineBank"
 }

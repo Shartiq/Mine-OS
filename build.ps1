@@ -83,5 +83,5 @@ if (Test-Path -LiteralPath $classes) {
 }
 & "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;.tools/mixin.jar;$cp" -d build/classes0300 build/AppCatalog.java (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$bin/jar" --create --file dist/pixelpc-0.41.0-dc03.jar -C build/classes0300 . -C src/main/resources .
+& "$bin/jar" --create --file dist/pixelpc-0.42.0-dc04.jar -C build/classes0300 . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }

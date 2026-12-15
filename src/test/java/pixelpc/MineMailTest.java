@@ -27,6 +27,32 @@ public final class MineMailTest {
         assert m.request(a,"verify",code,337).equals("alex@minemail|1|verified|");
         assert m.request(a,"verify",code,338).equals("alex@minemail|1||");
         assert new MineMail(dir).request(a,"status","",339).equals("alex@minemail|1||");
+        try (var store=new MineIdStore(dir)) {
+            assert store.dime(b,"0 100").join().message().equals("login");
+            assert store.dime(a,"sync").join().message().equals("ok 0 0 0\n");
+        }
+        UUID owner=UUID.randomUUID();
+        var bank=new MineBank(dir);
+        var user=new MineBank.User(a,"Alex");
+        bank.execute(owner,user,"daily 0",n->null,1000);
+        try (var store=new MineIdStore(dir)) {
+            for (String invalid:new String[]{"-1","0","1.1","10000000000","1 2"})
+                assert store.dime(a,"1 "+invalid).join().message().startsWith("invalid ");
+            assert store.dime(a,"1 1001").join().message().startsWith("funds ");
+            var pay=store.dime(a,"1 125");
+            var replay=store.dime(a,"1 125");
+            assert pay.join().message().startsWith("done 2 875 125\n");
+            assert replay.join().message().startsWith("stale 2 875 125\n");
+        }
+        bank=new MineBank(dir);
+        assert bank.execute(owner,user,"sync",n->null,1001).message().contains("dime Dime -125");
+        assert bank.dime(b,"sync",1002).message().equals("ok 0 0 0\n");
+        assert bank.dime(a,"sync",1002).message().endsWith(" 125 125");
+        for(int i=0;i<51;i++) assert bank.dime(a,(2+i)+" 1",1003+i).debit()!=null;
+        var history=new MineBank(dir).dime(a,"sync",1100).message();
+        assert history.lines().count()==51 && history.startsWith("ok 53 824 176\n1053 1 176\n");
+        System.out.println("Dime wallet: registration, funds, replay, history, isolation and restart OK");
+        Files.delete(dir.resolve("bank.dat"));
         Files.delete(dir.resolve("minemail.properties"));
         Files.delete(dir);
         System.out.println("MineMail: addresses, isolation, code expiry, throttling, lockout, restart and Dime signup OK");

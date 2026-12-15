@@ -14,6 +14,10 @@ final class MineMail {
     private record Challenge(String code,long issued,int attempts) {}
     MineMail(Path dir) { file=dir.resolve("minemail.properties"); }
 
+    boolean registered(UUID id) throws IOException {
+        load();
+        return "yes".equals(accounts.getProperty("dime."+id));
+    }
     private void load() throws IOException {
         if (accounts!=null) return;
         Properties data=new Properties();
