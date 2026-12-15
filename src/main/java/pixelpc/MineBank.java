@@ -82,19 +82,35 @@ final class MineBank {
         return after;
     }
 
-    // Steamine store purchases (negative) and market sales (positive). Null when the balance is
-    // short or would pass the limit; nothing is written then.
-    synchronized GameLibrary steamine(UUID id,long delta) throws IOException {
+    // Store credit is separate from the main wallet, but shares its atomic file commit.
+    synchronized long steamine(UUID id,long delta) throws IOException {
+        var data=read();
+        String key="steamine."+id;
+        long before=number(data,key);
+        if (delta==0) return before;
+        if (delta< -before || delta>MAX-before) return -1;
+        var next=(Properties)data.clone();
+        next.setProperty(key,Long.toString(before+delta));
+        commit(next);
+        return before+delta;
+    }
+
+    record Funding(GameLibrary bank,long credit,long revision,String status) {}
+    synchronized Funding fund(UUID id,long amount,long revision) throws IOException {
         var data=read();
         var before=wallet(data,id);
-        if (delta==0) return before;
-        if (delta<0 && before.balance()<-delta || delta>0 && before.balance()>MAX-delta) return null;
-        var after=new GameLibrary(before.balance()+delta,before.mine());
+        long credit=number(data,"steamine."+id), rev=number(data,"rev."+id);
+        if (amount==0 && revision==-1) return new Funding(before,credit,rev,"");
+        if (revision!=rev) return new Funding(before,credit,rev,"changed");
+        if (amount<=0 || amount>MAX-credit) return new Funding(before,credit,rev,"invalidSum");
+        if (amount>before.balance()) return new Funding(before,credit,rev,"bankLow");
+        var after=new GameLibrary(before.balance()-amount,before.mine());
         var next=(Properties)data.clone();
         next.setProperty("wallet."+id,after.encode());
-        record(next,id,System.currentTimeMillis()/1000,"game","Steamine",delta);
+        next.setProperty("steamine."+id,Long.toString(credit+amount));
+        record(next,id,System.currentTimeMillis()/1000,"topup","Steamine",-amount);
         commit(next);
-        return after;
+        return new Funding(after,credit+amount,rev+1,"funded");
     }
 
     // Inventory exchanges run on the server thread. Serialize them with worker updates.

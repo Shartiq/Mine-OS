@@ -420,7 +420,11 @@ public final class Minecord {
     }
 
     // Steamine charges or pays a MineID wallet; open MineBank windows of that account refresh.
-    static java.util.concurrent.CompletableFuture<GameLibrary> steamine(UUID account,long delta) {
+    static java.util.concurrent.CompletableFuture<MineBank.Funding> fund(UUID account,long amount,long revision) {
+        return identities.fund(account,amount,revision);
+    }
+
+    static java.util.concurrent.CompletableFuture<Long> steamine(UUID account,long delta) {
         if (identities==null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("No MineID"));
         return identities.steamine(account,delta);
     }

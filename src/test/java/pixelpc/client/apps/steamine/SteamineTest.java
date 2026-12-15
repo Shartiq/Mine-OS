@@ -76,9 +76,20 @@ public final class SteamineTest {
             App a=new App(root,java.util.UUID.randomUUID());
             var service=Hub.LOCAL.get(root.toAbsolutePath());
             var account=java.util.UUID.randomUUID();
-            var balances=new java.util.HashMap<java.util.UUID,Long>(java.util.Map.of(account,700L));
+            var balances=new java.util.HashMap<java.util.UUID,Long>(java.util.Map.of(account,0L));
             service.bank(new pixelpc.steamine.Service.Wallet() {
+                long mainFunds=1000, revision;
                 public java.util.UUID account(java.util.UUID player) { return account; }
+                public java.util.concurrent.CompletableFuture<pixelpc.steamine.Service.Funding> fund(java.util.UUID id,long amount,long rev) {
+                    if (amount>0) {
+                        assert rev==revision && mainFunds>=amount;
+                        revision++;
+                        mainFunds-=amount;
+                        balances.merge(id,amount,Long::sum);
+                    }
+                    return java.util.concurrent.CompletableFuture.completedFuture(
+                        new pixelpc.steamine.Service.Funding(mainFunds,balances.get(id),revision,amount==0?"":"funded"));
+                }
                 public java.util.concurrent.CompletableFuture<Long> pay(java.util.UUID id,long delta) {
                     long next=balances.getOrDefault(id,0L)+delta;
                     if (next<0) return java.util.concurrent.CompletableFuture.completedFuture(-1L);
@@ -87,18 +98,29 @@ public final class SteamineTest {
                 }
             });
             login(a,"Banker",true,"123456");
+            assert a.profile().wallet()==0;
+            assert FundingDialog.parse("2,35")==235 && FundingDialog.parse("2.354")==0;
+            a.click(340,30);
+            a.click(300,App.menuRow(2).top()+4);
+            assert a.funding!=null;
+            a.type("7,00");
+            a.click(240,165);
+            assert balances.get(account)==0;
+            a.click(240,165);
             assert a.profile().wallet()==700;
+            a.click(120,165);
+            assert a.funding==null;
             a.send("purchase",Wire.msg().put("game","snake"));
             assert a.profile().owns("snake") && a.profile().wallet()==200 && balances.get(account)==200;
             a.send("purchase",Wire.msg().put("game","blaster"));
             assert !a.profile().owns("blaster") && a.profile().wallet()==200;
-            // An ATM deposit elsewhere: the next refresh shows it.
+            // A credit to the Steamine wallet is visible on refresh.
             balances.put(account,5000L);
             a.send("me",Wire.msg());
             assert a.profile().wallet()==5000;
             // The Steamine account's own wallet is untouched.
             assert pixelpc.steamine.Profile.access(root,"Banker","123456",false).wallet()==Profile.START_WALLET;
-            System.out.println("MineBank wallet for purchases OK");
+            System.out.println("Separate Steamine wallet, top-up confirmation and purchases OK");
         } finally {
             try (var files=java.nio.file.Files.walk(root)) {
                 for (var f:files.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.delete(f);
