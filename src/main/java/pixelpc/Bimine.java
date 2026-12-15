@@ -150,6 +150,78 @@ public final class Bimine {
         private long free(Coin coin) { return key(data,coin); }
         private long held(Coin coin) { return get(data,who+coin,0); }
 
+        // Cost in millionths of a cent. A partial exit leaves the same average entry price.
+        private static final long SCALE=1_000_000;
+        private static long remainingCost(long cost,long old,long lots,long paid) {
+            if (old+lots==0) return 0;
+            if (cost<0) return -1;
+            if (lots>0) return cost+paid*SCALE;
+            return java.math.BigDecimal.valueOf(cost).multiply(java.math.BigDecimal.valueOf(old+lots))
+                .divide(java.math.BigDecimal.valueOf(old),0,java.math.RoundingMode.HALF_UP).longValueExact();
+        }
+        private long basis(Coin c) {
+            if (held(c)==0) return 0;
+            String field=who+"basis."+c;
+            if (data.containsKey(field)) return get(data,field,-1);
+            // Walk backwards to the most recent flat position. Older entries may have expired.
+            var entries=new ArrayDeque<String[]>();
+            long balance=held(c);
+            for (String line:data.getProperty(who+"log","").lines().toList()) {
+                String[] row=line.split(" ");
+                if (!row[2].equals(c.name())) continue;
+                if (!(row[1].equals("buy") || row[1].equals("sell") || row[1].startsWith("redeem:"))) continue;
+                entries.addFirst(row);
+                balance-=Long.parseLong(row[3])*(row[1].equals("buy")?1:-1);
+                if (balance==0) break;
+            }
+            if (balance!=0) return -1;
+            long cost=0;
+            for (String[] row:entries) {
+                long lots=Long.parseLong(row[3])*(row[1].equals("buy")?1:-1);
+                cost=remainingCost(cost,balance,lots,-Long.parseLong(row[4]));
+                balance+=lots;
+            }
+            return cost;
+        }
+
+        private long affordable(Coin coin,long budget) {
+            long key=free(coin),lo=0,hi=coin.stock(key)-coin.initial/10;
+            while (lo<hi) {
+                long mid=(lo+hi+1)/2;
+                if (coin.quote(key,mid)<=budget) lo=mid;
+                else hi=mid-1;
+            }
+            return coin.quote(key,lo)>0?lo:0;
+        }
+
+        // Private snapshot only. Public profiles never receive cash or order limits.
+        private String analytics() {
+            long invested=0,value=0;
+            boolean known=true;
+            var rows=new StringBuilder();
+            for (Coin c:Coin.values()) {
+                long lots=held(c),key=free(c),scaled=basis(c);
+                long cost=scaled<0?-1:Math.round((double)scaled/SCALE);
+                long worth=-c.quote(key,-lots);
+                known&=cost>=0;
+                invested+=cost;
+                value+=worth;
+                rows.append(" ").append(cost).append(':').append(worth).append(':')
+                    .append(scaled<=0?0:Math.round((double)scaled*1000/lots)).append(':')
+                    .append(Math.round(c.price(key)*SCALE)).append(':').append(worth-cost).append(':')
+                    .append(scaled<=0?0:Math.round((worth*(double)SCALE/scaled-1)*10000)).append(':')
+                    .append(data.getProperty("bi.event."+c,"mixed"));
+                for (int divisor:new int[]{4,2,1}) rows.append(':').append(affordable(c,cash/divisor));
+                for (int divisor:new int[]{4,2,1}) {
+                    long part=lots/divisor;
+                    rows.append(':').append(c.quote(key,-part)<0?part:0);
+                }
+            }
+            long total=get(data,who+"net",0)+value;
+            return " "+(known?invested:-1)+":"+value+":"+total+":"+(total-value+invested)+":"+(value-invested)
+                +":"+(cash+value)+":"+data.getProperty("bi.regime","mixed")+rows;
+        }
+
         // action, account revision, coin index, expected free units, positive amount
         String apply(String request) { return apply(request,false); }
         private String apply(String request,boolean viaStore) {
@@ -200,6 +272,7 @@ public final class Bimine {
                         delta=-coin.quote(f,lots);
                         if (delta==0) return "size";
                         if (cash+delta<0 || cash+delta-(viaStore?amount:0)>MineBank.MAX) return "funds";
+                        put(data,who+"basis."+coin,remainingCost(basis(coin),held(coin),lots,-delta));
                         put(data,who+coin,held(coin)+lots);
                         put(data,"bi.free."+coin,coin.stock(f)-lots);
                         put(data,who+"trades",get(data,who+"trades",0)+1);
@@ -216,6 +289,8 @@ public final class Bimine {
                     }
                     default -> { return "invalid"; }
                 }
+                for (Coin c:Coin.values()) if (held(c)>0 && !data.containsKey(who+"basis."+c))
+                    put(data,who+"basis."+c,basis(c));
                 cash+=delta;
                 put(data,who+"cash",cash);
                 put(data,who+"seq",++revision);
@@ -270,7 +345,7 @@ public final class Bimine {
 
         String snapshot(String name,String status) {
             var out=new StringBuilder(status+" "+name+" "+bank+" "+cash+" "+revision+" "+registered
-                +" "+get(data,who+"trades",0)+" "+get(data,who+"net",0)+" "+get(data,who+"public",0));
+                +" "+get(data,who+"trades",0)+" "+get(data,who+"net",0)+" "+get(data,who+"public",0)+analytics());
             for (Coin c:Coin.values()) out.append("\n").append(held(c)).append(" ")
                 .append(data.getProperty("bi.chart."+c,"0:"+c.initial+":0"));
             return out+"\n"+data.getProperty(who+"log","");

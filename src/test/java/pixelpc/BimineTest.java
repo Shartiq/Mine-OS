@@ -9,7 +9,51 @@ public class BimineTest {
         assert result.startsWith(expected+" "):result;
         return result;
     }
+    private static String[] stats(Bimine.Account a,int field) {
+        return a.snapshot("Test","sync").split("\n")[0].split(" ")[field].split(":");
+    }
+    private static void accounting() {
+        var data=new java.util.Properties();
+        var id=UUID.randomUUID();
+        var c=Bimine.Coin.MTC;
+        var a=new Bimine.Account(data,id,500000,1);
+        assert a.apply("open 0 0 0 1").equals("ok");
+        assert a.apply("in 1 0 0 500000").equals("ok");
+        var limits=stats(a,10);
+        for (int i=0;i<3;i++) {
+            long qty=Long.parseLong(limits[7+i]),budget=500000/(4>>i);
+            assert c.quote(10000,qty)<=budget && c.quote(10000,qty+1)>budget;
+        }
+        assert a.apply("buy 2 0 10000 100").equals("ok");
+        data.setProperty("bi.bp.MTC","12000");
+        long second=12000L*100000000+9900;
+        assert a.apply("buy 3 0 "+second+" 300").equals("ok");
+        long cost=c.quote(10000,100)+c.quote(second,300);
+        var position=stats(a,10);
+        assert Long.parseLong(position[0])==cost;
+        assert Long.parseLong(position[2])==cost*2500000;
+        assert java.util.Arrays.equals(java.util.Arrays.copyOfRange(position,10,13),new String[]{"100","200","400"});
+        data.remove("bi."+id+".basis.MTC");
+        assert java.util.Arrays.equals(stats(a,10),position); // 0.40 log recovery
+        long key=second-300,sale=-c.quote(key,-200);
+        assert a.apply("sell 4 0 "+key+" 200").equals("ok");
+        assert stats(a,10)[2].equals(position[2]);
+        var totals=stats(a,9);
+        assert Long.parseLong(totals[0])==Math.round(cost/2.0);
+        assert Long.parseLong(totals[3])==sale-cost+Math.round(cost/2.0);
+        assert Long.parseLong(totals[2])==Long.parseLong(totals[3])+Long.parseLong(totals[4]);
+        assert a.store(0,100,5,key+200).equals("ok");
+        assert stats(a,10)[2].equals(position[2]);
+        var restored=new Bimine.Account((java.util.Properties)data.clone(),id,0,2);
+        assert java.util.Arrays.equals(stats(restored,9),stats(a,9));
+        long left=Long.parseLong(stats(a,10)[12]);
+        assert a.apply("sell 6 0 "+(second+100-left)+" "+left).equals("ok");
+        assert stats(a,9)[0].equals("0") && stats(a,9)[4].equals("0");
+        assert stats(a,9)[2].equals(stats(a,9)[3]);
+        assert a.apply("sell 6 0 "+(second+100-left)+" "+left).equals("stale");
+    }
     public static void main(String[] args) throws Exception {
+        accounting();
         var path=Files.createTempDirectory("bimine-test");
         var bank=new MineBank(path);
         var a=new MineBank.User(UUID.randomUUID(),"Alpha");
