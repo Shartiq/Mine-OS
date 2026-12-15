@@ -17,7 +17,12 @@ final class MineBank {
     record User(UUID id,String name) {}
     record Result(String message,GameLibrary wallet,UUID recipient,GameLibrary credited,CloudPlan plan) {}
 
-    MineBank(Path dir) {
+    private final java.util.function.DoubleSupplier crashRoll;
+
+    MineBank(Path dir) { this(dir,new java.security.SecureRandom()::nextDouble); }
+
+    MineBank(Path dir,java.util.function.DoubleSupplier crashRoll) {
+        this.crashRoll=crashRoll;
         this.dir=dir;
         file=dir.resolve("bank.dat");
     }
@@ -148,27 +153,63 @@ final class MineBank {
     record DimeResult(String message,GameLibrary debit) {}
 
     // One atomic replacement covers both wallets, both journals and the replay guard.
-    synchronized DimeResult dime(UUID id,String request,long now) throws IOException {
+    DimeResult dime(UUID id,String request,long now) throws IOException {
+        return dimeAt(id,request,now*1000);
+    }
+
+    synchronized DimeResult dimeAt(UUID id,String request,long millis) throws IOException {
+        long now=millis/1000;
         Properties data=read();
         String key="dime."+id, journal="dimeHistory."+id;
         GameLibrary main=wallet(data,id), debit=null;
         long balance=number(data,key), rev=number(data,"rev."+id);
-        String status="ok";
-        if (!request.equals("sync")) {
+        String status="ok", active="crash."+id;
+        if (data.containsKey(active)) {
+            Crash.Round round=Crash.Round.decode(data.getProperty(active));
+            int outcome=round.finish(millis,request.equals("take "+round.id()));
+            if (outcome==0) {
+                String flight=round.id()+" "+round.elapsed(millis)+" "+round.stake();
+                if (request.equals("watch "+round.id())) return new DimeResult("flight "+flight,null);
+                return new DimeResult("active "+rev+" "+main.balance()+" "+balance+" "+flight+"\n"+data.getProperty(journal,""),null);
+            }
+            // Resolve the old round only, even if this request tried to open a new one.
+            long paid=round.stake()*Math.max(outcome,0)/100;
+            balance+=paid;
+            var next=(Properties)data.clone();
+            next.remove(active);
+            next.setProperty(key,Long.toString(balance));
+            next.setProperty("rev."+id,Long.toString(++rev));
+            String row=now+" "+(paid-round.stake())+" "+balance+" "+round.stake()+" crash "+outcome;
+            appendDime(next,journal,row);
+            commit(next);
+            data=next;
+            status=outcome<0?"bust":"cashed";
+        } else if (!request.equals("sync") && !request.startsWith("watch ")) {
             String[] parts=request.split(" ",-1);
             boolean spin=parts.length==3 && parts[0].equals("spin");
-            int start=spin?1:0;
+            boolean launch=parts.length==3 && parts[0].equals("launch");
+            boolean game=launch || spin;
+            int start=game?1:0;
             if (parts.length!=start+2 || !parts[start+1].matches("[1-9][0-9]{0,9}")) status="invalid";
             else if (!parts[start].equals(Long.toString(rev))) status="stale";
             else {
                 long amount=Long.parseLong(parts[start+1]);
-                if (spin && (amount>Integer.MAX_VALUE || !Slots.STAKES.contains((int)amount))) status="invalid";
-                else if (spin && amount>balance) status="low";
-                else if (!spin && amount>main.balance()) status="funds";
+                if (game && (amount>Integer.MAX_VALUE || !Slots.STAKES.contains((int)amount))) status="invalid";
+                else if (game && amount>balance) status="low";
+                else if (!game && amount>main.balance()) status="funds";
                 // Check the largest possible payout before drawing, so no outcome is discarded.
-                else if ((spin?amount*(Slots.TRIPLES.getLast()-1):amount)>MAX-balance) status="limit";
+                else if ((launch?amount*(Crash.MAX/100-1):spin?amount*(Slots.TRIPLES.getLast()-1):amount)>MAX-balance) status="limit";
                 else {
                     Properties next=(Properties)data.clone();
+                    if (launch) {
+                        var round=new Crash.Round(++rev,millis,amount,Crash.stop(crashRoll.getAsDouble()));
+                        balance-=amount;
+                        next.setProperty(active,round.encode());
+                        next.setProperty(key,Long.toString(balance));
+                        next.setProperty("rev."+id,Long.toString(rev));
+                        commit(next);
+                        return new DimeResult("active "+rev+" "+main.balance()+" "+balance+" "+round.id()+" 0 "+amount+"\n"+data.getProperty(journal,""),null);
+                    }
                     String row;
                     if (spin) {
                         Slots result=Slots.spin();
@@ -186,9 +227,7 @@ final class MineBank {
                         status="done";
                     }
                     next.setProperty(key,Long.toString(balance));
-                    String previous=data.getProperty(journal,"").lines().limit(49)
-                        .collect(java.util.stream.Collectors.joining("\n"));
-                    next.setProperty(journal,row+(previous.isEmpty()?"":"\n"+previous));
+                    appendDime(next,journal,row);
                     commit(next);
                     data=next;
                     rev++;
@@ -196,6 +235,12 @@ final class MineBank {
             }
         }
         return new DimeResult(status+" "+rev+" "+main.balance()+" "+balance+"\n"+data.getProperty(journal,""),debit);
+    }
+
+    private static void appendDime(Properties data,String journal,String row) {
+        String previous=data.getProperty(journal,"").lines().limit(49)
+            .collect(java.util.stream.Collectors.joining("\n"));
+        data.setProperty(journal,row+(previous.isEmpty()?"":"\n"+previous));
     }
 
     private static void record(Properties data,UUID id,long now,String type,String peer,long delta) {

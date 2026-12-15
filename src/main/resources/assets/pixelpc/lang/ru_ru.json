@@ -995,5 +995,13 @@
   "gui.pixelpc.dime.line": "Средний ряд. Выплата со ставкой. RTP 92%",
   "gui.pixelpc.dime.spin": "Крутить",
   "gui.pixelpc.fs.taskbar": "Цвет панели задач",
-  "gui.pixelpc.web.services": "Сервисы"
+  "gui.pixelpc.web.services": "Сервисы",
+  "gui.pixelpc.dime.active": "Идёт раунд Crash",
+  "gui.pixelpc.dime.flights": "Полёты",
+  "gui.pixelpc.dime.launchHint": "Забери выплату до падения ракеты",
+  "gui.pixelpc.dime.bust": "Ракета упала",
+  "gui.pixelpc.dime.estimate": "Примерная выплата",
+  "gui.pixelpc.dime.launch": "Запуск",
+  "gui.pixelpc.dime.take": "Забрать",
+  "gui.pixelpc.dime.cap": "По времени сервера. Автовыплата на 10×."
 }

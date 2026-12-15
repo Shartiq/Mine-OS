@@ -995,5 +995,13 @@
   "gui.pixelpc.dime.line": "Middle row only. Payout includes bet. RTP 92%",
   "gui.pixelpc.dime.spin": "Spin",
   "gui.pixelpc.fs.taskbar": "Taskbar color",
-  "gui.pixelpc.web.services": "Services"
+  "gui.pixelpc.web.services": "Services",
+  "gui.pixelpc.dime.active": "Crash in progress",
+  "gui.pixelpc.dime.flights": "Flights",
+  "gui.pixelpc.dime.launchHint": "Cash out before the crash",
+  "gui.pixelpc.dime.bust": "Crashed",
+  "gui.pixelpc.dime.estimate": "Estimated payout",
+  "gui.pixelpc.dime.launch": "Launch",
+  "gui.pixelpc.dime.take": "Cash out",
+  "gui.pixelpc.dime.cap": "Server time counts. Auto payout at 10×."
 }

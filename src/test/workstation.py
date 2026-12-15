@@ -15,7 +15,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.44.1.jar") as jar:
+with ZipFile("dist/pixelpc-0.45.0.jar") as jar:
     assert jar.testzip() is None
     assert "pixelpc/client/Retro.class" in jar.namelist()
     import struct

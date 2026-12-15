@@ -88,7 +88,7 @@ final class MineIdStore implements AutoCloseable {
         return run(()->{
             try {
                 if (!mail.registered(id)) return new MineBank.DimeResult("login",null);
-                return bank.dime(id,request,System.currentTimeMillis()/1000);
+                return bank.dimeAt(id,request,System.currentTimeMillis());
             } catch (IOException e) { throw new CompletionException(e); }
         });
     }
