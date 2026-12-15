@@ -16,6 +16,18 @@ public final class CallTest {
         check(pads.tick()==null);
         check(VoiceAudio.rms(new byte[1600])==0);
         check(VoiceAudio.rms(new byte[]{0,-128,0,-128})==32768);
+        var control=new CallControls();
+        control.mute();
+        check(control.blocked() && !control.deaf());
+        control.deafen();
+        control.mute();
+        control.deafen();
+        check(control.muted() && !control.deaf());
+        control.mute();
+        control.deafen();
+        check(!control.muted() && control.blocked());
+        control.deafen();
+        check(!control.blocked());
         System.out.println("Minecord call checks passed");
     }
 }
