@@ -20,7 +20,9 @@ import net.minecraft.network.chat.Component;
 
 final class Mineium {
     private static final int INK=0xff1b3051, BLUE=0xff4158cc, WHITE=0xffffffff;
-    private static final String[] PAGES={"home","setup","discs","music","mine"};
+    private static final String[] PAGES={"home","setup","discs","music","mine","bimine"};
+    final BiminePage exchange;
+    private boolean bimine() { return page==5 && tab==null && !bookmarks; }
     private static final int[] COLORS={BLUE,0xff4193ed,0xff8c68db,0xff178965,0xffbd6a30};
     private final Minecraft mc;
     private final ArrayDeque<Integer> history=new ArrayDeque<>();
@@ -36,6 +38,7 @@ final class Mineium {
 
     Mineium(Minecraft mc) {
         this.mc=mc;
+        exchange=new BiminePage(mc.font);
         if (Files.isRegularFile(favorites)) try (var lines=Files.lines(favorites)) {
             lines.filter(Mineium::http).limit(10).forEach(links::add);
         } catch (IOException ignored) {}
@@ -73,10 +76,12 @@ final class Mineium {
     }
 
     void focus(boolean visible) {
+        if (!visible) exchange.leave();
         if (tab!=null) tab.browser.setFocus(visible && !editing && !bookmarks);
     }
 
     void close() {
+        exchange.leave();
         if (tab!=null) tab.browser.close();
         tab=null;
         editing=bookmarks=false;
@@ -120,6 +125,7 @@ final class Mineium {
         if (tab!=null && button<=2) tab.browser.sendMouseRelease(px(x),py(y),button);
     }
     boolean scroll(double x,double y,double delta) {
+        if (bimine() && y>=53) return exchange.scroll(delta);
         if (!inside(x,y)) return false;
         tab.browser.sendMouseWheel(px(x),py(y),delta,0);
         return true;
@@ -130,10 +136,11 @@ final class Mineium {
         return true;
     }
 
-    void tick() { ticks++; if (tab!=null) tab.syncMute(); }
+    void tick(boolean visible) { exchange.tick(visible && bimine()); ticks++; if (tab!=null) tab.syncMute(); }
     private String tr(String key) { return Component.translatable("gui.pixelpc.web."+key).getString(); }
 
     private void visit(int next) {
+        exchange.leave();
         if (next!=page) {
             if (history.size()==32) history.removeFirst();
             history.addLast(page);
@@ -155,6 +162,7 @@ final class Mineium {
     }
     boolean type(String text) {
         if (!editing) {
+            if (bimine()) return exchange.type(text);
             if (tab==null || bookmarks) return false;
             for (char c:text.toCharArray()) tab.browser.sendKeyTyped(c,0);
             return true;
@@ -167,6 +175,7 @@ final class Mineium {
         if (e.key()==76 && (e.modifiers()&4)!=0) { input=""; editing=true; return true; }
         if (e.key()==256 && bookmarks) { bookmarks=false; return true; }
         if (!editing) {
+            if (bimine()) return exchange.key(e.key());
             if (tab==null || bookmarks || e.key()==256) return false;
             if (e.key()==294) tab.browser.reload();
             else tab.browser.sendKeyPress(e.key(),e.scancode(),e.modifiers());
@@ -180,6 +189,7 @@ final class Mineium {
     }
 
     void click(double x,double y) {
+        if (y<53) exchange.leave();
         if (y>=30 && y<48 && x>=334 && x<413) {
             if (x>=387) bookmarks=!bookmarks;
             else if (tab!=null) {
@@ -210,6 +220,8 @@ final class Mineium {
             return;
         }
         if (tab!=null) { press(x,y,0); return; }
+        if (bimine() && y>=53) { exchange.click((int)x,(int)y); return; }
+        if (page==0 && x>=78 && x<402 && y>=185 && y<211) { visit(5); return; }
         if (page==0 && y>=113 && y<181 && (y-113)%36<32 && x>=78 && x<402 && (x-78)%164<160)
             visit(1+(int)(x-78)/164+2*((int)(y-113)/36));
     }
@@ -242,6 +254,7 @@ final class Mineium {
             else g.text(f,"Chromium...",207,124,BLUE,false);
             return;
         }
+        if (bimine()) { exchange.render(g,mx,my); return; }
         if (page==0) {
             g.text(f,"Mineium",240-f.width("Mineium")/2,75,BLUE,false);
             String title=tr("home");
@@ -263,6 +276,11 @@ final class Mineium {
                 y+=12;
             }
         }
-        g.text(f,status,78,193,0xff516888,false);
+        if (page==0) {
+            g.fill(78,185,402,211,0xff171b24);
+            g.text(f,"BIMINE",86,194,0xffffcb42,false);
+            g.text(f,"mine://bimine",158,194,WHITE,false);
+            g.text(f,">",384,194,0xffffcb42,false);
+        } else g.text(f,status,78,193,0xff516888,false);
     }
 }

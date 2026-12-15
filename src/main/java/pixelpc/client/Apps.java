@@ -52,6 +52,8 @@ final class Apps {
         catalog=guest?List.of(new pixelpc.client.apps.files.App(context),new pixelpc.client.apps.notes.App(context,true),
             new pixelpc.client.apps.calculator.App(context)):AppCatalog.create(context);
         if (signed) {
+            find(pixelpc.client.apps.mineium.App.class).bind(token,request->
+                ClientPlayNetworking.send(new Control("bank",token.toString(),request)));
             find(pixelpc.client.apps.minebank.App.class).bind(token,request->
                 ClientPlayNetworking.send(new Control("bank",token.toString(),request)));
         }

@@ -11,7 +11,13 @@ public final class App implements DesktopApp {
 
     private final Mineium web;
     public App(Context c) { web=new Mineium(c.mc()); }
-    public void tick(boolean visible) { web.tick(); }
+    public void bind(java.util.UUID token,java.util.function.Consumer<String> send) {
+        web.exchange.bind(token,send);
+    }
+    public void receive(net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
+        if (packet instanceof pixelpc.Control cmd) web.exchange.receive(cmd);
+    }
+    public void tick(boolean visible) { web.tick(visible); }
     public void focus(boolean visible) { web.focus(visible); }
     public void close() { web.close(); }
     public void click(double x,double y) { web.click(x,y); }
