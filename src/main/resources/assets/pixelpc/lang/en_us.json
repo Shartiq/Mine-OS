@@ -1151,5 +1151,11 @@
   "gui.pixelpc.editor.undo": "Undo",
   "gui.pixelpc.editor.redo": "Redo",
   "gui.pixelpc.editor.selectAll": "Select all",
-  "gui.pixelpc.editor.selected": "Selected"
+  "gui.pixelpc.editor.selected": "Selected",
+  "gui.pixelpc.fs.findBoth": "All",
+  "gui.pixelpc.fs.findName": "Name",
+  "gui.pixelpc.fs.findText": "Text",
+  "gui.pixelpc.fs.findSize": "Size ↓",
+  "gui.pixelpc.fs.findHint": "Search this drive…",
+  "gui.pixelpc.fs.findLocate": "↗ Open location"
 }

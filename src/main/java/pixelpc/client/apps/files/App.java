@@ -11,6 +11,13 @@ import java.util.function.Consumer;
 public final class App extends TextApp {
     private static final int WHITE=0xfff3f6ff, MUTED=0xffacbdd6, BLUE=0xff405fbb, ROWS=7;
     private Drive drive;
+    final FileSearch search=new FileSearch(this);
+    void openResult(Drive.Entry item,boolean locate) {
+        visit(item.parent());
+        selected=item.id();
+        reveal();
+        if (!locate) launch();
+    }
     final Sharing shares=new Sharing(this);
     private java.util.UUID shareToken;
     public void sharing(java.util.UUID token,Consumer<String> send) {
@@ -79,6 +86,8 @@ public final class App extends TextApp {
         visit(0);
     }
     public void sharedChanged() {
+        search.refresh();
+        if (cut!=0 && (drive.get(cut)==null || drive.trashed(cut))) cut=0;
         if (dir>0 && (drive.get(dir)==null || drive.trashed(dir))) visit(0);
         var rows=drive.list(dir);
         if (rows.stream().noneMatch(e->e.id()==selected)) selected=0;
@@ -105,18 +114,22 @@ public final class App extends TextApp {
     public int order() { return 15; }
     public int background() { return 0xff111b30; }
     public void open() { drive.load(); }
-    public void focus(boolean visible) { if (visible) drive.load(); }
+    public void focus(boolean visible) { if (visible) { drive.load(); search.refresh(); } }
     public void close() { reset(); cut=0; }
-    protected String text() { return shares.open?shares.recipient:input; }
+    protected String text() { return search.open?search.query:shares.open?shares.recipient:input; }
     protected int limit() { return 32; }
-    protected void update(String value) { if (shares.open) { shares.edit(value); return; } input=value; error=""; }
+    protected void update(String value) { if (search.open) { search.filter(value); return; } if (shares.open) { shares.edit(value); return; } input=value; error=""; }
     public boolean type(String s) {
+        if (search.open) {
+            if (search.replace) search.filter("");
+            return super.type(s);
+        }
         if (shares.open) return shares.editable() && super.type(s);
         if (plans || dialog.isEmpty() || confirm()) return false;
         if (replace) { input=""; replace=false; }
         return super.type(s);
     }
-    private void reset() { shares.close(); copying=0; plans=false; offer=null; restore=null; dialog=input=error=""; replace=false; }
+    private void reset() { search.close(); shares.close(); copying=0; plans=false; offer=null; restore=null; dialog=input=error=""; replace=false; }
     private void visit(int folder) { dir=folder; selected=offset=0; reset(); }
     private void launch() {
         var e=drive.get(selected);
@@ -199,6 +212,17 @@ public final class App extends TextApp {
     }
     public boolean key(KeyEvent e) {
         int k=e.key();
+        boolean ctrl=(e.modifiers()&2)!=0;
+        if (search.open) {
+            if (k==256) search.close();
+            else if (k==257 || k==335) search.choose(ctrl);
+            else if (k==264 || k==265) search.move(k==264?1:-1);
+            else if (k==266 || k==267) search.move(k==266?-4:4);
+            else if (ctrl && (k==65 || k==70)) search.replace=true;
+            else if (k==259 && search.replace) search.filter("");
+            else super.key(e);
+            return true;
+        }
         if (shares.open) {
             if (k==256) shares.close();
             else if (k==257 || k==335) shares.submit();
@@ -210,6 +234,7 @@ public final class App extends TextApp {
             if (k==256) reset();
             return true;
         }
+        if (ctrl && k==70 && dialog.isEmpty()) { search.open(drive); return true; }
         if (k==256) {
             if (!dialog.isEmpty()) reset();
             else if (cut!=0) cut=0;
@@ -246,6 +271,7 @@ public final class App extends TextApp {
         return true;
     }
     public boolean scroll(double x,double y,double delta) {
+        if (search.open) { search.scroll(delta); return true; }
         if (shares.open) { shares.scroll(delta); return true; }
         if (!plans && dialog.isEmpty()) offset=Math.clamp(offset-(int)Math.signum(delta)*2,0,Math.max(0,drive.list(dir).size()-ROWS));
         return true;
@@ -253,6 +279,7 @@ public final class App extends TextApp {
     private static final String[] BUTTONS={"file","folder","open","rename","cut","paste","delete"};
     private static final String[] BIN_BUTTONS={"restore","delete","clear"};
     public void click(double x,double y) {
+        if (search.open) { search.click((int)x,(int)y); return; }
         if (shares.open) { shares.click((int)x,(int)y); return; }
         if (copying>0) return;
         if (canShare() && !plans && dialog.isEmpty() && x>=249 && x<325 && y>=194 && y<212) {
@@ -296,6 +323,7 @@ public final class App extends TextApp {
         }
         error="";
         if (y>=26 && y<44) {
+            if (x>=240 && x<266) { search.open(drive); return; }
             if (x>=70 && x<153) visit(0);
             if (x>=333 && x<409) visit(Drive.BIN);
             if (x>=269 && x<329 && !bin()) action("copy");
@@ -334,6 +362,7 @@ public final class App extends TextApp {
         return tr(disk.temporary()?"guest":disk.shared()?"shared":"private");
     }
     public void render(GuiGraphicsExtractor g,int mx,int my) {
+        if (search.open) { search.draw(g,mx,my,diskLabel(drive)); return; }
         if (shares.open) { shares.draw(g,mx,my); return; }
         int px=dialog.isEmpty()?mx:-1;
         g.fill(64,21,158,193,0xff1a2842);
@@ -343,7 +372,11 @@ public final class App extends TextApp {
         String path=bin()?tr("bin"):"";
         for (int id=dir;id>0;id=drive.get(id).parent()) path="/"+drive.get(id).name()+path;
         if (path.isEmpty()) path="/";
-        int pathWidth=bin()?135:74;
+        int pathWidth=46;
+        g.fill(240,26,266,44,px>=240 && px<266 && my>=26 && my<44?0xff506db2:0xff273957);
+        g.fill(247,30,255,38,WHITE);
+        g.fill(248,31,254,37,0xff273957);
+        for (int i=0;i<4;i++) g.fill(254+i,37+i,256+i,38+i,WHITE);
         while (mc.font.width(path)>pathWidth) path=path.substring(path.offsetByCodePoints(0,1));
         label(g,path,191,31,pathWidth,WHITE);
         if (!bin()) button(g,269,26,60,tr("copy"),0xff226b69,px,my);

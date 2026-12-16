@@ -1,0 +1,71 @@
+package pixelpc.client.apps.files;
+
+import net.minecraft.client.input.KeyEvent;
+import pixelpc.Drive;
+import pixelpc.client.DesktopApp;
+
+public final class FileSearchTest {
+    public static void main(String[] args) {
+        var disk=new Drive();
+        disk.load();
+        assert disk.put(0,0,"Music",true).isEmpty();
+        assert disk.put(0,2,"Archive",true).isEmpty();
+        assert disk.copy(3,new Drive.Entry(0,0,"Lyrics.txt",false,"First\nПривет, world")).isEmpty();
+        assert disk.copy(0,new Drive.Entry(0,0,"Lyrics.txt",false,"short")).isEmpty();
+        assert disk.put(0,0,"Trash",true).isEmpty();
+        assert disk.copy(6,new Drive.Entry(0,0,"Hidden.txt",false,"Привет")).isEmpty();
+        assert disk.trash(6).isEmpty();
+        var app=new App(new DesktopApp.Context(null,null,null,null));
+        int[] opened={0};
+        app.bind(disk,()->opened[0]=disk.current());
+        app.open();
+        var find=new KeyEvent(70,0,2);
+        var enter=new KeyEvent(257,0,0);
+        app.key(find);
+        var search=app.search;
+        assert search.open && search.hits.size()==5;
+        app.scroll(100,100,-1);
+        assert search.offset==1;
+        app.type("пРиВеТ");
+        assert search.hits.size()==1 && search.offset==0;
+        assert search.hits.getFirst().path().equals("/Music/Archive/");
+        assert search.hits.getFirst().excerpt().contains("Привет");
+        app.click(160,54);
+        assert search.hits.isEmpty();
+        app.click(240,54);
+        assert search.hits.size()==1;
+        app.key(new KeyEvent(257,0,2));
+        assert !search.open && opened[0]==0;
+        app.key(enter);
+        assert opened[0]==4;
+        app.click(249,33);
+        app.type("LYRICS");
+        assert search.hits.size()==2;
+        app.click(330,53);
+        app.click(330,53);
+        assert search.hits.getFirst().item().id()==4;
+        app.key(new KeyEvent(264,0,0));
+        app.key(enter);
+        assert opened[0]==5;
+        app.key(find);
+        app.type("world");
+        assert search.hits.size()==1;
+        disk.trash(2);
+        app.sharedChanged();
+        assert search.hits.isEmpty();
+        app.key(find);
+        app.type("notes");
+        assert search.hits.size()==1 && search.hits.getFirst().item().id()==1;
+        app.key(new KeyEvent(256,0,0));
+        assert !search.open;
+        app.key(find);
+        var other=new Drive();
+        other.load();
+        app.volume(other,null,null);
+        assert !search.open && search.hits.isEmpty();
+        app.key(find);
+        assert search.hits.size()==1;
+        app.close();
+        System.out.println("Explorer search: nested files, Unicode, sorting, locate, trash and volume isolation passed");
+    }
+}

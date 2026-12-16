@@ -167,6 +167,10 @@ DC-01 — `36665f8`, ветка `shartiq/dc-01-shell`. DC-02 — `shartiq/dc-02-
 
 Branch shartiq/rel-01-integration combines DC-14 with vobenq/mu-07-publish. Check MineMail refresh and Dime audio when switching tabs. Use the same build on both clients and the server.
 
+## FS-04 · Explorer search
+
+Branch shartiq/fs-04-search. Search the active drive with Ctrl+F. Verify name and text filtering, alphabetical and size order, opening a result or its location, and exclusions for trash and other drives.
+
 ## FS-03 · Notes editor
 
 Branch shartiq/fs-03-editor. Test mouse selection, keyboard navigation, cut and paste, wrapped lines, undo and redo. Verify that changing files resets the edit history and read-only viewers cannot modify a note.

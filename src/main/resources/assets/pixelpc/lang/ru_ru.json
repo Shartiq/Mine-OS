@@ -1151,5 +1151,11 @@
   "gui.pixelpc.editor.undo": "Отмена",
   "gui.pixelpc.editor.redo": "Повтор",
   "gui.pixelpc.editor.selectAll": "Выделить всё",
-  "gui.pixelpc.editor.selected": "Выделено"
+  "gui.pixelpc.editor.selected": "Выделено",
+  "gui.pixelpc.fs.findBoth": "Всё",
+  "gui.pixelpc.fs.findName": "Имя",
+  "gui.pixelpc.fs.findText": "Текст",
+  "gui.pixelpc.fs.findSize": "Размер ↓",
+  "gui.pixelpc.fs.findHint": "Поиск по этому диску…",
+  "gui.pixelpc.fs.findLocate": "↗ К папке"
 }

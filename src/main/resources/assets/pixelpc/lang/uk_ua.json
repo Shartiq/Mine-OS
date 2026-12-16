@@ -1151,5 +1151,11 @@
   "gui.pixelpc.editor.undo": "Скасувати",
   "gui.pixelpc.editor.redo": "Повтор",
   "gui.pixelpc.editor.selectAll": "Вибрати все",
-  "gui.pixelpc.editor.selected": "Вибрано"
+  "gui.pixelpc.editor.selected": "Вибрано",
+  "gui.pixelpc.fs.findBoth": "Усе",
+  "gui.pixelpc.fs.findName": "Назва",
+  "gui.pixelpc.fs.findText": "Текст",
+  "gui.pixelpc.fs.findSize": "Розмір ↓",
+  "gui.pixelpc.fs.findHint": "Пошук на цьому диску…",
+  "gui.pixelpc.fs.findLocate": "↗ До теки"
 }
