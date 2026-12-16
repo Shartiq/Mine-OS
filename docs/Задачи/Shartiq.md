@@ -169,7 +169,7 @@ Branch shartiq/rel-01-integration combines DC-14 with vobenq/mu-07-publish. Chec
 
 ## UI-03 · Desktop marquee selection
 
-Assigned to Shartiq. Start in DesktopScreen and ShortcutGrid. Hold the left mouse button on empty desktop space and drag in any direction. Draw a translucent rectangle from the press position to the cursor. Highlight intersecting shortcuts, files and folders live. Release to keep the selection. Click blank space to clear it and press Esc during a drag to cancel. Preserve single-item dragging, window controls and taskbar clicks. Check all four drag directions, empty rectangles and multiple GUI scales.
+Branch shartiq/ui-03-marquee. Apps and ShortcutGrid handle selection and group placement. Hold the left mouse button on empty desktop space and drag in any direction. Draw a translucent rectangle from the press position to the cursor. Highlight intersecting shortcuts, files and folders live. Release to keep the selection. Click blank space to clear it and press Esc during a drag to cancel. Preserve single-item dragging, window controls and taskbar clicks. Check all four drag directions, empty rectangles and multiple GUI scales.
 
 ## DC-14 · Dime effects
 

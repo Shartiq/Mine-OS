@@ -366,7 +366,7 @@ final class Apps {
     }
     private Drive.Entry dropFolder(int slot) {
         String key=grid.at(slot);
-        if (desktop==null || desktop.readOnly() || !grid.dragging || grid.held==null || !grid.held.startsWith("#")
+        if (grid.group() || desktop==null || desktop.readOnly() || !grid.dragging || grid.held==null || !grid.held.startsWith("#")
                 || key==null || !key.startsWith("#") || key.equals(grid.held)) return null;
         var target=desktop.get(Integer.parseInt(key.substring(1)));
         return target!=null && target.folder()?target:null;
@@ -375,12 +375,40 @@ final class Apps {
         arrange();
         grid.move(mx,my);
         int hover=grid.hit(mx,my);
+        int accent=prefs.color()&0xffffff;
+        boolean groupDrag=grid.dragging && grid.group();
+        boolean valid=groupDrag && exposed(mx,my) && grid.canPlace(hover);
         for (int i=grid.page*ShortcutGrid.COUNT;i<(grid.page+1)*ShortcutGrid.COUNT;i++) {
             String key=grid.at(i);
             int x=ShortcutGrid.x(i),y=ShortcutGrid.y(i);
-            if (hover==i && (key!=null || grid.dragging) && exposed(mx,my))
+            if (key!=null && grid.selected(key)) {
+                g.fill(x,y,x+58,y+31,0x99000000|accent);
+                g.fill(x,y+30,x+58,y+31,WHITE);
+                if (groupDrag) {
+                    int dest=grid.destination(i,hover);
+                    if (dest>=0) {
+                        int tx=ShortcutGrid.x(dest),ty=ShortcutGrid.y(dest);
+                        g.fill(tx,ty,tx+58,ty+31,valid?0x9925c595:0x99e65066);
+                    }
+                }
+            }
+            if (!grid.selecting && !groupDrag && hover==i && (key!=null || grid.dragging) && exposed(mx,my))
                 g.fill(x,y,x+58,y+31,dropFolder(i)!=null?0xaa20bb94:grid.dragging?0x9961adff:0x663d64b4);
             if (key!=null && !(grid.dragging && key.equals(grid.held))) shortcut(g,key,x,y);
+        }
+        if (grid.selecting && grid.dragging) {
+            int l=grid.left,t=grid.top,r=grid.right,b=grid.bottom;
+            g.fill(l,t,r,b,0x40000000|accent);
+            int line=0xff000000|accent;
+            g.fill(l,t,r,t+1,line);
+            g.fill(l,b-1,r,b,line);
+            g.fill(l,t,l+1,b,line);
+            g.fill(r-1,t,r,b,line);
+        }
+        if (grid.count()>0) {
+            String count="× "+grid.count();
+            g.fill(62,203,72+font.width(count),216,0xdd142440);
+            g.text(font,count,67,206,WHITE,false);
         }
         if (grid.pages()>1) {
             arrow(g,2,202,mx,my,"<");
@@ -421,7 +449,7 @@ final class Apps {
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
         if (shortcuts()) shortcuts(g,mx,my);
-        DesktopApp hover=menuX<0 && dragging==null && grid.held==null?session.hit(mx,my):null;
+        DesktopApp hover=menuX<0 && dragging==null && !grid.captured()?session.hit(mx,my):null;
         int first=0;
         for (int i=session.windows.size()-1;i>=0;i--) {
             if (session.frame(session.windows.get(i)).maximized()) { first=i; break; }
@@ -597,6 +625,7 @@ final class Apps {
         return true;
     }
     boolean drag(double x,double y) {
+        if (grid.captured()) { grid.move(x,y); return true; }
         if (dragging==null) return false;
         dragging.drag(x,y);
         return true;
@@ -604,7 +633,7 @@ final class Apps {
     void move(double x,double y) {
         if (dragging!=null) { dragging.drag(x,y); return; }
         var app=session.hit(x,y);
-        if (app==null || menuX>=0 || grid.held!=null) return;
+        if (app==null || menuX>=0 || grid.captured()) return;
         var f=session.frame(app);
         if (f.content(x,y)) app.move(f.localX(x),f.localY(y));
     }
@@ -616,6 +645,7 @@ final class Apps {
             dragging=null;
             return;
         }
+        if (button==0 && grid.selecting) { grid.release(x,y); return; }
         if (button==0 && grid.held!=null) {
             if (!exposed(x,y)) { grid.cancel(); return; }
             grid.move(x,y);
@@ -630,7 +660,7 @@ final class Apps {
                 notifications.post("Mine-OS",result.isEmpty()?tr("moved")+" "+target.name():tr(result),files);
                 return;
             }
-            if (grid.dragging && grid.held.startsWith("#") && BIN.equals(grid.at(grid.hit(x,y)))) {
+            if (!grid.group() && grid.dragging && grid.held.startsWith("#") && BIN.equals(grid.at(grid.hit(x,y)))) {
                 int id=Integer.parseInt(grid.held.substring(1));
                 grid.cancel();
                 if (desktop!=null && !desktop.readOnly()) {
@@ -657,7 +687,8 @@ final class Apps {
 
     boolean key(KeyEvent e) {
         if (e.key()==256 && session.cancelLaunch()) return true;
-        if (e.key()==256 && (menuX>=0 || grid.held!=null || dragging!=null)) { cancelDrag(); return true; }
+        if (e.key()==256 && (menuX>=0 || grid.captured() || dragging!=null)) { cancelDrag(); return true; }
+        if (e.key()==256 && grid.count()>0 && tabs.selected==null) { grid.deselect(); return true; }
         menuX=-1;
         if ((e.modifiers()&2)!=0) {
             if (session.dock(e.key())) return true;

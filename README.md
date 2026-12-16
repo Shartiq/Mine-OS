@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.53.0
+# Mine-OS · Pixel PC 0.54.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,9 +6,11 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.53.0
+## What's new in 0.54.0
 
-This release combines the Dime updates through 0.52.0 with the latest work on MineStudio, Minetify, MineMail, BiMine and Minecord.
+[Select and move groups of desktop items](#selecting-desktop-items) or [share a MineCloud file](#minedisk-file-sharing) with another player by MineID or MineMail address.
+
+### Other features to try
 
 | Try this | Where to start |
 | --- | --- |
@@ -24,7 +26,7 @@ This release combines the Dime updates through 0.52.0 with the latest work on Mi
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.53.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.54.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -84,6 +86,10 @@ Local sign-in uses the workstation's profile. Guest mode provides temporary note
 | Alt+L | Focus the Mineium address bar |
 
 Drag a title bar to move a window. Double-click it to maximize or restore. Resize from the lower-right grip and press Esc to cancel a drag. Click the clock for the calendar or the speaker to adjust volume. **Start → Settings** controls wallpaper, accent color, taskbar appearance and animations.
+
+### Selecting desktop items
+
+Drag from empty space to select shortcuts, files and folders. The counter shows how many items intersect the rectangle. Release the mouse and drag a selected item to move the group together. Green destinations are available. A collision or an off-grid move leaves the entire layout unchanged. Group moves only rearrange desktop icons. Press Esc during a drag to cancel or click empty space to clear the selection.
 
 ### Files and storage
 
@@ -148,7 +154,7 @@ With a webcam installed, enable **Camera** in the voice channel. Viewers can wat
 | Detail | 1×1 | 6.67 fps |
 | Eco | 4×4 | 4 fps |
 
-Click the mode in the header to cycle quality. All modes transmit 128×72 frames. Allow a moment for the background to update. In 0.53.0, minimizing Minecord stops the video. Picture-in-picture and persistent voice while minimized are planned in CAM-05.
+Click the mode in the header to cycle quality. All modes transmit 128×72 frames. Allow a moment for the background to update. In 0.54.0, minimizing Minecord stops the video. Picture-in-picture and persistent voice while minimized are planned in CAM-05.
 
 [Call preview](docs/minecord.png) · [Webcam placement](docs/webcam.png)
 
@@ -217,7 +223,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.53.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.54.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 
