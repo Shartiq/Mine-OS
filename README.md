@@ -91,6 +91,10 @@ Drag a title bar to move a window. Double-click it to maximize or restore. Resiz
 
 Drag from empty space to select shortcuts, files and folders. The counter shows how many items intersect the rectangle. Release the mouse and drag a selected item to move the group together. Green destinations are available. A collision or an off-grid move leaves the entire layout unchanged. Group moves only rearrange desktop icons. Press Esc during a drag to cancel or click empty space to clear the selection.
 
+### Editing notes
+
+Click to position the caret or drag to select text. Shift+arrows extend the selection. Ctrl+arrows move by word. Home and End follow wrapped lines. Add Ctrl to jump to either end of a document. Use Ctrl+A, Ctrl+X, Ctrl+C and Ctrl+V to edit the selection. With nothing selected, Ctrl+C still copies the whole note. Ctrl+Z undoes up to 64 edits. Ctrl+Y or Ctrl+Shift+Z redoes them. Switching documents resets this history. Ctrl+S saves immediately.
+
 ### Files and storage
 
 Use Explorer's drive selector to switch between shared, personal, removable and cloud storage. Copy a file with Ctrl+C, change the destination and press Ctrl+V. Use Ctrl+X to move supported items. A duplicate filename cancels the paste. Moving the physical drive lets another PC access files stored on it.

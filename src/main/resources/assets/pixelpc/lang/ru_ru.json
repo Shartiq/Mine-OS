@@ -1147,5 +1147,9 @@
   "gui.pixelpc.fs.noShares": "Пока нет общих файлов",
   "gui.pixelpc.fs.denied": "Нет доступа. Обнови список.",
   "gui.pixelpc.fs.revoked": "Доступ закрыт",
-  "gui.pixelpc.fs.sent": "Доступ открыт"
+  "gui.pixelpc.fs.sent": "Доступ открыт",
+  "gui.pixelpc.editor.undo": "Отмена",
+  "gui.pixelpc.editor.redo": "Повтор",
+  "gui.pixelpc.editor.selectAll": "Выделить всё",
+  "gui.pixelpc.editor.selected": "Выделено"
 }

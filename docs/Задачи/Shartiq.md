@@ -167,6 +167,10 @@ DC-01 — `36665f8`, ветка `shartiq/dc-01-shell`. DC-02 — `shartiq/dc-02-
 
 Branch shartiq/rel-01-integration combines DC-14 with vobenq/mu-07-publish. Check MineMail refresh and Dime audio when switching tabs. Use the same build on both clients and the server.
 
+## FS-03 · Notes editor
+
+Branch shartiq/fs-03-editor. Test mouse selection, keyboard navigation, cut and paste, wrapped lines, undo and redo. Verify that changing files resets the edit history and read-only viewers cannot modify a note.
+
 ## UI-03 · Desktop marquee selection
 
 Branch shartiq/ui-03-marquee. Apps and ShortcutGrid handle selection and group placement. Hold the left mouse button on empty desktop space and drag in any direction. Draw a translucent rectangle from the press position to the cursor. Highlight intersecting shortcuts, files and folders live. Release to keep the selection. Click blank space to clear it and press Esc during a drag to cancel. Preserve single-item dragging, window controls and taskbar clicks. Check all four drag directions, empty rectangles and multiple GUI scales.

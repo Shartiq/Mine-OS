@@ -626,6 +626,11 @@ final class Apps {
     }
     boolean drag(double x,double y) {
         if (grid.captured()) { grid.move(x,y); return true; }
+        if (captures[0]==notes && tabs.contains(notes)) {
+            var frame=session.frame(notes);
+            notes.move(frame.localX(x),frame.localY(y));
+            return true;
+        }
         if (dragging==null) return false;
         dragging.drag(x,y);
         return true;

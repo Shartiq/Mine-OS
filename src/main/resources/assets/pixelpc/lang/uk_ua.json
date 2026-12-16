@@ -1147,5 +1147,9 @@
   "gui.pixelpc.fs.noShares": "Спільних файлів ще немає",
   "gui.pixelpc.fs.denied": "Немає доступу. Онови список.",
   "gui.pixelpc.fs.revoked": "Доступ скасовано",
-  "gui.pixelpc.fs.sent": "Доступ надано"
+  "gui.pixelpc.fs.sent": "Доступ надано",
+  "gui.pixelpc.editor.undo": "Скасувати",
+  "gui.pixelpc.editor.redo": "Повтор",
+  "gui.pixelpc.editor.selectAll": "Вибрати все",
+  "gui.pixelpc.editor.selected": "Вибрано"
 }

@@ -1147,5 +1147,9 @@
   "gui.pixelpc.fs.noShares": "No shared files yet",
   "gui.pixelpc.fs.denied": "Access unavailable. Refresh the list.",
   "gui.pixelpc.fs.revoked": "Access removed",
-  "gui.pixelpc.fs.sent": "Access granted"
+  "gui.pixelpc.fs.sent": "Access granted",
+  "gui.pixelpc.editor.undo": "Undo",
+  "gui.pixelpc.editor.redo": "Redo",
+  "gui.pixelpc.editor.selectAll": "Select all",
+  "gui.pixelpc.editor.selected": "Selected"
 }
