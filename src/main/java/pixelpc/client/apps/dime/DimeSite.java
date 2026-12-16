@@ -23,7 +23,7 @@ import pixelpc.Plinko;
 import pixelpc.Roulette;
 
 public final class DimeSite {
-    private boolean wallet,linked,confirm;
+    private boolean wallet,linked,confirm,withdraw;
     private final DimeProfile profile=new DimeProfile(this);
     private String amount="",notice="";
     private int waiting,offset;
@@ -220,7 +220,7 @@ public final class DimeSite {
                 pins.begin(entries.getFirst().ball,ui.animations);
                 if (!ui.animations && ui.game==2 && !wallet) tone(1.3f);
             }
-            if (notice.equals("done")) { amount=""; feedback(); }
+            if (notice.equals("done") || notice.equals("withdrawn")) { amount=""; feedback(); }
             if (profile.visible && !snapshot) request("profile");
         } catch (IllegalArgumentException | java.time.DateTimeException e) { failed(); }
     }
@@ -230,14 +230,15 @@ public final class DimeSite {
                 (!linked && x>=285 && x<412 && y>=183 && y<211);
         return lobby() && x>=227 && x<322 && y>=27 && y<45;
     }
-    private void deposit() {
+    private void transfer() {
         if (flight.active() || cards.open()) return;
         if (waiting>0 || revision<0) return;
         long sum=parse(amount);
         if (sum==0) notice="invalid";
-        else if (sum>bank) notice="funds";
-        else if (confirm) request(revision+" "+sum);
-        else { confirm=true; notice="oneway"; }
+        else if (withdraw && sum>balance) notice="shortfall";
+        else if (!withdraw && sum>bank) notice="funds";
+        else if (confirm) request((withdraw?"withdraw ":"")+revision+" "+sum);
+        else { confirm=true; notice=""; }
     }
     private void change(String value) {
         if (waiting!=0 || !value.matches("[0-9]{0,8}([.,][0-9]{0,2})?")) return;
@@ -248,19 +249,35 @@ public final class DimeSite {
     private void walletClick(int x,int y) {
         if (y>=27 && y<45) {
             if (x<edge()+85) wallet=false;
-            else if (x>=326) request("sync");
+            else if (x>=382) request("sync");
+            else if (waiting==0 && x>=edge()+89 && x<378) {
+                withdraw=x>=edge()+190;
+                change("");
+            }
         } else if (y>=89 && y<109) {
             if (cards.open()) { wallet=false; show(3); return; }
             if (flight.active()) { wallet=false; show(1); return; }
-            if (x>=305 && x<412) deposit();
-            else if (x>=200 && x<302) change(new String[]{"1","5","10"}[(x-200)/34]);
+            if (x>=305 && x<412) transfer();
+            else if (x>=200 && x<302 && waiting==0 && revision>=0) {
+                if (!withdraw) change(new String[]{"1","5","10"}[(x-200)/34]);
+                else {
+                    change("");
+                    if (balance==0) notice="shortfall";
+                    else if (balance>9_999_999_999L) notice="bankLimit";
+                    else {
+                        change(java.math.BigDecimal.valueOf(balance,2).toPlainString());
+                        transfer();
+                    }
+                }
+            }
             else if (x<200) change("");
         }
     }
     private void drawWallet(GuiGraphicsExtractor g,int x) {
         button(g,x,27,77,18,"< "+tr("back"),TILE,WHITE);
-        text(g,tr("wallet"),x+86,32,120,GOLD);
-        button(g,326,27,86,18,tr("refresh"),TILE,WHITE);
+        button(g,x+81,27,97,18,tr("deposit"),withdraw?TILE:BLUE,WHITE);
+        button(g,x+182,27,378-x-182,18,tr("withdraw"),withdraw?BLUE:TILE,WHITE);
+        button(g,382,27,30,18,"R",TILE,WHITE);
         int w=(408-x)/2;
         for (int i=0;i<2;i++) {
             int left=x+i*(w+4);
@@ -270,9 +287,12 @@ public final class DimeSite {
         }
         box(g,x,89,196-x,20,TILE);
         text(g,amount.isEmpty()?"0.00 Ɛ":amount+(confirm?" Ɛ":"_"),x+5,95,188-x,WHITE);
-        for (int i=0;i<3;i++) button(g,200+i*34,89,32,20,(i==0?"1":i==1?"5":"10")+" Ɛ",TILE,GOLD);
-        button(g,305,89,107,20,cards.open()?"Blackjack":flight.active()?"Crash":tr(confirm?"confirm":"deposit"),waiting>0?TILE:BLUE,WHITE);
-        text(g,tr(notice.isEmpty()?"oneway":notice),x,114,412-x,notice.equals("done")?ACCENT[3]:confirm?GOLD:SUB);
+        if (withdraw) button(g,200,89,102,20,tr("withdrawAll"),TILE,GOLD);
+        else for (int i=0;i<3;i++) button(g,200+i*34,89,32,20,(i==0?"1":i==1?"5":"10")+" Ɛ",TILE,GOLD);
+        button(g,305,89,107,20,cards.open()?"Blackjack":flight.active()?"Crash":tr(confirm?"confirm":withdraw?"withdraw":"deposit"),waiting>0?TILE:BLUE,WHITE);
+        String direction=withdraw?"Dime → MineBank":"MineBank → Dime";
+        boolean success=notice.equals("done") || notice.equals("withdrawn");
+        text(g,notice.isEmpty()?direction:tr(notice),x,114,412-x,success?ACCENT[3]:confirm?GOLD:SUB);
         text(g,tr("journal"),x,130,202,WHITE);
         text(g,tr("after"),320,130,92,SUB);
         if (entries.isEmpty()) text(g,tr("empty"),x,153,280,SUB);
@@ -285,7 +305,7 @@ public final class DimeSite {
             else if (row.hand!=null) text(g,"BJ",x+84,y+4,24,GOLD);
             else if (row.ball!=null) text(g,"P "+row.ball.label(row.ball.column(row.ball.rows()))+"×",x+77,y+4,36,ACCENT[2]);
             else if (row.crash!=0) text(g,Crash.label(Math.abs(row.crash)),x+77,y+4,36,row.crash>0?ACCENT[3]:ACCENT[1]);
-            else if (row.result==null) text(g,"MB",x+84,y+4,24,ACCENT[4]);
+            else if (row.result==null) text(g,row.amount.startsWith("-")?"→ MB":"← MB",x+78,y+4,34,ACCENT[4]);
             else for (int j=0;j<3;j++) Reels.icon(g,row.result.symbol(j),x+79+j*11,y+3,1);
             text(g,row.amount,211,y+4,104,row.amount.startsWith("-")?ACCENT[1]:ACCENT[3]);
             text(g,row.after,320,y+4,87,WHITE);
@@ -466,6 +486,7 @@ public final class DimeSite {
         }
         if (walletButton(x,y) && linked) {
             wallet=true;
+            withdraw=confirm=false;
             ui.search=false;
             amount="";
             request("sync");
@@ -945,7 +966,7 @@ public final class DimeSite {
             if (key==256) { wallet=confirm=false; return true; }
             if (key==259 && !amount.isEmpty()) change(amount.substring(0,amount.length()-1));
             if (e.isPaste()) change(ctx.mc().keyboardHandler.getClipboard().strip());
-            if ((key==257 || key==335) && !confirm) deposit();
+            if ((key==257 || key==335) && !confirm) transfer();
             return true;
         }
         if (editingBet) {

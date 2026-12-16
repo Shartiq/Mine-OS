@@ -29,6 +29,7 @@ public final class MineMailTest {
         assert new MineMail(dir).request(a,"status","",339).equals("alex@minemail|1||");
         try (var store=new MineIdStore(dir)) {
             assert store.dime(b,"0 100").join().message().equals("login");
+            assert store.dime(b,"withdraw 0 1").join().message().equals("login");
             assert store.dime(a,"sync").join().message().equals("ok 0 0 0\n");
         }
         UUID owner=UUID.randomUUID();

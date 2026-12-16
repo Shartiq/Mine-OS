@@ -221,17 +221,20 @@ final class MineBank {
             boolean drop=parts.length==5 && parts[0].equals("drop")
                 && parts[3].matches("8|10|12") && parts[4].matches("[012]");
             boolean game=launch || spin || drop;
-            int start=game?1:0;
+            boolean withdraw=parts.length==3 && parts[0].equals("withdraw");
+            int start=game || withdraw?1:0;
             if (parts.length!=(drop?5:start+2) || !parts[start+1].matches(game?"[1-9][0-9]{0,17}":"[1-9][0-9]{0,9}")) status="invalid";
             else if (!parts[start].equals(Long.toString(rev))) status="stale";
             else {
                 long amount=Long.parseLong(parts[start+1]);
                 Plinko board=drop?new Plinko(Integer.parseInt(parts[3]),Integer.parseInt(parts[4]),0):null;
                 int gain=drop?board.factor(0)/10-1:launch?Crash.MAX/100-1:spin?Slots.TRIPLES.getLast()-1:1;
-                if (game && amount>balance) status="low";
-                else if (!game && amount>main.balance()) status="funds";
+                if (withdraw && amount>balance) status="shortfall";
+                else if (withdraw && amount>MAX-main.balance()) status="bankLimit";
+                else if (game && amount>balance) status="low";
+                else if (!game && !withdraw && amount>main.balance()) status="funds";
                 // Check the largest possible payout before drawing, so no outcome is discarded.
-                else if (amount>(Long.MAX_VALUE-balance)/gain) status="limit";
+                else if (!withdraw && amount>(Long.MAX_VALUE-balance)/gain) status="limit";
                 else {
                     Properties next=(Properties)data.clone();
                     if (launch) {
@@ -259,12 +262,13 @@ final class MineBank {
                         next.setProperty("rev."+id,Long.toString(rev+1));
                         status="spun";
                     } else {
-                        balance+=amount;
-                        debit=main=new GameLibrary(main.balance()-amount,main.mine());
+                        long delta=withdraw?-amount:amount;
+                        balance+=delta;
+                        debit=main=new GameLibrary(main.balance()-delta,main.mine());
                         next.setProperty("wallet."+id,main.encode());
-                        record(next,id,now,"dime","Dime",-amount);
-                        row=now+" "+amount+" "+balance;
-                        status="done";
+                        record(next,id,now,"dime","Dime",-delta);
+                        row=now+" "+delta+" "+balance;
+                        status=withdraw?"withdrawn":"done";
                     }
                     next.setProperty(key,Long.toString(balance));
                     appendDime(next,journal,row);

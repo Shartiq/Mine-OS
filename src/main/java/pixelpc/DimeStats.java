@@ -71,7 +71,7 @@ public final class DimeStats {
     }
     private void add(String line) {
         String[] v=line.split(" ");
-        if (v.length==3) return; // MineBank deposit
+        if (v.length==3) return; // MineBank transfer in either direction
         int game=v.length==5?0:switch(v[4]) {
             case "crash" -> 1;
             case "plinko" -> 2;
