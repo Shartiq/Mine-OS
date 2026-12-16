@@ -34,6 +34,42 @@ public class ShortcutGridTest {
         grid.press(30,22);
         grid.cancel();
         assert grid.release(30,22)==null;
+        var box=new ShortcutGrid(dir.resolve("marquee.properties"));
+        var group=List.of("files","#2","#3","minecord");
+        box.arrange(group);
+        for (int x:new int[]{1,70}) for (int y:new int[]{4,74}) {
+            box.press(x,y);
+            box.move(71-x,78-y);
+            assert box.selecting && box.dragging && box.count()==3;
+            assert box.selected("files") && box.selected("#2") && box.selected("#3");
+            assert box.release(71-x,78-y)==null && box.count()==3;
+        }
+        box.press(200,100);
+        box.move(144,121);
+        assert box.count()==0;
+        box.cancel();
+        assert box.count()==3;
+        box.press(23,19);
+        box.release(23,54); // A non-selected icon blocks the entire move.
+        assert box.at(0).equals("files") && box.at(3).equals("minecord");
+        box.press(23,19);
+        box.release(83,51);
+        assert box.at(7).equals("files") && box.at(8).equals("#2") && box.at(9).equals("#3");
+        box.press(80,54);
+        box.release(390,183); // No wrapping past the bottom row.
+        assert box.at(7).equals("files");
+        box.press(280,85);
+        box.release(280,85);
+        assert box.count()==0;
+        box.press(421,215);
+        box.release(-40,-65);
+        assert box.count()==4 && box.left==0 && box.top==0;
+        box.turn(1);
+        assert box.count()==0;
+        var saved=new ShortcutGrid(dir.resolve("marquee.properties"));
+        saved.arrange(group);
+        assert saved.at(7).equals("files") && saved.at(9).equals("#3");
+        Files.delete(dir.resolve("marquee.properties"));
         Files.delete(file);
         Files.delete(dir);
         System.out.println("Shortcut click, swap, cancel, restore and paging passed");

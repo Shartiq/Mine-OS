@@ -85,6 +85,10 @@ Local sign-in uses the workstation's profile. Guest mode provides temporary note
 
 Drag a title bar to move a window. Double-click it to maximize or restore. Resize from the lower-right grip and press Esc to cancel a drag. Click the clock for the calendar or the speaker to adjust volume. **Start → Settings** controls wallpaper, accent color, taskbar appearance and animations.
 
+### Selecting desktop items
+
+Drag from empty space to select shortcuts, files and folders. The counter shows how many items intersect the rectangle. Release the mouse and drag a selected item to move the group together. Green destinations are available. A collision or an off-grid move leaves the entire layout unchanged. Group moves only rearrange desktop icons. Press Esc during a drag to cancel or click empty space to clear the selection.
+
 ### Files and storage
 
 Use Explorer's drive selector to switch between shared, personal, removable and cloud storage. Copy a file with Ctrl+C, change the destination and press Ctrl+V. Use Ctrl+X to move supported items. A duplicate filename cancels the paste. Moving the physical drive lets another PC access files stored on it.
