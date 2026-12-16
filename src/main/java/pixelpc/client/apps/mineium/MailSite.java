@@ -17,16 +17,28 @@ final class MailSite {
     private boolean linked,read;
     boolean auth;
     private int timeout;
-    MailSite(DesktopApp.Context ctx,Runnable inbox,Runnable dime) {
+    private final MailProfileEditor profile;
+    private final MailNewsView news;
+    MailSite(DesktopApp.Context ctx,Runnable inbox,Runnable dime,MailProfileEditor profile,MailNewsView news) {
+        this.news=news;
+        this.profile=profile;
         this.ctx=ctx; this.inbox=inbox; this.dime=dime;
     }
     boolean registered() { return linked; }
+    boolean hasAddress() { return !address.isEmpty(); }
+    String profileLabel() {
+        if (hasAddress()) return address;
+        if (status.equals("login") || status.equals("io")) return tr(status);
+        return pending.isEmpty()?"MineMail  +  "+tr("create"):"MineMail …";
+    }
     String badge() { return linked?address.split("@")[0]:tr("enter"); }
     private static String tr(String key) {
         return Component.translatable("gui.pixelpc.mail."+key).getString();
     }
-    void clearInput() { input=code=""; auth=read=false; }
+    void clearInput() { input=code=""; auth=read=false; profile.close(); }
     void tick() {
+        news.tick();
+        profile.tick();
         if (timeout>0 && --timeout==0) { pending=""; status="io"; }
     }
     private void request(String op,String value) {
@@ -37,13 +49,14 @@ final class MailSite {
         ClientPlayNetworking.send(new Control("mail",op,value));
     }
     void refresh(boolean mail) {
-        if (mail) { read=false; code=""; }
+        if (mail) { read=false; code=""; profile.close(); news.close(); }
         request(mail?"inbox":"status","");
     }
-    void receive(Control cmd) {
-        if (!cmd.target().equals(ctx.account().toString())) return;
+    boolean receive(Control cmd) {
+        if (!cmd.target().equals(ctx.account().toString())) return false;
         String[] fields=cmd.value().split("[|]",-1);
-        if (fields.length!=4) return;
+        if (fields.length!=4) return false;
+        boolean inboxRequest=pending.equals("inbox");
         pending="";
         timeout=0;
         address=fields[0];
@@ -52,6 +65,8 @@ final class MailSite {
         code=fields[3];
         if (status.equals("created") || status.equals("sent") || status.equals("wrong")) input="";
         if (linked) clearInput();
+        if (hasAddress() && (inboxRequest || status.equals("created"))) profile.load();
+        return status.equals("created") && hasAddress();
     }
     void login() {
         if (linked) { inbox.run(); return; }
@@ -60,6 +75,7 @@ final class MailSite {
         refresh(false);
     }
     boolean type(String text,boolean mail) {
+        if (mail && profile.open()) { profile.type(text); return true; }
         if (mail && !address.isEmpty() || !mail && address.isEmpty()) return true;
         String s=(input+text).toLowerCase(Locale.ROOT);
         if (mail && s.endsWith("@minemail")) s=s.substring(0,s.length()-9);
@@ -67,7 +83,9 @@ final class MailSite {
         return true;
     }
     boolean key(KeyEvent e,boolean mail) {
+        if (mail && profile.open()) { profile.key(e); return true; }
         if (e.key()==256) {
+            if (mail && news.back()) return true;
             if (mail && read) { read=false; return true; }
             if (!mail) { clearInput(); return true; }
             return false;
@@ -87,13 +105,18 @@ final class MailSite {
         else status="digits";
     }
     void click(double x,double y,boolean mail) {
+        if (mail && profile.open()) { profile.click(x,y); return; }
         if (!pending.isEmpty()) return;
         if (mail) {
+            if (hasAddress() && x>=383 && x<407 && y>=58 && y<82) { profile.edit(); return; }
             if (address.isEmpty()) {
                 if (x>=136 && x<344 && y>=151 && y<171) submit(true);
                 return;
             }
+            if (x>=70 && x<155 && y>=79 && y<97) { news.show(); return; }
+            if (news.open() && x>=156) { news.click(x,y); return; }
             if (x<156) {
+                if (y>=153 && y<173) profile.edit();
                 if (y>=99 && y<118) refresh(true);
                 if (y>=126 && y<146) { input=""; auth=!linked; dime.run(); }
             } else if (y>=99 && y<128 && !read) read=true;
@@ -134,7 +157,9 @@ final class MailSite {
                 g.fill(90-i,y,91-i,y+2,WHITE);
             }
             text(g,"MineMail",98,67,67,INK);
-            text(g,address,169,67,234,BLUE);
+            text(g,address,169,67,205,BLUE);
+            if (hasAddress()) profile.badge(g);
+            if (hasAddress() && profile.open()) { profile.draw(g); return; }
             if (address.isEmpty()) {
                 g.fill(114,86,366,186,WHITE);
                 text(g,tr("new"),136,94,220,INK);
@@ -144,8 +169,12 @@ final class MailSite {
                 text(g,"@minemail",279,130,65,BLUE);
                 button(g,tr("create"),136,151,208,20,BLUE,WHITE);
             } else {
+                button(g,tr("news"),70,79,85,18,news.open()?BLUE:0xffd5e5ff,news.open()?WHITE:BLUE);
                 button(g,tr("inbox"),70,99,85,19,0xffd5e5ff,BLUE);
+                button(g,MailProfileEditor.label("title"),70,153,85,20,0xffd5e5ff,BLUE);
+                profile.summary(g);
                 button(g,"Dime Casino",70,126,85,20,0xff272143,GOLD);
+                if (news.open()) { news.draw(g); return; }
                 g.fill(161,87,408,191,WHITE);
                 text(g,linked || !code.isEmpty()?"Dime Casino":"MineMail",170,101,160,INK);
                 text(g,tr(linked?"connected":code.isEmpty()?"welcome":"subject"),170,115,230,BLUE);

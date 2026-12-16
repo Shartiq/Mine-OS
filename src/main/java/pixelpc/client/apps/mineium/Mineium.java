@@ -24,13 +24,20 @@ final class Mineium {
     private static final String[] PAGES={"home","setup","discs","music","mine","dime","minemail","bimine"};
     private final pixelpc.client.apps.dime.DimeSite dime;
     private final MailSite mail;
+    final MailProfileEditor profile;
+    final MailNewsView news;
     private boolean nativeSite() { return tab==null && !bookmarks && (page==DIME || page==MAIL); }
     private static double localX(double x) { return 4+(x-64)*416/352; }
     private static double localY(double y) { return 21+(y-53)*195/161; }
     void receive(pixelpc.Control cmd) {
         if (cmd.action().equals("dime")) dime.receive(cmd);
         else {
-            mail.receive(cmd);
+            boolean created=mail.receive(cmd);
+            if (created && nativeSite() && page==MAIL
+                    && !history.isEmpty() && history.getLast()==BIMINE) {
+                page=history.removeLast();
+                showSite();
+            }
             if (nativeSite() && page==DIME) dime.registration(mail.registered());
         }
     }
@@ -56,8 +63,10 @@ final class Mineium {
     Mineium(pixelpc.client.DesktopApp.Context ctx) {
         this.mc=ctx.mc();
         dime=new pixelpc.client.apps.dime.DimeSite(ctx);
-        mail=new MailSite(ctx,()->visit(MAIL),()->visit(DIME));
-        exchange=new BiminePage(mc.font);
+        profile=new MailProfileEditor(ctx);
+        news=new MailNewsView(ctx);
+        mail=new MailSite(ctx,()->visit(MAIL),()->visit(DIME),profile,news);
+        exchange=new BiminePage(mc.font,mail::hasAddress,()->visit(MAIL));
         if (Files.isRegularFile(favorites)) try (var lines=Files.lines(favorites)) {
             lines.filter(Mineium::http).limit(10).forEach(links::add);
         } catch (IOException ignored) {}
@@ -158,10 +167,20 @@ final class Mineium {
         return true;
     }
 
-    void tick(boolean visible) { exchange.tick(visible && bimine()); ticks++; mail.tick(); dime.tick(); if (tab!=null) tab.syncMute(); }
+    private boolean wasVisible;
+    void tick(boolean visible) {
+        if (visible && !wasVisible && !nativeSite()) mail.refresh(false);
+        wasVisible=visible;
+        exchange.tick(visible && bimine());
+        ticks++;
+        mail.tick();
+        dime.tick();
+        if (tab!=null) tab.syncMute();
+    }
     private String tr(String key) { return Component.translatable("gui.pixelpc.web."+key).getString(); }
 
     private void visit(int next) {
+        if (next!=MAIL) profile.close();
         exchange.leave();
         if (next!=page) {
             if (history.size()==32) history.removeFirst();
@@ -224,6 +243,11 @@ final class Mineium {
 
     void click(double x,double y) {
         if (y<53) exchange.leave();
+        if (y>=21 && y<30 && x>=217 && x<413) {
+            close();
+            visit(MAIL);
+            return;
+        }
         if (y>=30 && y<48 && x>=334 && x<413) {
             if (x>=387) bookmarks=!bookmarks;
             else if (nativeSite() && x>=351 && x<367) mail.refresh(page==MAIL);
@@ -247,6 +271,8 @@ final class Mineium {
                 if (tab.browser.canGoBack()) tab.browser.goBack(); else close();
                 return;
             }
+            if (x>=68 && x<87 && profile.open()) { profile.close(); return; }
+            if (x>=68 && x<87 && page==MAIL && news.back()) return;
             if (x>=68 && x<87 && !history.isEmpty()) { page=history.removeLast(); showSite(); }
         }
         if (bookmarks) {
@@ -305,6 +331,9 @@ final class Mineium {
         var f=mc.font;
         g.fill(64,21,416,214,0xffedf2fc);
         g.fill(64,21,416,53,0xffd6dff4);
+        String label=f.plainSubstrByWidth(mail.profileLabel(),190);
+        g.fill(217,21,413,30,WHITE);
+        g.text(f,label,410-f.width(label),21,BLUE,false);
         g.text(f,"<",74,35,tab==null && history.isEmpty()?0xff8495b3:INK,false);
         g.fill(93,37,102,44,BLUE);
         for(int i=0;i<5;i++) g.fill(97-i,32+i,98+i,33+i,BLUE);

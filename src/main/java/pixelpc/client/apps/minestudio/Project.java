@@ -7,6 +7,7 @@ import java.util.Arrays;
 // Step = sixteenth note. Each nonzero cell holds the duration in steps.
 final class Project {
     static final int TRACKS=8, STEPS=64, NOTES=36;
+    static final int SIZE=8+TRACKS*(3+STEPS*NOTES);
     static final String[] SOUNDS={"Kick","Snare","Hi-hat","Clap","Piano","Bass","Synth","Pluck","Bell","Organ","Pad","Keys"};
     final int[] sound={0,1,2,3,4,5,6,7}, volume={85,70,45,60,80,75,65,70};
     final boolean[] mute=new boolean[TRACKS];
@@ -43,7 +44,7 @@ final class Project {
         }
     }
     byte[] pack() {
-        var b=java.nio.ByteBuffer.allocate(8+TRACKS*(3+STEPS*NOTES));
+        var b=java.nio.ByteBuffer.allocate(SIZE);
         b.putInt(0x4d530001).putShort((short)bpm).put((byte)bars).put((byte)(solo+1));
         for (int i=0;i<TRACKS;i++) {
             b.put((byte)sound[i]).put((byte)volume[i]).put((byte)(mute[i]?1:0));
@@ -54,12 +55,14 @@ final class Project {
     static Project unpack(byte[] data) throws IOException {
         Project p=new Project();
         var b=java.nio.ByteBuffer.wrap(data);
-        if (data.length!=p.pack().length || b.getInt()!=0x4d530001) throw new IOException();
+        if (data.length!=SIZE || b.getInt()!=0x4d530001) throw new IOException();
         p.bpm=b.getShort(); p.bars=b.get(); p.solo=b.get()-1;
         if (p.bpm<60 || p.bpm>200 || p.bars<1 || p.bars>4 || p.solo< -1 || p.solo>7) throw new IOException();
         for (int i=0;i<TRACKS;i++) {
             int s=p.sound[i]=b.get(), v=p.volume[i]=b.get();
-            p.mute[i]=b.get()!=0;
+            int muted=b.get();
+            if (muted!=0 && muted!=1) throw new IOException();
+            p.mute[i]=muted==1;
             if (s<(i<4?0:4) || s>=(i<4?4:SOUNDS.length) || v<0 || v>100) throw new IOException();
             for (int j=0;j<STEPS;j++) {
                 b.get(p.notes[i][j]);

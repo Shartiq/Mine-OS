@@ -8,6 +8,39 @@ public final class CameraRasterTest {
         if (!condition) throw new AssertionError();
     }
     public static void main(String[] args) {
+        var look=new CameraLook();
+        look.cursor(4,21);
+        look.tick();
+        double first=look.yaw;
+        check(first>0 && first<Math.toRadians(32) && look.pitch<0);
+        for (int i=0;i<30;i++) look.tick();
+        check(look.yaw>first && look.yaw<=Math.toRadians(32));
+        look.cursor(419,215);
+        for (int i=0;i<30;i++) look.tick();
+        check(look.yaw<0 && look.pitch>0 && look.pitch<=Math.toRadians(19));
+        look.cursor(-1,-1);
+        for (int i=0;i<40;i++) look.tick();
+        check(Math.abs(look.yaw)+Math.abs(look.pitch)<1e-5);
+        var background=new CameraRaster(0,1,0);
+        var mode=CameraRaster.Quality.STANDARD;
+        for (int n=0;n<3;n++,mode=mode.next()) {
+            int step=mode.step;
+            check(WIDTH%step==0 && HEIGHT%mode.lines==0 && mode.lines%step==0);
+            check(mode.interval>=2 && mode.interval<24);
+            Arrays.fill(background.room,-1);
+            Arrays.fill(background.wall,-1);
+            for (int y=0;y<HEIGHT;y+=step) for (int x=0;x<WIDTH;x+=step) {
+                int index=y*WIDTH+x;
+                background.sampleRoom(index,step,index,index+.5);
+            }
+            background.begin();
+            for (int i=0;i<WIDTH*HEIGHT;i++) {
+                int origin=i/WIDTH/step*step*WIDTH+i%WIDTH/step*step;
+                check(background.color[i]==origin && background.depth[i]==origin+.5);
+            }
+            check(background.frame().length==SIZE);
+        }
+        check(mode==CameraRaster.Quality.STANDARD);
         int[] skin=new int[64*64];
         Arrays.fill(skin,0xff0000ff);
         for (int y=8;y<16;y++) Arrays.fill(skin,y*64+8,y*64+16,0xffff0000);

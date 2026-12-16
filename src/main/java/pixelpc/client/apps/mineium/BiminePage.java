@@ -120,7 +120,13 @@ final class BiminePage {
         }
     }
 
-    BiminePage(Font font) { this.font=font; }
+    private final java.util.function.BooleanSupplier hasMail;
+    private final Runnable openMail;
+    BiminePage(Font font,java.util.function.BooleanSupplier hasMail,Runnable openMail) {
+        this.font=font;
+        this.hasMail=hasMail;
+        this.openMail=openMail;
+    }
     void bind(UUID id,Consumer<String> sender) { token=id; send=sender; }
     void leave() { previewAfterRefresh=false; typing=confirm=false; refresh=0; profile=null; }
     void tick(boolean shown) {
@@ -152,6 +158,7 @@ final class BiminePage {
         previewAfterRefresh=background=false;
         boolean lookup=searching;
         searching=false;
+        if (data.equals("no-mail")) { message("Сначала создай ящик MineMail"); return; }
         if (data.equals("busy")) { refresh=10; if (!silent || preview) message("Банк занят. Обновляю данные"); return; }
         try {
             if (lookup) {
@@ -289,6 +296,11 @@ final class BiminePage {
             return;
         }
         if (!joined) {
+            if (x>=150 && x<330 && y>=105 && y<124 && wait==0) {
+                if (hasMail.getAsBoolean()) request("mail");
+                else openMail.run();
+                return;
+            }
             if (x>=166 && x<314 && y>=130 && y<147 && wait==0) request("open 0 0 0 1");
             return;
         }
@@ -360,8 +372,9 @@ final class BiminePage {
             my=y>=72?y+offset:-1;
             if (tab==0) overview(g);
             else if (!joined) {
-                text(g,"Профиль Bimine через MineID и MineBank",124,106,276,WHITE);
-                button(g,"Создать профиль",166,130,148,17,true);
+                text(g,"Вход в BiMine",204,85,110,WHITE);
+                button(g,hasMail.getAsBoolean()?"Продолжить с MineMail":"Создать ящик MineMail",150,105,180,19,true);
+                button(g,"Регистрация с MineID",166,130,148,17,false);
             } else switch(tab) {
                 case 1 -> exchange(g);
                 case 2 -> wallet(g);

@@ -4,7 +4,8 @@ import java.util.ArrayList;
 
 // 16 kHz mono. A frame spans one game tick. All note starts are sample timed.
 final class Synth {
-    private static final int RATE=16000;
+    static final int RATE=16000;
+    static int stepSamples(Project p) { return RATE*15/p.bpm; }
     private static final double TAU=2*Math.PI;
     private static final class Voice {
         final int lane, sound, length;
@@ -51,7 +52,7 @@ final class Synth {
             if (playing && remaining==0) {
                 step=next%(16*p.bars);
                 next=step+1;
-                remaining=240000/p.bpm;
+                remaining=stepSamples(p);
                 for (int lane=0;lane<8;lane++) for (int k=0;k<36;k++) {
                     int d=p.notes[lane][step][k];
                     if (d>0) note(p,lane,k,d*remaining);

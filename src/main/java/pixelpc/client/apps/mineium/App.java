@@ -16,13 +16,16 @@ public final class App implements DesktopApp {
     }
     public void receive(net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
         if (packet instanceof pixelpc.Control cmd) {
-            if (cmd.action().equals("mail") || cmd.action().equals("dime")) web.receive(cmd);
+            if (cmd.action().equals("mailNews")) web.news.receive(cmd);
+            else if (cmd.action().equals("mailProfile")) web.profile.receive(cmd);
+            else if (cmd.action().equals("mail") || cmd.action().equals("dime")) web.receive(cmd);
             else web.exchange.receive(cmd);
         }
     }
     public void tick(boolean visible) { web.tick(visible); }
     public void focus(boolean visible) { web.focus(visible); }
     public void close() { web.close(); }
+    public void dispose() { web.profile.dispose(); }
     public void click(double x,double y) { web.click(x,y); }
     public void move(double x,double y) { web.move(x,y); }
     public boolean press(double x,double y,int button) { return web.press(x,y,button); }

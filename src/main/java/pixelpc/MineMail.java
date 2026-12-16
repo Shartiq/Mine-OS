@@ -14,6 +14,50 @@ final class MineMail {
     private record Challenge(String code,long issued,int attempts) {}
     MineMail(Path dir) { file=dir.resolve("minemail.properties"); }
 
+    boolean hasAddress(UUID id) throws IOException {
+        load();
+        return !accounts.getProperty("address."+id,"").isEmpty();
+    }
+
+    String news(UUID id,String op,String value,long now) throws IOException {
+        return updateNews(id,now,feed->feed.apply(op,value,now));
+    }
+    private String updateNews(UUID id,long now,java.util.function.Consumer<MailNews> change) throws IOException {
+        if (!hasAddress(id)) throw new IllegalArgumentException("Mailbox required");
+        String key="news."+id;
+        String before=accounts.getProperty(key,"");
+        var feed=MailNews.decode(before,now);
+        change.accept(feed);
+        String after=feed.encode();
+        if (!after.equals(before)) save(key,after);
+        return after;
+    }
+    // Delivery failure must not undo an already saved site action.
+    void notifySite(UUID id,MailNews.Topic topic) {
+        long now=System.currentTimeMillis()/1000;
+        try {
+            if (hasAddress(id)) updateNews(id,now,feed->feed.deliver(topic,now));
+        } catch (IOException | RuntimeException e) {
+            System.getLogger("MineMail").log(System.Logger.Level.WARNING,"Mail delivery failed",e);
+        }
+    }
+
+    // Only the three public appearance fields belong in the mailbox.
+    MineProfile appearance(UUID id,MineProfile initial,String update) throws IOException {
+        if (!hasAddress(id)) throw new IllegalArgumentException("Mailbox required");
+        String key="appearance."+id;
+        if (update==null && accounts.containsKey(key)) return MineProfile.decode(accounts.getProperty(key));
+        MineProfile source=update==null?initial:MineProfile.decode(update);
+        String fallback=accounts.getProperty("address."+id).split("@")[0];
+        String name=source.display(fallback.substring(0,Math.min(fallback.length(),MineProfile.NAME)));
+        var result=new MineProfile(name,"",source.color(),MineProfile.ONLINE,"",source.avatar(),"");
+        if (update!=null && !result.encode().equals(accounts.getProperty(key))) {
+            save(key,result.encode());
+            notifySite(id,MailNews.Topic.updated);
+        }
+        return result;
+    }
+
     boolean registered(UUID id) throws IOException {
         load();
         return "yes".equals(accounts.getProperty("dime."+id));

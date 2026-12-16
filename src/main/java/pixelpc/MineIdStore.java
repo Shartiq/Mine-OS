@@ -93,6 +93,20 @@ final class MineIdStore implements AutoCloseable {
         });
     }
 
+    CompletableFuture<MineProfile> mailAppearance(UUID id,MineProfile initial,String update) {
+        return run(()->{
+            try { return mail.appearance(id,initial,update); }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
+    CompletableFuture<String> mailNews(UUID id,String op,String value) {
+        return run(()->{
+            try { return mail.news(id,op,value,System.currentTimeMillis()/1000); }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
     CompletableFuture<String> mail(UUID id,String op,String value) {
         return run(()->{
             try { return mail.request(id,op,value,System.nanoTime()/1_000_000_000L); }
@@ -152,8 +166,15 @@ final class MineIdStore implements AutoCloseable {
                     String response=bank.profile(account,target==null?null:new MineBank.User(target.id,target.name));
                     return new MineBank.Result(response,null,null,null,null);
                 }
-                if (request.startsWith("bi:"))
-                    return bank.bimine(new MineBank.User(account,sender.name),request.substring(3),System.currentTimeMillis()/1000);
+                // Never accept a browser-supplied address or a different account ID.
+                if (request.equals("bi:mail") && !mail.hasAddress(account))
+                    return new MineBank.Result("no-mail",null,null,null,null);
+                if (request.startsWith("bi:")) {
+                    var result=bank.bimine(new MineBank.User(account,sender.name),request.substring(3),System.currentTimeMillis()/1000);
+                    if ((request.equals("bi:mail") || request.startsWith("bi:open ")) && result.message().startsWith("ok "))
+                        mail.notifySite(account,MailNews.Topic.joined);
+                    return result;
+                }
                 return bank.execute(owner,new MineBank.User(account,sender.name),request,name->{
                     var target=index.get(name);
                     return target==null?null:new MineBank.User(target.id,target.name);
