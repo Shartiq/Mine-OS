@@ -11,6 +11,26 @@ import java.util.function.Consumer;
 public final class App extends TextApp {
     private static final int WHITE=0xfff3f6ff, MUTED=0xffacbdd6, BLUE=0xff405fbb, ROWS=7;
     private Drive drive;
+    final Sharing shares=new Sharing(this);
+    private java.util.UUID shareToken;
+    public void sharing(java.util.UUID token,Consumer<String> send) {
+        shareToken=token;
+        shares.send=send;
+    }
+    public void receive(net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
+        if (shareToken!=null && packet instanceof pixelpc.Control cmd && cmd.action().equals("mineDisk")
+                && shareToken.toString().equals(cmd.target())) shares.receive(cmd.value());
+    }
+    private boolean canShare() { return shareToken!=null && drive.plan()!=null && !bin() && error.isEmpty() && cut==0 && copying==0 && !drive.failed(); }
+    String saveCopy(Drive.Entry entry) {
+        if (!canShare() || drive.readOnly()) return "readonly";
+        String result=drive.copy(dir,entry);
+        if (result.isEmpty()) {
+            selected=drive.list(dir).stream().mapToInt(Drive.Entry::id).max().orElse(0);
+            reveal();
+        }
+        return result;
+    }
     private Runnable editor,toggle;
     private Drive next;
     private Consumer<CloudPlan> checkout;
@@ -40,6 +60,7 @@ public final class App extends TextApp {
     public boolean copying() { return copying>0; }
     public void hardware(pixelpc.PcSpecs specs) { this.specs=specs; }
     public void tick(boolean visible) {
+        shares.tick();
         if (copying>0 && --copying==0) completeCopy();
     }
     private void completeCopy() {
@@ -79,22 +100,23 @@ public final class App extends TextApp {
     private boolean replace;
     public App(Context c) { super(c); }
     public void bind(Drive drive,Runnable editor) { this.drive=drive; this.editor=editor; }
-    private String tr(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
+    String tr(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
     public String title() { return tr("title"); }
     public int order() { return 15; }
     public int background() { return 0xff111b30; }
     public void open() { drive.load(); }
     public void focus(boolean visible) { if (visible) drive.load(); }
     public void close() { reset(); cut=0; }
-    protected String text() { return input; }
+    protected String text() { return shares.open?shares.recipient:input; }
     protected int limit() { return 32; }
-    protected void update(String value) { input=value; error=""; }
+    protected void update(String value) { if (shares.open) { shares.edit(value); return; } input=value; error=""; }
     public boolean type(String s) {
+        if (shares.open) return shares.editable() && super.type(s);
         if (plans || dialog.isEmpty() || confirm()) return false;
         if (replace) { input=""; replace=false; }
         return super.type(s);
     }
-    private void reset() { copying=0; plans=false; offer=null; restore=null; dialog=input=error=""; replace=false; }
+    private void reset() { shares.close(); copying=0; plans=false; offer=null; restore=null; dialog=input=error=""; replace=false; }
     private void visit(int folder) { dir=folder; selected=offset=0; reset(); }
     private void launch() {
         var e=drive.get(selected);
@@ -177,6 +199,13 @@ public final class App extends TextApp {
     }
     public boolean key(KeyEvent e) {
         int k=e.key();
+        if (shares.open) {
+            if (k==256) shares.close();
+            else if (k==257 || k==335) shares.submit();
+            else if (shares.editable()) super.key(e);
+            else if (k==264 || k==265) shares.scroll(k==264?-1:1);
+            return true;
+        }
         if (copying>0 || plans) {
             if (k==256) reset();
             return true;
@@ -217,13 +246,19 @@ public final class App extends TextApp {
         return true;
     }
     public boolean scroll(double x,double y,double delta) {
+        if (shares.open) { shares.scroll(delta); return true; }
         if (!plans && dialog.isEmpty()) offset=Math.clamp(offset-(int)Math.signum(delta)*2,0,Math.max(0,drive.list(dir).size()-ROWS));
         return true;
     }
     private static final String[] BUTTONS={"file","folder","open","rename","cut","paste","delete"};
     private static final String[] BIN_BUTTONS={"restore","delete","clear"};
     public void click(double x,double y) {
+        if (shares.open) { shares.click((int)x,(int)y); return; }
         if (copying>0) return;
+        if (canShare() && !plans && dialog.isEmpty() && x>=249 && x<325 && y>=194 && y<212) {
+            shares.open(drive,drive.get(selected));
+            return;
+        }
         if (plans) {
             if (restore!=null) {
                 var source=restore;
@@ -285,10 +320,10 @@ public final class App extends TextApp {
         g.fill(x+1,y+4,x+w-1,y+h-1,0xffffd66b);
     }
     public void icon(GuiGraphicsExtractor g) { folder(g,0,2,22,18); }
-    private void label(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
+    void label(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
         g.text(mc.font,mc.font.plainSubstrByWidth(s,width),x,y,color,false);
     }
-    private void button(GuiGraphicsExtractor g,int x,int y,int w,String s,int color,int mx,int my) {
+    void button(GuiGraphicsExtractor g,int x,int y,int w,String s,int color,int mx,int my) {
         boolean over=mx>=x && mx<x+w && my>=y && my<y+18;
         g.fill(x,y,x+w,y+18,over?0xff506db2:color);
         label(g,s,x+5,y+5,w-9,WHITE);
@@ -299,6 +334,7 @@ public final class App extends TextApp {
         return tr(disk.temporary()?"guest":disk.shared()?"shared":"private");
     }
     public void render(GuiGraphicsExtractor g,int mx,int my) {
+        if (shares.open) { shares.draw(g,mx,my); return; }
         int px=dialog.isEmpty()?mx:-1;
         g.fill(64,21,158,193,0xff1a2842);
         button(g,70,26,83,diskLabel(drive),0xff34496c,px,my);
@@ -358,8 +394,10 @@ public final class App extends TextApp {
             g.fill(162,190,162+247*percent/100,193,0xff73e3ff);
         }
         if (drive.failed() && error.isEmpty()) msg=tr("error");
+        boolean showShares=canShare();
+        if (showShares) button(g,249,194,76,"MineDisk",0xff27669b,px,my);
         if (toggle!=null) button(g,69,194,86,diskLabel(next),0xff405fbb,px,my);
-        label(g,error.isEmpty()?msg:tr(error),toggle==null?72:162,199,drive.plan()!=null?162:toggle==null?297:210,error.equals("loadedMine")?0xff88f1cb:drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
+        label(g,error.isEmpty()?msg:tr(error),toggle==null?72:162,199,showShares?85:drive.plan()!=null?162:toggle==null?297:210,error.equals("loadedMine")?0xff88f1cb:drive.failed() || !error.isEmpty()?0xffffaaa3:MUTED);
         if (drive.plan()!=null && checkout!=null && !drive.readOnly())
             button(g,329,194,82,tr("plans"),0xff087968,px,my);
         else label(g,"Σ "+list.size(),376,199,38,WHITE);

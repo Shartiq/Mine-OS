@@ -698,6 +698,20 @@ public final class Minecord {
             if (s.token.toString().equals(id)) installSystem(p,s,cmd.value());
             return;
         }
+        if (cmd.action().equals("mineDisk")) {
+            if (s.login.isEmpty() || s.cloud==null || !id.equals(s.token.toString()) || cmd.value().length()>144) return;
+            int split=cmd.value().indexOf(' ');
+            if (split<=0 || split>10 || !cmd.value().substring(0,split).matches("[0-9]+")) return;
+            String serial=cmd.value().substring(0,split+1);
+            var account=s.account;
+            var server=s.level.getServer();
+            identities.mineDisk(p.getUUID(),account,cmd.value().substring(split+1)).whenComplete((result,error)->
+                server.execute(()->{
+                    if (sessions.get(p)==s && account.equals(s.account) && s.active(p))
+                        reply(p,"mineDisk",id,serial+(error==null?result:"error"));
+                }));
+            return;
+        }
         if (cmd.action().equals("dime")) {
             var account=s.account;
             if (s.login.isEmpty() || !account.toString().equals(id) || cmd.value().length()>(cmd.value().startsWith("wheel ")?4050:48)) return;

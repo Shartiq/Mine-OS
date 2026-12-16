@@ -14,6 +14,14 @@ final class MineMail {
     private record Challenge(String code,long issued,int attempts) {}
     MineMail(Path dir) { file=dir.resolve("minemail.properties"); }
 
+    UUID resolveAddress(String address) throws IOException {
+        load();
+        for (String key:accounts.stringPropertyNames())
+            if (key.startsWith("address.") && address.equalsIgnoreCase(accounts.getProperty(key)))
+                return UUID.fromString(key.substring(8));
+        return null;
+    }
+
     boolean hasAddress(UUID id) throws IOException {
         load();
         return !accounts.getProperty("address."+id,"").isEmpty();

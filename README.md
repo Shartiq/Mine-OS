@@ -93,6 +93,15 @@ Delete sends an item to the recycle bin after confirmation. Restore with Enter. 
 
 MineCloud follows your MineID within the world. Copy files back from the cloud to download them on another computer. Free includes 5 GB. Basic offers 50 GB for 5 Ɛ, Plus 200 GB for 15 Ɛ and Premium 1 TB for 40 Ɛ. Upgrades charge the difference.
 
+### MineDisk file sharing
+
+1. Sign in with MineID, open Explorer with Ctrl+E and use the lower-left drive selector to reach MineCloud. Copy a text file there first if it is on another drive.
+2. Select the file once, click **MineDisk → Share file**, enter a MineID or a full MineMail address and choose **Grant access**.
+3. On another account, open MineCloud and navigate to the destination folder. Select **MineDisk → Shared with me → Save copy**. Refresh the list for new shares. The copy uses the recipient's quota and cannot overwrite an existing file.
+4. In **Sent**, click **Revoke** and confirm. Future downloads stop. Copies already saved stay with the recipient. Recipients can also remove incoming grants.
+
+Only the named account can download the shared version. Changes to the name or contents require sharing the new version. Items in the recycle bin are unavailable. Each account can have 64 incoming and 64 outgoing grants. The server stores permissions in the world's `mineid/minedisk.properties` file.
+
 ## Mineium and MineMail
 
 Open a built-in site from the home page or type its address. F5 reloads the page. Use the star to toggle a bookmark and **List** to browse saved links.

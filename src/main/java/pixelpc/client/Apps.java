@@ -75,6 +75,8 @@ final class Apps {
         notes=find(pixelpc.client.apps.notes.App.class);
         files=find(pixelpc.client.apps.files.App.class);
         files.hardware(specs);
+        if (signed) files.sharing(token,request->
+            ClientPlayNetworking.send(new Control("mineDisk",token.toString(),request)));
         personal=notes.drive();
         if (signed) {
             var bank=find(pixelpc.client.apps.minebank.App.class);

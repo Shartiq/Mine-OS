@@ -92,13 +92,11 @@
 
 **Проверка.** Проверить отмену, истечение срока и повтор кода. Код другого игрока или другой операции не подходит. Доступ к своей почте не требует кода из неё же.
 
-## FS-02 · MineDisk · обмен файлами
+## FS-02 · MineDisk file sharing
 
-Проверить выдачу доступа через MineCloud. Использовать хранилище ID-06. В проводнике выбрать файл и получателя по MineID. Получатель видит раздел «Доступные мне» и может сохранить копию. После ML-01 добавить выбор по адресу MineMail.
+Branch shartiq/fs-02-minedisk. Explorer opens MineDisk on the MineCloud volume. Select a text file and enter a MineID or MineMail address. Access applies to that version only. The owner can revoke access and recipients can save a copy in the current cloud folder. The MineID worker stores grants under mineid/minedisk.properties.
 
-Опорные файлы — `Drive.java`, `CloudPlan.java`, `client/apps/files/App.java`.
-
-**Проверка.** На двух ПК проверить передачу, ограничение квоты и отзыв доступа. Третий игрок не видит файл. После отзыва нельзя скачать оригинал повторно.
+MineDiskTest covers three independent accounts, persistence, revocation, quota and changing the source. SharingTest covers clicks, confirmation, delayed replies and duplicate names. In multiplayer, sign into two different MineIDs, refresh the incoming list, save a copy, revoke the grant and check that the original is no longer downloadable.
 
 ## Дальше
 

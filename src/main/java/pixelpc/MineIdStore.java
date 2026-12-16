@@ -23,6 +23,7 @@ final class MineIdStore implements AutoCloseable {
     private final Path dir;
     private final MineBank bank;
     private final MineMail mail;
+    private final MineDisk disk;
     private final SecureRandom random=new SecureRandom();
     private final ThreadPoolExecutor worker=new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(16),Thread.ofPlatform().daemon().name("MineID").factory());
@@ -48,7 +49,7 @@ final class MineIdStore implements AutoCloseable {
     }
 
     MineIdStore(Path dir) { this(dir,System::nanoTime); }
-    MineIdStore(Path dir,java.util.function.LongSupplier clock) { this.dir=dir; bank=new MineBank(dir); mail=new MineMail(dir); this.clock=clock; }
+    MineIdStore(Path dir,java.util.function.LongSupplier clock) { this.dir=dir; bank=new MineBank(dir); mail=new MineMail(dir); disk=new MineDisk(dir); this.clock=clock; }
 
     private static boolean validAvatar(String value) {
         return value.isEmpty() || value.length()==6144 && Base64.getDecoder().decode(value).length==4608;
@@ -82,6 +83,32 @@ final class MineIdStore implements AutoCloseable {
     private <T> CompletableFuture<T> run(Supplier<T> job) {
         try { return CompletableFuture.supplyAsync(job,worker); }
         catch (RejectedExecutionException full) { return CompletableFuture.failedFuture(full); }
+    }
+
+    CompletableFuture<String> mineDisk(UUID owner,UUID account,String request) {
+        return run(()->{
+            try {
+                load();
+                if (request.length()>128 || index.values().stream().noneMatch(a->a.id.equals(account) && a.owner.equals(owner)))
+                    return "denied";
+                if (request.equals("in") || request.equals("out")) {
+                    var names=new HashMap<UUID,String>();
+                    index.values().forEach(a->names.put(a.id,a.name));
+                    return disk.list(account,request.equals("out"),id->names.getOrDefault(id,"?"));
+                }
+                String[] args=request.split(" ",-1);
+                if (args.length==4 && args[0].equals("share") && args[2].matches("[0-9a-f]{64}")) {
+                    UUID to=args[3].contains("@")?mail.resolveAddress(args[3]):
+                        index.containsKey(args[3])?index.get(args[3]).id:null;
+                    if (to==null || index.values().stream().noneMatch(a->a.id.equals(to))) return "unknownUser";
+                    return disk.share(account,to,Integer.parseInt(args[1]),args[2]);
+                }
+                if (args.length==2 && (args[0].equals("copy") || args[0].equals("revoke")))
+                    return disk.access(account,UUID.fromString(args[1]),args[0].equals("revoke"));
+                return "denied";
+            } catch (IllegalArgumentException bad) { return "denied"; }
+            catch (IOException error) { return "error"; }
+        });
     }
 
     CompletableFuture<MineBank.DimeResult> dime(UUID id,String request) {
