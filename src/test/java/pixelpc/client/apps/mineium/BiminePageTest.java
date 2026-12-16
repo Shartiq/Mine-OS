@@ -7,7 +7,8 @@ import pixelpc.Bimine.Coin;
 public final class BiminePageTest {
     public static void main(String[] args) {
         var requests=new ArrayList<String>();
-        var page=new BiminePage(null);
+        var mailReady=new java.util.concurrent.atomic.AtomicBoolean();
+        var page=new BiminePage(null,mailReady::get,()->requests.add("inbox"));
         page.tick(true);
         assert requests.isEmpty();
         page.bind(UUID.randomUUID(),requests::add);
@@ -18,6 +19,12 @@ public final class BiminePageTest {
         for (var c:Coin.values()) market.append("\n0 0:").append(c.initial).append(":0");
         page.response("sync Alice 888 0 0 false 0 0"+market);
         page.click(260,60);
+        page.click(199,114);
+        assert requests.removeFirst().equals("inbox");
+        mailReady.set(true);
+        page.click(199,114);
+        assert requests.removeFirst().equals("bi:mail");
+        page.response("no-mail");
         page.click(199,133);
         assert requests.removeFirst().equals("bi:open 0 0 0 1");
         page.response("ok Alice 888 0 1 true 0 0"+market);

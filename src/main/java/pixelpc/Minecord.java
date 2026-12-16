@@ -715,6 +715,31 @@ public final class Minecord {
             }));
             return;
         }
+        if (cmd.action().equals("mailNews")) {
+            if (s.login.isEmpty() || cmd.value().length()>20 ||
+                    !java.util.Set.of("list","read","mute","resume").contains(id)) return;
+            var server=s.level.getServer();
+            var account=s.account;
+            identities.mailNews(account,id,cmd.value()).whenComplete((result,error)->server.execute(()->{
+                if (sessions.get(p)==s && account.equals(s.account) && s.active(p))
+                    reply(p,"mailNews",account.toString(),error==null?result:"error");
+            }));
+            return;
+        }
+        if (cmd.action().equals("mailProfile")) {
+            if (s.login.isEmpty() || cmd.value().length()>6300) return;
+            boolean save=id.equals("save");
+            if (!save && !id.equals("load")) return;
+            var server=s.level.getServer();
+            var account=s.account;
+            var base=profile(account);
+            var initial=new MineProfile(base.display(s.login),"",base.color(),MineProfile.ONLINE,"",base.avatar(),"");
+            identities.mailAppearance(account,initial,save?cmd.value():null).whenComplete((result,error)->server.execute(()->{
+                if (sessions.get(p)==s && account.equals(s.account) && s.active(p))
+                    reply(p,"mailProfile",account.toString(),error==null?id+"\n"+result.encode():"error");
+            }));
+            return;
+        }
         if (cmd.action().equals("mail")) {
             if (s.login.isEmpty()) { reply(p,"mail",s.account.toString(),"|0|login|"); return; }
             if (cmd.value().length()>32 || !java.util.Set.of("status","create","inbox","send","verify").contains(id)) return;

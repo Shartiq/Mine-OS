@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import static pixelpc.VideoFrame.*;
 
 final class MonitorCamera {
+    final CameraLook look=new CameraLook();
     private final CameraRaster raster;
     private final Vec3 lens;
     private final Minecraft mc;
@@ -61,14 +62,20 @@ final class MonitorCamera {
     }
 
     // Spread room sampling across ticks. Only world blocks are sampled, never the framebuffer.
-    void scan() {
-        int lines=row<HEIGHT?12:4;
-        for (int j=0;j<lines;j+=2) {
+    void scan(CameraRaster.Quality quality) {
+        look.tick();
+        // Fill the initial preview in six ticks, then progressively refine the background.
+        boolean warming=row<HEIGHT;
+        int step=warming?Math.max(2,quality.step):quality.step;
+        int lines=warming?12:quality.lines;
+        for (int j=0;j<lines;j+=step) {
             int y=row%HEIGHT;
-            row+=2;
-            for (int x=0;x<WIDTH;x+=2) {
+            row+=step;
+            for (int x=0;x<WIDTH;x+=step) {
                 int i=y*WIDTH+x;
-                var dir=new Vec3(raster.dx[i],raster.dy[i],raster.dz[i]);
+                int last=i+(step-1)*(WIDTH+1);
+                var dir=new Vec3((raster.dx[i]+raster.dx[last])*.5,
+                    (raster.dy[i]+raster.dy[last])*.5,(raster.dz[i]+raster.dz[last])*.5);
                 var hit=mc.level.clip(new ClipContext(lens,lens.add(dir.scale(12)),
                     ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,mc.player));
                 int rgb=0x8cbcea;
@@ -87,13 +94,17 @@ final class MonitorCamera {
                     int light=mc.level.getMaxLocalRawBrightness(pos.relative(hit.getDirection()));
                     rgb=CameraRaster.shade(rgb,Math.min(245,85+light*9+(axis==Direction.Axis.Y?25:0)));
                 }
-                raster.room[i]=raster.room[i+1]=raster.room[i+WIDTH]=raster.room[i+WIDTH+1]=rgb;
-                raster.wall[i]=raster.wall[i+1]=raster.wall[i+WIDTH]=raster.wall[i+WIDTH+1]=distance;
+                raster.sampleRoom(i,step,rgb,distance);
             }
         }
     }
 
     boolean ready() { return row>=HEIGHT; }
+
+    void restartScan() {
+        // Keep the last complete background while realigning to a new tile size.
+        if (ready()) row=HEIGHT;
+    }
 
     private void part(LocalPlayer p,PlayerModelPart layer,int u,int v,int outerU,int outerV,
                       int w,int h,int d,double yaw,double pitch,double x,double y,double z,double ox,double oy) {
@@ -135,6 +146,10 @@ final class MonitorCamera {
                 left?16:0,left?48:16,0,left?48:32,4,12,4,
                 body,legPitch,x,neck-.75,z,side*2,-6);
         }
+        double relative=Math.atan2(Math.sin(head-body),Math.cos(head-body));
+        double limit=Math.toRadians(80);
+        head=body+Math.clamp(relative+look.yaw,-limit,limit);
+        pitch=Math.clamp(pitch+look.pitch,-Math.PI/2,Math.PI/2);
         part(p,PlayerModelPart.HAT,0,0,32,0,8,8,8,head,pitch,x,neck,z,0,4);
         return raster.frame();
     }

@@ -41,6 +41,8 @@ final class MinecordPanel {
     private final net.minecraft.core.BlockPos monitor;
     private final CameraFeeds feeds;
     private MonitorCamera camera;
+    private CameraRaster.Quality quality=CameraRaster.Quality.STANDARD;
+    private int lastFrame;
     private int cameraWait;
     private String guild="", selected="", voice="", roster="", draft="", create="", error="";
     private boolean joined, active, visible, pending, newMessage;
@@ -182,8 +184,9 @@ final class MinecordPanel {
     private void cameraTick() {
         if (!cameraAvailable()) { stopCamera(); return; }
         try {
-            camera.scan();
-            if (ticks%3!=0 || !camera.ready()) return;
+            camera.scan(quality);
+            if (ticks-lastFrame<quality.interval || !camera.ready()) return;
+            lastFrame=ticks;
             var packet=new VideoFrame(mc.player.getUUID(),voice,camera.capture());
             feeds.add(packet,ticks);
             ClientPlayNetworking.send(packet);
@@ -639,12 +642,18 @@ final class MinecordPanel {
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
+        if (camera!=null) camera.look.cursor(mx,my);
         g.fill(4,21,420,216,BASE);
         if (!available()) { centered(g,tr("offline"),4,420,110,WHITE); return; }
         sidebar(g,mx,my);
         String heading=heading();
         g.fill(SIDE,21,420,HEADER,0xff272d41);
-        label(g,heading,161,29,feeds.any()?189:248,WHITE);
+        boolean cameraSettings=!voice.isEmpty() && cameraAvailable();
+        label(g,heading,161,29,cameraSettings?109:feeds.any()?189:248,WHITE);
+        if (cameraSettings) {
+            g.fill(275,24,354,41,quality==CameraRaster.Quality.STANDARD?0xff414965:0xff285457);
+            centered(g,tr(quality.key),275,354,29,WHITE);
+        }
         if (feeds.any()) {
             g.fill(357,24,413,41,0xff414965);
             centered(g,tr(feeds.showing()?"camChat":"camView"),357,413,29,WHITE);
@@ -664,6 +673,10 @@ final class MinecordPanel {
         if (!create.isEmpty() || ticks<errorUntil) {
             g.fill(155,47,416,65,0xff394571);
             label(g,ticks<errorUntil?error:tr("new"+create),162,52,249,WHITE);
+        }
+        if (cameraSettings && !consent && !card.open() && mx>=275 && mx<354 && my>=24 && my<41) {
+            g.fill(155,44,417,61,0xff080b15);
+            label(g,tr(quality.key+"Hint"),160,49,252,WHITE);
         }
         if (consent) {
             g.fill(155,65,418,128,0xff111728);
@@ -707,6 +720,11 @@ final class MinecordPanel {
         UUID self=accountId;
         if (x>=39 && x<SIDE && y>=184 && y<216) {
             card.show(self,mc.player.getGameProfile().name(),profile(self),true);
+            return;
+        }
+        if (!voice.isEmpty() && x>=275 && x<354 && y>=24 && y<41 && cameraAvailable()) {
+            quality=quality.next();
+            if (camera!=null) camera.restartScan();
             return;
         }
         if (feeds.any() && x>=357 && x<413 && y>=24 && y<41) { feeds.toggle(); return; }

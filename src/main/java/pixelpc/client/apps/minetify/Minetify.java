@@ -51,6 +51,10 @@ public final class Minetify {
         deletion=null;
     }
     public void releasePacket(pixelpc.TrackPacket p) { releases.receive(p,this); }
+    public java.util.concurrent.CompletableFuture<Boolean> publishStudio(String title,byte[] pcm) {
+        if (confirm!=null || deletion!=null) return java.util.concurrent.CompletableFuture.completedFuture(false);
+        return releases.publishStudio(title,pcm);
+    }
     void worldSong(Releases.Row row,byte[] data) {
         stop();
         anchor();

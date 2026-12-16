@@ -165,34 +165,42 @@ DC-01 — `36665f8`, ветка `shartiq/dc-01-shell`. DC-02 — `shartiq/dc-02-
 
 Ветка `shartiq/ui-01-mineium`, версия 0.44.1 включает DC-05. Проверить ряд сервисов, четыре ссылки справки и выбор цвета панели через настройки. Кнопка OS возвращает системную тему. На форме BiMine дождаться обновления котировок и проверить, что кнопка сохраняет текст и открывает проверку суммы без отправки перевода.
 
-## DC-07 · Crash
+## REL-01 · Mine-OS 0.53.0
 
-Ветка `shartiq/dc-07-crash`, версия 0.45.0. Сервер хранит активный полёт в bank.dat. CrashTest проверяет повтор запроса, изоляцию, падение и выплату после перезапуска. В Mineium проверить график и историю при повторном входе, отключение звука и эффектов, нажатие «Забрать» с задержкой сети.
+Branch shartiq/rel-01-integration combines DC-14 with vobenq/mu-07-publish. Check MineMail refresh and Dime audio when switching tabs. Use the same build on both clients and the server.
 
-## DC-09 · Ставки и Crash ×1000
+## UI-03 · Desktop marquee selection
 
-Ветка `shartiq/dc-09-stakes`, версия 0.46.0. Вручную проверить смену суммы в Slots и Crash и выбор полного остатка кошелька. CrashTest проверяет крупные выплаты и переход с предыдущей версии.
+Assigned to Shartiq. Start in DesktopScreen and ShortcutGrid. Hold the left mouse button on empty desktop space and drag in any direction. Draw a translucent rectangle from the press position to the cursor. Highlight intersecting shortcuts, files and folders live. Release to keep the selection. Click blank space to clear it and press Esc during a drag to cancel. Preserve single-item dragging, window controls and taskbar clicks. Check all four drag directions, empty rectangles and multiple GUI scales.
 
-## DC-08 · Plinko
+## DC-14 · Dime effects
 
-Ветка `shartiq/dc-08-plinko`, версия 0.47.0. Сервер сохраняет число рядов, уровень риска и траекторию вместе с изменением баланса. PlinkoTest перебирает 16 128 путей, проверяет ставку на весь баланс, повтор запроса и перезапуск. В Mineium сверить ячейку и историю, проверить компактное меню, выключение анимации и звука.
+Branch `shartiq/dc-14-effects`, version 0.52.0. Check payout timing, particles, sound and counters in all five games.
 
-## DC-10 · Blackjack
+## DC-13 · Dime withdrawals
 
-Ветка `shartiq/dc-10-blackjack`, версия 0.48.0. Правила в README. BlackjackTest проверяет тузы, выплаты, закрытую карту дилера, удвоение и повтор запроса после входа. В игре проверить анимации раздачи и переворота, звуки, смену масштаба, кнопку «Всё» и возврат к столу через кошелёк.
+Branch `shartiq/dc-13-withdraw`, version 0.51.0. Compare both journals after partial and full withdrawals.
+
+## DC-12 · Dime profiles
+
+Branch `shartiq/dc-12-profile`, version 0.50.0. Check records, net profit and sessions.
 
 ## DC-11 · Roulette
 
-Ветка `shartiq/dc-11-roulette`, версия 0.49.0. RouletteTest проверяет выплаты, ноль, перекрытие полей, повтор запроса и перезапуск. LobbyTest проверяет доступность всех 157 ставок, снятие фишек и положение 37 секторов при остановке. В игре проверить наведение на углы при разных масштабах GUI, кнопку «Всё» после нескольких фишек и отключение анимации.
+Branch `shartiq/dc-11-roulette`, version 0.49.0. Verify the wheel, chip total, table intersections and history.
 
-## DC-12 · Профиль Dime
+## DC-10 · Blackjack
 
-Ветка `shartiq/dc-12-profile`, версия 0.50.0. DimeStatsTest проверяет импорт журнала, расчёт итогов, границы сессий, перезапуск, разделение игроков и завершение Crash. В игре проверить переход из обзора к рекордам, прокрутку сессий и возврат в лобби при разных масштабах GUI.
+Branch `shartiq/dc-10-blackjack`, version 0.48.0. Verify deals, doubling and hand recovery.
 
-## DC-13 · Вывод из Dime в MineBank
+## DC-08 · Plinko
 
-Ветка `shartiq/dc-13-withdraw`, версия 0.51.0. DimeWithdrawalTest проверяет частичный и полный вывод, повтор запроса, перезапуск, лимит банка, активный Crash и неизменность профита. В игре проверить «Вывести всё», подтверждение, обновление обоих остатков и стрелки в истории.
+Branch `shartiq/dc-08-plinko`, version 0.47.0. Check nine layouts, bouncing, all-in and history.
 
-## DC-14 · Эффекты Dime
+## DC-09 · Bet controls and Crash ×1000
 
-Ветка `shartiq/dc-14-effects`, версия 0.52.0. LobbyTest проверяет задержку показа выплаты, переходы между играми, отключение анимации и большие балансы. В клиенте проверить совпадение эффекта с концом раунда во всех пяти играх, изменение громкости и независимые переключатели звука и анимации.
+Branch `shartiq/dc-09-stakes`, version 0.46.0. Check amount entry, all-in, doubling and halving.
+
+## DC-07 · Crash
+
+Branch `shartiq/dc-07-crash`, version 0.45.0. Check chart, payout and history after reconnecting.

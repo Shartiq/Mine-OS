@@ -223,7 +223,13 @@ public final class Bimine {
         }
 
         // action, account revision, coin index, expected free units, positive amount
-        String apply(String request) { return apply(request,false); }
+        String apply(String request) {
+            if (request.equals("mail")) {
+                if (registered) return "sync";
+                request="open 0 0 0 1";
+            }
+            return apply(request,false);
+        }
         private String apply(String request,boolean viaStore) {
             String[] a=request.split(" ",-1);
             if (a.length!=5) return "invalid";

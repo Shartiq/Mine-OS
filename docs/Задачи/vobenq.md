@@ -79,6 +79,22 @@ java -ea -cp build/tests pixelpc.client.VoiceLevelsTest
 
 **Проверка.** Отписаться от одного сайта и перезайти. Его реклама не приходит, коды доступны, чужие письма не видны.
 
+## CAM-05 · Minecord picture-in-picture
+
+Assigned to vobenq. Minimize Minecord during a voice call without leaving the channel or interrupting audio. If video is already on, keep the feed in a small corner window on the Mine-OS desktop. Never enable the camera automatically. Preserve mute and deafen. Restore the full view on click without rejoining. Stop the preview when the camera is disabled or removed. Leaving voice, signing out or closing the desktop must release the stream. Verify with two players, both with and without video, and repeat minimize and restore at several GUI scales.
+
+## CAM-01 · Camera quality
+
+With a webcam installed, cycle the voice channel header control. Switching modes must not turn the camera on. The player model and frame remain 128×72 RGB565. At 20 ticks per second, Standard and Detail target 6.67 fps (120 KiB/s per viewer before compression and headers). Eco targets 4 fps (72 KiB/s). Standard, Detail and Eco use background tiles of 2×2, 1×1 and 4×4 and trace 128, 384 and 32 rays per tick respectively. Allow 24 ticks for background refresh. Check detail and latency with one and three viewers.
+
+## MU-06 · MineStudio library
+
+Up to 32 projects per MineID and PC. StudioTest covers autosave, draft migration, duplication and WAV export. Edit a copy and confirm the original survives a restart. Check preview, undo history, importing a code on a second PC and exporting the same title twice.
+
+## MU-07 and CAM-02 · Integration checks
+
+Branch vobenq/mu-07-publish includes ML-01 through ML-03, CAM-01 and CAM-02, MU-06 and MU-07. Publish a named project and listen from another MineID. Check gaze at all four corners and when the cursor leaves the window. Confirm that the in-world pose stays unchanged.
+
 ## Дальше
 - [[Веб-камера]] и [[Телевидение и кино]] · Качество видео и трансляции. Для новых моделей устройств свериться с [[malyxon]].
 

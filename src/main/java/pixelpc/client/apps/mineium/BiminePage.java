@@ -1,6 +1,7 @@
 package pixelpc.client.apps.mineium;
 
 import java.util.*;
+import net.minecraft.network.chat.Component;
 import java.util.function.Consumer;
 import java.math.BigDecimal;
 import java.time.*;
@@ -120,7 +121,13 @@ final class BiminePage {
         }
     }
 
-    BiminePage(Font font) { this.font=font; }
+    private final java.util.function.BooleanSupplier hasMail;
+    private final Runnable openMail;
+    BiminePage(Font font,java.util.function.BooleanSupplier hasMail,Runnable openMail) {
+        this.font=font;
+        this.hasMail=hasMail;
+        this.openMail=openMail;
+    }
     void bind(UUID id,Consumer<String> sender) { token=id; send=sender; }
     void leave() { previewAfterRefresh=false; typing=confirm=false; refresh=0; profile=null; }
     void tick(boolean shown) {
@@ -141,6 +148,8 @@ final class BiminePage {
         confirm=false;
         send.accept("bi:"+action);
     }
+    private static String tr(String key) { return Component.translatable("gui.pixelpc.bimine."+key).getString(); }
+    private String noticeText() { return notice.equals("needMail")?tr(notice):notice; }
     private void message(String text) { notice=text; messageTicks=70; }
     void receive(Control cmd) {
         if (token==null || !cmd.target().equals(token.toString()) || !cmd.action().equals("bimine")) return;
@@ -152,6 +161,7 @@ final class BiminePage {
         previewAfterRefresh=background=false;
         boolean lookup=searching;
         searching=false;
+        if (data.equals("no-mail")) { message("needMail"); return; }
         if (data.equals("busy")) { refresh=10; if (!silent || preview) message("Банк занят. Обновляю данные"); return; }
         try {
             if (lookup) {
@@ -289,6 +299,11 @@ final class BiminePage {
             return;
         }
         if (!joined) {
+            if (x>=150 && x<330 && y>=105 && y<124 && wait==0) {
+                if (hasMail.getAsBoolean()) request("mail");
+                else openMail.run();
+                return;
+            }
             if (x>=166 && x<314 && y>=130 && y<147 && wait==0) request("open 0 0 0 1");
             return;
         }
@@ -350,7 +365,7 @@ final class BiminePage {
             if (i==tab) g.fill(left+6,69,left+50,70,GOLD);
         }
         if (rows==null) {
-            text(g,send==null?"Нужен вход через MineID":messageTicks>0?notice:"Загрузка рынка...",80,121,322,GRAY);
+            text(g,send==null?"Нужен вход через MineID":messageTicks>0?noticeText():"Загрузка рынка...",80,121,322,GRAY);
             return;
         }
         g.enableScissor(64,72,416,214);
@@ -360,8 +375,9 @@ final class BiminePage {
             my=y>=72?y+offset:-1;
             if (tab==0) overview(g);
             else if (!joined) {
-                text(g,"Профиль Bimine через MineID и MineBank",124,106,276,WHITE);
-                button(g,"Создать профиль",166,130,148,17,true);
+                text(g,tr("signIn"),204,85,110,WHITE);
+                button(g,tr(hasMail.getAsBoolean()?"continue":"create"),150,105,180,19,true);
+                button(g,tr("mineId"),166,130,148,17,false);
             } else switch(tab) {
                 case 1 -> exchange(g);
                 case 2 -> wallet(g);
@@ -375,7 +391,7 @@ final class BiminePage {
         }
         if (messageTicks>0) {
             g.fill(67,198,411,213,LINE);
-            text(g,notice,74,201,331,GOLD);
+            text(g,noticeText(),74,201,331,GOLD);
         }
     }
 

@@ -11,7 +11,9 @@ final class Releases {
     final List<Row> rows=new ArrayList<>();
     int offset;
     String status="";
-    private AudioTrack.DecoderTask upload;
+    private java.util.function.IntFunction<byte[]> upload;
+    private int uploadSize;
+    private java.util.concurrent.CompletableFuture<Boolean> studio;
     private Row selected;
     private byte[] received;
     private int position;
@@ -20,6 +22,8 @@ final class Releases {
     static String tr(String key) { return Component.translatable("gui.pixelpc.mu."+key).getString(); }
     boolean busy() { return timeout!=0; }
     void reset() {
+        if (studio!=null) studio.complete(false);
+        studio=null;
         timeout=position=0;
         received=null;
         upload=null;
@@ -50,8 +54,19 @@ final class Releases {
     }
     void publish(String title,AudioTrack.DecoderTask source) {
         reset();
-        upload=source;
-        send(new TrackPacket("put",title,source.length*1600));
+        upload=source::chunk;
+        uploadSize=source.length*1600;
+        send(new TrackPacket("put",title,uploadSize));
+    }
+    java.util.concurrent.CompletableFuture<Boolean> publishStudio(String title,byte[] pcm) {
+        if (busy() || pcm.length==0 || pcm.length%1600!=0 || pcm.length>TrackStore.MAX)
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
+        reset();
+        studio=new java.util.concurrent.CompletableFuture<>();
+        uploadSize=pcm.length;
+        upload=offset->Arrays.copyOfRange(pcm,offset,Math.min(offset+TrackStore.CHUNK,pcm.length));
+        send(new TrackPacket("put",title,uploadSize));
+        return studio;
     }
     void remove(Row row) { send(new TrackPacket("remove",row.id(),0)); }
     void play(Row row) {
@@ -69,13 +84,16 @@ final class Releases {
                     if (parts.length==3 && rows.size()<32) rows.add(new Row(parts[0],parts[1],parts[2],p.offset()==1));
                 }
                 case "end" -> { reset(); if (rows.isEmpty()) status=tr("empty"); }
-                case "saved" -> list();
+                case "saved" -> {
+                    if (studio!=null) studio.complete(true);
+                    list();
+                }
                 case "next" -> {
-                    if (upload==null || p.offset()!=position || position>=upload.length*1600) throw new IllegalArgumentException();
-                    byte[] data=upload.chunk(position);
+                    if (upload==null || p.offset()!=position || position>=uploadSize) throw new IllegalArgumentException();
+                    byte[] data=upload.apply(position);
                     send(new TrackPacket("part","",position,data));
                     position+=data.length;
-                    status=tr("sending")+" "+position*100/(upload.length*1600)+"%";
+                    status=tr("sending")+" "+position*100/uploadSize+"%";
                 }
                 case "audio" -> {
                     int size=Integer.parseInt(p.key());

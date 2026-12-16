@@ -15,31 +15,48 @@ public final class App implements DesktopApp,SteamineGame {
     private static final int BG=0xff111420, PANEL=0xff24293e, FG=0xffeff3ff, DIM=0xffacb5d0, MINT=0xff68ead0;
     private static final int[] COLOR={0xffff9268,0xffffc366,0xfffc8298,0xffe5a4fa,0xff8daeff,0xff65dfb0,0xffba94ff,0xff6dd7f7};
     private static final String[] PITCH={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
-    private final Context ctx;
+    final Context ctx;
     private final Synth synth=new Synth();
     private final VoiceAudio audio=new VoiceAudio();
     private final Deque<byte[]> history=new ArrayDeque<>();
     private Project p=new Project();
     private int bar, lane, octave=1, drag=-1, pitch, saveIn;
     private boolean gainDrag, loaded, error;
-    private Path file;
+    private StudioLibrary library;
+    private final ProjectBrowser browser=new ProjectBrowser(this);
     public App(Context ctx) { this.ctx=ctx; }
     public String title() { return "MineStudio"; }
-    public String windowTitle() { return "MineStudio 1.0"; }
+    public String windowTitle() { return library==null?"MineStudio":"MineStudio · "+library.active().name(); }
     public int order() { return 51; }
     public Window window() { return Window.FULL; }
     public String steamineId() { return "minestudio"; }
     public String record() { return ""; }
     public int background() { return BG; }
-    private String tr(String id) { return Component.translatable("gui.pixelpc.studio."+id).getString(); }
+    String tr(String id) { return Component.translatable("gui.pixelpc.studio."+id).getString(); }
     public void open() {
         if (loaded) return;
         loaded=true;
-        file=FabricLoader.getInstance().getConfigDir().resolve("minestudio").resolve(ctx.account()+"-"+ctx.device()+".mstudio");
+        var file=FabricLoader.getInstance().getConfigDir().resolve("minestudio").resolve(ctx.account()+"-"+ctx.device()+".mstudio");
         try {
-            if (Files.exists(file)) p=Project.unpack(Files.readAllBytes(file));
-            else p.demo();
-        } catch (IOException ex) { error=true; }
+            library=StudioLibrary.load(file,tr("draft"),tr("demo"));
+            activate();
+        } catch (IOException ex) { error=true; loaded=false; }
+    }
+    void activate() {
+        stop();
+        focus(false);
+        history.clear();
+        bar=lane=saveIn=0;
+        octave=1;
+        p=library.active().project();
+        error=false;
+    }
+    private void projects() {
+        stop();
+        focus(false);
+        if (library==null) { open(); return; }
+        if (saveIn>0 || error) save();
+        if (!error) browser.show(library);
     }
     private void edit() {
         if (history.size()==32) history.removeFirst();
@@ -56,21 +73,27 @@ public final class App implements DesktopApp,SteamineGame {
         } catch (IOException ex) { error=true; }
     }
     private void save() {
-        if (file==null) return;
-        try { p.save(file); error=false; }
+        if (library==null) return;
+        try { library.save(p); error=false; }
         catch (IOException ex) { error=true; }
         saveIn=0;
     }
-    private void stop() { synth.stop(); audio.close(); }
+    void stop() { synth.stop(); audio.close(); }
+    int playhead() { return synth.step; }
+    void listen() {
+        if (synth.playing) stop();
+        else { audio.resetFailure(); synth.start(0); }
+    }
     private void play() {
         if (synth.playing) stop();
         else { audio.resetFailure(); synth.start(bar); }
     }
     public void focus(boolean visible) { if (!visible) { drag=-1; gainDrag=false; } }
-    public void close() { focus(false); stop(); if (saveIn>0) save(); }
-    public void dispose() { close(); }
+    public void close() { browser.hide(); focus(false); stop(); if (saveIn>0 || error) save(); }
+    public void dispose() { browser.dispose(); close(); }
     public void tick(boolean visible) {
-        if (synth.active()) audio.play(ctx.account(),synth.frame(p));
+        browser.tick();
+        if (synth.active()) audio.play(ctx.account(),synth.frame(browser.visible?browser.selected():p));
         if (saveIn>0 && --saveIn==0) save();
     }
     private void preview(int key) { if (!synth.playing) synth.note(p,lane,key,5200); }
@@ -98,20 +121,22 @@ public final class App implements DesktopApp,SteamineGame {
         }
     }
     public boolean press(double x,double y,int button) {
+        if (browser.visible || library==null) return button!=0;
         if (button!=1) return false;
         grid((int)x,(int)y,true);
         return true;
     }
     public void click(double dx,double dy) {
         int x=(int)dx,y=(int)dy;
+        if (library==null) { open(); return; }
+        if (browser.visible) { browser.click(x,y); return; }
         if (y>=22 && y<44) {
             if (x<37) play();
             else if (x<66) stop();
             else if (x<87) tempo(-1);
             else if (x>=138 && x<158) tempo(1);
             else if (x>=162 && x<230) undo();
-            else if (x>=232 && x<300) { edit(); p=new Project(); bar=0; stop(); }
-            else if (x>=302 && x<362) { edit(); p=new Project(); p.demo(); bar=0; stop(); }
+            else if (x>=232 && x<362) projects();
             else if (x>=364) save();
         } else if (y>=45 && y<63) {
             if (x<110 && x>=6) {
@@ -132,6 +157,7 @@ public final class App implements DesktopApp,SteamineGame {
         } else grid(x,y,false);
     }
     public void move(double x,double y) {
+        if (browser.visible || library==null) return;
         if (gainDrag) { p.volume[lane]=Math.clamp((int)x-115,0,100); saveIn=30; }
         if (drag>=0) {
             int end=bar*16+Math.clamp((int)(x-146)/17,0,15);
@@ -143,13 +169,24 @@ public final class App implements DesktopApp,SteamineGame {
         if (button==0) { drag=-1; gainDrag=false; }
     }
     public boolean scroll(double x,double y,double delta) {
+        if (library==null) return true;
+        if (browser.visible) { browser.scroll(delta); return true; }
         int n=delta>0?1:-1;
         if (y<44) tempo(n);
         else if (x<112) cycle(n);
         else octave=Math.clamp(octave+n,0,2);
         return true;
     }
+    public boolean type(String text) {
+        if (!browser.visible) return false;
+        browser.type(text);
+        return true;
+    }
     public boolean key(KeyEvent e) {
+        if (library==null) return false;
+        if (browser.visible) { browser.key(e); return true; }
+        if ((e.modifiers()&2)!=0 && e.key()==79) { projects(); return true; }
+        if ((e.modifiers()&2)!=0 && e.key()==83) { save(); return true; }
         if ((e.modifiers()&2)!=0 && e.key()==90) { undo(); return true; }
         if (e.key()==32) { play(); return true; }
         int i="AWSEDFTGYHUJ".indexOf(e.key());
@@ -157,11 +194,11 @@ public final class App implements DesktopApp,SteamineGame {
         synth.note(p,lane,octave*12+i,5000);
         return true;
     }
-    private void text(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
+    void text(GuiGraphicsExtractor g,String s,int x,int y,int width,int color) {
         var f=ctx.mc().font;
         g.text(f,f.plainSubstrByWidth(s,width),x,y,color,false);
     }
-    private void button(GuiGraphicsExtractor g,int x,int right,int y,String s,boolean on) {
+    void button(GuiGraphicsExtractor g,int x,int right,int y,String s,boolean on) {
         int h=y==23?19:16;
         g.fill(x,y,right,y+h,on?MINT:PANEL);
         var f=ctx.mc().font;
@@ -170,14 +207,15 @@ public final class App implements DesktopApp,SteamineGame {
     }
     public void render(GuiGraphicsExtractor g,int mx,int my) {
         g.fill(4,21,420,216,BG);
+        if (library==null) { text(g,tr("loadError"),18,100,384,FG); return; }
+        if (browser.visible) { browser.render(g,mx,my); return; }
         button(g,6,35,23,synth.playing?"II":">",true);
         button(g,37,65,23,"■",false);
         button(g,68,86,23,"-",false);
         text(g,p.bpm+" BPM",90,29,48,FG);
         button(g,138,157,23,"+",false);
         button(g,162,230,23,tr("undo"),false);
-        button(g,232,300,23,tr("new"),false);
-        button(g,302,362,23,tr("demo"),false);
+        button(g,232,362,23,tr("projects")+"  ·  "+library.size(),true);
         button(g,364,418,23,error?"!":saveIn>0?tr("save")+"*":tr("save"),false);
         for (int i=0;i<4;i++) button(g,6+i*26,30+i*26,46,(i>=p.bars?"+":"")+(i+1),i==bar);
         button(g,112,172,46,tr("copy"),false);
@@ -217,7 +255,7 @@ public final class App implements DesktopApp,SteamineGame {
         g.fill(115,203,215,211,PANEL);
         g.fill(115,203,115+p.volume[lane],211,COLOR[lane]);
         text(g,p.volume[lane]+"%",220,203,32,FG);
-        text(g,audio.failed()?tr("audio"):tr(lane<4?"beatHint":"noteHint"),254,203,163,DIM);
+        text(g,error?tr("writeError"):audio.failed()?tr("audio"):tr(lane<4?"beatHint":"noteHint"),254,203,163,error?COLOR[2]:DIM);
     }
     public void icon(GuiGraphicsExtractor g) {
         g.fill(0,0,22,21,0xff241b42);

@@ -5,6 +5,19 @@ import static pixelpc.VideoFrame.*;
 
 // Pinhole camera. Coordinates are relative to the lens, in blocks.
 final class CameraRaster {
+    enum Quality {
+        STANDARD("camStandard",2,4,3), DETAIL("camDetail",1,3,3), ECO("camEco",4,4,5);
+        final String key;
+        final int step,lines,interval;
+        Quality(String key,int step,int lines,int interval) {
+            this.key=key;
+            this.step=step;
+            this.lines=lines;
+            this.interval=interval;
+        }
+        Quality next() { return values()[(ordinal()+1)%values().length]; }
+    }
+
     final double[] dx=new double[WIDTH*HEIGHT], dy=new double[dx.length], dz=new double[dx.length];
     final double[] wall=new double[dx.length], depth=new double[dx.length];
     final int[] room=new int[dx.length], color=new int[dx.length];
@@ -19,6 +32,13 @@ final class CameraRaster {
         }
         Arrays.fill(wall,16);
         Arrays.fill(room,0x8bbbec);
+    }
+
+    void sampleRoom(int index,int step,int rgb,double distance) {
+        for (int j=0;j<step;j++,index+=WIDTH) {
+            Arrays.fill(room,index,index+step,rgb);
+            Arrays.fill(wall,index,index+step,distance);
+        }
     }
 
     void begin() {

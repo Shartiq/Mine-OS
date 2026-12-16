@@ -97,6 +97,7 @@ public class BimineTest {
         assert bank.steamine(a.id(),0)==100 && bank.library(a.id(),false).balance()==700;
         call(bank,a,"sell 8 0 9997 3","ok");
         assert call(bank,a,"sync","sync").startsWith("sync Alpha 700 200 ");
+        assert call(new MineBank(path),a,"mail","sync").equals(call(bank,a,"sync","sync"));
         call(bank,a,"privacy 9 0 0 1","ok");
         assert bank.profile(b.id(),a).equals("hidden");
         assert bank.steamine(b.id(),0)==0 && bank.library(b.id(),false).balance()==100;
