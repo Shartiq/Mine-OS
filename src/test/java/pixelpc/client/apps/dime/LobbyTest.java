@@ -3,7 +3,42 @@ package pixelpc.client.apps.dime;
 import java.nio.file.Files;
 
 public final class LobbyTest {
+    private static void roundEffects() {
+        var fx=new RoundEffects();
+        long ms=1_000_000L;
+        String[] results={"spun","cashed","dropped","settled","rolled"};
+        for (int i=0;i<results.length;i++) {
+            assert RoundEffects.gameFor(results[i])==i;
+            fx.begin(i,1000,1150,100,150,true,0);
+            assert fx.tick(i,true,1150,300*ms)==0;
+            assert fx.display(1150,300*ms)==900;
+            assert fx.tick(i,false,1150,400*ms)>0;
+            assert fx.tick(i,false,1150,450*ms)==0;
+            assert fx.display(1150,730*ms)==1025;
+            assert fx.display(1150,1100*ms)==1150;
+            assert fx.tick(i,false,1150,2000*ms)==0;
+        }
+        for (String status:new String[]{"ok","active","dealt","withdrawn","done","stale"})
+            assert RoundEffects.gameFor(status)==-1;
+        assert RoundEffects.gameFor("bust")==1;
+        fx.begin(1,500,0,0,0,true,0);
+        assert fx.display(0,120*ms)==250 && fx.tick(1,false,0,130*ms)==0;
+        fx.begin(1,0,0,500,-500,true,0);
+        assert fx.tick(1,false,0,ms)<.6f && fx.tick(1,false,0,120*ms)==0;
+        fx.begin(3,0,500,500,0,true,0);
+        assert fx.tick(3,false,500,ms)==1 && fx.display(500,330*ms)==500;
+        fx.begin(0,100,500,100,400,false,0);
+        assert fx.display(500,0)==500 && fx.tick(0,false,500,0)>0;
+        fx.begin(2,10,Long.MAX_VALUE,10,Long.MAX_VALUE-10,true,0);
+        assert fx.tick(2,false,Long.MAX_VALUE,300*ms)>0;
+        assert fx.display(Long.MAX_VALUE,630*ms)>0 && fx.display(Long.MAX_VALUE,960*ms)==Long.MAX_VALUE;
+        assert fx.tick(4,false,123,980*ms)==0 && fx.display(123,980*ms)==123;
+        assert fx.tick(2,false,123,990*ms)==0;
+        System.out.println("Dime effects: 5 games, delayed payouts, mute-independent counter, outcomes and navigation OK");
+    }
+
     public static void main(String[] args) throws Exception {
+        roundEffects();
         assert DimeMoney.bet("0,01")==1 && DimeMoney.bet("12345678912345.67")==1234567891234567L;
         assert DimeMoney.bet("9999999999999999.99")==999999999999999999L;
         assert DimeMoney.bet("10000000000000000")==0 && DimeMoney.bet("-2")==0;

@@ -28,6 +28,8 @@ public final class DimeSite {
     private String amount="",notice="";
     private int waiting,offset;
     private long revision=-1,bank,balance;
+    private final RoundEffects effects=new RoundEffects();
+    private boolean visible;
     private final Flight flight=new Flight();
     private long nextLaunch;
     private final Reels reels=new Reels();
@@ -37,7 +39,7 @@ public final class DimeSite {
     private final String[] bets={"0.50","0.50","0.50","0.50","0.50"};
     private boolean editingBet;
     private String draft="";
-    private record Entry(String date,String amount,String after,long stake,Slots result,int crash,Plinko ball,CardTable.View hand,int number) {}
+    private record Entry(String date,long delta,String amount,String after,long stake,Slots result,int crash,Plinko ball,CardTable.View hand,int number) {}
     private long stake() { return bet(bets[ui.game]); }
 
     private void setStake(long cents) {
@@ -79,8 +81,8 @@ public final class DimeSite {
     }
 
     private void tone(float pitch) {
-        if (ui.sound && !DesktopAudio.muted()) ctx.mc().getSoundManager().play(
-            SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(),pitch,.11f));
+        if (visible && ui.sound && !DesktopAudio.muted()) ctx.mc().getSoundManager().play(
+            SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(),pitch,.11f*DesktopAudio.gain()));
     }
     private void spin() {
         if (waiting>0 || reels.running() || !linked) return;
@@ -98,6 +100,7 @@ public final class DimeSite {
         else {
             wallet=confirm=false;
             revision=-1;
+            effects.clear();
             profile.close();
             entries=java.util.List.of();
             cards.reset();
@@ -105,7 +108,9 @@ public final class DimeSite {
             flight.clear();
         }
     }
-    public void tick() {
+    private int activeGame() { return !visible || wallet || profile.visible || !linked?-1:ui.game; }
+    public void tick(boolean visible) {
+        this.visible=visible;
         if (waiting>0 && --waiting==0) failed();
         if (linked && waiting==0 && revision>=0 && flight.check() && ClientPlayNetworking.canSend(Control.TYPE))
             ClientPlayNetworking.send(new Control("dime",ctx.account().toString(),"watch "+flight.id));
@@ -117,10 +122,22 @@ public final class DimeSite {
         if (pitch>0 && ui.game==2 && !wallet) tone(pitch);
         int stop=reels.tick();
         if (stop>0 && ui.game==0 && !wallet)
-            tone(stop==3 && won()?1.9f:.65f+stop*.2f);
+            tone(.65f+stop*.2f);
+        boolean moving=switch (ui.game) {
+            case 0 -> reels.running();
+            case 2 -> pins.moving();
+            case 3 -> cards.moving();
+            case 4 -> wheel.moving();
+            default -> false;
+        };
+        float cue=effects.tick(activeGame(),moving,balance,System.nanoTime());
+        if (cue>0 && ui.sound && !DesktopAudio.muted())
+            ctx.mc().getSoundManager().play(SimpleSoundInstance.forUI(
+                (cue<.6f?SoundEvents.NOTE_BLOCK_BASS:SoundEvents.NOTE_BLOCK_BELL).value(),cue,.16f*DesktopAudio.gain()));
     }
     private void failed() {
         revision=-1;
+        effects.clear();
         notice="unavailable";
         confirm=false;
     }
@@ -172,11 +189,13 @@ public final class DimeSite {
                 if (number<0 && hand==null && ball==null && fields.length!=3 && fields.length!=5 && !(fields.length==6 && fields[4].equals("crash"))) { failed(); return; }
                 long delta=Long.parseLong(fields[1]);
                 Slots result=fields.length==5?new Slots(Integer.parseInt(fields[4])):null;
-                rows.add(new Entry(DATE.format(java.time.Instant.ofEpochSecond(Long.parseLong(fields[0]))),
+                rows.add(new Entry(DATE.format(java.time.Instant.ofEpochSecond(Long.parseLong(fields[0]))),delta,
                     (delta<0?"-":"+")+format(Math.abs(delta)),format(Long.parseLong(fields[2])),
                     fields.length==3?0:Long.parseLong(fields[3]),result,fields.length==6 && number<0?Integer.parseInt(fields[5]):0,ball,hand,number));
             }
+            long before=balance;
             long nextRevision=Long.parseLong(header[1]);
+            boolean freshRound=revision>=0 && nextRevision>revision && !snapshot;
             if (revision!=nextRevision) wheel.clear();
             revision=nextRevision;
             bank=Long.parseLong(header[2]);
@@ -187,40 +206,40 @@ public final class DimeSite {
             if (notice.equals("rolled")) {
                 if (entries.isEmpty() || entries.getFirst().number<0) { failed(); return; }
                 wheel.begin(entries.getFirst().number,ui.animations && ui.game==4 && !wallet);
-                if (!ui.animations && ui.game==4 && !wallet) tone(1.65f);
                 notice="";
             }
             boolean dealt=notice.equals("dealt") || notice.equals("settled");
             CardTable.View table=playing?new CardTable.View(Long.parseLong(header[5]),header[6],header[7],"turn"):
                 entries.isEmpty()?null:entries.getFirst().hand;
             cards.update(table,dealt && ui.animations);
-            if (dealt) {
-                notice="";
-                if (!ui.animations && ui.game==3 && !wallet) tone(1.2f);
-            }
+            if (dealt) notice="";
             if (header.length==7) {
                 flight.sync(Long.parseLong(header[4]),Long.parseLong(header[5]),Long.parseLong(header[6]));
                 notice="active";
             } else {
-                if (flight.active()) {
-                    nextLaunch=System.nanoTime()+800_000_000L;
-                    if (ui.game==1 && !wallet) tone(notice.equals("cashed")?1.8f:.6f);
-                }
+                if (flight.active()) nextLaunch=System.nanoTime()+800_000_000L;
                 flight.clear();
             }
             if (notice.equals("cashed") || notice.equals("bust")) notice="";
             if (!entries.isEmpty() && entries.getFirst().result!=null) {
                 boolean fresh=notice.equals("spun");
                 reels.start(entries.getFirst().result,fresh && ui.animations);
-                if (fresh && !ui.animations && ui.game==0) tone(won()?1.9f:.8f);
             }
             if (notice.equals("dropped")) {
                 notice="";
                 if (entries.isEmpty() || entries.getFirst().ball==null) { failed(); return; }
                 pins.begin(entries.getFirst().ball,ui.animations);
-                if (!ui.animations && ui.game==2 && !wallet) tone(1.3f);
             }
             if (notice.equals("done") || notice.equals("withdrawn")) { amount=""; feedback(); }
+            if (freshRound && activeGame()>=0) {
+                int game=RoundEffects.gameFor(header[0]);
+                if (game==ui.game && !rows.isEmpty()) {
+                    Entry last=rows.getFirst();
+                    effects.begin(game,before,balance,last.stake,last.delta,ui.animations,System.nanoTime());
+                } else if ((playing && ui.game==3 || flight.active() && ui.game==1) && balance!=before) {
+                    effects.begin(ui.game,before,balance,0,0,ui.animations,System.nanoTime());
+                } else effects.clear();
+            }
             if (profile.visible && !snapshot) request("profile");
         } catch (IllegalArgumentException | java.time.DateTimeException e) { failed(); }
     }
@@ -350,6 +369,7 @@ public final class DimeSite {
             loaded=true;
         }
         profile.close();
+        effects.clear();
         editingBet=false;
         wallet=confirm=false;
         amount="";
@@ -362,8 +382,8 @@ public final class DimeSite {
     }
     private void feedback() {
         transition=System.nanoTime();
-        if (ui.sound && !DesktopAudio.muted()) ctx.mc().getSoundManager().play(
-            SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(),1.62f,.09f));
+        if (visible && ui.sound && !DesktopAudio.muted()) ctx.mc().getSoundManager().play(
+            SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(),1.62f,.09f*DesktopAudio.gain()));
     }
     String tr(String id) { return Component.translatable("gui.pixelpc.dime."+id).getString(); }
     private void art(GuiGraphicsExtractor g,Identifier id,int x,int y,int w,int h) {
@@ -485,6 +505,7 @@ public final class DimeSite {
             return;
         }
         if (walletButton(x,y) && linked) {
+            effects.clear();
             wallet=true;
             withdraw=confirm=false;
             ui.search=false;
@@ -591,15 +612,28 @@ public final class DimeSite {
     }
     private void detail(GuiGraphicsExtractor g,int x,int w) {
         int id=ui.game;
+        effects.retain(id);
         button(g,x,27,77,18,"< "+tr("back"),TILE,WHITE);
-        text(g,"DIME   /   "+TITLES[id],x+85,32,180,SUB);
+        text(g,"DIME / "+TITLES[id],x+83,32,195-x,SUB);
+        long now=System.nanoTime();
+        String cash=!linked?account:revision<0?"—":format(effects.display(balance,now));
+        button(g,282,27,100,18,"+ "+cash,0xff423875,GOLD);
         box(g,386,27,26,18,hover(386,27,26,18)?HOVER:TILE);
         starIcon(g,395,31,ui.favorites.contains(id)?GOLD:SUB);
-        if (id==3) { drawBlackjack(g,x); return; }
-        if (id==2) { drawPlinko(g,x); return; }
-        if (id==1) { drawCrash(g,x); return; }
-        if (id==0) { drawSlots(g,x); return; }
-        drawRoulette(g,x);
+        int cx=(x+412)/2,cy=106;
+        switch (id) {
+            case 0 -> { drawSlots(g,x); cx=(x+297)/2; cy=99; }
+            case 1 -> { drawCrash(g,x); cx=304; cy=75; }
+            case 2 -> {
+                drawPlinko(g,x);
+                var b=pins.board();
+                cx=x+(412-x)*(2*b.column(b.rows())+1)/(2*(b.rows()+1));
+                cy=154;
+            }
+            case 3 -> { drawBlackjack(g,x); cy=121; }
+            case 4 -> { drawRoulette(g,x); cy=82; }
+        }
+        effects.draw(g,this,x,cx,cy,ACCENT[id],now);
     }
 
     private long available() { return ui.game==4?Math.max(0,balance-wheel.total()):balance; }
@@ -627,8 +661,6 @@ public final class DimeSite {
 
     private void drawRoulette(GuiGraphicsExtractor g,int x) {
         boolean busy=wheel.moving() || waiting>0 || reels.running() || pins.moving() || cards.moving();
-        String cash=!linked?account:revision<0 || wheel.moving()?"—":format(balance);
-        button(g,282,27,100,18,"+ "+cash,0xff423875,GOLD);
         int left=(x+96)/2;
         if (wheel.moving()) {
             box(g,x,49,412-x,130,NAV);
@@ -687,8 +719,6 @@ public final class DimeSite {
     private void drawBlackjack(GuiGraphicsExtractor g,int x) {
         var hand=cards.view();
         boolean busy=waiting>0 || cards.moving() || pins.moving() || reels.running();
-        String cash=!linked?account:revision<0 || cards.moving()?"—":format(balance);
-        button(g,282,27,100,18,"+ "+cash,0xff423875,GOLD);
         cards.draw(g,ctx.mc().font,x,tr("dealer"),tr("player"));
         String status=tr("bjHint");
         int color=SUB;
@@ -737,8 +767,6 @@ public final class DimeSite {
         boolean match=last!=null && b.equals(last.ball);
         boolean busy=waiting>0 || pins.moving() || reels.running();
         long paid=match?b.payout(last.stake):0;
-        String cash=!linked?account:revision<0?"—":format(balance-(pins.moving()?paid:0));
-        button(g,282,27,100,18,"+ "+cash,0xff423875,GOLD);
         for (int i=0;i<3;i++) {
             button(g,x+55*i,49,53,17,tr("risk"+i),b.risk()==i?BLUE:TILE,WHITE);
             button(g,322+30*i,49,28,17,""+(8+i*2),n==8+i*2?BLUE:TILE,WHITE);
@@ -777,7 +805,6 @@ public final class DimeSite {
         request("launch "+revision+" "+stake());
     }
     private void drawCrash(GuiGraphicsExtractor g,int x) {
-        button(g,282,27,100,18,"+ "+(!linked?account:revision<0?"—":format(balance)),0xff423875,GOLD);
         boolean active=flight.active();
         Entry last=null;
         box(g,x,50,326-x,102,NAV);
@@ -825,9 +852,6 @@ public final class DimeSite {
         Entry last=entries.isEmpty()?null:entries.getFirst();
         boolean result=last!=null && last.result!=null;
         boolean win=result && won() && !moving;
-        String cash=!linked?account:revision<0?"—":format(moving && result?
-            balance-last.stake*last.result.multiplier():balance);
-        button(g,282,27,100,18,"+ "+cash,0xff423875,GOLD);
         box(g,x,50,297-x,98,0xff28203e);
         reels.draw(g,x,297-x,win);
         box(g,301,50,111,98,NAV);
@@ -854,7 +878,7 @@ public final class DimeSite {
         drawBet(g,x,waiting>0 || reels.running());
         button(g,285,183,127,28,busy?"...":!linked?account:cards.open()?"Blackjack":flight.active()?"Crash":tr(revision<0?"refresh":"spin"),busy?TILE:BLUE,WHITE);
     }
-    private void show(int id) { ui.view(Math.floorMod(id,5)); feedback(); }
+    private void show(int id) { effects.clear(); ui.view(Math.floorMod(id,5)); feedback(); }
     private void star(int id) { ui.star(id); save(); feedback(); }
     private void select(int x,int y) {
         int left=edge()+8;

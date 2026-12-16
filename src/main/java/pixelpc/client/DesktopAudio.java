@@ -5,7 +5,7 @@ public final class DesktopAudio {
     private static volatile int level=100;
     static void set(int percent) { level=Math.clamp(percent,0,100); }
     public static boolean muted() { return level==0; }
-    static float gain() { return level/100f; }
+    public static float gain() { return level/100f; }
     static byte[] mix(byte[] source) {
         return scale(source,level);
     }

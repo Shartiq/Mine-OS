@@ -158,7 +158,7 @@ final class Mineium {
         return true;
     }
 
-    void tick(boolean visible) { exchange.tick(visible && bimine()); ticks++; mail.tick(); dime.tick(); if (tab!=null) tab.syncMute(); }
+    void tick(boolean visible) { exchange.tick(visible && bimine()); ticks++; mail.tick(); dime.tick(visible && nativeSite() && page==DIME && !mail.auth); if (tab!=null) tab.syncMute(); }
     private String tr(String key) { return Component.translatable("gui.pixelpc.web."+key).getString(); }
 
     private void visit(int next) {
