@@ -91,7 +91,7 @@ final class Holdem {
         }
         hand++;
         done=showdown=false;
-        shown=pot=0;
+        bluffs=shown=pot=0;
         price=increment=BIG;
         for (int i=0;i<52;i++) deck[i]=i;
         for (int i=51;i>0;i--) {
@@ -228,16 +228,24 @@ final class Holdem {
         }
         for (int i=0;i<N;i++) stack[i]+=award[i];
     }
-    void bot() {
+    private int bluffs;
+    void bot() { bot(PokerBot.Level.NORMAL); }
+    private void bot(PokerBot.Level level) {
         int i=actor;
-        int a=hole[i][0]%13,b=hole[i][1]%13;
-        int quality=shown==0?(a==b?3:a+b>=17?2:0):Math.min(4,strength(i)/UNIT);
-        int call=price-bet[i], min=minRaise(i);
-        int roll=random.nextInt(100);
-        if (call>0 && roll<Math.min(68,call*120/(pot+call)+10)-quality*13) act(-1);
-        else if (min>0 && roll>=94-quality*5 && (price<150 || quality>=3))
-            act(Math.clamp(price+Math.max(BIG,pot/2),min,limit(i)));
-        else act(0);
+        boolean finalAction=true;
+        for (int j=next(i);j!=i;j=next(j)) {
+            if (stack[j]>0 && (acted[j]<0 || bet[j]<price)) { finalAction=false; break; }
+        }
+        var spot=new PokerBot.Situation(hole[i][0],hole[i][1],Arrays.copyOf(board,shown),
+                live()-1,pot,Math.min(stack[i],price-bet[i]),price,minRaise(i),limit(i),
+                finalAction,price>(shown==0?BIG:0));
+        var style=switch(i) {
+            case 1 -> PokerBot.Style.NOVA;
+            case 2 -> PokerBot.Style.ATLAS;
+            default -> PokerBot.Style.JADE;
+        };
+        var choice=PokerBot.decide(spot,style,level,random.nextLong());
+        if (act(choice.amount()) && choice.bluff()) bluffs|=1<<i;
     }
 
     String request(String command) {
@@ -245,15 +253,23 @@ final class Holdem {
         if (parts.length==3 && parts[1].equals(Long.toString(revision))) {
             String action=parts[2];
             if (done && action.equals("deal")) { start(); revision++; }
-            else if (!done && actor!=0 && action.equals("step")) {
-                if (actor<0) advance(); else bot();
-                revision++;
+            else if (!done && actor!=0) {
+                var level=switch(action) {
+                    case "step0" -> PokerBot.Level.EASY;
+                    case "step","step1" -> PokerBot.Level.NORMAL;
+                    case "step2" -> PokerBot.Level.HARD;
+                    default -> null;
+                };
+                if (level!=null) {
+                    if (actor<0) advance(); else bot(level);
+                    revision++;
+                }
             } else if (actor==0) {
                 try { if (act(Integer.parseInt(action))) revision++; }
                 catch (NumberFormatException ignored) {}
             }
         }
-        return snapshot(0);
+        return snapshot(0)+(done && bluffs!=0?" "+bluffs:"");
     }
     String snapshot(int viewer) {
         var out=new StringJoiner(" ");

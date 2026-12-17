@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.59.0
+# Mine-OS · Pixel PC 0.60.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,7 +6,13 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.59.0
+## What's new in 0.60.0
+
+In **Mineium → Dime → Poker**, open **Bots** above the practice table. Choose Easy, Normal or Hard and return to play. The selection is saved locally per account and applies to the next bot decision. Normal is the default.
+
+Nova favors large raises, Atlas plays conservatively and Jade bluffs more often in late position. The server samples possible hands using only the bot's cards and the public board. Higher levels sample more hands and give more weight to pot odds, position and raises. The results identify bots that bluffed during the hand. Private Emer rooms remain player-only.
+
+## Mineium and Crash in 0.59.0
 
 - After a Crash cashout, compare the paid multiplier with the rocket's final stop. The flight history shows the final stop for new rounds. Older cashouts keep the recorded multiplier.
 - Click your MineMail avatar in Mineium to view your address and edit the profile. The nine-dot button opens a scrollable grid of services. Press Escape or click outside to close it.
@@ -56,7 +62,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.59.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.60.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -192,7 +198,7 @@ With a webcam installed, enable **Camera** in the voice channel. Viewers can wat
 | Detail | 1×1 | 6.67 fps |
 | Eco | 4×4 | 4 fps |
 
-Click the mode in the header to cycle quality. All modes transmit 128×72 frames. Allow a moment for the background to update. In 0.59.0, minimizing Minecord stops the video. Picture-in-picture and persistent voice while minimized are planned in CAM-05.
+Click the mode in the header to cycle quality. All modes transmit 128×72 frames. Allow a moment for the background to update. In 0.60.0, minimizing Minecord stops the video. Picture-in-picture and persistent voice while minimized are planned in CAM-05.
 
 [Call preview](docs/minecord.png) · [Webcam placement](docs/webcam.png)
 
@@ -262,7 +268,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.59.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.60.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

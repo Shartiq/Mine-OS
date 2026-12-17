@@ -11,7 +11,7 @@ final class Lobby {
     static final int HOME=0, FAV=1, RECENT=2, SETTINGS=3;
     final Set<Integer> favorites=new LinkedHashSet<>();
     final List<Integer> recent=new ArrayList<>();
-    int section,game=-1,hero,offset;
+    int section,game=-1,hero,offset,botLevel=1;
     boolean compact,search,animations=true,sound=true;
     String query="";
     int[] games() {
@@ -40,6 +40,7 @@ final class Lobby {
     }
     void save(Path file) throws IOException {
         var prefs=new Properties();
+        prefs.setProperty("botLevel",""+botLevel);
         prefs.setProperty("sound",""+sound);
         prefs.setProperty("animations",""+animations);
         prefs.setProperty("compact",""+compact);
@@ -51,6 +52,7 @@ final class Lobby {
         if (!Files.isRegularFile(file)) return;
         var prefs=new Properties();
         try (var in=Files.newInputStream(file)) { prefs.load(in); }
+        botLevel=switch(prefs.getProperty("botLevel","1")) { case "0"->0; case "2"->2; default->1; };
         sound=Boolean.parseBoolean(prefs.getProperty("sound","true"));
         animations=Boolean.parseBoolean(prefs.getProperty("animations","true"));
         compact=Boolean.parseBoolean(prefs.getProperty("compact","false"));

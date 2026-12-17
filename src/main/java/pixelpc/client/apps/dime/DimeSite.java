@@ -395,6 +395,8 @@ public final class DimeSite {
             try { ui.load(prefs); } catch (IOException | IllegalArgumentException ex) { saveError=true; }
             loaded=true;
         }
+        poker.level=ui.botLevel;
+        poker.settings=false;
         profile.close();
         effects.clear();
         editingBet=false;
@@ -929,13 +931,20 @@ public final class DimeSite {
                 if (x<left+77) { ui.back(); feedback(); }
                 else if (ui.game==5 && linked && x>=282 && x<382) {
                     String code=rooms.copyCode();
-                    if (code.isEmpty()) rooms.toggle();
+                    if (code.isEmpty()) { poker.settings=false; rooms.toggle(); }
                     else ctx.mc().keyboardHandler.setClipboard(code);
                 }
                 else if (x>=386) star(ui.game);
             } else if (ui.game==5) {
                 if (linked && rooms.online) rooms.click(x,y,left);
-                else if (linked) poker.click(x,y,left);
+                else if (linked) {
+                    poker.click(x,y,left);
+                    if (ui.botLevel!=poker.level) {
+                        ui.botLevel=poker.level;
+                        save();
+                        feedback();
+                    }
+                }
             } else if (ui.game>=0 && ui.game<=4) {
                 if (pins.moving() || cards.moving() || wheel.moving()) return;
                 if (ui.game==4 && y<183 && !reels.running()) {
@@ -1048,6 +1057,10 @@ public final class DimeSite {
             else if (key==259 && !draft.isEmpty()) editBet(draft.substring(0,draft.length()-1));
             else if (e.isPaste()) editBet(ctx.mc().keyboardHandler.getClipboard().strip());
             else if (key==257 || key==335) finishBet();
+            return true;
+        }
+        if (ui.game==5 && !rooms.online && poker.settings && key==256) {
+            poker.settings=false;
             return true;
         }
         if (ui.game==5 && rooms.inputActive() && key!=256) {

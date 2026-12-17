@@ -195,6 +195,10 @@ Branch shartiq/dc-17-rooms. Verify invite codes, turn ownership, hidden cards, t
 
 Branch shartiq/dc-18-payouts. Verify atomic entry, timeout settlement, statistics and interrupted hand recovery.
 
+## DC-19 · Poker bot styles and difficulty
+
+Branch shartiq/dc-19-poker-bots. Check practice difficulty, hidden information, bluff summaries and player-only private rooms.
+
 ## DC-21 · Crash final multiplier after cashout
 
 Branch shartiq/dc-21-crash-stop. Check early cashout, the cap, private live rounds and legacy history.

@@ -1236,5 +1236,17 @@
   "gui.pixelpc.web.manageMail": "Налаштувати MineMail",
   "gui.pixelpc.web.openMail": "Відкрити MineMail",
   "gui.pixelpc.web.minemaps": "MineMaps",
-  "gui.pixelpc.fs.diskBusy": "Спочатку заверши роботу з файлами"
+  "gui.pixelpc.fs.diskBusy": "Спочатку заверши роботу з файлами",
+  "gui.pixelpc.dime.pBots": "Боти",
+  "gui.pixelpc.dime.pLevel0": "Легко",
+  "gui.pixelpc.dime.pLevel1": "Середньо",
+  "gui.pixelpc.dime.pLevel2": "Складно",
+  "gui.pixelpc.dime.pSkill0": "Часто помиляються в оцінці руки та приймають ставки.",
+  "gui.pixelpc.dime.pSkill1": "Порівнюють ціну колу з розміром банку.",
+  "gui.pixelpc.dime.pSkill2": "Зважають на позицію, шанси банку й розмір рейзу.",
+  "gui.pixelpc.dime.pStyle1": "Агресор · часто робить великі рейзи",
+  "gui.pixelpc.dime.pStyle2": "Обережний · рідко блефує",
+  "gui.pixelpc.dime.pStyle3": "Хитра · блефує на пізній позиції",
+  "gui.pixelpc.dime.pResume": "Повернутися за стіл",
+  "gui.pixelpc.dime.pBluff": "Блеф:"
 }

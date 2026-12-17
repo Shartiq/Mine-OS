@@ -1236,5 +1236,17 @@
   "gui.pixelpc.web.manageMail": "Настроить MineMail",
   "gui.pixelpc.web.openMail": "Открыть MineMail",
   "gui.pixelpc.web.minemaps": "MineMaps",
-  "gui.pixelpc.fs.diskBusy": "Сначала заверши работу с файлами"
+  "gui.pixelpc.fs.diskBusy": "Сначала заверши работу с файлами",
+  "gui.pixelpc.dime.pBots": "Боты",
+  "gui.pixelpc.dime.pLevel0": "Легко",
+  "gui.pixelpc.dime.pLevel1": "Средне",
+  "gui.pixelpc.dime.pLevel2": "Сложно",
+  "gui.pixelpc.dime.pSkill0": "Часто ошибаются в оценке руки и принимают ставки.",
+  "gui.pixelpc.dime.pSkill1": "Сравнивают цену колла с размером банка.",
+  "gui.pixelpc.dime.pSkill2": "Учитывают позицию, шансы банка и размер рейза.",
+  "gui.pixelpc.dime.pStyle1": "Агрессор · часто повышает крупно",
+  "gui.pixelpc.dime.pStyle2": "Осторожный · редко блефует",
+  "gui.pixelpc.dime.pStyle3": "Хитрая · блефует на поздней позиции",
+  "gui.pixelpc.dime.pResume": "Вернуться за стол",
+  "gui.pixelpc.dime.pBluff": "Блеф:"
 }

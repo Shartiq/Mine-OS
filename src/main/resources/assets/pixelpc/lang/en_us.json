@@ -1236,5 +1236,17 @@
   "gui.pixelpc.web.manageMail": "Manage MineMail",
   "gui.pixelpc.web.openMail": "Open MineMail",
   "gui.pixelpc.web.minemaps": "MineMaps",
-  "gui.pixelpc.fs.diskBusy": "Finish pending edits or file operations first"
+  "gui.pixelpc.fs.diskBusy": "Finish pending edits or file operations first",
+  "gui.pixelpc.dime.pBots": "Bots",
+  "gui.pixelpc.dime.pLevel0": "Easy",
+  "gui.pixelpc.dime.pLevel1": "Normal",
+  "gui.pixelpc.dime.pLevel2": "Hard",
+  "gui.pixelpc.dime.pSkill0": "Bots often misread a hand and call too much.",
+  "gui.pixelpc.dime.pSkill1": "Bots weigh the cost of calling against the pot.",
+  "gui.pixelpc.dime.pSkill2": "Bots use position, pot odds and betting pressure.",
+  "gui.pixelpc.dime.pStyle1": "Aggressive · big raises with strong hands",
+  "gui.pixelpc.dime.pStyle2": "Cautious · selective, rarely bluffs",
+  "gui.pixelpc.dime.pStyle3": "Tricky · bluffs more in late position",
+  "gui.pixelpc.dime.pResume": "Return to the table",
+  "gui.pixelpc.dime.pBluff": "Bluff:"
 }

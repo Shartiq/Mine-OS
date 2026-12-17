@@ -36,6 +36,14 @@ public final class LobbyTest {
         var server=pixelpc.HoldemTest.practiceServer();
         var wire=new java.util.ArrayDeque<String>();
         var table=new PokerTable(null,wire::add);
+        table.click(252,53,96);
+        assert table.settings;
+        table.click(350,85,96);
+        assert table.level==2;
+        table.tick(true,true);
+        assert wire.isEmpty();
+        table.click(250,195,96);
+        assert !table.settings;
         int hands=0, moves=0;
         for (int tick=0;tick<20000 && hands<30;tick++) {
             table.tick(true,tick%100<50);
@@ -44,6 +52,7 @@ public final class LobbyTest {
             assert wire.size()<=1;
             if (!wire.isEmpty()) {
                 String command=wire.remove();
+                if (command.contains(" step")) assert command.endsWith(" step2");
                 if (command.endsWith(" deal")) hands++;
                 if (command.endsWith(" 0")) moves++;
                 table.receive(server.apply(command),tick%100<50);
@@ -126,7 +135,7 @@ public final class LobbyTest {
         l.go(Lobby.FAV);
         assert l.games().length==0;
         l.star(3); l.star(1); l.star(1);
-        l.sound=false; l.compact=true; l.animations=false;
+        l.botLevel=2; l.sound=false; l.compact=true; l.animations=false;
         var tmp=Files.createTempFile("dime-lobby",".properties");
         l.save(tmp);
         Lobby restored=new Lobby();
@@ -134,7 +143,7 @@ public final class LobbyTest {
         Files.delete(tmp);
         restored.go(Lobby.FAV);
         assert restored.games().length==1 && restored.games()[0]==3;
-        assert !restored.sound && !restored.animations && restored.compact;
+        assert restored.botLevel==2 && !restored.sound && !restored.animations && restored.compact;
         System.out.println("Dime Casino: 6 covers, search, navigation, recents, favorites and settings OK");
     }
 }

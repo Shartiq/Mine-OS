@@ -6,7 +6,64 @@ public class HoldemTest {
     public static java.util.function.Function<String,String> practiceServer() {
         return new Holdem(new Random(32))::request;
     }
+    private static void bots() {
+        var weak=new PokerBot.Situation(0,18,new int[]{12,24,35,42,6},1,100,0,0,10,500,true,false);
+        var royal=new PokerBot.Situation(12,11,new int[]{10,9,8,15,24},3,100,0,0,10,500,true,false);
+        var split=new PokerBot.Situation(15,24,new int[]{8,9,10,11,12},3,100,0,0,10,500,true,false);
+        assert PokerBot.equity(royal,100,new SplittableRandom(12))==1;
+        assert PokerBot.equity(split,100,new SplittableRandom(12))==.25;
+        var bluffs=new int[3];
+        var raises=new int[3];
+        for (var style:PokerBot.Style.values()) {
+            for (int seed=0;seed<400;seed++) {
+                var move=PokerBot.decide(weak,style,PokerBot.Level.HARD,seed);
+                assert move.amount()==0 || move.amount()>=10 && move.amount()<=500;
+                if (move.bluff()) bluffs[style.ordinal()]++;
+                if (PokerBot.decide(royal,style,PokerBot.Level.NORMAL,seed).amount()>0) raises[style.ordinal()]++;
+            }
+        }
+        assert bluffs[2]>bluffs[0] && bluffs[0]>bluffs[1] && bluffs[1]>0;
+        assert raises[0]>raises[1] && raises[0]>raises[2];
+        var game=new Holdem(new Random(123));
+        String unchanged=game.request("p sync");
+        assert game.request("p "+game.revision+" step3").equals(unchanged);
+        for (int level=0;level<3;level++) {
+            game=new Holdem(new Random(123));
+            var twin=new Holdem(new Random(123));
+            Arrays.fill(twin.board,12);
+            Arrays.fill(twin.hole[0],11);
+            String cmd="p "+game.revision+" step"+level;
+            String result=game.request(cmd);
+            twin.request(cmd);
+            assert Arrays.equals(game.stack,twin.stack) && Arrays.equals(game.folded,twin.folded);
+            assert result.equals(game.request(cmd)) && result.split(" ").length==52;
+        }
+        for (int level=0;level<3;level++) {
+            int revealed=0;
+            game=new Holdem(new Random(197+level));
+            for (int hand=0;hand<150;hand++) {
+                while (!game.done) {
+                    assert game.request("p sync").split(" ").length==52;
+                    long before=game.revision;
+                    game.request("p "+before+" "+(game.actor==0?"0":"step"+level));
+                    assert game.revision==before+1;
+                }
+                String[] result=game.request("p sync").split(" ");
+                if (result.length==53) {
+                    int mask=Integer.parseInt(result[52]);
+                    assert mask!=0 && (mask&~14)==0;
+                    revealed++;
+                }
+                assert game.snapshot(0).split(" ").length==52;
+                assert game.request("p "+game.revision+" deal").split(" ").length==52;
+            }
+            assert revealed>0;
+            System.out.println("Level "+level+": "+revealed+" of 150 hands disclosed a bluff after settlement only");
+        }
+        System.out.println("Bot styles: bluffs "+Arrays.toString(bluffs)+", value raises "+Arrays.toString(raises));
+    }
     public static void main(String[] args) {
+        bots();
         int[] counts=new int[9];
         for (int a=0;a<48;a++) for (int b=a+1;b<49;b++) for (int c=b+1;c<50;c++)
             for (int d=c+1;d<51;d++) for (int e=d+1;e<52;e++)

@@ -13,19 +13,21 @@ final class PokerTable {
     private final Consumer<String> send;
     private record Seat(int chips,int bet,int paid,int award,int state,int action,int a,int b,int rank) {}
     private record View(long revision,int hand,int dealer,int actor,int shown,boolean done,int pot,
-                        int price,int minimum,boolean showdown,int[] board,Seat[] seats) {
+                        int price,int minimum,boolean showdown,int[] board,Seat[] seats,int bluffs) {
         static View parse(String packet) {
             String[] fields=packet.split(" ");
-            if (fields.length!=52) throw new IllegalArgumentException();
+            if (fields.length!=52 && fields.length!=53) throw new IllegalArgumentException();
             int[] v=new int[52];
             for (int i=2;i<v.length;i++) v[i]=Integer.parseInt(fields[i]);
             Seat[] seats=new Seat[4];
             for (int i=0,j=16;i<4;i++,j+=9)
                 seats[i]=new Seat(v[j],v[j+1],v[j+2],v[j+3],v[j+4],v[j+5],v[j+6],v[j+7],v[j+8]);
             return new View(Long.parseLong(fields[1]),v[2],v[3],v[4],v[5],v[6]==1,v[7],v[8],v[9],v[10]==1,
-                    java.util.Arrays.copyOfRange(v,11,16),seats);
+                    java.util.Arrays.copyOfRange(v,11,16),seats,fields.length==53 && v[6]==1?Integer.parseInt(fields[52]):0);
         }
     }
+    int level=1;
+    boolean settings;
     private View view,previous;
     private int ticks,delay,raise,waiting;
     private long changed;
@@ -41,7 +43,7 @@ final class PokerTable {
     }
     private String money(int chips) { return DimeMoney.format((long)chips*unit); }
     PokerTable(DimeSite ui,Consumer<String> send) { this.ui=ui; this.send=send; }
-    void reset() { view=previous=null; active=false; waiting=0; }
+    void reset() { view=previous=null; settings=active=false; waiting=0; }
     private void ask(String action) {
         if (waiting!=0) return;
         waiting=100;
@@ -64,7 +66,8 @@ final class PokerTable {
     private boolean dealing() { return previous==null || previous.hand!=view.hand; }
     float tick(boolean visible,boolean animations) {
         if (waiting>0 && --waiting==0) active=false;
-        if (!visible) { active=false; return 0; }
+        if (!visible) { settings=active=false; return 0; }
+        if (settings) return 0;
         if (peers==null && (!active || view==null)) {
             active=true;
             ask("sync");
@@ -73,7 +76,7 @@ final class PokerTable {
         if (view==null) return 0;
         if (!animations) animated=false;
         ticks++;
-        if (peers==null && ticks>=delay && !view.done && view.actor!=0) ask("step");
+        if (peers==null && ticks>=delay && !view.done && view.actor!=0) ask("step"+level);
         if (ticks==1) return view.done?1.7f:.84f;
         if (animated && dealing() && ticks<19 && ticks%2==0) return 1.15f;
         return 0;
@@ -85,6 +88,17 @@ final class PokerTable {
     private boolean canRaise() { return view.minimum>0 && view.actor==0; }
     private int call() { return Math.min(view.seats[0].chips,Math.max(0,view.price-view.seats[0].bet)); }
     void click(int x,int y,int left) {
+        if (peers==null && y>=47 && y<61 && x>=left+128 && x<385) {
+            settings=!settings;
+            return;
+        }
+        if (settings) {
+            int stride=(412-left-12)/3;
+            if (y>=74 && y<95 && x>=left+6 && x<left+6+3*stride)
+                level=(x-left-6)/stride;
+            else if (y>=188 && y<210) settings=false;
+            return;
+        }
         if (view==null || waiting>0) return;
         if (y>=48 && y<60 && x>=388) { ask("sync"); return; }
         if (!ready()) return;
@@ -226,7 +240,11 @@ final class PokerTable {
             }
             ui.text(g,tr("player")+"  "+(net>0?"+":"")+net,x+4,184,166,net<0?RED:MINT);
             boolean restart=hero.chips==0 || hero.chips==4000;
-            if (restart) ui.text(g,tr(hero.chips==0?"pOut":"pChampion"),x+4,198,166,GOLD);
+            if (view.bluffs!=0) {
+                var names=new java.util.StringJoiner(", ");
+                for (int i=1;i<4;i++) if ((view.bluffs&(1<<i))!=0) names.add(name(i));
+                ui.text(g,tr("pBluff")+" "+names,x+4,198,170,GOLD);
+            } else if (restart) ui.text(g,tr(hero.chips==0?"pOut":"pChampion"),x+4,198,166,GOLD);
             ui.button(g,275,182,137,30,tr(restart?"pRestart":"pNext"),ready()?0xff6044bb:PANEL,WHITE);
             return;
         }
@@ -255,8 +273,35 @@ final class PokerTable {
         boolean all=canRaise() || due==hero.chips;
         ui.button(g,x+3*w,194,412-x-3*w,19,tr("pAll"),all?0xff844828:PANEL,all?GOLD:MUTED);
     }
+    private void drawSettings(GuiGraphicsExtractor g,int x) {
+        int w=412-x,stride=(w-12)/3;
+        ui.box(g,x,62,w,152,INK);
+        for (int i=0;i<3;i++) {
+            int left=x+6+i*stride;
+            ui.button(g,left,74,stride-3,21,tr("pLevel"+i),i==level?0xff5943ae:PANEL,WHITE);
+            if (i==level) g.fill(left+3,93,left+stride-6,95,MINT);
+        }
+        ui.text(g,tr("pSkill"+level),x+10,102,w-18,MUTED);
+        for (int i=1;i<=3;i++) {
+            int y=117+(i-1)*22;
+            int color=i==1?RED:i==2?GOLD:MINT;
+            ui.box(g,x+6,y,w-15,20,PANEL);
+            g.fill(x+7,y+2,x+10,y+18,color);
+            ui.text(g,NAMES[i],x+16,y+6,42,color);
+            ui.text(g,tr("pStyle"+i),x+63,y+6,w-75,WHITE);
+        }
+        ui.button(g,x+6,188,w-15,22,tr("pResume"),0xff116958,WHITE);
+    }
     void draw(GuiGraphicsExtractor g,int x,boolean linked) {
         int w=412-x,cx=x+w/2;
+        if (peers==null && linked) {
+            ui.button(g,x+128,47,w-155,14,tr("pBots")+"  /  "+tr("pLevel"+level)+"  ▾",0xff433673,GOLD);
+            if (settings) {
+                ui.text(g,tr("pTraining")+"  5/10",x+3,50,122,MINT);
+                drawSettings(g,x);
+                return;
+            }
+        }
         felt(g,x,w);
         if (!linked || view==null) {
             ui.text(g,tr(linked?"loading":"signin"),x+35,102,w-55,WHITE);
@@ -266,7 +311,7 @@ final class PokerTable {
         float ms=animated?(System.nanoTime()-changed)/1_000_000f:5000;
         String phase=tr(view.done?"pResult":"pStreet"+view.shown);
         ui.text(g,"#"+view.hand+"  /  "+phase,x+2,49,128,MUTED);
-        ui.text(g,peers==null?tr("pTraining")+"  ·  5/10":money(1)+" / "+tr("pChip")+"   "+seconds+"s",x+131,49,w-159,GOLD);
+        if (peers!=null) ui.text(g,money(1)+" / "+tr("pChip")+"   "+seconds+"s",x+131,49,w-159,GOLD);
         ui.button(g,388,47,24,13,"R",PANEL,MUTED);
         for (int k=0;k<5;k++) {
             int a=cx-46+k*19;
