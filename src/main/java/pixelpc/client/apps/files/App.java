@@ -93,6 +93,14 @@ public final class App extends TextApp {
         if (rows.stream().noneMatch(e->e.id()==selected)) selected=0;
         offset=Math.min(offset,Math.max(0,rows.size()-ROWS));
     }
+    public boolean diskReady() {
+        return copying==0 && cut==0 && dialog.isEmpty() && !plans && !search.open && !shares.open;
+    }
+    public void openDisk() {
+        if (!diskReady()) return;
+        visit(0);
+        if (canShare()) shares.open(drive,null);
+    }
     public boolean hasPaste(Drive target) { return clipboard!=null || target==drive && cut!=0; }
     public String[] context(double x,double y) {
         if (plans || shares.open || search.open || !dialog.isEmpty() || copying>0 ||

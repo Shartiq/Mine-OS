@@ -1228,5 +1228,13 @@
   "gui.pixelpc.dime.pCopyCode": "Нажми код сверху для копирования",
   "gui.pixelpc.dime.pCopied": "Скопировано",
   "gui.pixelpc.dime.cashAt": "Вывод на",
-  "gui.pixelpc.dime.wouldReach": "Долетела бы до"
+  "gui.pixelpc.dime.wouldReach": "Долетела бы до",
+  "gui.pixelpc.fs.cloudNeeded": "Войди в MineID и подключи MineCloud",
+  "gui.pixelpc.web.account": "Аккаунт",
+  "gui.pixelpc.web.notes": "Заметки",
+  "gui.pixelpc.web.calculator": "Калькулятор",
+  "gui.pixelpc.web.manageMail": "Настроить MineMail",
+  "gui.pixelpc.web.openMail": "Открыть MineMail",
+  "gui.pixelpc.web.minemaps": "MineMaps",
+  "gui.pixelpc.fs.diskBusy": "Сначала заверши работу с файлами"
 }

@@ -1228,5 +1228,13 @@
   "gui.pixelpc.dime.pCopyCode": "Click the code above to copy",
   "gui.pixelpc.dime.pCopied": "Copied",
   "gui.pixelpc.dime.cashAt": "Cashed out at",
-  "gui.pixelpc.dime.wouldReach": "Would reach"
+  "gui.pixelpc.dime.wouldReach": "Would reach",
+  "gui.pixelpc.fs.cloudNeeded": "Sign in to MineID and connect MineCloud",
+  "gui.pixelpc.web.account": "Account",
+  "gui.pixelpc.web.notes": "Notes",
+  "gui.pixelpc.web.calculator": "Calculator",
+  "gui.pixelpc.web.manageMail": "Manage MineMail",
+  "gui.pixelpc.web.openMail": "Open MineMail",
+  "gui.pixelpc.web.minemaps": "MineMaps",
+  "gui.pixelpc.fs.diskBusy": "Finish pending edits or file operations first"
 }

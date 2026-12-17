@@ -65,7 +65,7 @@ final class MailSite {
         code=fields[3];
         if (status.equals("created") || status.equals("sent") || status.equals("wrong")) input="";
         if (linked) clearInput();
-        if (hasAddress() && (inboxRequest || status.equals("created"))) profile.load();
+        if (hasAddress() && (!profile.loaded() || inboxRequest || status.equals("created"))) profile.load();
         return status.equals("created") && hasAddress();
     }
     void login() {

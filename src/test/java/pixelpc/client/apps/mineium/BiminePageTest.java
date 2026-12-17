@@ -6,6 +6,18 @@ import pixelpc.Bimine.Coin;
 
 public final class BiminePageTest {
     public static void main(String[] args) {
+        var menu=new Services();
+        menu.toggle(Services.GRID);
+        for (int i=0;i<9;i++) assert menu.hit(249+i%3*62,95+i/3*44)==i;
+        assert menu.hit(217,100)==-1 && menu.hit(405,100)==-1 && menu.hit(230,206)==-1;
+        menu.scroll(-1);
+        menu.scroll(-1);
+        assert menu.hit(249,95)==3 && menu.hit(373,183)==11;
+        menu.toggle(Services.ACCOUNT);
+        assert menu.hit(280,124)==0 && menu.hit(280,95)==-1;
+        menu.toggle(Services.ACCOUNT);
+        assert !menu.open() && menu.hit(280,124)==-1;
+        System.out.println("Mineium launcher: 12 services, scroll, dismissal and account action passed");
         var requests=new ArrayList<String>();
         var mailReady=new java.util.concurrent.atomic.AtomicBoolean();
         var page=new BiminePage(null,mailReady::get,()->requests.add("inbox"));

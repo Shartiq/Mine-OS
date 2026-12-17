@@ -199,6 +199,10 @@ Branch shartiq/dc-18-payouts. Verify atomic entry, timeout settlement, statistic
 
 Branch shartiq/dc-21-crash-stop. Check early cashout, the cap, private live rounds and legacy history.
 
+## UI-05 · Mineium account and service launcher
+
+Branch shartiq/ui-05-services. Check avatar updates, service navigation, MineDisk, local map and scroll dismissal.
+
 ## FS-04 · Explorer search
 
 Branch shartiq/fs-04-search. Search the active drive with Ctrl+F. Verify name and text filtering, alphabetical and size order, opening a result or its location, and exclusions for trash and other drives.

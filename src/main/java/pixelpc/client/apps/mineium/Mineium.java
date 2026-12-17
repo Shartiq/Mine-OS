@@ -20,9 +20,13 @@ import net.minecraft.network.chat.Component;
 
 final class Mineium {
     private static final int INK=0xff1b3051, BLUE=0xff4158cc, WHITE=0xffffffff;
-    private static final int DIME=5, MAIL=6, BIMINE=7;
-    private static final String[] PAGES={"home","setup","discs","music","mine","dime","minemail","bimine"};
+    private static final int DIME=5, MAIL=6, BIMINE=7, MAPS=8;
+    private static final String[] PAGES={"home","setup","discs","music","mine","dime","minemail","bimine","minemaps"};
     private final pixelpc.client.apps.dime.DimeSite dime;
+    final Services services=new Services();
+    private final MineMaps maps=new MineMaps();
+    java.util.function.Consumer<String> launch=service->{};
+    private boolean manage;
     private final MailSite mail;
     final MailProfileEditor profile;
     final MailNewsView news;
@@ -33,6 +37,8 @@ final class Mineium {
         if (cmd.action().equals("dime")) dime.receive(cmd);
         else {
             boolean created=mail.receive(cmd);
+            if (manage && page==MAIL && mail.hasAddress()) profile.edit();
+            manage=false;
             if (created && nativeSite() && page==MAIL
                     && !history.isEmpty() && history.getLast()==BIMINE) {
                 page=history.removeLast();
@@ -59,6 +65,7 @@ final class Mineium {
     private Tab tab;
     private String status="URL / Search   •   Alt+L";
     private boolean bookmarks;
+    private int pressed;
 
     Mineium(pixelpc.client.DesktopApp.Context ctx) {
         this.mc=ctx.mc();
@@ -104,14 +111,17 @@ final class Mineium {
     }
 
     void focus(boolean visible) {
-        if (!visible) exchange.leave();
+        if (!visible) { exchange.leave(); services.close(); }
         if (tab!=null) tab.browser.setFocus(visible && !editing && !bookmarks);
     }
 
     void close() {
+        services.close();
+        manage=false;
         mail.clearInput();
         exchange.leave();
         if (tab!=null) tab.browser.close();
+        pressed=0;
         tab=null;
         editing=bookmarks=false;
     }
@@ -139,7 +149,7 @@ final class Mineium {
     private static int px(double x) { return (int)((x-64)*4); }
     private static int py(double y) { return (int)((y-53)*4); }
     private boolean inside(double x,double y) {
-        return tab!=null && !bookmarks && x>=64 && x<416 && y>=53 && y<214;
+        return !services.open() && tab!=null && !bookmarks && x>=64 && x<416 && y>=53 && y<214;
     }
     void move(double x,double y) {
         if (inside(x,y)) tab.browser.sendMouseMove(px(x),py(y));
@@ -147,13 +157,22 @@ final class Mineium {
     boolean press(double x,double y,int button) {
         if (!inside(x,y) || button>2) return false;
         tab.browser.setFocus(true);
+        pressed|=1<<button;
         tab.browser.sendMousePress(px(x),py(y),button);
         return true;
     }
     void release(double x,double y,int button) {
-        if (tab!=null && button<=2) tab.browser.sendMouseRelease(px(x),py(y),button);
+        if (tab!=null && button>=0 && button<=2 && (pressed&(1<<button))!=0) {
+            pressed&=~(1<<button);
+            tab.browser.sendMouseRelease(px(x),py(y),button);
+        }
     }
     boolean scroll(double x,double y,double delta) {
+        if (services.open()) { services.scroll(delta); return true; }
+        if (tab==null && !bookmarks && page==MAPS && y>=53) {
+            maps.zoom(-(int)Math.signum(delta));
+            return true;
+        }
         if (nativeSite() && page==DIME && !mail.auth && y>=53)
             return dime.scroll(localX(x),localY(y),delta);
         if (bimine() && y>=53) return exchange.scroll(delta);
@@ -162,6 +181,7 @@ final class Mineium {
         return true;
     }
     boolean keyUp(KeyEvent e) {
+        if (services.open()) return true;
         if (tab==null || editing || bookmarks) return false;
         tab.browser.sendKeyRelease(e.key(),e.scancode(),e.modifiers());
         return true;
@@ -195,6 +215,8 @@ final class Mineium {
         if (address.startsWith("mine://")) address=address.substring(7);
         if (address.endsWith("/")) address=address.substring(0,address.length()-1);
         if (address.equals("dime casino") || address.equals("dime.casino")) address="dime";
+        if (address.equals("minedisk")) { editing=false; launch.accept("files"); return; }
+        if (address.equals("maps") || address.equals("minemap")) address="minemaps";
         if (address.equals("mail")) address="minemail";
         if (address.endsWith("@minemail")) address="minemail";
         for(int i=0;i<PAGES.length;i++) {
@@ -208,6 +230,7 @@ final class Mineium {
         if (!address.isEmpty()) browse(resolve(input));
     }
     boolean type(String text) {
+        if (services.open()) return true;
         if (!editing) {
             if (nativeSite()) return page==MAIL || mail.auth?mail.type(text,page==MAIL):dime.type(text);
             if (bimine()) return exchange.type(text);
@@ -220,6 +243,11 @@ final class Mineium {
         return true;
     }
     boolean key(KeyEvent e) {
+        if (services.open()) {
+            if (e.key()==256) services.close();
+            else if (e.key()==264 || e.key()==265) services.scroll(e.key()==264?-1:1);
+            return true;
+        }
         if (e.key()==76 && (e.modifiers()&4)!=0) { input=""; editing=true; return true; }
         if (e.key()==256 && bookmarks) { bookmarks=false; return true; }
         if (!editing) {
@@ -241,29 +269,58 @@ final class Mineium {
         return true;
     }
 
-    void click(double x,double y) {
-        if (y<53) exchange.leave();
-        if (y>=21 && y<30 && x>=217 && x<413) {
-            close();
-            visit(MAIL);
+    private void service(int id) {
+        editing=false;
+        if (id==1 || id>=6) {
+            launch.accept(switch(id) {
+                case 1 -> "files";
+                case 6 -> "minebank";
+                case 7 -> "minetify";
+                case 8 -> "minecord";
+                case 9 -> "steamine";
+                case 10 -> "notes";
+                default -> "calculator";
+            });
             return;
         }
-        if (y>=30 && y<48 && x>=334 && x<413) {
-            if (x>=387) bookmarks=!bookmarks;
-            else if (nativeSite() && x>=351 && x<367) mail.refresh(page==MAIL);
+        close();
+        manage=id==0 && mail.hasAddress();
+        visit(switch(id) { case 3 -> MAPS; case 4 -> DIME; case 5 -> BIMINE; default -> MAIL; });
+    }
+    void click(double x,double y) {
+        if (y<53) exchange.leave();
+        if (y>=26 && y<50 && x>=370 && x<416) {
+            editing=false;
+            services.toggle(x<392?Services.GRID:Services.ACCOUNT);
+            return;
+        }
+        if (services.open()) {
+            if (services.panel==Services.GRID && x>=405 && x<414 && y>=73 && y<199) {
+                services.scroll(y<136?1:-1);
+                return;
+            }
+            int target=services.hit(x,y);
+            services.close();
+            if (target>=0) service(target);
+            return;
+        }
+        if (y>=28 && y<49 && x>=319 && x<370) { service(2); return; }
+        if (y>=30 && y<48 && x>=253 && x<319) {
+            if (x>=301) bookmarks=!bookmarks;
+            else if (nativeSite() && x>=269 && x<285) mail.refresh(page==MAIL);
             else if (tab!=null) {
-                if (x>=367) saveLink();
-                else if (x>=351) tab.browser.reload();
+                if (x>=285) saveLink();
+                else if (x>=269) tab.browser.reload();
                 else tab.browser.goForward();
             }
             return;
         }
-        if (y>=30 && y<48 && x>=109 && x<310) {
+        if (y>=30 && y<48 && x>=109 && x<234) {
             if (!editing) input="";
             editing=true;
             return;
         }
-        if (y>=30 && y<48 && x>=311 && x<333 && editing) { navigate(); return; }
+        if (y>=30 && y<48 && x>=234 && x<253 && editing) { navigate(); return; }
         editing=false;
         if (y>=30 && y<48) {
             if (x>=88 && x<108) { close(); visit(0); return; }
@@ -289,6 +346,7 @@ final class Mineium {
             else dime.click(localX(x),localY(y));
             return;
         }
+        if (page==MAPS && y>=56 && y<71 && x>=361 && x<400) { maps.zoom(x<381?1:-1); return; }
         if (bimine() && y>=53) { exchange.click((int)x,(int)y); return; }
         if (page==0) {
             int destination=homeLink(x,y);
@@ -328,24 +386,32 @@ final class Mineium {
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
+        renderPage(g,services.open()?-1:mx,services.open()?-1:my);
+        if (services.open()) services.draw(g,mc.font,profile,mail,mx,my);
+    }
+    private void renderPage(GuiGraphicsExtractor g,int mx,int my) {
         var f=mc.font;
         g.fill(64,21,416,214,0xffedf2fc);
         g.fill(64,21,416,53,0xffd6dff4);
-        String label=f.plainSubstrByWidth(mail.profileLabel(),190);
-        g.fill(217,21,413,30,WHITE);
-        g.text(f,label,410-f.width(label),21,BLUE,false);
+        int bar=0xffd6dff4;
+        boolean over=my>=26 && my<50;
+        g.text(f,"MineMail",322,35,over && mx>=319 && mx<370?BLUE:INK,false);
+        if (services.panel==Services.GRID || over && mx>=370 && mx<392)
+            Services.pill(g,371,28,20,20,10,0xffc0cdee);
+        Services.dots(g,376,33,INK);
+        profile.circle(g,393,28,bar);
         g.text(f,"<",74,35,tab==null && history.isEmpty()?0xff8495b3:INK,false);
         g.fill(93,37,102,44,BLUE);
         for(int i=0;i<5;i++) g.fill(97-i,32+i,98+i,33+i,BLUE);
-        g.fill(109,30,310,48,WHITE);
+        g.fill(109,30,233,48,WHITE);
         String value=editing?input+(ticks%20<10?"_":""):tab!=null?java.util.Objects.toString(tab.browser.getURL(),""):"mine://"+PAGES[page];
-        g.text(f,f.plainSubstrByWidth(value,191,editing),114,35,INK,false);
-        g.fill(311,30,333,48,BLUE);
-        g.text(f,">",319,35,WHITE,false);
-        g.text(f,">",339,35,INK,false);
-        g.text(f,"R",356,35,INK,false);
-        g.text(f,"★",371,35,tab!=null && links.contains(value)?0xffc47800:INK,false);
-        g.text(f,"List",389,35,INK,false);
+        g.text(f,f.plainSubstrByWidth(value,114,editing),114,35,INK,false);
+        g.fill(234,30,252,48,BLUE);
+        g.text(f,">",241,35,WHITE,false);
+        g.text(f,">",258,35,INK,false);
+        g.text(f,"R",274,35,INK,false);
+        g.text(f,"★",289,35,tab!=null && links.contains(value)?0xffc47800:INK,false);
+        for (int i=0;i<3;i++) g.fill(305,34+i*4,315,36+i*4,INK);
         if (bookmarks) {
             g.text(f,"Bookmarks  /  ★",74,57,BLUE,false);
             for (int i=0;i<links.size();i++)
@@ -373,6 +439,7 @@ final class Mineium {
             }
             return;
         }
+        if (page==MAPS) { maps.draw(g,mc,ticks); return; }
         if (bimine()) { exchange.render(g,mx,my); return; }
         if (page==0) {
             int hot=homeLink(mx,my);

@@ -88,6 +88,21 @@ final class Apps {
         }
         if (!guest) {
             var cord=find(pixelpc.client.apps.minecord.App.class);
+            find(pixelpc.client.apps.mineium.App.class).services(service->{
+                if (service.equals("files")) {
+                    session.open(files);
+                    if (cloud==null) notifications.post("MineDisk",tr("cloudNeeded"),files);
+                    else if (!files.diskReady() || notes.drive().dirty || notes.drive().failed)
+                        notifications.post("MineDisk",tr("diskBusy"),files);
+                    else {
+                        if (notes.drive()!=cloud) volume(cloud);
+                        files.openDisk();
+                    }
+                    return;
+                }
+                var target=icons.get("pixelpc.client.apps."+service+".App");
+                if (target!=null) session.open(target);
+            });
             cord.onMessage(()->notifications.post("Minecord",tr("newMessage"),cord));
         }
         if (guest) { desktop=personal; desktop.load(); }

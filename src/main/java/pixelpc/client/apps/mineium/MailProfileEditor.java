@@ -116,6 +116,25 @@ final class MailProfileEditor {
         else if (!title.isBlank()) g.text(ctx.mc().font,title.substring(0,title.offsetByCodePoints(0,1)),
             x+size/2-3,y+size/2-4,INK,false);
     }
+    boolean loaded() { return saved!=null; }
+    String displayName() { return saved==null?"MineMail":saved.name(); }
+    void circle(GuiGraphicsExtractor g,int x,int y,int background) {
+        face(g,saved==null?"":saved.avatar(),saved==null?"M":saved.name(),saved==null?1:saved.color(),x,y,20);
+        // Mask the square texture and draw the two-tone ring at native GUI resolution.
+        for (int row=0;row<20;row++) {
+            double dy=row-9.5;
+            int outer=10-(int)Math.round(Math.sqrt(100-dy*dy));
+            int inner=10-(int)Math.round(Math.sqrt(Math.max(0,64-dy*dy)));
+            int color=row<10?0xff548bff:0xff9265ed;
+            int a=y+row;
+            if (outer>0) {
+                g.fill(x,a,x+outer,a+1,background);
+                g.fill(x+20-outer,a,x+20,a+1,background);
+            }
+            g.fill(x+outer,a,x+inner,a+1,color);
+            g.fill(x+20-inner,a,x+20-outer,a+1,color);
+        }
+    }
     void badge(GuiGraphicsExtractor g) {
         if (saved!=null) face(g,saved.avatar(),saved.name(),saved.color(),383,58,24);
     }
