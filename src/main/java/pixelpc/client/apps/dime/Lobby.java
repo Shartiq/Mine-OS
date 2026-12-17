@@ -6,8 +6,8 @@ import java.util.*;
 import java.util.stream.IntStream;
 
 final class Lobby {
-    static final String[] TITLES={"Slots","Crash","Plinko","Blackjack","Roulette"};
-    private static final String[] ALIASES={"слоты слоти барабаны","краш ракета график","плинко плінко шарик","блэкджек блекджек карты карти","рулетка колесо"};
+    static final String[] TITLES={"Slots","Crash","Plinko","Blackjack","Roulette","Poker"};
+    private static final String[] ALIASES={"слоты слоти барабаны","краш ракета график","плинко плінко шарик","блэкджек блекджек карты карти","рулетка колесо","покер техас холдем texas hold’em holdem hold'em"};
     static final int HOME=0, FAV=1, RECENT=2, SETTINGS=3;
     final Set<Integer> favorites=new LinkedHashSet<>();
     final List<Integer> recent=new ArrayList<>();

@@ -3,6 +3,9 @@ package pixelpc;
 import java.util.*;
 
 public class HoldemTest {
+    public static java.util.function.Function<String,String> practiceServer() {
+        return new Holdem(new Random(32))::request;
+    }
     public static void main(String[] args) {
         int[] counts=new int[9];
         for (int a=0;a<48;a++) for (int b=a+1;b<49;b++) for (int c=b+1;c<50;c++)
@@ -25,6 +28,9 @@ public class HoldemTest {
         shortRaise.stack[0]=15;
         assert shortRaise.act(0) && shortRaise.act(15) && shortRaise.act(0) && shortRaise.act(0);
         assert shortRaise.actor==3 && shortRaise.minRaise(3)==0 && !shortRaise.act(30);
+        var refund=new Holdem(rng);
+        assert refund.act(1000) && refund.act(-1) && refund.act(-1) && refund.act(-1);
+        assert refund.done && refund.pot==25 && refund.award[3]==25 && refund.stack[3]==1015;
         var split=new Holdem(rng);
         split.shown=5;
         for (int i=0;i<5;i++) split.board[i]=8+i;

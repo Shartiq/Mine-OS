@@ -145,6 +145,21 @@ final class Holdem {
             }
             if (acted[i]<0 || bet[i]<price) { actor=i; return; }
         }
+        returnExcess();
+    }
+    private void returnExcess() {
+        // The last unmatched portion never enters a side pot or counts as a win.
+        int leader=0,second=0;
+        for (int i=1;i<N;i++) {
+            if (paid[i]>paid[leader]) { second=paid[leader]; leader=i; }
+            else second=Math.max(second,paid[i]);
+        }
+        int excess=paid[leader]-second;
+        if (excess<=0) return;
+        stack[leader]+=excess;
+        paid[leader]-=excess;
+        bet[leader]=Math.max(0,bet[leader]-excess);
+        pot-=excess;
     }
     // -1 folds, 0 checks/calls, positive amounts are street totals.
     boolean act(int amount) {
@@ -178,6 +193,7 @@ final class Holdem {
         seek(dealer);
     }
     void finish() {
+        returnExcess();
         done=true; actor=-1;
         showdown=live()>1;
         int[] rank=new int[N];
@@ -201,8 +217,9 @@ final class Holdem {
                 if (paid[i]<upper) continue;
                 if (winners==0) award[i]+=upper-lower;
                 else if (!folded[i] && rank[i]==best) {
-                    award[i]+=Math.ceilDiv(amount,winners);
-                    amount-=Math.ceilDiv(amount,winners);
+                    int share=Math.ceilDiv(amount,winners);
+                    award[i]+=share;
+                    amount-=share;
                     winners--;
                     if (winners==0) break;
                 }
