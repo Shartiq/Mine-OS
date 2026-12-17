@@ -118,7 +118,40 @@ public final class LobbyTest {
         System.out.println("Dime effects: 5 games, delayed payouts, mute-independent counter, outcomes and navigation OK");
     }
 
+    private static void autoSpin() {
+        var series=new AutoSpin();
+        for (int i=0;i<3;i++) {
+            series.start(i,50);
+            int sent=0;
+            for (int tick=0;tick<2000;tick++) {
+                if (!series.next(true,false,sent,50,1000)) continue;
+                assert !series.next(true,false,sent,50,1000);
+                series.receive("spun",++sent,50);
+                for (int k=0;k<40;k++) assert !series.next(true,true,sent,50,1000);
+            }
+            assert !series.running() && sent==AutoSpin.SERIES[i];
+        }
+        series.start(1,50);
+        assert !series.next(true,false,1,50,49) && !series.running();
+        series.start(1,50);
+        assert !series.next(false,false,1,50,1000) && !series.running();
+        series.start(1,50);
+        assert series.next(true,false,1,50,1000);
+        series.receive("stale",2,50);
+        assert !series.running();
+        series.start(1,50);
+        assert series.next(true,false,1,50,1000);
+        series.receive("spun",3,50);
+        assert !series.running();
+        series.start(1,50);
+        assert series.next(true,false,1,50,1000);
+        series.stop();
+        series.receive("spun",2,50);
+        assert !series.next(true,false,2,50,1000);
+        System.out.println("Auto spin: bounded series, reel lock, late reply, stop, balance and navigation passed");
+    }
     public static void main(String[] args) throws Exception {
+        autoSpin();
         practice();
         roundEffects();
         assert DimeMoney.bet("0,01")==1 && DimeMoney.bet("12345678912345.67")==1234567891234567L;

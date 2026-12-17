@@ -16,6 +16,8 @@ Open **Mineium → Dime → Poker → Poker stats**. Switch between practice chi
 
 Private hands continue on the server, so the review is available between hands. Practice pauses while you browse.
 
+In **Slots**, select **Auto** and choose 10, 25 or 50 spins at the current fixed stake. Each spin waits for the previous result and reels. Stop or Escape cancels future spins. Leaving the game, losing focus, insufficient funds and invalid responses also stop the series. A submitted spin still settles.
+
 ## Poker bots in 0.60.0
 
 In **Mineium → Dime → Poker**, open **Bots** above the practice table. Choose Easy, Normal or Hard and return to play. The selection is saved locally per account and applies to the next bot decision. Normal is the default.

@@ -111,11 +111,13 @@ final class Mineium {
     }
 
     void focus(boolean visible) {
+        dime.focus(visible);
         if (!visible) { exchange.leave(); services.close(); }
         if (tab!=null) tab.browser.setFocus(visible && !editing && !bookmarks);
     }
 
     void close() {
+        dime.focus(false);
         services.close();
         manage=false;
         mail.clearInput();
@@ -291,6 +293,7 @@ final class Mineium {
         if (y<53) exchange.leave();
         if (y>=26 && y<50 && x>=370 && x<416) {
             editing=false;
+            dime.focus(false);
             services.toggle(x<392?Services.GRID:Services.ACCOUNT);
             return;
         }

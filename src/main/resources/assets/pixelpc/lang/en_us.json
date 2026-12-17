@@ -1274,5 +1274,10 @@
   "gui.pixelpc.dime.phRefund": "Returned",
   "gui.pixelpc.dime.phShove": "All-in raise",
   "gui.pixelpc.dime.phAdded": "Amounts added on each action",
-  "gui.pixelpc.dime.phHelp": "VPIP · hands with a preflop call or raise"
+  "gui.pixelpc.dime.phHelp": "VPIP · hands with a preflop call or raise",
+  "gui.pixelpc.dime.autoStop": "Stop",
+  "gui.pixelpc.dime.autoSpin": "Auto",
+  "gui.pixelpc.dime.autoTitle": "Auto spin · choose count",
+  "gui.pixelpc.dime.autoStake": "Per spin",
+  "gui.pixelpc.dime.autoHint": "Stop or Esc ends the series"
 }

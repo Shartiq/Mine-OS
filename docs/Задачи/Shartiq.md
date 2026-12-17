@@ -203,6 +203,10 @@ Branch shartiq/dc-19-poker-bots. Check practice difficulty, hidden information, 
 
 Branch shartiq/dc-20-poker-history. Verify separate training and Emer records, per-seat visibility, street navigation, pagination and restart recovery.
 
+## DC-22 · Slot auto spin
+
+Branch shartiq/dc-22-auto-spin. Verify 10, 25 and 50 spin series, pending requests, stop controls and early exit.
+
 ## DC-21 · Crash final multiplier after cashout
 
 Branch shartiq/dc-21-crash-stop. Check early cashout, the cap, private live rounds and legacy history.

@@ -32,6 +32,7 @@ public final class DimeSite {
     private boolean visible;
     private final Flight flight=new Flight();
     private long nextLaunch;
+    private final AutoSpin auto=new AutoSpin();
     private final Reels reels=new Reels();
     private final PlinkoBoard pins=new PlinkoBoard();
     private final CardTable cards=new CardTable();
@@ -98,6 +99,7 @@ public final class DimeSite {
         .ofPattern("dd.MM HH:mm").withZone(java.time.ZoneId.systemDefault());
 
     public void registration(boolean registered) {
+        if (!registered) auto.stop();
         linked=registered;
         if (linked) request(profile.visible?"profile":"sync");
         else {
@@ -130,6 +132,8 @@ public final class DimeSite {
         float pitch=pins.tick();
         if (pitch>0 && ui.game==2 && !wallet) tone(pitch);
         int stop=reels.tick();
+        boolean slotsVisible=activeGame()==0 && !cards.open() && !flight.active() && !pins.moving() && !wheel.moving();
+        if ((auto.choosing || auto.running()) && auto.next(slotsVisible,waiting>0 || reels.running(),revision,bet(bets[0]),balance)) spin();
         if (stop>0 && ui.game==0 && !wallet)
             tone(.65f+stop*.2f);
         boolean moving=switch (ui.game) {
@@ -145,6 +149,7 @@ public final class DimeSite {
                 (cue<.6f?SoundEvents.NOTE_BLOCK_BASS:SoundEvents.NOTE_BLOCK_BELL).value(),cue,.16f*DesktopAudio.gain()));
     }
     private void failed() {
+        auto.stop();
         revision=-1;
         effects.clear();
         notice="unavailable";
@@ -231,6 +236,7 @@ public final class DimeSite {
             bank=Long.parseLong(header[2]);
             balance=Long.parseLong(header[3]);
             entries=rows;
+            auto.receive(header[0],revision,rows.isEmpty() || rows.getFirst().result==null?0:rows.getFirst().stake);
             offset=0;
             notice=header[0].equals("ok") || header[0].equals("spun") && wallet?"":header[0];
             if (notice.equals("rolled")) {
@@ -396,6 +402,7 @@ public final class DimeSite {
 
     public int background() { return BG; }
     public void open() {
+        auto.stop();
         if (!loaded) {
             try { ui.load(prefs); } catch (IOException | IllegalArgumentException ex) { saveError=true; }
             loaded=true;
@@ -411,7 +418,7 @@ public final class DimeSite {
         ui.go(HOME);
         feedback();
     }
-    public void focus(boolean active) { if (!active) ui.search=false; }
+    public void focus(boolean active) { if (!active) { ui.search=false; auto.stop(); } }
     private void save() {
         try { ui.save(prefs); saveError=false; } catch (IOException ex) { saveError=true; }
     }
@@ -527,6 +534,17 @@ public final class DimeSite {
     }
     public void click(double dx,double dy) {
         int x=(int)dx,y=(int)dy;
+        if (auto.choosing) {
+            auto.stop();
+            if (y>=112 && y<137 && x>=159 && x<369 && (x-159)%70<66 && activeGame()==0)
+                auto.start((x-159)/70,stake());
+            return;
+        }
+        if (auto.running()) {
+            if (x>=285 && x<412 && y>=183 && y<211) { auto.stop(); return; }
+            if (x>=edge() && y>=45) return;
+            auto.stop();
+        }
         if (review.visible) {
             if (x>=edge()) { review.click(x,y,edge()+8); return; }
             review.close();
@@ -931,8 +949,23 @@ public final class DimeSite {
         }
         text(g,label,x+3,153,408-x,color);
         text(g,tr("line"),x+3,167,408-x,SUB);
-        drawBet(g,x,waiting>0 || reels.running());
-        button(g,285,183,127,28,busy?"...":!linked?account:cards.open()?"Blackjack":flight.active()?"Crash":tr(revision<0?"refresh":"spin"),busy?TILE:BLUE,WHITE);
+        drawBet(g,x,busy || auto.running());
+        if (auto.running()) {
+            button(g,285,183,127,28,tr("autoStop")+"  "+auto.progress(),0xffa83350,WHITE);
+        } else if (linked && !cards.open() && !flight.active() && revision>=0) {
+            button(g,285,183,62,28,busy?"...":tr("spin"),busy?TILE:BLUE,WHITE);
+            button(g,350,183,62,28,tr("autoSpin"),busy?TILE:0xff176a60,busy?SUB:WHITE);
+        } else button(g,285,183,127,28,busy?"...":!linked?account:cards.open()?"Blackjack":flight.active()?"Crash":tr("refresh"),busy?TILE:BLUE,WHITE);
+        if (auto.choosing) {
+            g.nextStratum();
+            box(g,x,48,412-x,165,0xb6080b18);
+            box(g,146,66,232,90,NAV);
+            text(g,tr("autoTitle"),159,76,185,GOLD);
+            button(g,352,70,19,18,"×",TILE,WHITE);
+            text(g,tr("autoStake")+" "+format(stake()),159,95,206,WHITE);
+            for (int i=0;i<3;i++) button(g,159+70*i,112,66,25,""+AutoSpin.SERIES[i],BLUE,WHITE);
+            text(g,tr("autoHint"),159,142,212,SUB);
+        }
     }
     private void show(int id) { effects.clear(); ui.view(Math.floorMod(id,TITLES.length)); feedback(); }
     private void star(int id) { ui.star(id); save(); feedback(); }
@@ -989,6 +1022,13 @@ public final class DimeSite {
                         return;
                     }
                     if (flight.active() && ui.game!=1) { show(1); return; }
+                    if (ui.game==0 && linked && revision>=0 && x>=347) {
+                        if (x>=350) {
+                            if (balance<stake()) notice="low";
+                            else auto.choosing=true;
+                        }
+                        return;
+                    }
                     if (x>=285) {
                         if (ui.game==4) roll();
                         else if (ui.game==3) {
@@ -1063,6 +1103,11 @@ public final class DimeSite {
     }
     public boolean key(KeyEvent e) {
         int key=e.key();
+        if (auto.choosing || auto.running()) {
+            if (key==256) { auto.stop(); return true; }
+            if (auto.choosing) return true;
+            if (key==263 || key==262 || key==70 && (e.modifiers()&2)!=0) auto.stop();
+        }
         if (review.visible) {
             if (key==256) review.back();
             else if (key==264 || key==265) review.scroll(key==264?-1:1);

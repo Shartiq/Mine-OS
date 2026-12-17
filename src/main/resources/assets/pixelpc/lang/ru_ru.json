@@ -1274,5 +1274,10 @@
   "gui.pixelpc.dime.phRefund": "Возврат",
   "gui.pixelpc.dime.phShove": "Олл-ин рейз",
   "gui.pixelpc.dime.phAdded": "Суммы за каждый ход",
-  "gui.pixelpc.dime.phHelp": "VPIP · доля раздач с коллом или рейзом на префлопе"
+  "gui.pixelpc.dime.phHelp": "VPIP · доля раздач с коллом или рейзом на префлопе",
+  "gui.pixelpc.dime.autoStop": "Стоп",
+  "gui.pixelpc.dime.autoSpin": "Авто",
+  "gui.pixelpc.dime.autoTitle": "Автокрутка · число вращений",
+  "gui.pixelpc.dime.autoStake": "За вращение",
+  "gui.pixelpc.dime.autoHint": "Стоп или Esc завершает серию"
 }
