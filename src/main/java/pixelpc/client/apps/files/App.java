@@ -134,7 +134,7 @@ public final class App extends TextApp {
     public void desktopAction(int id,String key) {
         visit(0);
         selected=id;
-        reveal();
+        if (id!=0) reveal();
         action(key);
     }
     private boolean bin() { return dir==Drive.BIN; }

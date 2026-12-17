@@ -534,7 +534,7 @@ final class Apps {
             g.text(font,label,323-font.width(label),188,0xff9ce4ff,false);
         }
         if (grid.dragging && grid.held!=null) shortcut(g,grid.held,mx-29,my-10);
-        if (menuX>=0) desktopMenu(g,mx,my);
+        if (menuX>=0) { g.nextStratum(); desktopMenu(g,mx,my); return; }
         if (diskError || grid.failed || session.layout.failed) g.text(font,tr("error"),70,205,0xffffa3a3);
         else if (desktop!=null && desktop.shared() && tabs.selected==null) {
             String status=tr(desktop.readOnly()?"readonly":"public");
@@ -706,7 +706,8 @@ final class Apps {
     void move(double x,double y) {
         if (dragging!=null) { dragging.drag(x,y); return; }
         var app=session.hit(x,y);
-        if (app==null || menuX>=0 || grid.captured()) return;
+        if (menuX>=0) { cursor=-1; return; }
+        if (app==null || grid.captured()) return;
         var f=session.frame(app);
         if (f.content(x,y)) app.move(f.localX(x),f.localY(y));
     }
@@ -755,7 +756,7 @@ final class Apps {
             app.release(f.localX(x),f.localY(y),button);
         }
     }
-    boolean type(String input) { return tabs.selected!=null && tabs.selected.type(input); }
+    boolean type(String input) { return menuX>=0 || tabs.selected!=null && tabs.selected.type(input); }
     boolean keyUp(KeyEvent e) { return tabs.selected!=null && tabs.selected.keyUp(e); }
 
     boolean key(KeyEvent e) {

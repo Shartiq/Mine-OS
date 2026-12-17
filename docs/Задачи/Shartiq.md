@@ -175,6 +175,10 @@ Branch shartiq/os-01-task-manager. Check CPU and GPU estimates, RAM, switching a
 
 Branch shartiq/ui-04-context-menu. Check file actions, bin confirmations and keyboard navigation.
 
+## OS-02 · Local image wallpapers
+
+Branch shartiq/os-02-wallpaper. Import PNG and JPEG, reopen the desktop and test guest isolation.
+
 ## FS-04 · Explorer search
 
 Branch shartiq/fs-04-search. Search the active drive with Ctrl+F. Verify name and text filtering, alphabetical and size order, opening a result or its location, and exclusions for trash and other drives.

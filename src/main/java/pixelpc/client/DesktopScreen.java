@@ -30,6 +30,7 @@ final class DesktopScreen extends Screen {
     private final BlockPos pos;
     private final UUID device;
     private final LoginPanel login;
+    private final CustomWallpaper photo=new CustomWallpaper();
     private DesktopPreferences prefs;
     private final KeyboardLayout keyboard=new KeyboardLayout();
     private String language="--";
@@ -97,6 +98,7 @@ final class DesktopScreen extends Screen {
             identity=signed?reply[2]:LoginPanel.tr(guest?"guest":"offline");
             profile.name=identity;
             if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
+            if (!guest && prefs.custom) photo.load(prefs,false);
             apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token,specs);
             apps.personalize=()->settings=true;
             tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
@@ -122,7 +124,7 @@ final class DesktopScreen extends Screen {
             onClose();
             return;
         }
-        if (apps!=null) { apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
+        if (apps!=null) { photo.tick(prefs); apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
         if (setup!=null) setup.tick();
         if (age < READY) {
             int previous=age;
@@ -252,7 +254,7 @@ final class DesktopScreen extends Screen {
     }
 
     private void desktop(GuiGraphicsExtractor g, int mx, int my) {
-        g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(prefs.wallpaper),0,0,0f,0f,W,H,W,H);
+        g.blit(RenderPipelines.GUI_TEXTURED,photo.background(wallpaper(prefs.wallpaper),prefs),0,0,0f,0f,W,H,W,H);
         if (apps==null) { login.render(g,mx,my); return; }
         if (specs.classic()) Retro.taskbar(g,font,label("start"),prefs.bar(0),menu || (mx>=0 && mx<58 && my>=BAR));
         else modernBar(g,mx,my);
@@ -382,12 +384,20 @@ final class DesktopScreen extends Screen {
         }
         int tile=hover>=0?hover:prefs.wallpaper;
         String name=label(specs.classic() && tile==0?"meadow":DesktopPreferences.BACKGROUNDS.get(tile));
-        g.text(font,name,387-font.width(name),12,prefs.color(),false);
+        if (guest) g.text(font,name,387-font.width(name),12,prefs.color(),false);
+        else {
+            boolean over=my>=8 && my<24;
+            g.fill(230,8,292,24,over && mx>=230 && mx<292?0xff476697:0xff364362);
+            g.text(font,ui("photoLast"),235,12,prefs.custom?prefs.color():WHITE,false);
+            g.fill(295,8,390,24,over && mx>=295 && mx<390?0xff507beb:0xff3854ae);
+            g.text(font,photo.busy()?"...":ui("photoPick"),301,12,WHITE,false);
+            if (photo.failed) g.text(font,ui("photoError"),153,176,0xffffabab,false);
+        }
         g.fill(394,8,410,24,hover==CLOSE?0xffce435d:0xff39425f);
         g.text(font,"x",399,11,WHITE,false);
         for (int i=0;i<WALLS.size();i++) {
             int x=tileX(i), y=tileY(i);
-            g.fill(x,y,x+80,y+47,i==prefs.wallpaper?prefs.color():hover==i?0xff97a5ff:0xff343d57);
+            g.fill(x,y,x+80,y+47,!prefs.custom && i==prefs.wallpaper?prefs.color():hover==i?0xff97a5ff:0xff343d57);
             g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(i),x+2,y+2,0f,0f,76,43,76,43);
         }
         g.fill(153,186,405,206,hover==SHORTCUTS?0xff343e60:0xff222a40);
@@ -400,6 +410,7 @@ final class DesktopScreen extends Screen {
 
     private String ui(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
     private void endSession() {
+        photo.close();
         tools.close();
         apps.removed();
         if (guest) {
@@ -455,6 +466,10 @@ final class DesktopScreen extends Screen {
         }
         if (settings) {
             if (event.button()!=0) return true;
+            if (!guest && x>=230 && x<390 && y>=8 && y<24) {
+                if (x<292 || x>=295) photo.load(prefs,x>=295);
+                return true;
+            }
             int action=settingAt(x,y);
             if (action==CLOSE) settings=false;
             else if (action!=-1) {
@@ -463,7 +478,12 @@ final class DesktopScreen extends Screen {
                 else if (action==QUIET) prefs.quiet=!prefs.quiet;
                 else if (action<=TASKBAR) prefs.taskbar=TASKBAR-action;
                 else if (action<=COLOR) prefs.accent=COLOR-action;
-                else prefs.wallpaper=action;
+                else {
+                    if (photo.busy()) return true;
+                    prefs.custom=false;
+                    photo.failed=false;
+                    prefs.wallpaper=action;
+                }
                 if (!guest) prefs.save();
             }
             return true;
@@ -474,6 +494,7 @@ final class DesktopScreen extends Screen {
         }
         if (event.button()==0 && x>=284 && x<377 && y>=BAR && y<H) {
             menu=about=false;
+            apps.cancelDrag();
             tools.toggleTray(x<310?4:x<330?3:x<353?1:2);
             return true;
         }
@@ -492,7 +513,7 @@ final class DesktopScreen extends Screen {
             return apps.press(x,y,event.button());
         }
         if (x>=0 && x<58 && y>=BAR && y<H) { apps.cancelDrag(); about=false; menu=!menu; }
-        else if (x>=377 && x<W && y>=BAR && y<H) { menu=about=false; tools.calendar(); }
+        else if (x>=377 && x<W && y>=BAR && y<H) { apps.cancelDrag(); menu=about=false; tools.calendar(); }
         else if (menu && specs.classic()) retroClick(x,y);
         else if (menu) {
             if (x>=3 && x<72 && y>=54 && y<70) { menu=false; tools.toggleSearch(); return true; }

@@ -1171,5 +1171,8 @@
   "gui.pixelpc.fs.hideIcons": "Hide icons",
   "gui.pixelpc.fs.showIcons": "Show icons",
   "gui.pixelpc.fs.closeApp": "Close window",
-  "gui.pixelpc.fs.minApp": "Minimize"
+  "gui.pixelpc.fs.minApp": "Minimize",
+  "gui.pixelpc.fs.photoPick": "Import image",
+  "gui.pixelpc.fs.photoLast": "My photo",
+  "gui.pixelpc.fs.photoError": "Cannot load image. PNG/JPEG up to 16 MiB."
 }

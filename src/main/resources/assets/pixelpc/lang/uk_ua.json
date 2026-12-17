@@ -1171,5 +1171,8 @@
   "gui.pixelpc.fs.hideIcons": "Сховати значки",
   "gui.pixelpc.fs.showIcons": "Показати значки",
   "gui.pixelpc.fs.closeApp": "Закрити вікно",
-  "gui.pixelpc.fs.minApp": "Згорнути"
+  "gui.pixelpc.fs.minApp": "Згорнути",
+  "gui.pixelpc.fs.photoPick": "З файлу",
+  "gui.pixelpc.fs.photoLast": "Моє фото",
+  "gui.pixelpc.fs.photoError": "Помилка фото. PNG/JPEG до 16 МБ."
 }

@@ -11,6 +11,27 @@ public class DesktopPreferencesTest {
             assert prefs.wallpaper==0 && prefs.shortcuts;
             assert DesktopPreferences.BACKGROUNDS.size()==9;
             assert DesktopPreferences.BACKGROUNDS.getFirst().equals("aurora");
+            var source=dir.resolve("source.png");
+            var picture=new java.awt.image.BufferedImage(400,100,1);
+            for (int x=110;x<290;x++) for (int y=0;y<100;y++) picture.setRGB(x,y,0xff00ff00);
+            javax.imageio.ImageIO.write(picture,"png",source.toFile());
+            var cropped=WallpaperImage.read(source);
+            assert cropped.getWidth()==848 && cropped.getHeight()==480;
+            assert cropped.getRGB(1,1)==0xff00ff00;
+            WallpaperImage.save(cropped,prefs.imagePath());
+            prefs.custom=true;
+            prefs.save();
+            assert new DesktopPreferences(file).custom && !new DesktopPreferences(file,true).custom;
+            assert WallpaperImage.read(prefs.imagePath()).getRGB(400,200)==0xff00ff00;
+            javax.imageio.ImageIO.write(picture,"jpeg",source.toFile());
+            assert WallpaperImage.read(source).getHeight()==480;
+            Files.writeString(source,"invalid");
+            try { WallpaperImage.read(source); throw new AssertionError(); } catch (java.io.IOException expected) {}
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8193,1,1),"png",source.toFile());
+            try { WallpaperImage.read(source); throw new AssertionError(); } catch (java.io.IOException expected) {}
+            Files.delete(source);
+            Files.delete(prefs.imagePath());
+            prefs.custom=false;
             prefs.shortcuts=false;
             prefs.animations=false;
             assert prefs.bar(123)==123;

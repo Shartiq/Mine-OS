@@ -12,7 +12,8 @@ public class ExplorerTest {
         app.bind(drive,()->opened[0]=drive.current());
         app.open();
         var enter=new KeyEvent(257,0,0);
-        app.click(80,76);
+        app.desktopAction(0,"folder");
+        assert app.context(200,51).length==0;
         app.type("Docs");
         app.key(enter);
         app.key(enter);

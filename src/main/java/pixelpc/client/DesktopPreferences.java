@@ -31,6 +31,7 @@ final class DesktopPreferences {
         prefix=retro?"retro.":"";
         try (var in=Files.newInputStream(file)) {
             p.load(in);
+            custom=Boolean.parseBoolean(p.getProperty(prefix+"custom"));
             wallpaper=Math.max(0,BACKGROUNDS.indexOf(p.getProperty(prefix+"wallpaper","aurora")));
             taskbar=number(p,prefix+"taskbar",BARS.length-1,0);
             accent=number(p,prefix+"accent",COLORS.length-1,0);
@@ -46,7 +47,11 @@ final class DesktopPreferences {
         }
     }
 
+    boolean custom;
+    Path imagePath() { return file.resolveSibling("mine-os-"+prefix+"wallpaper.png"); }
+
     void save() {
+        p.setProperty(prefix+"custom",Boolean.toString(custom));
         p.setProperty(prefix+"wallpaper",BACKGROUNDS.get(wallpaper));
         p.setProperty(prefix+"taskbar",Integer.toString(taskbar));
         p.setProperty(prefix+"accent",Integer.toString(accent));
