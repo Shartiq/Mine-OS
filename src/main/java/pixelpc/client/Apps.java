@@ -440,12 +440,60 @@ final class Apps {
         if (dragging!=null) dragging.finish(true);
         dragging=null;
     }
+    Runnable personalize=()->{};
+    private boolean explorerMenu;
+    private int cursor;
+    private static final int MENU_WIDTH=145, ROW_HEIGHT=18;
+
+    private void popup(double x,double y,boolean explorer) {
+        explorerMenu=explorer;
+        cursor=-1;
+        menuX=actions.length==0?-1:Math.clamp((int)x,0,423-MENU_WIDTH);
+        menuY=Math.clamp((int)y,0,215-actions.length*ROW_HEIGHT);
+    }
+    private int menuRow(double x,double y) {
+        if (x<menuX || x>=menuX+MENU_WIDTH || y<menuY+2) return -1;
+        int row=(int)(y-menuY-2)/ROW_HEIGHT;
+        return row<actions.length?row:-1;
+    }
     private void desktopMenu(GuiGraphicsExtractor g,int mx,int my) {
-        g.fill(menuX,menuY,menuX+105,menuY+4+actions.length*19,0xff182542);
+        int bottom=menuY+4+actions.length*ROW_HEIGHT;
+        g.fill(menuX,menuY,menuX+MENU_WIDTH,bottom,0xff5b7193);
+        g.fill(menuX+1,menuY+1,menuX+MENU_WIDTH-1,bottom-1,0xff172338);
+        int selected=cursor<0?menuRow(mx,my):cursor;
         for (int i=0;i<actions.length;i++) {
-            int y=menuY+2+i*19;
-            if (mx>=menuX && mx<menuX+105 && my>=y && my<y+19) g.fill(menuX+2,y,menuX+103,y+19,0xff405fbb);
-            g.text(font,tr(actions[i]),menuX+8,y+5,WHITE,false);
+            int y=menuY+2+i*ROW_HEIGHT;
+            if (selected==i) g.fill(menuX+2,y,menuX+MENU_WIDTH-2,y+ROW_HEIGHT,0xff35579c);
+            boolean danger=actions[i].equals("delete") || actions[i].equals("clear");
+            g.text(font,tr(actions[i]),menuX+8,y+5,danger?0xffffa0ad:WHITE,false);
+        }
+    }
+    private void choose(int index) {
+        menuX=-1;
+        if (index<0) return;
+        String action=actions[index];
+        if (explorerMenu) { files.invokeContext(action); return; }
+        switch (action) {
+            case "open" -> activate(contextKey);
+            case "title" -> session.open(files);
+            case "tasks" -> tasks.show();
+            case "customize" -> personalize.run();
+            case "compact" -> grid.compact();
+            case "selectPage" -> grid.selectPage();
+            case "hideIcons","showIcons" -> {
+                grid.deselect();
+                prefs.shortcuts=!prefs.shortcuts;
+                if (!guest) prefs.save();
+            }
+            case "closeApp" -> session.close(icons.get(contextKey));
+            case "minApp" -> session.minimize();
+            default -> {
+                if (desktop==null || files.copying()) return;
+                session.open(files);
+                if (notes.drive()!=desktop) volume(desktop);
+                if (action.equals("clear")) { files.folder(Drive.BIN); files.invokeContext(action); }
+                else files.desktopAction(contextKey==null?0:Integer.parseInt(contextKey.substring(1)),action);
+            }
         }
     }
 
@@ -542,18 +590,7 @@ final class Apps {
 
     void click(double x,double y,boolean twice) {
         if (menuX>=0) {
-            int left=menuX;
-            menuX=-1;
-            if (x>=left && x<left+105 && y>=menuY+2 && y<menuY+2+19*actions.length) {
-                String action=actions[(int)(y-menuY-2)/19];
-                if (action.equals("open")) activate(contextKey);
-                else {
-                    session.open(files);
-                    if (notes.drive()!=desktop) volume(desktop);
-                    if (contextKey==null) files.create(action.equals("folder"));
-                    else files.desktopAction(Integer.parseInt(contextKey.substring(1)),action);
-                }
-            }
+            choose(menuRow(x,y));
             return;
         }
         if (tabClick(x,y,false)) return;
@@ -605,15 +642,39 @@ final class Apps {
     }
 
     boolean press(double x,double y,int button) {
-        if (button==1 && x>=0 && x<424 && exposed(x,y) && y>=0 && y<220 && desktop!=null) {
+        if (button==1 && x>=0 && x<424 && exposed(x,y) && y>=0 && y<220) {
             grid.cancel();
             arrange();
             contextKey=shortcuts()?grid.at(grid.hit(x,y)):null;
-            if (contextKey==null && desktop.readOnly()) return true;
-            actions=contextKey==null?new String[]{"file","folder"}:
-                contextKey.startsWith("#") && !desktop.readOnly()?new String[]{"open","rename","delete"}:new String[]{"open"};
-            menuX=Math.clamp((int)x,0,318);
-            menuY=Math.clamp((int)y,0,216-actions.length*19);
+            var items=new ArrayList<String>();
+            boolean writable=desktop!=null && !desktop.readOnly() && !files.copying();
+            if (contextKey==null) {
+                if (writable) {
+                    items.add("file");
+                    items.add("folder");
+                    if (files.hasPaste(desktop)) items.add("paste");
+                }
+                items.add("title");
+                if (shortcuts()) items.addAll(List.of("selectPage","compact"));
+                items.add(prefs.shortcuts?"hideIcons":"showIcons");
+                items.add("tasks");
+                items.add("customize");
+            } else {
+                items.add("open");
+                var target=icons.get(contextKey);
+                if (target!=null && tabs.contains(target)) {
+                    if (tabs.selected==target) items.add("minApp");
+                    items.add("closeApp");
+                } else if (BIN.equals(contextKey)) {
+                    if (writable && !desktop.list(Drive.BIN).isEmpty()) items.add("clear");
+                } else if (contextKey.startsWith("#") && !files.copying()) {
+                    var entry=desktop.get(Integer.parseInt(contextKey.substring(1)));
+                    if (entry!=null && !entry.folder()) items.add("copy");
+                    if (writable) items.addAll(List.of("cut","rename","delete"));
+                }
+            }
+            actions=items.toArray(String[]::new);
+            popup(x,y,false);
             return true;
         }
         menuX=-1;
@@ -622,6 +683,11 @@ final class Apps {
         session.open(app);
         var f=session.frame(app);
         if (!f.content(x,y)) return true;
+        if (button==1 && app==files) {
+            actions=files.context(f.localX(x),f.localY(y));
+            popup(x,y,true);
+            return true;
+        }
         if (!app.press(f.localX(x),f.localY(y),button)) return false;
         captures[button]=app;
         return true;
@@ -693,6 +759,15 @@ final class Apps {
     boolean keyUp(KeyEvent e) { return tabs.selected!=null && tabs.selected.keyUp(e); }
 
     boolean key(KeyEvent e) {
+        if (menuX>=0) {
+            switch (e.key()) {
+                case 256 -> menuX=-1;
+                case 264 -> cursor=(cursor+1)%actions.length;
+                case 265 -> cursor=cursor<=0?actions.length-1:cursor-1;
+                case 257,335 -> choose(cursor);
+            }
+            return true;
+        }
         if (e.key()==256 && session.cancelLaunch()) return true;
         if (e.key()==256 && (menuX>=0 || grid.captured() || dragging!=null)) { cancelDrag(); return true; }
         if (e.key()==256 && grid.count()>0 && tabs.selected==null) { grid.deselect(); return true; }

@@ -1164,5 +1164,12 @@
   "gui.pixelpc.fs.endSure": "Закрити?",
   "gui.pixelpc.fs.switchTask": "Перейти",
   "gui.pixelpc.fs.taskIdle": "Немає відкритих програм",
-  "gui.pixelpc.fs.taskLoad": "Запуск"
+  "gui.pixelpc.fs.taskLoad": "Запуск",
+  "gui.pixelpc.fs.customize": "Персоналізація",
+  "gui.pixelpc.fs.compact": "Упорядкувати значки",
+  "gui.pixelpc.fs.selectPage": "Виділити сторінку",
+  "gui.pixelpc.fs.hideIcons": "Сховати значки",
+  "gui.pixelpc.fs.showIcons": "Показати значки",
+  "gui.pixelpc.fs.closeApp": "Закрити вікно",
+  "gui.pixelpc.fs.minApp": "Згорнути"
 }

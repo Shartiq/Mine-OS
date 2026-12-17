@@ -1164,5 +1164,12 @@
   "gui.pixelpc.fs.endSure": "Точно закрыть?",
   "gui.pixelpc.fs.switchTask": "Перейти",
   "gui.pixelpc.fs.taskIdle": "Нет открытых программ",
-  "gui.pixelpc.fs.taskLoad": "Запуск"
+  "gui.pixelpc.fs.taskLoad": "Запуск",
+  "gui.pixelpc.fs.customize": "Персонализация",
+  "gui.pixelpc.fs.compact": "Упорядочить значки",
+  "gui.pixelpc.fs.selectPage": "Выделить страницу",
+  "gui.pixelpc.fs.hideIcons": "Скрыть значки",
+  "gui.pixelpc.fs.showIcons": "Показать значки",
+  "gui.pixelpc.fs.closeApp": "Закрыть окно",
+  "gui.pixelpc.fs.minApp": "Свернуть"
 }

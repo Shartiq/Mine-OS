@@ -93,6 +93,44 @@ public final class App extends TextApp {
         if (rows.stream().noneMatch(e->e.id()==selected)) selected=0;
         offset=Math.min(offset,Math.max(0,rows.size()-ROWS));
     }
+    public boolean hasPaste(Drive target) { return clipboard!=null || target==drive && cut!=0; }
+    public String[] context(double x,double y) {
+        if (plans || shares.open || search.open || !dialog.isEmpty() || copying>0 ||
+                x<162 || x>=409 || y<50 || y>=190) return new String[0];
+        var list=drive.list(dir);
+        int index=offset+(int)(y-50)/20;
+        selected=index<list.size()?list.get(index).id():0;
+        var e=drive.get(selected);
+        var items=new java.util.ArrayList<String>();
+        if (bin()) {
+            if (!drive.readOnly()) {
+                if (e!=null) items.addAll(java.util.List.of("restore","delete"));
+                if (!list.isEmpty()) items.add("clear");
+            }
+        } else if (e!=null) {
+            items.add("open");
+            if (!e.folder()) {
+                items.add("copy");
+                if (canShare()) items.add("share");
+            }
+            if (!drive.readOnly()) items.addAll(java.util.List.of("cut","rename","delete"));
+        } else {
+            if (!drive.readOnly()) {
+                items.add("file");
+                items.add("folder");
+                if (hasPaste(drive)) items.add("paste");
+            }
+            items.add("search");
+            items.add("bin");
+        }
+        return items.toArray(String[]::new);
+    }
+    public void invokeContext(String key) {
+        if (key.equals("search")) search.open(drive);
+        else if (key.equals("share")) {
+            if (canShare()) shares.open(drive,drive.get(selected));
+        } else action(key);
+    }
     public void desktopAction(int id,String key) {
         visit(0);
         selected=id;

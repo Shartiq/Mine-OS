@@ -69,6 +69,10 @@ public class ShortcutGridTest {
         var saved=new ShortcutGrid(dir.resolve("marquee.properties"));
         saved.arrange(group);
         assert saved.at(7).equals("files") && saved.at(9).equals("#3");
+        saved.selectPage();
+        assert saved.count()>0;
+        saved.compact();
+        assert saved.count()==0 && saved.at(0).equals(group.get(0));
         Files.delete(dir.resolve("marquee.properties"));
         Files.delete(file);
         Files.delete(dir);

@@ -98,6 +98,7 @@ final class DesktopScreen extends Screen {
             profile.name=identity;
             if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
             apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token,specs);
+            apps.personalize=()->settings=true;
             tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
         } else if (apps!=null) {
             apps.receive(packet);

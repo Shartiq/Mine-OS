@@ -53,6 +53,19 @@ final class ShortcutGrid {
         cancel();
         selected.clear();
     }
+    void selectPage() {
+        deselect();
+        for (int i=page*COUNT;i<(page+1)*COUNT;i++) if (at(i)!=null) selected.add(at(i));
+    }
+    void compact() {
+        deselect();
+        var current=keys;
+        keys=List.of();
+        saved.clear();
+        arrange(current);
+        occupied.forEach((slot,key)->saved.put(key,slot));
+        save();
+    }
     int pages() { return Math.max(1,Math.ceilDiv(keys.size(),COUNT)); }
     void turn(int step) { cancel(); selected.clear(); page=Math.floorMod(page+step,pages()); }
     static int x(int slot) { return 3+60*(slot%COUNT/ROWS); }

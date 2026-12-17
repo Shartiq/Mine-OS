@@ -171,6 +171,10 @@ Branch shartiq/rel-01-integration combines DC-14 with vobenq/mu-07-publish. Chec
 
 Branch shartiq/os-01-task-manager. Check CPU and GPU estimates, RAM, switching and closing tasks on different PC configurations.
 
+## UI-04 · Desktop and Explorer context menus
+
+Branch shartiq/ui-04-context-menu. Check file actions, bin confirmations and keyboard navigation.
+
 ## FS-04 · Explorer search
 
 Branch shartiq/fs-04-search. Search the active drive with Ctrl+F. Verify name and text filtering, alphabetical and size order, opening a result or its location, and exclusions for trash and other drives.

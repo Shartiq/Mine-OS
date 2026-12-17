@@ -1164,5 +1164,12 @@
   "gui.pixelpc.fs.endSure": "Confirm close",
   "gui.pixelpc.fs.switchTask": "Switch to",
   "gui.pixelpc.fs.taskIdle": "No open apps",
-  "gui.pixelpc.fs.taskLoad": "Starting"
+  "gui.pixelpc.fs.taskLoad": "Starting",
+  "gui.pixelpc.fs.customize": "Personalization",
+  "gui.pixelpc.fs.compact": "Arrange icons",
+  "gui.pixelpc.fs.selectPage": "Select page",
+  "gui.pixelpc.fs.hideIcons": "Hide icons",
+  "gui.pixelpc.fs.showIcons": "Show icons",
+  "gui.pixelpc.fs.closeApp": "Close window",
+  "gui.pixelpc.fs.minApp": "Minimize"
 }

@@ -21,6 +21,9 @@ public class ExplorerTest {
         app.click(270,144);
         app.key(enter);
         assert opened[0]==3;
+        assert java.util.List.of(app.context(200,51)).contains("copy");
+        app.invokeContext("open");
+        assert opened[0]==3;
         drive.edit("Hello");
         app.key(new KeyEvent(291,0,0));
         app.type("New");
