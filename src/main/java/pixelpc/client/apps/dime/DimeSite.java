@@ -41,7 +41,7 @@ public final class DimeSite {
     private final String[] bets={"0.50","0.50","0.50","0.50","0.50"};
     private boolean editingBet;
     private String draft="";
-    private record Entry(String date,long delta,String amount,String after,long stake,Slots result,int crash,Plinko ball,CardTable.View hand,int number) {}
+    private record Entry(String date,long delta,String amount,String after,long stake,Slots result,int crash,Plinko ball,CardTable.View hand,int number,boolean poker) {}
     private long stake() { return bet(bets[ui.game]); }
 
     private void setStake(long cents) {
@@ -162,7 +162,10 @@ public final class DimeSite {
     public void receive(Control cmd) {
         if (!linked || !cmd.target().equals(ctx.account().toString())) return;
         if (cmd.value().startsWith("m ")) {
+            boolean playing=rooms.playing();
+            boolean result=cmd.value().startsWith("m end ") && !rooms.finished();
             rooms.receive(cmd.value(),ui.animations);
+            if ((result || !playing && rooms.playing()) && waiting==0) request("sync");
             return;
         }
         if (cmd.value().startsWith("p ")) {
@@ -203,13 +206,14 @@ public final class DimeSite {
                 CardTable.View hand=fields.length==8 && fields[4].equals("bj")?
                     new CardTable.View(Long.parseLong(fields[3]),fields[5],fields[6],fields[7]):null;
                 int number=fields.length==6 && fields[4].equals("wheel")?Integer.parseInt(fields[5]):-1;
+                boolean pokerRow=fields.length==6 && fields[4].equals("poker");
                 if (number>36) { failed(); return; }
-                if (number<0 && hand==null && ball==null && fields.length!=3 && fields.length!=5 && !(fields.length==6 && fields[4].equals("crash"))) { failed(); return; }
+                if (!pokerRow && number<0 && hand==null && ball==null && fields.length!=3 && fields.length!=5 && !(fields.length==6 && fields[4].equals("crash"))) { failed(); return; }
                 long delta=Long.parseLong(fields[1]);
                 Slots result=fields.length==5?new Slots(Integer.parseInt(fields[4])):null;
                 rows.add(new Entry(DATE.format(java.time.Instant.ofEpochSecond(Long.parseLong(fields[0]))),delta,
                     (delta<0?"-":"+")+format(Math.abs(delta)),format(Long.parseLong(fields[2])),
-                    fields.length==3?0:Long.parseLong(fields[3]),result,fields.length==6 && number<0?Integer.parseInt(fields[5]):0,ball,hand,number));
+                    fields.length==3?0:Long.parseLong(fields[3]),result,fields.length==6 && number<0 && !pokerRow?Integer.parseInt(fields[5]):0,ball,hand,number,pokerRow));
             }
             long before=balance;
             long nextRevision=Long.parseLong(header[1]);
@@ -339,7 +343,8 @@ public final class DimeSite {
             int y=142+i*18;
             box(g,x,y,408-x,16,TILE);
             text(g,row.date,x+4,y+4,74,SUB);
-            if (row.number>=0) text(g,"R "+row.number,x+79,y+4,34,GOLD);
+            if (row.poker) text(g,"Poker",x+79,y+4,34,GOLD);
+            else if (row.number>=0) text(g,"R "+row.number,x+79,y+4,34,GOLD);
             else if (row.hand!=null) text(g,"BJ",x+84,y+4,24,GOLD);
             else if (row.ball!=null) text(g,"P "+row.ball.label(row.ball.column(row.ball.rows()))+"×",x+77,y+4,36,ACCENT[2]);
             else if (row.crash!=0) text(g,Crash.label(Math.abs(row.crash)),x+77,y+4,36,row.crash>0?ACCENT[3]:ACCENT[1]);
@@ -917,7 +922,11 @@ public final class DimeSite {
         if (ui.game>=0) {
             if (y>=27 && y<45) {
                 if (x<left+77) { ui.back(); feedback(); }
-                else if (ui.game==5 && linked && x>=282 && x<382) rooms.toggle();
+                else if (ui.game==5 && linked && x>=282 && x<382) {
+                    String code=rooms.copyCode();
+                    if (code.isEmpty()) rooms.toggle();
+                    else ctx.mc().keyboardHandler.setClipboard(code);
+                }
                 else if (x>=386) star(ui.game);
             } else if (ui.game==5) {
                 if (linked && rooms.online) rooms.click(x,y,left);

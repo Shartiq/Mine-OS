@@ -3,6 +3,35 @@ package pixelpc.client.apps.dime;
 import java.nio.file.Files;
 
 public final class LobbyTest {
+    public static void multiplayer(java.util.function.BiFunction<Integer,String,String> server) {
+        var one=new java.util.ArrayDeque<String>();
+        var two=new java.util.ArrayDeque<String>();
+        var a=new PrivatePoker(null,one::add);
+        var b=new PrivatePoker(null,two::add);
+        a.toggle(); b.toggle();
+        a.tick(true,true); b.tick(true,true);
+        a.receive(server.apply(0,one.remove()),true);
+        b.receive(server.apply(1,two.remove()),true);
+        a.click(320,102,96);
+        a.receive(server.apply(0,one.remove()),true);
+        b.type(a.copyCode());
+        b.enter();
+        b.receive(server.apply(1,two.remove()),true);
+        a.receive(server.apply(0,"m sync"),true);
+        a.click(150,194,96); b.click(150,194,96);
+        a.receive(server.apply(0,one.remove()),true);
+        b.receive(server.apply(1,two.remove()),true);
+        a.receive(server.apply(0,"m sync"),true);
+        assert a.playing() && b.playing();
+        for (int i=0;i<27;i++) {
+            a.tick(true,true);
+            while (!one.isEmpty()) a.receive(server.apply(0,one.remove()),true);
+        }
+        a.click(133,202,96);
+        a.receive(server.apply(0,one.remove()),true);
+        b.receive(server.apply(1,"m sync"),true);
+        assert a.finished() && b.finished();
+    }
     private static void practice() {
         var server=pixelpc.HoldemTest.practiceServer();
         var wire=new java.util.ArrayDeque<String>();

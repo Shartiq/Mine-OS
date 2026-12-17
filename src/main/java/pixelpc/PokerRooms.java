@@ -147,10 +147,10 @@ final class PokerRooms {
                 else if (op.equals("back")) r.results.remove(id);
                 else if (op.equals("cancel")) { r.ready.remove(id); r.revision=++sequence; }
                 else if (op.equals("ready") && !r.results.containsKey(id) && r.seats.size()>=2) {
+                    // Multiple players can accept the same roster revision concurrently.
                     r.ready.add(id);
-                    r.revision=++sequence;
                     if (r.ready.size()==r.seats.size()) {
-                        if (r.seats.stream().anyMatch(player->now-r.seen.get(player)>=10000)) changed(r);
+                        if (r.seen.values().stream().anyMatch(time->now-time>=10000)) changed(r);
                         else begin(r,now);
                     }
                 }

@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.57.0
+# Mine-OS · Pixel PC 0.58.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,7 +6,15 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.57.0
+## What's new in 0.58.0
+
+Open **Mineium → Dime → Poker → Private rooms** with a verified Dime account. Create a table for two to four MineIDs and click the code in the header to copy it. Send the ten-character code privately. Friends can paste the code and select Join. Choose 10, 100 or 1,000 in-game Emers per hand. Each seat gets 1,000 chips, worth 0.01, 0.10 or 1 Emer each. Blinds are 5/10 chips.
+
+- Everyone confirms the entry for each hand. A roster change clears readiness. The server reserves all entries together from Dime when everyone is ready. Finish Crash or Blackjack first. Other Dime transactions pause during the hand.
+- Each turn lasts 30 seconds. An absent player checks when possible and otherwise folds. Reopen Private rooms under the same MineID to reconnect. Leaving the page does not pause the table. Idle lobby seats expire after two minutes.
+- At the end, the server returns remaining chips and awards pots to Dime in one transaction. The journal shows the net change. Find Poker in Profile for statistics. Unfinished hands are void on server restart and all reserved entries return on the next bank load.
+
+## Practice mode in 0.57.0
 
 **Texas Hold'em** is now the sixth game in Mineium → Dime → Poker. Play a four-seat training tournament against three computer opponents. The server deals the cards, checks each move and settles split and side pots. Dime's sound and animation preferences apply.
 
@@ -42,7 +50,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.57.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.58.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -178,7 +186,7 @@ With a webcam installed, enable **Camera** in the voice channel. Viewers can wat
 | Detail | 1×1 | 6.67 fps |
 | Eco | 4×4 | 4 fps |
 
-Click the mode in the header to cycle quality. All modes transmit 128×72 frames. Allow a moment for the background to update. In 0.57.0, minimizing Minecord stops the video. Picture-in-picture and persistent voice while minimized are planned in CAM-05.
+Click the mode in the header to cycle quality. All modes transmit 128×72 frames. Allow a moment for the background to update. In 0.58.0, minimizing Minecord stops the video. Picture-in-picture and persistent voice while minimized are planned in CAM-05.
 
 [Call preview](docs/minecord.png) · [Webcam placement](docs/webcam.png)
 
@@ -225,7 +233,7 @@ For the five Emer games, the server settles rounds. Enter a stake from 0.01 Ɛ. 
 
 | Game | How to play |
 | --- | --- |
-| Poker | Four-player Texas Hold'em with three bots and free practice chips. Call, check, fold, raise to a street total or go all-in. The best five cards from two private cards and five community cards win at showdown. |
+| Poker | Join a private Emer table or play Texas Hold'em with three bots and free practice chips. Call, check, fold, raise to a street total or go all-in. The best five cards from two private cards and five community cards win at showdown. |
 | Slots | Only the center line counts. A left pair pays ×2. Three lanterns, leaves, bolts, crystals or crowns pay ×5, ×8, ×12, ×20 or ×30 respectively. |
 | Crash | Cash out before the flight ends. The multiplier reaches ×1000 after 42 seconds if the round lasts that long. Closing the window does not pause it. |
 | Plinko | Choose a risk level and 8, 10 or 12 rows. Review the bin multipliers before dropping the ball. |
@@ -248,7 +256,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.57.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.58.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

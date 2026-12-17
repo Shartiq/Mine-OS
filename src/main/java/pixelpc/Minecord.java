@@ -168,6 +168,11 @@ public final class Minecord {
         ServerPlayConnectionEvents.JOIN.register((handler,sender,server)->announce(current.getOrDefault(handler.player.getUUID(),handler.player.getUUID())));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { close(handler.player); broadcasts.remove(handler.player); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (identities!=null && server.getTickCount()%10==0)
+                identities.pokerTick().exceptionally(error->{
+                    LOG.log(System.Logger.Level.WARNING,"Poker table update failed",error);
+                    return null;
+                });
             if (identities!=null && server.getTickCount()%1200==0)
                 identities.advanceMarket().exceptionally(error->{
                     LOG.log(System.Logger.Level.WARNING,"Bimine market update failed",error);
@@ -725,7 +730,7 @@ public final class Minecord {
                     });
                 }
                 if (sessions.get(p)==s && account.equals(s.account) && s.active(p))
-                    reply(p,"dime",id,error==null?result.message():"io");
+                    reply(p,"dime",id,error==null?result.message():cmd.value().startsWith("m ")?"m io":"io");
             }));
             return;
         }

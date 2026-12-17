@@ -1224,5 +1224,7 @@
   "gui.pixelpc.dime.pChip": "chip",
   "gui.pixelpc.dime.pFunds": "Check Dime funds and finish other games",
   "gui.pixelpc.dime.pMissing": "Room unavailable, full or in play",
-  "gui.pixelpc.dime.pLocked": "Finish your poker hand first"
+  "gui.pixelpc.dime.pLocked": "Finish your poker hand first",
+  "gui.pixelpc.dime.pCopyCode": "Click the code above to copy",
+  "gui.pixelpc.dime.pCopied": "Copied"
 }

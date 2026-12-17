@@ -8,7 +8,7 @@ import java.util.function.Function;
 import java.util.zip.CRC32;
 
 // Confined to the MineID worker. A single replacement commits both sides of a transfer.
-final class MineBank {
+final class MineBank implements PokerRooms.Ledger {
     static final long DAILY=1000, MAX=9_999_999_999L;
     private final Path dir,file;
     private Properties saved;
@@ -41,7 +41,19 @@ final class MineBank {
                 if (!"1".equals(data.getProperty("version"))) throw new IOException("Unknown MineBank version");
             }
         }
-        saved=data;
+        // Tables live only in the world worker. Any reservation on cold load
+        // belonged to an interrupted hand. Restore every seat in one commit.
+        boolean recovered=false;
+        for (String key:data.stringPropertyNames()) if (key.startsWith("pokerHold.")) {
+            UUID id=UUID.fromString(key.substring("pokerHold.".length()));
+            long amount=number(data,key);
+            if (amount<=0) throw new IOException("Invalid poker reservation");
+            pokerBalance(data,id,Math.addExact(number(data,"dime."+id),amount));
+            data.remove(key);
+            recovered=true;
+        }
+        if (recovered) commit(data);
+        else saved=data;
         return data;
     }
 
@@ -150,6 +162,47 @@ final class MineBank {
         return after.balance();
     }
 
+    private static void pokerBalance(Properties data,UUID id,long value) {
+        data.setProperty("dime."+id,Long.toString(value));
+        data.setProperty("rev."+id,Long.toString(number(data,"rev."+id)+1));
+    }
+    public synchronized long available(UUID id) throws IOException {
+        return number(read(),"dime."+id);
+    }
+    public synchronized boolean reserve(List<UUID> ids,int unit) throws IOException {
+        if (ids.size()<2 || ids.size()>4 || new HashSet<>(ids).size()!=ids.size()
+                || unit!=1 && unit!=10 && unit!=100) return false;
+        var next=(Properties)read().clone();
+        long entry=1000L*unit;
+        for (UUID id:ids) {
+            long balance=number(next,"dime."+id);
+            if (balance<entry || balance>Long.MAX_VALUE-entry*(ids.size()-1)
+                    || next.containsKey("pokerHold."+id) || next.containsKey("bj."+id)
+                    || next.containsKey("crash."+id)) return false;
+            pokerBalance(next,id,balance-entry);
+            next.setProperty("pokerHold."+id,""+entry);
+        }
+        commit(next);
+        return true;
+    }
+    public synchronized void settle(List<UUID> ids,int unit,Holdem game,long now) throws IOException {
+        if (!game.done || Arrays.stream(game.stack).sum()!=1000*ids.size())
+            throw new IOException("Unbalanced poker hand");
+        var next=(Properties)read().clone();
+        for (int i=0;i<ids.size();i++) {
+            UUID id=ids.get(i);
+            String key="pokerHold."+id;
+            if (number(next,key)!=1000L*unit || game.stack[i]<0 || game.stack[i]!=1000-game.paid[i]+game.award[i])
+                throw new IOException("Invalid poker settlement");
+            next.remove(key);
+            long delta=(game.stack[i]-1000L)*unit;
+            long balance=Math.addExact(number(next,"dime."+id),game.stack[i]*(long)unit);
+            pokerBalance(next,id,balance);
+            appendDime(next,"dimeHistory."+id,now/1000+" "+delta+" "+balance+" "+(game.paid[i]*unit)+" poker "+game.hand);
+        }
+        commit(next);
+    }
+
     record DimeResult(String message,GameLibrary debit) {}
 
     // One atomic replacement covers both wallets, both journals and the replay guard.
@@ -169,6 +222,8 @@ final class MineBank {
         String key="dime."+id, journal="dimeHistory."+id;
         GameLibrary main=wallet(data,id), debit=null;
         long balance=number(data,key), rev=number(data,"rev."+id);
+        if (data.containsKey("pokerHold."+id))
+            return new DimeResult("pLocked "+rev+" "+main.balance()+" "+balance+"\n"+data.getProperty(journal,""),null);
         String status="ok", active="crash."+id;
         if (data.containsKey(active)) {
             Crash.Round round=Crash.Round.decode(data.getProperty(active));

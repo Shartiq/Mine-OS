@@ -1224,5 +1224,7 @@
   "gui.pixelpc.dime.pChip": "фишка",
   "gui.pixelpc.dime.pFunds": "Проверьте баланс и завершите другие игры",
   "gui.pixelpc.dime.pMissing": "Комната не найдена, полна или уже играет",
-  "gui.pixelpc.dime.pLocked": "Сначала завершите раздачу покера"
+  "gui.pixelpc.dime.pLocked": "Сначала завершите раздачу покера",
+  "gui.pixelpc.dime.pCopyCode": "Нажми код сверху для копирования",
+  "gui.pixelpc.dime.pCopied": "Скопировано"
 }

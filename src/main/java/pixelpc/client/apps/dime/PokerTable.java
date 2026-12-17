@@ -250,7 +250,7 @@ final class PokerTable {
         }
         int w=(412-x)/4;
         ui.button(g,x,194,w-2,19,tr("pFold"),0xff803347,WHITE);
-        ui.button(g,x+w,194,w-2,19,due>0?tr("pCall")+" "+due:tr("pCheck"),0xff116958,WHITE);
+        ui.button(g,x+w,194,w-2,19,due>0?tr("pCall")+" "+(peers==null?due:money(due)):tr("pCheck"),0xff116958,WHITE);
         ui.button(g,x+2*w,194,w-2,19,tr("pRaise"),canRaise()?0xff5642ad:PANEL,canRaise()?WHITE:MUTED);
         boolean all=canRaise() || due==hero.chips;
         ui.button(g,x+3*w,194,412-x-3*w,19,tr("pAll"),all?0xff844828:PANEL,all?GOLD:MUTED);

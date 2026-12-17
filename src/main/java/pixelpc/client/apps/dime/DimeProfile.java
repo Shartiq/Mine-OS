@@ -53,10 +53,10 @@ final class DimeProfile {
             tab=(x-left)*3/(412-left);
             detail=-1;
         } else if (stats!=null) {
-            if (tab==0 && y>=112 && y<197) { game=(y-112)/17; tab=1; }
+            if (tab==0 && y>=112 && y<196) { game=(y-112)/14; tab=1; }
             else if (tab==1 && y>=71 && y<88) {
-                if (x<left+28) game=(game+5)%6;
-                else if (x>=384) game=(game+1)%6;
+                if (x<left+28) game=(game+DimeStats.ALL)%(DimeStats.ALL+1);
+                else if (x>=384) game=(game+1)%(DimeStats.ALL+1);
             } else if (tab==2 && detail<0) {
                 if (y>=70 && y<86 && x>=358) scroll(x<385?1:-1);
                 else if (y>=90 && y<200) {
@@ -112,10 +112,10 @@ final class DimeProfile {
         site.text(g,tr("rounds"),x+72,101,52,SUB);
         site.text(g,tr("wdl"),x+127,101,78,SUB);
         site.text(g,tr("profit"),x+211,101,w-216,SUB);
-        for (int i=0;i<5;i++) {
-            int y=112+i*17;
+        for (int i=0;i<DimeStats.ALL;i++) {
+            int y=112+i*14;
             var t=stats.games[i];
-            site.box(g,x,y,w,16,site.hover(x,y,w,16)?BLUE:TILE);
+            site.box(g,x,y,w,13,site.hover(x,y,w,13)?BLUE:TILE);
             site.text(g,TITLES[i],x+4,y+4,66,WHITE);
             site.text(g,""+t.rounds(),x+72,y+4,52,SUB);
             site.text(g,record(t),x+127,y+4,80,SUB);
@@ -127,7 +127,7 @@ final class DimeProfile {
     private void records(GuiGraphicsExtractor g,int x,int w) {
         var t=stats.games[game];
         site.button(g,x,71,28,17,"<",TILE,WHITE);
-        site.button(g,x+31,71,w-62,17,game==5?tr("all"):TITLES[game],BLUE,GOLD);
+        site.button(g,x+31,71,w-62,17,game==DimeStats.ALL?tr("all"):TITLES[game],BLUE,GOLD);
         site.button(g,384,71,28,17,">",TILE,WHITE);
         int half=w/2;
         metric(g,x,91,half-2,"bestProfit",format(t.bestProfit),GREEN);
@@ -168,7 +168,7 @@ final class DimeProfile {
         metric(g,x,117,half-2,"wagered",money(t.wagered),WHITE);
         metric(g,x+half,117,half,"bestPaid",format(t.bestPaid),GOLD);
         site.text(g,tr("rounds")+"  "+t.rounds(),x+4,149,w-8,SUB);
-        for (int i=0;i<5;i++)
+        for (int i=0;i<DimeStats.ALL;i++)
             site.text(g,TITLES[i]+" "+s.games[i],x+4+i%3*(w/3),165+i/3*16,w/3-5,WHITE);
     }
 }

@@ -9,7 +9,7 @@ import java.util.StringJoiner;
 /** Completed rounds only. Amounts are hundredths of an Emer. */
 public final class DimeStats {
     static final int GAP=1800, KEEP=50;
-    public static final int ALL=5;
+    public static final int ALL=6;
     public static final class Totals {
         public long wins,losses,draws,bestPaid,bestProfit,largestBet,streak,bestStreak;
         public BigInteger net=BigInteger.ZERO,wagered=BigInteger.ZERO;
@@ -56,7 +56,7 @@ public final class DimeStats {
             var s=new Session(Long.parseLong(fields[0]));
             s.end=Long.parseLong(fields[1]);
             s.totals.load(fields[2]);
-            for (int i=0;i<ALL;i++) s.games[i]=Long.parseLong(fields[i+3]);
+            for (int i=0;i<Math.min(ALL,fields.length-3);i++) s.games[i]=Long.parseLong(fields[i+3]);
             return s;
         }
     }
@@ -77,6 +77,7 @@ public final class DimeStats {
             case "plinko" -> 2;
             case "bj" -> 3;
             case "wheel" -> 4;
+            case "poker" -> 5;
             default -> throw new IllegalArgumentException("Unknown Dime round");
         };
         long now=Long.parseLong(v[0]),delta=Long.parseLong(v[1]),stake=Long.parseLong(v[3]);
@@ -109,7 +110,7 @@ public final class DimeStats {
         data.setProperty("stats."+journal,stats.encode());
     }
     String encode() {
-        var out=new StringJoiner("\n").add("v1 "+partial+" "+sessionCount);
+        var out=new StringJoiner("\n").add("v2 "+partial+" "+sessionCount);
         for (Totals t:games) out.add(t.encode());
         for (Session s:sessions) out.add(s.encode());
         return out.toString();
@@ -117,12 +118,14 @@ public final class DimeStats {
     public static DimeStats decode(String wire) {
         String[] lines=wire.split("\n");
         String[] header=lines[0].split(" ");
-        if (!header[0].equals("v1") || lines.length<7 || lines.length>7+KEEP) throw new IllegalArgumentException("Dime profile");
+        int count=switch(header[0]) { case "v1" -> 5; case "v2" -> ALL; default -> -1; };
+        if (count<0 || lines.length<count+2 || lines.length>count+2+KEEP) throw new IllegalArgumentException("Dime profile");
         var stats=new DimeStats();
         stats.partial=Boolean.parseBoolean(header[1]);
         stats.sessionCount=Long.parseLong(header[2]);
-        for (int i=0;i<=ALL;i++) stats.games[i].load(lines[i+1]);
-        for (int i=7;i<lines.length;i++) stats.sessions.add(Session.decode(lines[i]));
+        for (int i=0;i<count;i++) stats.games[i].load(lines[i+1]);
+        stats.games[ALL].load(lines[count+1]);
+        for (int i=count+2;i<lines.length;i++) stats.sessions.add(Session.decode(lines[i]));
         return stats;
     }
 }

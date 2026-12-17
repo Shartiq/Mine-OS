@@ -16,6 +16,7 @@ final class PrivatePoker {
     private long wallet;
     private String[] names={};
     boolean online;
+    private int copied;
     PrivatePoker(DimeSite ui,Consumer<String> send) {
         this.ui=ui;
         this.send=send;
@@ -31,6 +32,7 @@ final class PrivatePoker {
         table.reset();
         lock=poll=0;
     }
+    boolean finished() { return state.equals("end"); }
     boolean playing() { return state.equals("play") || state.equals("end"); }
     private boolean home() { return state.equals("home"); }
     boolean inputActive() { return online && home(); }
@@ -54,6 +56,7 @@ final class PrivatePoker {
     }
     float tick(boolean visible,boolean animations) {
         if (!visible || !online) { poll=0; return 0; }
+        if (copied>0) copied--;
         if (lock>0) lock--;
         if (--poll<=0) {
             poll=playing()?8:24;
@@ -85,7 +88,16 @@ final class PrivatePoker {
     void enter() {
         if (inputActive() && input.length()==10) request("join "+input);
     }
-    String header() { return !online?ui.tr("pRooms"):home()?ui.tr("pTraining"):code; }
+    String header() {
+        if (!online) return ui.tr("pRooms");
+        if (home()) return ui.tr("pTraining");
+        return copied>0?ui.tr("pCopied"):code;
+    }
+    String copyCode() {
+        if (!online || home() || code.length()!=10) return "";
+        copied=35;
+        return code;
+    }
     void click(int x,int y,int left) {
         if (playing()) { table.click(x,y,left); return; }
         if (lock>0 || state.isEmpty()) return;
@@ -127,7 +139,7 @@ final class PrivatePoker {
             if (!error.equals("ok")) ui.text(g,ui.tr(error),x+3,198,w-4,GOLD);
             return;
         }
-        ui.text(g,ui.tr("pCode")+"  "+code,x+3,76,w-6,GREEN);
+        ui.text(g,ui.tr("pCopyCode")+"  "+code,x+3,76,w-6,GREEN);
         for (int i=0;i<names.length;i++) {
             int a=x+(i%2)*(w/2),b=90+i/2*22;
             ui.box(g,a,b,w/2-3,19,PANEL);

@@ -22,6 +22,7 @@ final class MineIdStore implements AutoCloseable {
     private final java.util.function.LongSupplier clock;
     private final Path dir;
     private final MineBank bank;
+    private final PokerRooms rooms;
     private final MineMail mail;
     private final MineDisk disk;
     private final SecureRandom random=new SecureRandom();
@@ -49,7 +50,7 @@ final class MineIdStore implements AutoCloseable {
     }
 
     MineIdStore(Path dir) { this(dir,System::nanoTime); }
-    MineIdStore(Path dir,java.util.function.LongSupplier clock) { this.dir=dir; bank=new MineBank(dir); mail=new MineMail(dir); disk=new MineDisk(dir); this.clock=clock; }
+    MineIdStore(Path dir,java.util.function.LongSupplier clock) { this.dir=dir; bank=new MineBank(dir); rooms=new PokerRooms(bank); mail=new MineMail(dir); disk=new MineDisk(dir); this.clock=clock; }
 
     private static boolean validAvatar(String value) {
         return value.isEmpty() || value.length()==6144 && Base64.getDecoder().decode(value).length==4608;
@@ -111,12 +112,24 @@ final class MineIdStore implements AutoCloseable {
         });
     }
 
+    CompletableFuture<Void> pokerTick() {
+        return run(()->{
+            try { rooms.tick(System.currentTimeMillis()); return null; }
+            catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
     private final Holdem.Tables poker=new Holdem.Tables();
 
     CompletableFuture<MineBank.DimeResult> dime(UUID id,String request) {
         return run(()->{
             try {
                 if (!mail.registered(id)) return new MineBank.DimeResult("login",null);
+                if (request.startsWith("m ")) {
+                    load();
+                    var user=index.values().stream().filter(a->a.id.equals(id)).findFirst().orElseThrow();
+                    return new MineBank.DimeResult(rooms.play(id,user.name,request,System.currentTimeMillis()),null);
+                }
                 if (request.startsWith("p ")) return new MineBank.DimeResult(poker.play(id,request),null);
                 return bank.dimeAt(id,request,System.currentTimeMillis());
             } catch (IOException e) { throw new CompletionException(e); }

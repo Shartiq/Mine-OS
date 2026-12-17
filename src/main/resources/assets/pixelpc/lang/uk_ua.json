@@ -1224,5 +1224,7 @@
   "gui.pixelpc.dime.pChip": "фішка",
   "gui.pixelpc.dime.pFunds": "Перевірте баланс і завершіть інші ігри",
   "gui.pixelpc.dime.pMissing": "Кімнату не знайдено, заповнено або вже грають",
-  "gui.pixelpc.dime.pLocked": "Спершу завершіть роздачу покеру"
+  "gui.pixelpc.dime.pLocked": "Спершу завершіть роздачу покеру",
+  "gui.pixelpc.dime.pCopyCode": "Натисни код угорі для копіювання",
+  "gui.pixelpc.dime.pCopied": "Скопійовано"
 }
