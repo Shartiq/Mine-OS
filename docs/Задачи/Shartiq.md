@@ -179,6 +179,10 @@ Branch shartiq/ui-04-context-menu. Check file actions, bin confirmations and key
 
 Branch shartiq/os-02-wallpaper. Import PNG and JPEG, reopen the desktop and test guest isolation.
 
+## DC-15 · Server-side Texas Hold'em
+
+Branch shartiq/dc-15-holdem. Verify hand rankings, heads-up blinds, replay protection and split pots.
+
 ## FS-04 · Explorer search
 
 Branch shartiq/fs-04-search. Search the active drive with Ctrl+F. Verify name and text filtering, alphabetical and size order, opening a result or its location, and exclusions for trash and other drives.

@@ -111,10 +111,13 @@ final class MineIdStore implements AutoCloseable {
         });
     }
 
+    private final Holdem.Tables poker=new Holdem.Tables();
+
     CompletableFuture<MineBank.DimeResult> dime(UUID id,String request) {
         return run(()->{
             try {
                 if (!mail.registered(id)) return new MineBank.DimeResult("login",null);
+                if (request.startsWith("p ")) return new MineBank.DimeResult(poker.play(id,request),null);
                 return bank.dimeAt(id,request,System.currentTimeMillis());
             } catch (IOException e) { throw new CompletionException(e); }
         });
