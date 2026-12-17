@@ -730,7 +730,7 @@ public final class Minecord {
                     });
                 }
                 if (sessions.get(p)==s && account.equals(s.account) && s.active(p))
-                    reply(p,"dime",id,error==null?result.message():cmd.value().startsWith("m ")?"m io":"io");
+                    reply(p,"dime",id,error==null?result.message():cmd.value().startsWith("m ")?"m io":cmd.value().startsWith("h ")?"h error":"io");
             }));
             return;
         }

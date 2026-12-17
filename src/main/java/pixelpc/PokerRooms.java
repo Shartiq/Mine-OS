@@ -9,7 +9,7 @@ final class PokerRooms {
     interface Ledger {
         long available(UUID id) throws IOException;
         boolean reserve(List<UUID> ids,int unit) throws IOException;
-        void settle(List<UUID> ids,int unit,Holdem game,long now) throws IOException;
+        void settle(List<UUID> ids,int unit,Holdem game,long now,List<String> labels) throws IOException;
     }
     private final Ledger ledger;
     private final SecureRandom random=new SecureRandom();
@@ -78,7 +78,7 @@ final class PokerRooms {
         }
         if (!g.done) return;
         // Retain the exact finished game on I/O failure. The next tick retries the same settlement.
-        ledger.settle(r.seats,r.unit,g,now);
+        ledger.settle(r.seats,r.unit,g,now,java.util.stream.IntStream.range(0,r.seats.size()).mapToObj(r::labels).toList());
         for (int i=0;i<r.seats.size();i++) {
             UUID id=r.seats.get(i);
             r.results.put(id,r.labels(i)+" "+g.snapshot(i));

@@ -199,6 +199,10 @@ Branch shartiq/dc-18-payouts. Verify atomic entry, timeout settlement, statistic
 
 Branch shartiq/dc-19-poker-bots. Check practice difficulty, hidden information, bluff summaries and player-only private rooms.
 
+## DC-20 · Poker statistics and replays
+
+Branch shartiq/dc-20-poker-history. Verify separate training and Emer records, per-seat visibility, street navigation, pagination and restart recovery.
+
 ## DC-21 · Crash final multiplier after cashout
 
 Branch shartiq/dc-21-crash-stop. Check early cashout, the cap, private live rounds and legacy history.

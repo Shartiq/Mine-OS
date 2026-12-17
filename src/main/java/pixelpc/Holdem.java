@@ -16,6 +16,15 @@ final class Holdem {
     int hand, dealer=-1, actor, shown, price, increment, pot;
     boolean done, showdown;
     long revision;
+    final List<PokerHistory.Action> actions=new ArrayList<>();
+    private boolean recorded;
+    private void log(int seat,int kind,int amount) {
+        actions.add(new PokerHistory.Action(shown,seat,kind,amount));
+    }
+    int category(int i) {
+        int value=strength(i);
+        return value==8*UNIT+14?9:value/UNIT;
+    }
 
     Holdem(RandomGenerator random) {
         this.random=random;
@@ -90,6 +99,8 @@ final class Holdem {
             dealer=-1;
         }
         hand++;
+        actions.clear();
+        recorded=false;
         done=showdown=false;
         bluffs=shown=pot=0;
         price=increment=BIG;
@@ -117,6 +128,8 @@ final class Holdem {
         int small=live()==2?dealer:next(dealer), big=next(small);
         pay(small,5); pay(big,BIG);
         move[small]=6; move[big]=7;
+        log(small,6,bet[small]);
+        log(big,7,bet[big]);
         seek(big);
     }
     void pay(int i,int amount) {
@@ -156,6 +169,7 @@ final class Holdem {
         }
         int excess=paid[leader]-second;
         if (excess<=0) return;
+        log(leader,8,excess);
         stack[leader]+=excess;
         paid[leader]-=excess;
         bet[leader]=Math.max(0,bet[leader]-excess);
@@ -164,7 +178,7 @@ final class Holdem {
     // -1 folds, 0 checks/calls, positive amounts are street totals.
     boolean act(int amount) {
         if (done || actor<0 || amount< -1) return false;
-        int i=actor;
+        int i=actor,before=stack[i];
         if (amount==-1) { folded[i]=true; move[i]=1; }
         else if (amount==0) {
             move[i]=price>bet[i]?3:2;
@@ -178,6 +192,7 @@ final class Holdem {
             move[i]=4;
         }
         if (stack[i]==0) move[i]=5;
+        log(i,move[i]==5 && amount>0?9:move[i],before-stack[i]);
         acted[i]=price;
         seek(i);
         return true;
@@ -279,8 +294,7 @@ final class Holdem {
         for (int seat=0;seat<N;seat++) {
             int i=(viewer+seat)%N;
             boolean reveal=seated[i] && (i==viewer || showdown && !folded[i]);
-            int value=reveal && shown>=3?strength(i):-1;
-            int category=value<0?-1:value==8*UNIT+14?9:value/UNIT;
+            int category=reveal && shown>=3?category(i):-1;
             for (int n:new int[]{stack[i],bet[i],paid[i],award[i],seated[i]?folded[i]?1:0:2,
                     move[i],reveal?hole[i][0]:-1,reveal?hole[i][1]:-1,category}) out.add(""+n);
         }
@@ -290,10 +304,18 @@ final class Holdem {
     static final class Tables {
         private final SecureRandom random=new SecureRandom();
         private final LinkedHashMap<UUID,Holdem> games=new LinkedHashMap<>(16,.75f,true);
-        String play(UUID account,String command) {
+        private void save(MineBank bank,UUID account,Holdem game) throws java.io.IOException {
+            if (!game.done || game.recorded) return;
+            bank.practiceHand(account,game);
+            game.recorded=true;
+        }
+        String play(UUID account,String command,MineBank bank) throws java.io.IOException {
             var table=games.computeIfAbsent(account,id->new Holdem(random));
             if (games.size()>256) games.pollFirstEntry();
-            return table.request(command);
+            save(bank,account,table);
+            String result=table.request(command);
+            save(bank,account,table);
+            return result;
         }
     }
 }

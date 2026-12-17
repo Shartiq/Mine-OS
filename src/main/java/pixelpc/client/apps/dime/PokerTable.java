@@ -11,8 +11,8 @@ final class PokerTable {
     private static final String[] ACTION={"","pFold","pCheck","pCall","pRaise","pAll","SB","BB"};
     private final DimeSite ui;
     private final Consumer<String> send;
-    private record Seat(int chips,int bet,int paid,int award,int state,int action,int a,int b,int rank) {}
-    private record View(long revision,int hand,int dealer,int actor,int shown,boolean done,int pot,
+    record Seat(int chips,int bet,int paid,int award,int state,int action,int a,int b,int rank) {}
+    record View(long revision,int hand,int dealer,int actor,int shown,boolean done,int pot,
                         int price,int minimum,boolean showdown,int[] board,Seat[] seats,int bluffs) {
         static View parse(String packet) {
             String[] fields=packet.split(" ");
@@ -136,7 +136,7 @@ final class PokerTable {
     }
     private static final int[][] SUITS={{4,14,31,31,21,4,14},{14,14,4,31,31,4,14},
         {10,31,31,31,14,4},{4,14,31,31,14,4}};
-    private void card(GuiGraphicsExtractor g,int x,int y,int value,float progress) {
+    void card(GuiGraphicsExtractor g,int x,int y,int value,float progress) {
         if (progress<=0) return;
         if (progress<1) {
             float f=(1-progress)*(1-progress);
@@ -202,6 +202,7 @@ final class PokerTable {
             ui.text(g,"D",tx+49,ty,8,INK);
         }
         ui.text(g,""+s.chips,tx,ty+11,39,GOLD);
+        if (i==view.actor) g.fill(l+3,t+h-2,l+w-3,t+h,MINT);
         if (s.state==2) return;
         if (s.state==0 || i==0) {
             int cy=side?t+26:t+2;
@@ -311,7 +312,15 @@ final class PokerTable {
         float ms=animated?(System.nanoTime()-changed)/1_000_000f:5000;
         String phase=tr(view.done?"pResult":"pStreet"+view.shown);
         ui.text(g,"#"+view.hand+"  /  "+phase,x+2,49,128,MUTED);
-        if (peers!=null) ui.text(g,money(1)+" / "+tr("pChip")+"   "+seconds+"s",x+131,49,w-159,GOLD);
+        if (peers!=null) {
+            ui.text(g,money(1)+" / "+tr("pChip"),x+131,49,w-200,GOLD);
+            if (!view.done && view.actor>=0) {
+                int tint=seconds<=5?RED:seconds<=10?GOLD:MINT;
+                ui.text(g,seconds+"s",358,49,28,tint);
+                g.fill(x+131,59,385,61,PANEL);
+                g.fill(x+131,59,x+131+(254-x)*Math.clamp(seconds,0,30)/30,61,tint);
+            }
+        }
         ui.button(g,388,47,24,13,"R",PANEL,MUTED);
         for (int k=0;k<5;k++) {
             int a=cx-46+k*19;

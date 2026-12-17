@@ -130,7 +130,8 @@ final class MineIdStore implements AutoCloseable {
                     var user=index.values().stream().filter(a->a.id.equals(id)).findFirst().orElseThrow();
                     return new MineBank.DimeResult(rooms.play(id,user.name,request,System.currentTimeMillis()),null);
                 }
-                if (request.startsWith("p ")) return new MineBank.DimeResult(poker.play(id,request),null);
+                if (request.startsWith("h ")) return new MineBank.DimeResult(bank.pokerHistory(id,request),null);
+                if (request.startsWith("p ")) return new MineBank.DimeResult(poker.play(id,request,bank),null);
                 return bank.dimeAt(id,request,System.currentTimeMillis());
             } catch (IOException e) { throw new CompletionException(e); }
         });

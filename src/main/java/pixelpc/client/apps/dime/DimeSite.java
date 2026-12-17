@@ -37,6 +37,7 @@ public final class DimeSite {
     private final CardTable cards=new CardTable();
     private final PrivatePoker rooms=new PrivatePoker(this,this::sendPoker);
     private final PokerTable poker=new PokerTable(this,this::sendPoker);
+    private final PokerReview review=new PokerReview(this,poker,this::sendPoker);
     private final Wheel wheel=new Wheel();
     private final String[] bets={"0.50","0.50","0.50","0.50","0.50"};
     private boolean editingBet;
@@ -106,6 +107,7 @@ public final class DimeSite {
             profile.close();
             entries=java.util.List.of();
             cards.reset();
+            review.close();
             poker.reset();
             rooms.reset();
             wheel.clear();
@@ -115,10 +117,11 @@ public final class DimeSite {
     private int activeGame() { return !visible || wallet || profile.visible || !linked?-1:ui.game; }
     public void tick(boolean visible) {
         this.visible=visible;
+        review.tick();
         if (waiting>0 && --waiting==0) failed();
         if (linked && waiting==0 && revision>=0 && flight.check() && ClientPlayNetworking.canSend(Control.TYPE))
             ClientPlayNetworking.send(new Control("dime",ctx.account().toString(),"watch "+flight.id));
-        float cuePoker=rooms.online?rooms.tick(activeGame()==5,ui.animations):poker.tick(activeGame()==5,ui.animations);
+        float cuePoker=rooms.online?rooms.tick(activeGame()==5,ui.animations):poker.tick(activeGame()==5 && !review.visible,ui.animations);
         if (cuePoker>0) tone(cuePoker);
         float click=wheel.tick();
         if (click>0 && ui.game==4 && !wallet) tone(click);
@@ -161,10 +164,12 @@ public final class DimeSite {
     }
     public void receive(Control cmd) {
         if (!linked || !cmd.target().equals(ctx.account().toString())) return;
+        if (cmd.value().startsWith("h ")) { review.receive(cmd.value()); return; }
         if (cmd.value().startsWith("m ")) {
             boolean playing=rooms.playing();
             boolean result=cmd.value().startsWith("m end ") && !rooms.finished();
             rooms.receive(cmd.value(),ui.animations);
+            if (rooms.online && rooms.playing() && !rooms.finished()) review.close();
             if ((result || !playing && rooms.playing()) && waiting==0) request("sync");
             return;
         }
@@ -395,6 +400,7 @@ public final class DimeSite {
             try { ui.load(prefs); } catch (IOException | IllegalArgumentException ex) { saveError=true; }
             loaded=true;
         }
+        review.close();
         poker.level=ui.botLevel;
         poker.settings=false;
         profile.close();
@@ -513,13 +519,18 @@ public final class DimeSite {
         g.fill(4,21,420,216,BG);
         sidebar(g);
         int x=edge()+8;
-        if (profile.visible) profile.draw(g,x,account,balance,waiting>0,revision<0);
+        if (review.visible) review.draw(g,x);
+        else if (profile.visible) profile.draw(g,x,account,balance,waiting>0,revision<0);
         else if (wallet) drawWallet(g,x);
         else if (ui.section==SETTINGS && ui.game<0) settings(g,x);
         else content(g,x);
     }
     public void click(double dx,double dy) {
         int x=(int)dx,y=(int)dy;
+        if (review.visible) {
+            if (x>=edge()) { review.click(x,y,edge()+8); return; }
+            review.close();
+        }
         if (!finishBet()) return;
         if (profile.visible) {
             if (x>=edge()) {
@@ -647,7 +658,9 @@ public final class DimeSite {
         effects.retain(id);
         button(g,x,27,77,18,"< "+tr("back"),TILE,WHITE);
         if (id==5) {
-            text(g,"TEXAS HOLD'EM",x+85,32,162,GOLD);
+            if (linked && (!rooms.online || !rooms.playing() || rooms.finished()))
+                button(g,x+81,27,197-x,18,tr("phOpen"),0xff115749,WHITE);
+            else text(g,"HOLD'EM",x+85,32,192-x,GOLD);
             box(g,386,27,26,18,hover(386,27,26,18)?HOVER:TILE);
             starIcon(g,395,31,ui.favorites.contains(id)?GOLD:SUB);
             if (linked) button(g,282,27,100,18,rooms.header(),0xff423875,GOLD);
@@ -929,6 +942,11 @@ public final class DimeSite {
         if (ui.game>=0) {
             if (y>=27 && y<45) {
                 if (x<left+77) { ui.back(); feedback(); }
+                else if (ui.game==5 && linked && x>=left+81 && x<278
+                        && (!rooms.online || !rooms.playing() || rooms.finished())) {
+                    review.open(rooms.online);
+                    feedback();
+                }
                 else if (ui.game==5 && linked && x>=282 && x<382) {
                     String code=rooms.copyCode();
                     if (code.isEmpty()) { poker.settings=false; rooms.toggle(); }
@@ -1022,6 +1040,7 @@ public final class DimeSite {
         }
     }
     public boolean scroll(double x,double y,double delta) {
+        if (review.visible) { review.scroll(delta); return true; }
         if (profile.visible) { profile.scroll(delta); return true; }
         if (wallet) {
             offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,entries.size()-4));
@@ -1032,7 +1051,7 @@ public final class DimeSite {
         return true;
     }
     public boolean type(String input) {
-        if (profile.visible) return true;
+        if (profile.visible || review.visible) return true;
         if (wallet) { change(amount+input); return true; }
         if (ui.game==5 && rooms.inputActive()) { rooms.type(input); return true; }
         if (editingBet) { editBet(draft+input); return true; }
@@ -1044,6 +1063,11 @@ public final class DimeSite {
     }
     public boolean key(KeyEvent e) {
         int key=e.key();
+        if (review.visible) {
+            if (key==256) review.back();
+            else if (key==264 || key==265) review.scroll(key==264?-1:1);
+            return true;
+        }
         if (profile.visible) { if (key==256) profile.back(); return true; }
         if (wallet) {
             if (key==256) { wallet=confirm=false; return true; }

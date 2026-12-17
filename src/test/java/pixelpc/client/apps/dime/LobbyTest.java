@@ -32,6 +32,29 @@ public final class LobbyTest {
         b.receive(server.apply(1,"m sync"),true);
         assert a.finished() && b.finished();
     }
+    public static void archive(String first,String last) {
+        var requests=new java.util.ArrayDeque<String>();
+        var review=new PokerReview(null,null,requests::add);
+        review.open(false);
+        assert requests.remove().equals("h 0 0");
+        review.receive(first);
+        var hand=PokerReview.Hand.parse(first.lines().skip(1).findFirst().orElseThrow());
+        assert hand.table().seats()[0].award()==35 && hand.table().seats()[1].a()==-1;
+        assert hand.actions().getLast().kind()==8;
+        review.click(248,55,96);
+        review.click(140,85,96);
+        review.click(120,128,96);
+        review.scroll(-1);
+        assert requests.isEmpty();
+        review.back();
+        review.scroll(-1);
+        assert requests.remove().equals("h 0 1");
+        review.receive(last);
+        review.click(365,33,96);
+        assert requests.remove().equals("h 1 0");
+        review.back();
+        assert !review.visible;
+    }
     private static void practice() {
         var server=pixelpc.HoldemTest.practiceServer();
         var wire=new java.util.ArrayDeque<String>();

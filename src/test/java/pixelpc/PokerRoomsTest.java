@@ -40,6 +40,10 @@ public final class PokerRoomsTest {
         assert end[1].equals("end") && bank.available(a)==995 && bank.available(b)==1005;
         assert call(rooms,a,start[2]+" -1",now)[1].equals("end") && bank.available(a)==995;
         assert bank.dime(b,"sync",2002).message().contains(" 5 1005 5 poker 1");
+        var history=new MineBank(dir).pokerHistory(b,"h 1 0");
+        var totals=PokerHistoryTest.totals(history);
+        assert totals.get(PokerHistory.Metric.HANDS)==1 && totals.get(PokerHistory.Metric.BEST_PROFIT)==5;
+        assert PokerHistoryTest.totals(bank.pokerHistory(b,"h 0 0")).get(PokerHistory.Metric.HANDS)==0;
         var profile=bank.dime(b,"profile",2002).message();
         var stats=DimeStats.decode(profile.substring(8,profile.indexOf("\n--\n")));
         assert stats.games[5].wins==1 && stats.games[DimeStats.ALL].rounds()==1;

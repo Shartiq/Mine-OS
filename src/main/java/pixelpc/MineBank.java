@@ -185,7 +185,15 @@ final class MineBank implements PokerRooms.Ledger {
         commit(next);
         return true;
     }
-    public synchronized void settle(List<UUID> ids,int unit,Holdem game,long now) throws IOException {
+    synchronized String pokerHistory(UUID id,String request) throws IOException {
+        return PokerHistory.page(read(),id,request);
+    }
+    synchronized void practiceHand(UUID id,Holdem game) throws IOException {
+        var next=(Properties)read().clone();
+        PokerHistory.record(next,id,game,0,0,System.currentTimeMillis(),"You,Nova,Atlas,Jade");
+        commit(next);
+    }
+    public synchronized void settle(List<UUID> ids,int unit,Holdem game,long now,List<String> labels) throws IOException {
         if (!game.done || Arrays.stream(game.stack).sum()!=1000*ids.size())
             throw new IOException("Unbalanced poker hand");
         var next=(Properties)read().clone();
@@ -198,6 +206,7 @@ final class MineBank implements PokerRooms.Ledger {
             long delta=(game.stack[i]-1000L)*unit;
             long balance=Math.addExact(number(next,"dime."+id),game.stack[i]*(long)unit);
             pokerBalance(next,id,balance);
+            PokerHistory.record(next,id,game,i,unit,now,labels.get(i));
             appendDime(next,"dimeHistory."+id,now/1000+" "+delta+" "+balance+" "+(game.paid[i]*unit)+" poker "+game.hand);
         }
         commit(next);
