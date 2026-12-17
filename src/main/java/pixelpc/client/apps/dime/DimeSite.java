@@ -35,6 +35,7 @@ public final class DimeSite {
     private final Reels reels=new Reels();
     private final PlinkoBoard pins=new PlinkoBoard();
     private final CardTable cards=new CardTable();
+    private final PrivatePoker rooms=new PrivatePoker(this,this::sendPoker);
     private final PokerTable poker=new PokerTable(this,this::sendPoker);
     private final Wheel wheel=new Wheel();
     private final String[] bets={"0.50","0.50","0.50","0.50","0.50"};
@@ -106,6 +107,7 @@ public final class DimeSite {
             entries=java.util.List.of();
             cards.reset();
             poker.reset();
+            rooms.reset();
             wheel.clear();
             flight.clear();
         }
@@ -116,7 +118,7 @@ public final class DimeSite {
         if (waiting>0 && --waiting==0) failed();
         if (linked && waiting==0 && revision>=0 && flight.check() && ClientPlayNetworking.canSend(Control.TYPE))
             ClientPlayNetworking.send(new Control("dime",ctx.account().toString(),"watch "+flight.id));
-        float cuePoker=poker.tick(activeGame()==5,ui.animations);
+        float cuePoker=rooms.online?rooms.tick(activeGame()==5,ui.animations):poker.tick(activeGame()==5,ui.animations);
         if (cuePoker>0) tone(cuePoker);
         float click=wheel.tick();
         if (click>0 && ui.game==4 && !wallet) tone(click);
@@ -159,6 +161,10 @@ public final class DimeSite {
     }
     public void receive(Control cmd) {
         if (!linked || !cmd.target().equals(ctx.account().toString())) return;
+        if (cmd.value().startsWith("m ")) {
+            rooms.receive(cmd.value(),ui.animations);
+            return;
+        }
         if (cmd.value().startsWith("p ")) {
             poker.receive(cmd.value(),ui.animations);
             return;
@@ -634,7 +640,9 @@ public final class DimeSite {
             text(g,"TEXAS HOLD'EM",x+85,32,162,GOLD);
             box(g,386,27,26,18,hover(386,27,26,18)?HOVER:TILE);
             starIcon(g,395,31,ui.favorites.contains(id)?GOLD:SUB);
-            poker.draw(g,x,linked);
+            if (linked) button(g,282,27,100,18,rooms.header(),0xff423875,GOLD);
+            if (linked && rooms.online) rooms.draw(g,x);
+            else poker.draw(g,x,linked);
             return;
         }
         text(g,"DIME / "+TITLES[id],x+83,32,195-x,SUB);
@@ -909,9 +917,11 @@ public final class DimeSite {
         if (ui.game>=0) {
             if (y>=27 && y<45) {
                 if (x<left+77) { ui.back(); feedback(); }
+                else if (ui.game==5 && linked && x>=282 && x<382) rooms.toggle();
                 else if (x>=386) star(ui.game);
             } else if (ui.game==5) {
-                if (linked) poker.click(x,y,left);
+                if (linked && rooms.online) rooms.click(x,y,left);
+                else if (linked) poker.click(x,y,left);
             } else if (ui.game>=0 && ui.game<=4) {
                 if (pins.moving() || cards.moving() || wheel.moving()) return;
                 if (ui.game==4 && y<183 && !reels.running()) {
@@ -1001,6 +1011,7 @@ public final class DimeSite {
     public boolean type(String input) {
         if (profile.visible) return true;
         if (wallet) { change(amount+input); return true; }
+        if (ui.game==5 && rooms.inputActive()) { rooms.type(input); return true; }
         if (editingBet) { editBet(draft+input); return true; }
         if (!ui.search) return false;
         if (ui.query.length()+input.length()<=24 && input.chars().noneMatch(Character::isISOControl))
@@ -1023,6 +1034,12 @@ public final class DimeSite {
             else if (key==259 && !draft.isEmpty()) editBet(draft.substring(0,draft.length()-1));
             else if (e.isPaste()) editBet(ctx.mc().keyboardHandler.getClipboard().strip());
             else if (key==257 || key==335) finishBet();
+            return true;
+        }
+        if (ui.game==5 && rooms.inputActive() && key!=256) {
+            if (key==259) rooms.backspace();
+            else if (e.isPaste()) rooms.type(ctx.mc().keyboardHandler.getClipboard().strip());
+            else if (key==257 || key==335) rooms.enter();
             return true;
         }
         if (key==256) return ui.back();

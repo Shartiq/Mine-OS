@@ -187,6 +187,10 @@ Branch shartiq/dc-15-holdem. Verify hand rankings, heads-up blinds, replay prote
 
 Branch shartiq/dc-16-poker-table. Test the sixth lobby tile, card animations, adjustable raises and a new tournament.
 
+## DC-17 · Private multiplayer poker rooms
+
+Branch shartiq/dc-17-rooms. Verify invite codes, turn ownership, hidden cards, timeouts and reconnection.
+
 ## FS-04 · Explorer search
 
 Branch shartiq/fs-04-search. Search the active drive with Ctrl+F. Verify name and text filtering, alphabetical and size order, opening a result or its location, and exclusions for trash and other drives.

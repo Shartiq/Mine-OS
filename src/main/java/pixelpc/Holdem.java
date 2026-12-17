@@ -253,12 +253,16 @@ final class Holdem {
                 catch (NumberFormatException ignored) {}
             }
         }
+        return snapshot(0);
+    }
+    String snapshot(int viewer) {
         var out=new StringJoiner(" ");
         out.add("p").add(Long.toString(revision));
-        for (int n:new int[]{hand,dealer,actor,shown,done?1:0,pot,price,minRaise(0),showdown?1:0}) out.add(""+n);
+        for (int n:new int[]{hand,Math.floorMod(dealer-viewer,N),actor<0?-1:Math.floorMod(actor-viewer,N),shown,done?1:0,pot,price,minRaise(viewer),showdown?1:0}) out.add(""+n);
         for (int i=0;i<5;i++) out.add(""+(i<shown?board[i]:-1));
-        for (int i=0;i<N;i++) {
-            boolean reveal=seated[i] && (i==0 || showdown && !folded[i]);
+        for (int seat=0;seat<N;seat++) {
+            int i=(viewer+seat)%N;
+            boolean reveal=seated[i] && (i==viewer || showdown && !folded[i]);
             int value=reveal && shown>=3?strength(i):-1;
             int category=value<0?-1:value==8*UNIT+14?9:value/UNIT;
             for (int n:new int[]{stack[i],bet[i],paid[i],award[i],seated[i]?folded[i]?1:0:2,
