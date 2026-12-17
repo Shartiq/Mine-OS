@@ -23,6 +23,7 @@ final class Apps {
     private final Font font;
     private final boolean guest,retro;
     private final AppSession session;
+    final TaskManager tasks;
     private final AppTabs<DesktopApp> tabs;
     private final List<DesktopApp> catalog;
     private final UUID token;
@@ -69,6 +70,7 @@ final class Apps {
             find(pixelpc.client.apps.steamine.App.class).bindBank(bank);
         }
         session.hardware(specs);
+        tasks=new TaskManager(session,specs,font);
         session.onDenied((app,missing)->notifications.post(app.title(),
             Component.translatable("gui.pixelpc.os.need").getString()+" "+missing,null));
         tabs=session.tabs;
@@ -96,7 +98,7 @@ final class Apps {
         });
     }
 
-    void tick() { session.tick(); if (notifications.ticks>0) notifications.ticks--; }
+    void tick() { session.tick(); tasks.tick(files.copying()); if (notifications.ticks>0) notifications.ticks--; }
     int memory() { return session.memory(); }
     List<DesktopApp> programs() { return List.copyOf(catalog); }
     boolean readyForRestart() {

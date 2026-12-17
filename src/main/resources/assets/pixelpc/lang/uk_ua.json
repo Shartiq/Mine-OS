@@ -1157,5 +1157,12 @@
   "gui.pixelpc.fs.findText": "Текст",
   "gui.pixelpc.fs.findSize": "Розмір ↓",
   "gui.pixelpc.fs.findHint": "Пошук на цьому диску…",
-  "gui.pixelpc.fs.findLocate": "↗ До теки"
+  "gui.pixelpc.fs.findLocate": "↗ До теки",
+  "gui.pixelpc.fs.tasks": "Диспетчер завдань",
+  "gui.pixelpc.fs.process": "Процес",
+  "gui.pixelpc.fs.endTask": "Завершити",
+  "gui.pixelpc.fs.endSure": "Закрити?",
+  "gui.pixelpc.fs.switchTask": "Перейти",
+  "gui.pixelpc.fs.taskIdle": "Немає відкритих програм",
+  "gui.pixelpc.fs.taskLoad": "Запуск"
 }

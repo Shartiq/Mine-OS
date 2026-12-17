@@ -26,8 +26,8 @@ final class AppSession {
         if (steam!=null) steam.hardware(specs);
         for (var app:catalog) if (app instanceof pixelpc.client.apps.snake.App snake) snake.graphics(specs.gpu());
     }
-    private boolean game(DesktopApp app) { return app==gated || games.containsKey(app); }
-    private int demand(DesktopApp app) {
+    boolean game(DesktopApp app) { return app==gated || games.containsKey(app); }
+    int demand(DesktopApp app) {
         if (game(app)) return 6;
         if (app instanceof pixelpc.client.apps.mineium.App) return 8;
         if (app==steam) return 4;

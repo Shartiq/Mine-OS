@@ -1157,5 +1157,12 @@
   "gui.pixelpc.fs.findText": "Text",
   "gui.pixelpc.fs.findSize": "Size ↓",
   "gui.pixelpc.fs.findHint": "Search this drive…",
-  "gui.pixelpc.fs.findLocate": "↗ Open location"
+  "gui.pixelpc.fs.findLocate": "↗ Open location",
+  "gui.pixelpc.fs.tasks": "Task Manager",
+  "gui.pixelpc.fs.process": "Process",
+  "gui.pixelpc.fs.endTask": "End task",
+  "gui.pixelpc.fs.endSure": "Confirm close",
+  "gui.pixelpc.fs.switchTask": "Switch to",
+  "gui.pixelpc.fs.taskIdle": "No open apps",
+  "gui.pixelpc.fs.taskLoad": "Starting"
 }

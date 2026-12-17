@@ -22,6 +22,29 @@ public class AppSessionTest {
     }
 
     public static void main(String[] args) throws Exception {
+        var one=new Fake();
+        var two=new Fake();
+        var shellTasks=new AppSession(java.util.List.of(one,two),n->{});
+        shellTasks.open(one);
+        shellTasks.open(two);
+        var manager=new TaskManager(shellTasks,pixelpc.PcSpecs.LEGACY,null);
+        manager.show();
+        int activeGpu=manager.percent(1);
+        assert manager.percent(0)>3 && manager.percent(2)==50;
+        shellTasks.minimize();
+        manager.show();
+        assert manager.percent(1)<activeGpu;
+        manager.key(264);
+        manager.key(257);
+        assert shellTasks.tabs.selected==two && !manager.open;
+        manager.show();
+        manager.key(261);
+        manager.key(256);
+        assert two.closed==0 && manager.open;
+        manager.key(261);
+        manager.key(257);
+        assert two.closed==1 && shellTasks.tabs.selected==one && manager.percent(2)==37;
+        shellTasks.dispose();
         var catalog=new ArrayList<DesktopApp>();
         for (int i=0;i<13;i++) catalog.add(new Fake());
         var previews=new ArrayList<Integer>();

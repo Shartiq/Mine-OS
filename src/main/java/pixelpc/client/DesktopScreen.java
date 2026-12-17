@@ -287,7 +287,9 @@ final class DesktopScreen extends Screen {
 
     private void drawDesktop(GuiGraphicsExtractor g,int mx,int my) {
         boolean overlay=setup!=null || menu || about || settings || profile.open || tools.active();
+        overlay|=apps.tasks.open;
         apps.render(g,overlay?-1:mx,overlay?-1:my);
+        if (apps.tasks.open) { g.nextStratum(); apps.tasks.draw(g,mx,my); return; }
         tools.tray.draw(g,mx,my,!overlay,language);
         tools.draw(g,mx,my);
         if (setup!=null) { setup.draw(g,mx,my); return; }
@@ -465,6 +467,10 @@ final class DesktopScreen extends Screen {
             }
             return true;
         }
+        if (apps.tasks.open) {
+            if (event.button()==0) apps.tasks.click((int)x,(int)y);
+            return true;
+        }
         if (event.button()==0 && x>=284 && x<377 && y>=BAR && y<H) {
             menu=about=false;
             tools.toggleTray(x<310?4:x<330?3:x<353?1:2);
@@ -476,6 +482,11 @@ final class DesktopScreen extends Screen {
         }
         if (event.button()!=0) {
             if (menu || about) return false;
+            if (event.button()==1 && y>=BAR && y<H && x>=0 && x<W) {
+                apps.cancelDrag();
+                apps.tasks.show();
+                return true;
+            }
             if (event.button()==2 && apps.tabClick(x,y,true)) return true;
             return apps.press(x,y,event.button());
         }
@@ -509,14 +520,14 @@ final class DesktopScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
         if (apps!=null && event.button()==0 && tools.tray.drag((event.x()-width/2.0)/scale()+W/2.0)) return true;
-        if (apps!=null && setup==null && !menu && !about && !settings && !profile.open && !tools.active() && event.button()==0
+        if (apps!=null && !apps.tasks.open && setup==null && !menu && !about && !settings && !profile.open && !tools.active() && event.button()==0
                 && apps.drag((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120)) return true;
         return super.mouseDragged(event,dx,dy);
     }
 
     @Override
     public void mouseMoved(double x,double y) {
-        if (apps!=null && setup==null && !menu && !about && !settings && !profile.open && !tools.active()) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
+        if (apps!=null && !apps.tasks.open && setup==null && !menu && !about && !settings && !profile.open && !tools.active()) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
     }
 
     @Override
@@ -529,6 +540,17 @@ final class DesktopScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (setup!=null) {
             if (event.key()==256 && setup.back()) setup=null;
+            return true;
+        }
+        if (apps!=null && age>=READY && apps.tasks.open) {
+            apps.tasks.key(event.key());
+            return true;
+        }
+        if (apps!=null && age>=READY && !profile.open && event.key()==256 && (event.modifiers()&3)==3) {
+            menu=about=settings=false;
+            tools.close();
+            apps.cancelDrag();
+            apps.tasks.show();
             return true;
         }
         if (apps!=null && age>=READY && !profile.open && event.key()==73 && (event.modifiers()&2)!=0) {
@@ -581,12 +603,13 @@ final class DesktopScreen extends Screen {
         }
         if (tools.active()) { tools.type(event.codepointAsString()); return true; }
         if (profile.open) { profile.type(event.codepointAsString()); return true; }
-        return age>=READY && !menu && !about && !settings && apps.type(event.codepointAsString());
+        return age>=READY && !apps.tasks.open && !menu && !about && !settings && apps.type(event.codepointAsString());
     }
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
         if (apps==null || setup!=null) return true;
+        if (apps.tasks.open) { apps.tasks.scroll(vertical); return true; }
         if (tools.active()) { tools.scroll(vertical); return true; }
         if (profile.open) { profile.scroll(vertical); return true; }
         if (menu) return apps.pageScroll(vertical);
