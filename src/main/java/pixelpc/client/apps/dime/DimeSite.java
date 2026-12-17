@@ -41,7 +41,7 @@ public final class DimeSite {
     private final String[] bets={"0.50","0.50","0.50","0.50","0.50"};
     private boolean editingBet;
     private String draft="";
-    private record Entry(String date,long delta,String amount,String after,long stake,Slots result,int crash,Plinko ball,CardTable.View hand,int number,boolean poker) {}
+    private record Entry(String date,long delta,String amount,String after,long stake,Slots result,int crash,int stop,Plinko ball,CardTable.View hand,int number,boolean poker) {}
     private long stake() { return bet(bets[ui.game]); }
 
     private void setStake(long cents) {
@@ -207,13 +207,16 @@ public final class DimeSite {
                     new CardTable.View(Long.parseLong(fields[3]),fields[5],fields[6],fields[7]):null;
                 int number=fields.length==6 && fields[4].equals("wheel")?Integer.parseInt(fields[5]):-1;
                 boolean pokerRow=fields.length==6 && fields[4].equals("poker");
+                boolean rocket=(fields.length==6 || fields.length==7) && fields[4].equals("crash");
+                int cash=rocket?Integer.parseInt(fields[5]):0;
+                int stop=rocket && fields.length==7?Integer.parseInt(fields[6]):0;
                 if (number>36) { failed(); return; }
-                if (!pokerRow && number<0 && hand==null && ball==null && fields.length!=3 && fields.length!=5 && !(fields.length==6 && fields[4].equals("crash"))) { failed(); return; }
+                if (!pokerRow && number<0 && hand==null && ball==null && fields.length!=3 && fields.length!=5 && !rocket) { failed(); return; }
                 long delta=Long.parseLong(fields[1]);
                 Slots result=fields.length==5?new Slots(Integer.parseInt(fields[4])):null;
                 rows.add(new Entry(DATE.format(java.time.Instant.ofEpochSecond(Long.parseLong(fields[0]))),delta,
                     (delta<0?"-":"+")+format(Math.abs(delta)),format(Long.parseLong(fields[2])),
-                    fields.length==3?0:Long.parseLong(fields[3]),result,fields.length==6 && number<0 && !pokerRow?Integer.parseInt(fields[5]):0,ball,hand,number,pokerRow));
+                    fields.length==3?0:Long.parseLong(fields[3]),result,cash,stop,ball,hand,number,pokerRow));
             }
             long before=balance;
             long nextRevision=Long.parseLong(header[1]);
@@ -851,7 +854,7 @@ public final class DimeSite {
             if (row.crash==0) continue;
             if (last==null) last=row;
             int y=71+count*13;
-            text(g,Crash.label(Math.abs(row.crash)),335,y,57,row.crash>0?ACCENT[3]:ACCENT[1]);
+            text(g,Crash.label(row.stop>0?row.stop:Math.abs(row.crash)),335,y,57,row.crash>0?ACCENT[3]:ACCENT[1]);
             text(g,row.crash>0?"+":"−",396,y,12,row.crash>0?ACCENT[3]:ACCENT[1]);
             if (++count==6) break;
         }
@@ -872,7 +875,9 @@ public final class DimeSite {
         else if (last!=null) status=tr("bet")+" "+format(last.stake)+"   /   "+(lost?tr("bust"):
             tr("paid")+" "+format(Crash.payout(last.stake,value)));
         text(g,status,x+3,155,410-x,color);
-        text(g,tr("cap"),x+3,168,410-x,SUB);
+        if (!active && !lost && last!=null && last.stop>0)
+            text(g,tr("cashAt")+" "+Crash.label(value)+"   /   "+tr("wouldReach")+" "+Crash.label(last.stop),x+3,168,410-x,GOLD);
+        else text(g,tr("cap"),x+3,168,410-x,SUB);
         drawBet(g,x,waiting>0 || reels.running());
         String label=!linked?account:cards.open()?"Blackjack":tr(revision<0?"refresh":active?"take":"launch");
         boolean busy=waiting>0 || reels.running() || pins.moving() || System.nanoTime()<nextLaunch;

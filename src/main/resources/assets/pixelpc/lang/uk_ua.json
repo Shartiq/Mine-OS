@@ -1226,5 +1226,7 @@
   "gui.pixelpc.dime.pMissing": "Кімнату не знайдено, заповнено або вже грають",
   "gui.pixelpc.dime.pLocked": "Спершу завершіть роздачу покеру",
   "gui.pixelpc.dime.pCopyCode": "Натисни код угорі для копіювання",
-  "gui.pixelpc.dime.pCopied": "Скопійовано"
+  "gui.pixelpc.dime.pCopied": "Скопійовано",
+  "gui.pixelpc.dime.cashAt": "Виведено на",
+  "gui.pixelpc.dime.wouldReach": "Долетіла б до"
 }

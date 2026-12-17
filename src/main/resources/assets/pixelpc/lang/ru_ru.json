@@ -1226,5 +1226,7 @@
   "gui.pixelpc.dime.pMissing": "Комната не найдена, полна или уже играет",
   "gui.pixelpc.dime.pLocked": "Сначала завершите раздачу покера",
   "gui.pixelpc.dime.pCopyCode": "Нажми код сверху для копирования",
-  "gui.pixelpc.dime.pCopied": "Скопировано"
+  "gui.pixelpc.dime.pCopied": "Скопировано",
+  "gui.pixelpc.dime.cashAt": "Вывод на",
+  "gui.pixelpc.dime.wouldReach": "Долетела бы до"
 }

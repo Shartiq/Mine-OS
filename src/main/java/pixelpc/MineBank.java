@@ -240,7 +240,7 @@ final class MineBank implements PokerRooms.Ledger {
             next.remove(active);
             next.setProperty(key,Long.toString(balance));
             next.setProperty("rev."+id,Long.toString(++rev));
-            String row=now+" "+(paid-round.stake())+" "+balance+" "+round.stake()+" crash "+outcome;
+            String row=now+" "+(paid-round.stake())+" "+balance+" "+round.stake()+" crash "+outcome+" "+Math.min(round.stop(),round.cap());
             appendDime(next,journal,row);
             commit(next);
             data=next;

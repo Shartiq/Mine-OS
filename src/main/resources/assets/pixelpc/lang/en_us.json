@@ -1226,5 +1226,7 @@
   "gui.pixelpc.dime.pMissing": "Room unavailable, full or in play",
   "gui.pixelpc.dime.pLocked": "Finish your poker hand first",
   "gui.pixelpc.dime.pCopyCode": "Click the code above to copy",
-  "gui.pixelpc.dime.pCopied": "Copied"
+  "gui.pixelpc.dime.pCopied": "Copied",
+  "gui.pixelpc.dime.cashAt": "Cashed out at",
+  "gui.pixelpc.dime.wouldReach": "Would reach"
 }

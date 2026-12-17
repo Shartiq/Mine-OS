@@ -23,6 +23,8 @@ public final class CrashTest {
         assert bank.dimeAt(UUID.randomUUID(),"take 3",2002).message().startsWith("stale ");
         long paid=Crash.multiplier(3000);
         var result=bank.dimeAt(id,"take 3",4002);
+        assert result.message().contains("100 crash "+paid+" 200");
+        assert new MineBank(dir).dimeAt(id,"sync",4003).message().contains("100 crash "+paid+" 200");
         assert result.debit()==null && result.message().startsWith("cashed 4 500 "+(400+paid)+"\n");
         assert bank.dimeAt(id,"take 3",4003).message().equals(result.message().replaceFirst("cashed","stale"));
         bank.dimeAt(id,"launch 4 100",5000);
@@ -31,7 +33,7 @@ public final class CrashTest {
         bank.dimeAt(id,"launch 6 100",6000);
         var auto=new MineBank(dir).dimeAt(id,"sync",48000);
         assert auto.message().startsWith("cashed 8 500 "+(100200+paid)+"\n48 99900 ");
-        assert auto.message().contains("100 crash 100000") && auto.message().lines().count()==5;
+        assert auto.message().contains("100 crash 100000 100000") && auto.message().lines().count()==5;
         assert new MineBank(dir).dimeAt(id,"sync",49000).message().equals(auto.message().replaceFirst("cashed","ok"));
         assert Crash.Round.decode("1 0 100 1001").finish(42000,false)==1000;
         bank=new MineBank(dir,()->0);

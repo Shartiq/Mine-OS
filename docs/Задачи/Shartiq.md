@@ -195,6 +195,10 @@ Branch shartiq/dc-17-rooms. Verify invite codes, turn ownership, hidden cards, t
 
 Branch shartiq/dc-18-payouts. Verify atomic entry, timeout settlement, statistics and interrupted hand recovery.
 
+## DC-21 · Crash final multiplier after cashout
+
+Branch shartiq/dc-21-crash-stop. Check early cashout, the cap, private live rounds and legacy history.
+
 ## FS-04 · Explorer search
 
 Branch shartiq/fs-04-search. Search the active drive with Ctrl+F. Verify name and text filtering, alphabetical and size order, opening a result or its location, and exclusions for trash and other drives.
