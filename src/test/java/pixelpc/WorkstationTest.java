@@ -11,6 +11,11 @@ public class WorkstationTest {
         var a=Workstation.resolve(root,user,"overworld",7);
         var b=Workstation.resolve(root,user,"overworld",8);
         var other=Workstation.resolve(root,friend,"overworld",7);
+        var serial="minebook/"+UUID.randomUUID();
+        var laptop=Workstation.resolve(root,user,serial);
+        assert laptop.equals(Workstation.resolve(root,user,serial));
+        assert !laptop.device().equals(Workstation.resolve(root,friend,serial).device());
+        assert !laptop.device().equals(Workstation.resolve(root,user,"minebook/"+UUID.randomUUID()).device());
         assert a.account().equals(user);
         assert !b.account().equals(a.account());
         assert !a.device().equals(b.device()) && !a.device().equals(other.device());

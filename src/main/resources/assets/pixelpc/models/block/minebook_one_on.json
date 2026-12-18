@@ -1,0 +1,7 @@
+{
+  "parent": "pixelpc:block/minebook_one",
+  "textures": {
+    "screen": "pixelpc:block/minebook_desktop",
+    "led": "pixelpc:block/minebook_led"
+  }
+}

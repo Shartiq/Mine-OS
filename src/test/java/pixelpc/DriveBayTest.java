@@ -92,6 +92,17 @@ public class DriveBayTest implements ModInitializer {
         var lookup=net.minecraft.data.registries.VanillaRegistries.createLookup();
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(batch -> batch.apply());
         var access=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var laptop=create("minebook_one");
+        var serial=laptop.address();
+        var portable=item("minebook_one");
+        if (serial==null || portable.getMaxStackSize()!=1 || !laptop.specs().equals(new PcSpecs(2,16,8,Medium.ssd_256))
+                || !laptop.installSystem(Edition.PRO)) throw new AssertionError("MineBook hardware");
+        portable.applyComponents(reload(laptop,access).collectComponents());
+        var moved=create("minebook_one");
+        if (serial.equals(moved.address())) throw new AssertionError("Shared serial");
+        moved.applyComponentsFromItemStack(portable);
+        if (!serial.equals(moved.address()) || moved.specs().system()!=Edition.PRO)
+            throw new AssertionError("MineBook transfer");
         assembly(access);
         var old=create("computer");
         if (old.installSystem(Edition.STANDARD) || old.installSystem(Edition.PRO) ||

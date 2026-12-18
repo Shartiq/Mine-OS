@@ -44,7 +44,8 @@ public final class PixelPC implements ModInitializer {
         var computer=register("computer",ComputerBlock::new);
         tower=register("tower",Hardware.Tower::new);
         var bench=register("assembly_bench",AssemblyBlock::new);
-        DriveBay.register(computer,tower,bench);
+        var laptop=register("minebook_one",p -> new ComputerBlock(p,true));
+        DriveBay.register(computer,tower,bench,laptop);
         for (var model:Medium.values()) {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",model.name()));
             var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key).stacksTo(1)));
@@ -67,8 +68,9 @@ public final class PixelPC implements ModInitializer {
             factory.apply(BlockBehaviour.Properties.of().setId(blockKey)
                 .strength(1.5F).sound(SoundType.METAL).noOcclusion()
                 .lightLevel(state -> state.hasProperty(ComputerBlock.LIT) && state.getValue(ComputerBlock.LIT) ? 6 : 0)));
-        var item = Registry.register(BuiltInRegistries.ITEM, itemKey,
-            new BlockItem(computer, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
+        var properties=new Item.Properties().setId(itemKey).useBlockDescriptionPrefix();
+        if (ComputerBlock.laptop(computer.defaultBlockState())) properties.stacksTo(1);
+        var item = Registry.register(BuiltInRegistries.ITEM, itemKey,new BlockItem(computer,properties));
         var tab = ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("functional_blocks"));
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> output.accept(item));
         return computer;

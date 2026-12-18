@@ -32,21 +32,57 @@ final class DriveBay extends BlockEntity {
         return true;
     }
 
-    static void register(Block computer,Block tower,Block bench) {
+    static void register(Block... blocks) {
         type=Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
             Identifier.fromNamespaceAndPath("pixelpc","drive_bay"),
-            FabricBlockEntityTypeBuilder.create(DriveBay::new,computer,tower,bench).build());
+            FabricBlockEntityTypeBuilder.create(DriveBay::new,blocks).build());
     }
-    DriveBay(BlockPos pos,BlockState state) { super(type,pos,state); }
+    private UUID portableId;
+
+    DriveBay(BlockPos pos,BlockState state) {
+        super(type,pos,state);
+        if (ComputerBlock.laptop(state)) portableId=UUID.randomUUID();
+    }
+
+    String address() {
+        return portableId==null?null:"minebook/"+portableId;
+    }
+
+    private void restoreId(String saved) {
+        if (portableId==null) return;
+        try { portableId=UUID.fromString(saved); }
+        catch (IllegalArgumentException ignored) { /* Keep the fresh serial. */ }
+    }
+
+    @Override protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder builder) {
+        super.collectImplicitComponents(builder);
+        if (portableId==null) return;
+        var tag=new net.minecraft.nbt.CompoundTag();
+        tag.putString("minebook_id",portableId.toString());
+        if (installed!=null) tag.putString("OperatingSystem",installed.name());
+        builder.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
+    }
+
+    @Override protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        if (portableId==null) return;
+        var data=components.get(DataComponents.CUSTOM_DATA);
+        if (data==null) return;
+        var tag=data.copyTag();
+        restoreId(tag.getStringOr("minebook_id",""));
+        installed=Edition.parse(tag.getStringOr("OperatingSystem",""));
+    }
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        if (portableId!=null) out.putString("minebook_id",portableId.toString());
         if (installed!=null) out.putString("OperatingSystem",installed.name());
         if (!rig.empty()) out.store("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC,rig.contents());
         if (!disk.isEmpty()) out.store("Disk",ItemStack.CODEC,disk);
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        restoreId(in.getStringOr("minebook_id",""));
         installed=Edition.parse(in.getStringOr("OperatingSystem",""));
         rig=in.read("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC)
             .map(Rig::load).orElseGet(Rig::new);
@@ -103,7 +139,8 @@ final class DriveBay extends BlockEntity {
     PcSpecs specs() {
         var mounted=mounted();
         var model=mounted==null?null:mounted.model();
-        var pc=getBlockState().getBlock() instanceof ComputerBlock?PcSpecs.retro(model)
+        var pc=portableId!=null?new PcSpecs(2,16,8,Medium.ssd_256)
+            :getBlockState().getBlock() instanceof ComputerBlock?PcSpecs.retro(model)
             :new PcSpecs(rig.cpu(),rig.ready()?rig.memory():8,rig.gpu(),model);
         return installed==null?pc:pc.withSystem(installed);
     }

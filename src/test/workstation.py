@@ -26,16 +26,32 @@ with ZipFile("dist/pixelpc-0.61.0.jar") as jar:
         strings=json.loads(jar.read(prefix+"lang/"+language+".json"))
         for key in "manage systems apps RETRO LITE STANDARD PRO need minimum active inactive fallback install cancel restart keep guest busy changed saving timeout recovery hint".split():
             assert strings["gui.pixelpc.os."+key]
+        assert "MineBook One" in strings["block.pixelpc.minebook_one"]
         assert strings["gui.pixelpc.meadow"] and strings["block.pixelpc.computer"]
     print("Verified retro shell, wallpaper, monitor texture and names.")
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
     for key, model in data.items():
         if not key.startswith(prefix+"models/block/"):
             continue
+        if model.get("parent","").startswith("pixelpc:block/"):
+            parent=data[prefix+"models/"+model["parent"].split(":")[1]+".json"]
+            model={**parent, **model, "textures":{**parent["textures"], **model["textures"]}}
         for element in model["elements"]:
             for face in element["faces"].values():
                 texture = model["textures"][face["texture"][1:]].split(":")[1]
                 assert prefix+"textures/"+texture+".png" in jar.namelist()
+    laptop = data[prefix+"blockstates/minebook_one.json"]["variants"]
+    for i, facing in enumerate(directions):
+        for lit in boolean:
+            variant=laptop[f"facing={facing},lit={lit}"]
+            assert variant["y"] == i*90
+            assert variant["model"] == "pixelpc:block/minebook_one"+("_on" if lit=="true" else "")
+    assert data[prefix+"items/minebook_one.json"]["model"]["model"]=="pixelpc:block/minebook_one_on"
+    assert data["data/pixelpc/recipe/minebook_one.json"]["result"]["id"]=="pixelpc:minebook_one"
+    drop=data["data/pixelpc/loot_table/blocks/minebook_one.json"]["pools"][0]["entries"][0]
+    assert drop["name"]=="pixelpc:minebook_one" and drop["functions"]==[
+        dict(function="minecraft:copy_components",source="block_entity",include=["minecraft:custom_data"])]
+    print("Verified MineBook One orientations, power states, recipe and drop.")
     for disk in ("board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
         assert data[prefix+"items/"+disk+".json"]["model"]["model"]=="pixelpc:item/"+disk
         shape=data[prefix+"models/item/"+disk+".json"]

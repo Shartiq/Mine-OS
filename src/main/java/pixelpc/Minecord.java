@@ -118,6 +118,7 @@ public final class Minecord {
         boolean readingDisk;
         PcSpecs hardware;
         DriveBay machine;
+        String diskAddress;
         Medium.Disk mounted;
         Drive mediaWriter;
         Drive cloud;
@@ -140,7 +141,8 @@ public final class Minecord {
             if (user.level()!=level || !user.isAlive() || user.isRemoved() || !user.mayBuild()
                     || !user.isWithinBlockInteractionRange(pos,1.0)) return false;
             var state = level.getBlockState(pos);
-            return Hardware.usable(state);
+            return Hardware.usable(state) && (!ComputerBlock.laptop(state) && (machine==null || machine.address()==null)
+                || level.getBlockEntity(pos)==machine);
         }
     }
 
@@ -238,11 +240,14 @@ public final class Minecord {
     private static void open(ServerPlayer user, BlockPos pos,boolean coldBoot,UUID locked) {
         close(user);
         try {
-            var login=Workstation.resolve(profileDir,user.getUUID(),user.level().dimension().toString(),pos.asLong());
+            var bay=DriveBay.resolve(user.level(),pos);
+            String address=bay!=null && bay.address()!=null?bay.address():user.level().dimension()+"/"+pos.asLong();
+            var login=Workstation.resolve(profileDir,user.getUUID(),address);
             var session=new Session(user,pos,login.account(),login.device());
             sessions.put(user,session);
             session.hardware=DriveBay.specs(user.level(),pos);
-            session.machine=DriveBay.resolve(user.level(),pos);
+            session.machine=bay;
+            session.diskAddress=address;
             ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,session.hardware.pack()));
             var server=session.level.getServer();
             identities.saved(user.getUUID(),login.device(),locked).thenAccept(list->server.execute(()->{
@@ -398,13 +403,12 @@ public final class Minecord {
     }
 
     private static void diskOpen(ServerPlayer player,Session s) {
-        var existing=sessions.values().stream().filter(other->other.disk!=null && other.level==s.level
-            && other.pos.equals(s.pos)).findFirst();
+        var existing=sessions.values().stream().filter(other->other.disk!=null && other.diskAddress.equals(s.diskAddress)).findFirst();
         try {
             Drive disk;
             if (existing.isPresent()) disk=existing.get().disk;
             else {
-                String address=s.level.dimension()+"/"+s.pos.asLong();
+                String address=s.diskAddress;
                 var id=UUID.nameUUIDFromBytes(address.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 disk=Drive.server(profileDir.resolveSibling("mine-os-files").resolve(id+".vfs"));
                 disk.load();
@@ -469,7 +473,7 @@ public final class Minecord {
             if (other==s || other.guest || other.account==null) return;
             boolean subscribed=cloud?other.cloud==target && s.account.equals(other.account)
                 :media?s.mounted.equals(other.mounted) && other.mediaWriter==null && other.hasMedia()
-                :other.readingDisk && other.level==s.level && other.pos.equals(s.pos);
+                :other.readingDisk && other.diskAddress.equals(s.diskAddress);
             if (subscribed && other.active(viewer))
                 ServerPlayNetworking.send(viewer,new DiskPacket(other.token,cloud?"cchange":media?"mchange":"change",packet.data()));
         });

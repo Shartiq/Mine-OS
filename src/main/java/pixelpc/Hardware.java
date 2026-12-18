@@ -100,7 +100,7 @@ public class Hardware extends HorizontalDirectionalBlock {
     }
 
     public static boolean hasWebcam(BlockState s) {
-        return monitor(s) && s.getValue(CAMERA) && s.getValue(LIT);
+        return (ComputerBlock.laptop(s) || monitor(s) && s.getValue(CAMERA)) && s.getValue(LIT);
     }
 
     public static boolean usable(BlockState s) {
