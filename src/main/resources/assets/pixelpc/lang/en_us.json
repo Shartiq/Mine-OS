@@ -1,4 +1,8 @@
 {
+  "block.pixelpc.minebook_go": "MineBook Go Laptop",
+  "block.pixelpc.minebook_pro": "MineBook Pro Laptop",
+  "gui.pixelpc.minebook.trip": "Overheated! Laptop shut down at 100 °C. Let it cool to 65 °C.",
+  "gui.pixelpc.minebook.cool": "Currently %s °C. Restart at 65 °C.",
   "block.pixelpc.minebook_one": "MineBook One Laptop",
   "block.pixelpc.atm": "MineBank ATM",
   "gui.pixelpc.atm.inventory": "Inventory",

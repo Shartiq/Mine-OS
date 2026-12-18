@@ -119,6 +119,8 @@ public final class Minecord {
         PcSpecs hardware;
         DriveBay machine;
         String diskAddress;
+        int load;
+        long sampledAt=-100;
         Medium.Disk mounted;
         Drive mediaWriter;
         Drive cloud;
@@ -185,6 +187,7 @@ public final class Minecord {
                 if (s.video && (!chat(entry.getKey(),s) || !s.cameraReady())) stopVideo(entry.getKey(),s);
             }
             if (server.getTickCount()%20==0) {
+                updateLaptops();
                 terminals.values().removeIf(atm->!atm.active());
                 for (var p:java.util.List.copyOf(broadcasts.keySet()))
                     if (!broadcasts.get(p).valid(p)) {
@@ -249,6 +252,8 @@ public final class Minecord {
             session.machine=bay;
             session.diskAddress=address;
             ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,session.hardware.pack()));
+            if (bay!=null && bay.model()!=null)
+                reply(user,"temperature",session.token.toString(),Integer.toString(bay.heat.degrees()));
             var server=session.level.getServer();
             identities.saved(user.getUUID(),login.device(),locked).thenAccept(list->server.execute(()->{
                 if (sessions.get(user)!=session || session.account!=null) return;
@@ -532,6 +537,30 @@ public final class Minecord {
         return input.replaceAll("[\\p{Cc}\\p{Cf}§\\p{Zl}\\p{Zp}]", "").strip();
     }
 
+    // One thermal step per physical laptop, regardless of the number of viewers.
+    private static void updateLaptops() {
+        var loads=new HashMap<DriveBay,Integer>();
+        sessions.forEach((player,s)->{
+            if (s.machine==null || s.machine.model()==null || !s.active(player)) return;
+            int load=s.level.getGameTime()-s.sampledAt<=45?s.load:0;
+            loads.merge(s.machine,load,Math::max);
+        });
+        if (loads.isEmpty()) return;
+        loads.forEach((bay,load)->{
+            var level=bay.getLevel();
+            bay.heat.sample(bay.model(),load,level.getGameTime());
+            bay.setChanged();
+            if (bay.heat.locked())
+                level.setBlockAndUpdate(bay.getBlockPos(),bay.getBlockState().setValue(ComputerBlock.LIT,false));
+        });
+        sessions.forEach((player,s)->{
+            if (s.machine==null || !loads.containsKey(s.machine)) return;
+            if (s.machine.heat.locked()) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("gui.pixelpc.minebook.trip"),false);
+            } else reply(player,"temperature",s.token.toString(),Integer.toString(s.machine.heat.degrees()));
+        });
+    }
+
     private static void preview(Session s,int view) {
         if (!s.level.hasChunkAt(s.pos)) return;
         var state=s.level.getBlockState(s.pos);
@@ -701,6 +730,14 @@ public final class Minecord {
             return;
         }
         var s=sessions.get(p);
+        if (cmd.action().equals("load")) {
+            if (s==null || s.machine==null || s.machine.model()==null || !s.token.toString().equals(cmd.target())
+                    || !s.active(p) || s.level.getGameTime()-s.sampledAt<10 || cmd.value().length()>3) return;
+            try { s.load=Math.clamp(Integer.parseInt(cmd.value()),0,200); }
+            catch (NumberFormatException ignored) { return; }
+            s.sampledAt=s.level.getGameTime();
+            return;
+        }
         if (s==null || s.guest || s.account==null || !s.active(p) || !s.allow(false)) return;
         String id=cmd.target();
         if (cmd.action().equals("installOS")) {

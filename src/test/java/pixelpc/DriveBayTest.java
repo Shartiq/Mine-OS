@@ -97,10 +97,13 @@ public class DriveBayTest implements ModInitializer {
         var portable=item("minebook_one");
         if (serial==null || portable.getMaxStackSize()!=1 || !laptop.specs().equals(new PcSpecs(2,16,8,Medium.ssd_256))
                 || !laptop.installSystem(Edition.PRO)) throw new AssertionError("MineBook hardware");
+        laptop.heat.restore(1000,200,true);
         portable.applyComponents(reload(laptop,access).collectComponents());
         var moved=create("minebook_one");
         if (serial.equals(moved.address())) throw new AssertionError("Shared serial");
         moved.applyComponentsFromItemStack(portable);
+        if (!moved.heat.locked() || moved.heat.degrees()!=100 || moved.heat.time()!=200)
+            throw new AssertionError("MineBook lost thermal lock");
         if (!serial.equals(moved.address()) || moved.specs().system()!=Edition.PRO)
             throw new AssertionError("MineBook transfer");
         assembly(access);

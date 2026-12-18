@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " M ",
+    "CGS",
+    "RKI"
+  ],
+  "key": {
+    "M": "pixelpc:monitor",
+    "C": "pixelpc:cpu_m1",
+    "G": "pixelpc:gpu_4",
+    "S": "pixelpc:hdd_128",
+    "R": "pixelpc:ram_8",
+    "K": "pixelpc:keyboard",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "pixelpc:minebook_go"
+  }
+}

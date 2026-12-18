@@ -32,26 +32,29 @@ public final class ComputerBlock extends HorizontalDirectionalBlock implements n
         box(1, 4, 5, 15, 15, 12), box(2, 5, 12, 14, 14, 16),
         box(3, 0, 0, 15, 1, 4), box(0, 0, 1, 2, 1, 4)));
 
-    private static final MapCodec<ComputerBlock> LAPTOP_CODEC = simpleCodec(p -> new ComputerBlock(p,true));
+    private static final Map<MineBook,MapCodec<ComputerBlock>> LAPTOP_CODECS = new java.util.EnumMap<>(MineBook.class);
+    static {
+        for (var model:MineBook.values()) LAPTOP_CODECS.put(model,simpleCodec(p -> new ComputerBlock(p,model)));
+    }
     private static final Map<Direction,VoxelShape> LAPTOP_SHAPES = Shapes.rotateHorizontal(Shapes.or(
         box(.5,0,1.5,15.5,1,12.5), box(.5,1,11.7,15.5,4,13.2),
         box(.5,4,12.5,15.5,7,14), box(.5,7,13.3,15.5,10.6,14.9)));
-    private final boolean portable;
+    final MineBook model;
 
     static boolean laptop(BlockState state) {
-        return state.getBlock() instanceof ComputerBlock pc && pc.portable;
+        return state.getBlock() instanceof ComputerBlock pc && pc.model!=null;
     }
 
-    ComputerBlock(Properties properties) { this(properties,false); }
+    ComputerBlock(Properties properties) { this(properties,null); }
 
-    ComputerBlock(Properties properties,boolean portable) {
+    ComputerBlock(Properties properties,MineBook model) {
         super(properties);
-        this.portable=portable;
+        this.model=model;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(LIT, false));
     }
 
     @Override
-    protected MapCodec<ComputerBlock> codec() { return portable?LAPTOP_CODEC:CODEC; }
+    protected MapCodec<ComputerBlock> codec() { return model==null?CODEC:LAPTOP_CODECS.get(model); }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -65,7 +68,7 @@ public final class ComputerBlock extends HorizontalDirectionalBlock implements n
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        return (portable?LAPTOP_SHAPES:SHAPES).get(state.getValue(FACING));
+        return (model!=null?LAPTOP_SHAPES:SHAPES).get(state.getValue(FACING));
     }
 
     @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
@@ -84,6 +87,15 @@ public final class ComputerBlock extends HorizontalDirectionalBlock implements n
             if (!powered && player.isShiftKeyDown() && player.getMainHandItem().isEmpty())
                 return DriveBay.eject(level,pos,player);
             boolean shutdown = player.isShiftKeyDown();
+            if (!powered && !shutdown && model!=null && level.getBlockEntity(pos) instanceof DriveBay bay) {
+                bay.heat.cool(level.getGameTime());
+                bay.setChanged();
+                if (bay.heat.locked()) {
+                    user.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "gui.pixelpc.minebook.cool",bay.heat.degrees()),true);
+                    return InteractionResult.SUCCESS;
+                }
+            }
             if (powered == shutdown) {
                 level.setBlockAndUpdate(pos, state.setValue(LIT, !shutdown));
                 level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS,

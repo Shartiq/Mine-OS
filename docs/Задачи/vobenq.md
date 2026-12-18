@@ -4,6 +4,12 @@
 
 Вова · Minecord, Minetify и мультимедиа.
 
+## LT-02 · Линейка MineBook и перегрев
+
+Ветка `vobenq/lt-02-minebook-thermal` продолжает LT-01. Профили и нагрев в MineBook.java, сохранение в DriveBay, обмен нагрузкой и температурой в DesktopScreen и Minecord. Время запуска Mine-OS Standard при 20 TPS составляет 3,5 с для Go, 2 с для One и 1,3 с для Pro.
+
+Проверки MineBookTest и workstation.py пройдены. В мире нужно запустить игру на каждом ноутбуке, проверить индикатор при 85 °C, отключение при 100 °C и повторное включение после остывания до 65 °C. Проверить перенос горячего ноутбука и одновременную работу двух игроков.
+
 ## LT-01 · MineBook One
 
 Ветка `vobenq/lt-01-minebook-one`. Модель и ресурсы `minebook_one`, регистрация в PixelPC, управление в ComputerBlock, камера в Hardware. DriveBay сохраняет серийный номер и редакцию ОС. Minecord и Workstation используют этот номер для диска и профиля.

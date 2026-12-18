@@ -67,7 +67,15 @@ final class DesktopScreen extends Screen {
         age = coldBoot ? 0 : READY;
     }
 
+    private int temperature=-1, nextLoad;
     void receive(CustomPacketPayload packet) {
+        if (packet instanceof Control data && data.action().equals("temperature")) {
+            if (login.token.toString().equals(data.target())) {
+                try { temperature=Math.clamp(Integer.parseInt(data.value()),0,100); }
+                catch (NumberFormatException ignored) {}
+            }
+            return;
+        }
         if (packet instanceof Control result && result.action().equals("osError")) {
             if (setup!=null && result.target().equals(login.token.toString())) setup.fail(result.value());
             return;
@@ -125,6 +133,11 @@ final class DesktopScreen extends Screen {
             return;
         }
         if (apps!=null) { photo.tick(prefs); apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
+        if (temperature>=0 && nextLoad++%20==0) {
+            int load=apps==null?(age<READY?40:0):apps.tasks.percent(0)+apps.tasks.percent(1);
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+                new Control("load",login.token.toString(),Integer.toString(load)));
+        }
         if (setup!=null) setup.tick();
         if (age < READY) {
             int previous=age;
@@ -284,7 +297,9 @@ final class DesktopScreen extends Screen {
         g.pose().pushMatrix();
         g.pose().translate(W-42,232);
         g.pose().scale(.8f,.8f);
-        g.text(font,now.format(DATE),0,0,0xffc5d6ef,false);
+        if (temperature<0) g.text(font,now.format(DATE),0,0,0xffc5d6ef,false);
+        else g.text(font,(temperature>=85?"! ":"")+temperature+" °C",6,0,
+            temperature>=85?0xffff746a:temperature>=70?0xffffcf66:MINT,false);
         g.pose().popMatrix();
     }
 

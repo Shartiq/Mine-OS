@@ -1,4 +1,8 @@
 {
+  "block.pixelpc.minebook_go": "Ноутбук MineBook Go",
+  "block.pixelpc.minebook_pro": "Ноутбук MineBook Pro",
+  "gui.pixelpc.minebook.trip": "Перегрів! Ноутбук вимкнувся при 100 °C. Дай йому охолонути до 65 °C.",
+  "gui.pixelpc.minebook.cool": "Зараз %s °C. Увімкнення доступне при 65 °C.",
   "block.pixelpc.minebook_one": "Ноутбук MineBook One",
   "block.pixelpc.atm": "Банкомат MineBank",
   "gui.pixelpc.atm.inventory": "Інвентар",

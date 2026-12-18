@@ -38,6 +38,10 @@ final class DriveBay extends BlockEntity {
             FabricBlockEntityTypeBuilder.create(DriveBay::new,blocks).build());
     }
     private UUID portableId;
+    final MineBook.Heat heat=new MineBook.Heat();
+    MineBook model() {
+        return getBlockState().getBlock() instanceof ComputerBlock pc?pc.model:null;
+    }
 
     DriveBay(BlockPos pos,BlockState state) {
         super(type,pos,state);
@@ -59,6 +63,9 @@ final class DriveBay extends BlockEntity {
         if (portableId==null) return;
         var tag=new net.minecraft.nbt.CompoundTag();
         tag.putString("minebook_id",portableId.toString());
+        tag.putInt("Temperature",heat.raw());
+        tag.putLong("HeatTime",heat.time());
+        tag.putBoolean("Overheated",heat.locked());
         if (installed!=null) tag.putString("OperatingSystem",installed.name());
         builder.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
     }
@@ -70,12 +77,18 @@ final class DriveBay extends BlockEntity {
         if (data==null) return;
         var tag=data.copyTag();
         restoreId(tag.getStringOr("minebook_id",""));
+        heat.restore(tag.getIntOr("Temperature",320),tag.getLongOr("HeatTime",-1),tag.getBooleanOr("Overheated",false));
         installed=Edition.parse(tag.getStringOr("OperatingSystem",""));
     }
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
-        if (portableId!=null) out.putString("minebook_id",portableId.toString());
+        if (portableId!=null) {
+            out.putString("minebook_id",portableId.toString());
+            out.putInt("Temperature",heat.raw());
+            out.putLong("HeatTime",heat.time());
+            out.putBoolean("Overheated",heat.locked());
+        }
         if (installed!=null) out.putString("OperatingSystem",installed.name());
         if (!rig.empty()) out.store("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC,rig.contents());
         if (!disk.isEmpty()) out.store("Disk",ItemStack.CODEC,disk);
@@ -83,6 +96,7 @@ final class DriveBay extends BlockEntity {
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         restoreId(in.getStringOr("minebook_id",""));
+        if (portableId!=null) heat.restore(in.getIntOr("Temperature",320),in.getLongOr("HeatTime",-1),in.getBooleanOr("Overheated",false));
         installed=Edition.parse(in.getStringOr("OperatingSystem",""));
         rig=in.read("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC)
             .map(Rig::load).orElseGet(Rig::new);
@@ -139,7 +153,7 @@ final class DriveBay extends BlockEntity {
     PcSpecs specs() {
         var mounted=mounted();
         var model=mounted==null?null:mounted.model();
-        var pc=portableId!=null?new PcSpecs(2,16,8,Medium.ssd_256)
+        var pc=portableId!=null?model().specs
             :getBlockState().getBlock() instanceof ComputerBlock?PcSpecs.retro(model)
             :new PcSpecs(rig.cpu(),rig.ready()?rig.memory():8,rig.gpu(),model);
         return installed==null?pc:pc.withSystem(installed);

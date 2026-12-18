@@ -2,7 +2,9 @@
   "replace": false,
   "values": [
     "pixelpc:computer",
+    "pixelpc:minebook_go",
     "pixelpc:minebook_one",
+    "pixelpc:minebook_pro",
     "pixelpc:tower",
     "pixelpc:monitor",
     "pixelpc:keyboard",
