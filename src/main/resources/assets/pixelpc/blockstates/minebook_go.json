@@ -1,35 +1,51 @@
 {
   "variants": {
-    "facing=north,lit=false": {
+    "facing=north,lit=false,open=true": {
       "model": "pixelpc:block/minebook_go",
       "y": 0
     },
-    "facing=east,lit=false": {
+    "facing=east,lit=false,open=true": {
       "model": "pixelpc:block/minebook_go",
       "y": 90
     },
-    "facing=south,lit=false": {
+    "facing=south,lit=false,open=true": {
       "model": "pixelpc:block/minebook_go",
       "y": 180
     },
-    "facing=west,lit=false": {
+    "facing=west,lit=false,open=true": {
       "model": "pixelpc:block/minebook_go",
       "y": 270
     },
-    "facing=north,lit=true": {
+    "facing=north,lit=true,open=true": {
       "model": "pixelpc:block/minebook_go_on",
       "y": 0
     },
-    "facing=east,lit=true": {
+    "facing=east,lit=true,open=true": {
       "model": "pixelpc:block/minebook_go_on",
       "y": 90
     },
-    "facing=south,lit=true": {
+    "facing=south,lit=true,open=true": {
       "model": "pixelpc:block/minebook_go_on",
       "y": 180
     },
-    "facing=west,lit=true": {
+    "facing=west,lit=true,open=true": {
       "model": "pixelpc:block/minebook_go_on",
+      "y": 270
+    },
+    "facing=north,open=false": {
+      "model": "pixelpc:block/minebook_go_closed",
+      "y": 0
+    },
+    "facing=east,open=false": {
+      "model": "pixelpc:block/minebook_go_closed",
+      "y": 90
+    },
+    "facing=south,open=false": {
+      "model": "pixelpc:block/minebook_go_closed",
+      "y": 180
+    },
+    "facing=west,open=false": {
+      "model": "pixelpc:block/minebook_go_closed",
       "y": 270
     }
   }

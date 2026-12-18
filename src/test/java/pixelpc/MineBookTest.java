@@ -19,7 +19,7 @@ public class MineBookTest {
             assert heat.degrees()==100 && heat.locked() && seconds>previousTrip;
             previousTrip=seconds;
             var moved=new MineBook.Heat();
-            moved.restore(heat.raw(),heat.time(),heat.locked());
+            moved.restore(heat.raw(),heat.time(),heat.locked(),heat.duration());
             moved.cool(heat.time()+160);
             assert moved.degrees()==68 && moved.locked();
             moved.cool(heat.time()+180);
@@ -27,7 +27,14 @@ public class MineBookTest {
             moved.cool(heat.time()+2000);
             assert moved.degrees()==32;
             for (int i=1;i<=600;i++) moved.sample(model,5,heat.time()+2000+i*20L);
-            assert !moved.locked() && moved.degrees()<45;
+            assert !moved.locked() && moved.degrees()>50 && moved.degrees()<85;
+            int light=600;
+            while (!moved.locked() && light<3000) moved.sample(model,5,heat.time()+2000+20L*++light);
+            assert moved.locked() && light>1200 && light<2700;
+            System.out.printf("%s light workload trip=%ds%n",model,light);
+            var idle=new MineBook.Heat();
+            for (int i=1;i<=3600;i++) idle.sample(model,0,i*20L);
+            assert idle.degrees()==32 && !idle.locked();
             System.out.printf("%s boot=%d app=%d game=%d ticks, trip=%ds%n",model,boot,app,game,seconds);
         }
     }

@@ -46,18 +46,21 @@ with ZipFile("dist/pixelpc-0.61.0.jar") as jar:
         name="minebook_"+tier
         laptop=data[prefix+"blockstates/"+name+".json"]["variants"]
         for i, facing in enumerate(directions):
+            closed=laptop[f"facing={facing},open=false"]
+            assert closed["y"]==i*90 and closed["model"]=="pixelpc:block/"+name+"_closed"
+            assert prefix+"models/block/"+name+"_closed.json" in data
             for lit in boolean:
-                variant=laptop[f"facing={facing},lit={lit}"]
+                variant=laptop[f"facing={facing},lit={lit},open=true"]
                 assert variant["y"] == i*90
                 assert variant["model"] == "pixelpc:block/"+name+("_on" if lit=="true" else "")
                 assert prefix+"models/"+variant["model"].split(":")[1]+".json" in data
-        assert data[prefix+"items/"+name+".json"]["model"]["model"]=="pixelpc:block/"+name+"_on"
+        assert data[prefix+"items/"+name+".json"]["model"]["model"]=="pixelpc:block/"+name+"_closed"
         assert data["data/pixelpc/recipe/"+name+".json"]["result"]["id"]=="pixelpc:"+name
         assert "pixelpc:"+name in data["data/minecraft/tags/block/mineable/pickaxe.json"]["values"]
         drop=data["data/pixelpc/loot_table/blocks/"+name+".json"]["pools"][0]["entries"][0]
         assert drop["name"]=="pixelpc:"+name and drop["functions"]==[
             dict(function="minecraft:copy_components",source="block_entity",include=["minecraft:custom_data"])]
-    print("Verified MineBook orientations, power states, recipes and drops.")
+    print("Verified folded and open MineBook orientations, power states, recipes and drops.")
     for disk in ("board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
         assert data[prefix+"items/"+disk+".json"]["model"]["model"]=="pixelpc:item/"+disk
         shape=data[prefix+"models/item/"+disk+".json"]

@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "pixelpc:block/minebook_go_on"
+    "model": "pixelpc:block/minebook_go_closed"
   }
 }

@@ -1,0 +1,6 @@
+{
+  "parent": "pixelpc:block/minebook_one_closed",
+  "textures": {
+    "metal": "pixelpc:block/minebook_go"
+  }
+}

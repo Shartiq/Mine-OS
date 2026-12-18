@@ -44,9 +44,9 @@ public final class PixelPC implements ModInitializer {
         var computer=register("computer",ComputerBlock::new);
         tower=register("tower",Hardware.Tower::new);
         var bench=register("assembly_bench",AssemblyBlock::new);
-        var go=register("minebook_go",p -> new ComputerBlock(p,MineBook.GO));
-        var one=register("minebook_one",p -> new ComputerBlock(p,MineBook.ONE));
-        var pro=register("minebook_pro",p -> new ComputerBlock(p,MineBook.PRO));
+        var go=register("minebook_go",p -> new ComputerBlock.Laptop(p,MineBook.GO));
+        var one=register("minebook_one",p -> new ComputerBlock.Laptop(p,MineBook.ONE));
+        var pro=register("minebook_pro",p -> new ComputerBlock.Laptop(p,MineBook.PRO));
         DriveBay.register(computer,tower,bench,go,one,pro);
         for (var model:Medium.values()) {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",model.name()));

@@ -24,7 +24,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public final class ComputerBlock extends HorizontalDirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
+public class ComputerBlock extends HorizontalDirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     private static final MapCodec<ComputerBlock> CODEC = simpleCodec(ComputerBlock::new);
     private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
@@ -34,7 +34,7 @@ public final class ComputerBlock extends HorizontalDirectionalBlock implements n
 
     private static final Map<MineBook,MapCodec<ComputerBlock>> LAPTOP_CODECS = new java.util.EnumMap<>(MineBook.class);
     static {
-        for (var model:MineBook.values()) LAPTOP_CODECS.put(model,simpleCodec(p -> new ComputerBlock(p,model)));
+        for (var model:MineBook.values()) LAPTOP_CODECS.put(model,simpleCodec(p -> new Laptop(p,model)));
     }
     private static final Map<Direction,VoxelShape> LAPTOP_SHAPES = Shapes.rotateHorizontal(Shapes.or(
         box(.5,0,1.5,15.5,1,12.5), box(.5,1,11.7,15.5,4,13.2),
@@ -47,7 +47,45 @@ public final class ComputerBlock extends HorizontalDirectionalBlock implements n
 
     ComputerBlock(Properties properties) { this(properties,null); }
 
-    ComputerBlock(Properties properties,MineBook model) {
+    static final class Laptop extends ComputerBlock {
+        static final BooleanProperty OPEN=BlockStateProperties.OPEN;
+        private static final Map<Direction,VoxelShape> FOLDED=Shapes.rotateHorizontal(box(.5,0,1.5,15.5,1.5,12.5));
+
+        Laptop(Properties properties,MineBook model) {
+            super(properties,model);
+            // Existing saves have no OPEN property and should retain their raised lids.
+            registerDefaultState(defaultBlockState().setValue(OPEN,true));
+        }
+
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> builder) {
+            super.createBlockStateDefinition(builder);
+            builder.add(OPEN);
+        }
+
+        @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+            return super.getStateForPlacement(context).setValue(OPEN,false);
+        }
+
+        @Override protected VoxelShape getShape(BlockState state,BlockGetter world,BlockPos pos,CollisionContext ctx) {
+            return (state.getValue(OPEN)?LAPTOP_SHAPES:FOLDED).get(state.getValue(FACING));
+        }
+
+        @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
+                Player player,BlockHitResult hit) {
+            boolean open=state.getValue(OPEN);
+            if (!state.getValue(LIT) && open==player.isShiftKeyDown()) {
+                if (player instanceof ServerPlayer && player.mayBuild()) {
+                    level.setBlockAndUpdate(pos,state.setValue(OPEN,!open));
+                    level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,.32F,open?.85F:1.45F);
+                }
+                return InteractionResult.SUCCESS;
+            }
+            // Shift while folded still ejects a removable drive.
+            return super.useWithoutItem(state,level,pos,player,hit);
+        }
+    }
+
+    private ComputerBlock(Properties properties,MineBook model) {
         super(properties);
         this.model=model;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(LIT, false));
@@ -68,7 +106,7 @@ public final class ComputerBlock extends HorizontalDirectionalBlock implements n
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        return (model!=null?LAPTOP_SHAPES:SHAPES).get(state.getValue(FACING));
+        return SHAPES.get(state.getValue(FACING));
     }
 
     @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }

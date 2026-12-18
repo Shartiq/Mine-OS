@@ -63,6 +63,7 @@ final class DriveBay extends BlockEntity {
         if (portableId==null) return;
         var tag=new net.minecraft.nbt.CompoundTag();
         tag.putString("minebook_id",portableId.toString());
+        tag.putInt("ActiveSeconds",heat.duration());
         tag.putInt("Temperature",heat.raw());
         tag.putLong("HeatTime",heat.time());
         tag.putBoolean("Overheated",heat.locked());
@@ -77,7 +78,8 @@ final class DriveBay extends BlockEntity {
         if (data==null) return;
         var tag=data.copyTag();
         restoreId(tag.getStringOr("minebook_id",""));
-        heat.restore(tag.getIntOr("Temperature",320),tag.getLongOr("HeatTime",-1),tag.getBooleanOr("Overheated",false));
+        heat.restore(tag.getIntOr("Temperature",320),tag.getLongOr("HeatTime",-1),tag.getBooleanOr("Overheated",false),
+            tag.getIntOr("ActiveSeconds",0));
         installed=Edition.parse(tag.getStringOr("OperatingSystem",""));
     }
 
@@ -85,6 +87,7 @@ final class DriveBay extends BlockEntity {
         super.saveAdditional(out);
         if (portableId!=null) {
             out.putString("minebook_id",portableId.toString());
+            out.putInt("ActiveSeconds",heat.duration());
             out.putInt("Temperature",heat.raw());
             out.putLong("HeatTime",heat.time());
             out.putBoolean("Overheated",heat.locked());
@@ -96,7 +99,8 @@ final class DriveBay extends BlockEntity {
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         restoreId(in.getStringOr("minebook_id",""));
-        if (portableId!=null) heat.restore(in.getIntOr("Temperature",320),in.getLongOr("HeatTime",-1),in.getBooleanOr("Overheated",false));
+        if (portableId!=null) heat.restore(in.getIntOr("Temperature",320),in.getLongOr("HeatTime",-1),in.getBooleanOr("Overheated",false),
+            in.getIntOr("ActiveSeconds",0));
         installed=Edition.parse(in.getStringOr("OperatingSystem",""));
         rig=in.read("Assembly",net.minecraft.world.item.component.ItemContainerContents.CODEC)
             .map(Rig::load).orElseGet(Rig::new);
