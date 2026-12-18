@@ -918,8 +918,9 @@ public final class Minecord {
         if (s==null || !s.video || frame.pixels().length!=VideoFrame.SIZE
                 || !s.voice.equals(frame.channel()) || s.level.getGameTime()<s.nextFrame) return;
         if (!chat(p,s) || !s.cameraReady()) { stopVideo(p,s); return; }
-        s.nextFrame=s.level.getGameTime()+2;
-        var verified=new VideoFrame(p.getUUID(),s.voice,frame.pixels());
+        var camera=CallHardware.camera(s.level.getBlockState(s.pos));
+        s.nextFrame=s.level.getGameTime()+(camera==null?2:camera.interval);
+        var verified=new VideoFrame(p.getUUID(),s.voice,camera==null?frame.pixels():camera.frame(frame.pixels()));
         sessions.forEach((viewer,target)->{
             if (viewer!=p && target.present && target.watching && s.voice.equals(target.voice) && chat(viewer,target)
                     && ServerPlayNetworking.canSend(viewer,VideoFrame.TYPE)) ServerPlayNetworking.send(viewer,verified);
@@ -930,7 +931,9 @@ public final class Minecord {
         var s=sessions.get(p);
         if (!chat(p,s) || s.voice.isEmpty() || !s.voice.equals(packet.channel())
                 || packet.pcm().length!=Voice.SIZE || !s.allow(true)) return;
-        Voice frame=new Voice(p.getUUID(),s.voice,packet.pcm());
+        var pcm=CallHardware.transmit(CallHardware.microphone(s.level,s.pos),packet.pcm());
+        if (pcm==null) return;
+        Voice frame=new Voice(p.getUUID(),s.voice,pcm);
         sessions.forEach((viewer,target)->{
             if (viewer!=p && s.voice.equals(target.voice) && chat(viewer,target)
                     && ServerPlayNetworking.canSend(viewer,Voice.TYPE)) ServerPlayNetworking.send(viewer,frame);

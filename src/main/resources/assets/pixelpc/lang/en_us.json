@@ -1,4 +1,9 @@
 {
+  "gui.pixelpc.micAbsent": "No mic",
+  "gui.pixelpc.micRange": "Place a microphone within 3 blocks",
+  "gui.pixelpc.micInternal": "Built-in microphone · 8 kHz",
+  "gui.pixelpc.micStudio": "Studio microphone · 16 kHz",
+  "gui.pixelpc.camInternal": "Camera quality is fixed by model",
   "block.pixelpc.minebook_go": "MineBook Go Laptop",
   "block.pixelpc.minebook_pro": "MineBook Pro Laptop",
   "gui.pixelpc.minebook.trip": "Overheated! Laptop shut down at 100 °C. Let it cool to 65 °C.",
