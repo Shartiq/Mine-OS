@@ -111,6 +111,8 @@ All six switches default to true.
 
 ## First boot
 
+On a new client installation, the first non-guest login offers a three-step setup for appearance, notifications and sound. Close the computer to resume later. Finish applies your draft. Skip or Escape keeps your existing preferences. Use Settings → Setup to run it again. Older preference files bypass the wizard automatically.
+
 ![Workstation layout](docs/setup.png)
 
 For a quick test, place the standalone `pixelpc:computer` and right-click it. This retro machine has limited hardware. Use a tower for apps that need a newer OS.

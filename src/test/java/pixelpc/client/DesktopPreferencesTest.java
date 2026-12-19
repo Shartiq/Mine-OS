@@ -8,7 +8,26 @@ public class DesktopPreferencesTest {
         var file=dir.resolve("desktop.properties");
         try {
             var prefs=new DesktopPreferences(file);
-            assert prefs.wallpaper==0 && prefs.shortcuts;
+            assert prefs.firstRun && prefs.wallpaper==0 && prefs.shortcuts;
+            var draft=prefs.draft();
+            draft.theme=3;
+            draft.step=2;
+            draft.volume=35;
+            draft.muted=draft.quiet=true;
+            draft.shortcuts=false;
+            prefs.checkpoint(draft);
+            prefs=new DesktopPreferences(file);
+            assert prefs.firstRun && prefs.volume==100 && prefs.wallpaper==0;
+            draft=prefs.draft();
+            assert draft.step==2 && draft.theme==3 && !draft.shortcuts && draft.volume==35;
+            prefs.finish(draft);
+            prefs=new DesktopPreferences(file);
+            assert !prefs.firstRun && prefs.wallpaper==3 && !prefs.shortcuts && prefs.quiet && prefs.output()==0;
+            prefs.checkpoint(prefs.draft());
+            prefs.finish(null);
+            assert !new DesktopPreferences(file).firstRun && prefs.volume==35;
+            Files.delete(file);
+            prefs=new DesktopPreferences(file);
             assert DesktopPreferences.BACKGROUNDS.size()==9;
             assert DesktopPreferences.BACKGROUNDS.getFirst().equals("aurora");
             var source=dir.resolve("source.png");
@@ -80,7 +99,7 @@ public class DesktopPreferencesTest {
             assert new DesktopPreferences(file,true).wallpaper==4;
             Files.writeString(file,"wallpaper=bliss\nshortcuts=false");
             var migrated=new DesktopPreferences(file);
-            assert migrated.wallpaper==0 && !migrated.shortcuts;
+            assert !migrated.firstRun && migrated.wallpaper==0 && !migrated.shortcuts;
             Files.writeString(file,"wallpaper=unknown\nshortcuts=oops");
             var fallback=new DesktopPreferences(file);
             assert fallback.wallpaper==0 && fallback.shortcuts;

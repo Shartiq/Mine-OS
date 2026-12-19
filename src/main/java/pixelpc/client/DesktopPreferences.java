@@ -34,6 +34,54 @@ final class DesktopPreferences {
     }
     boolean shortcuts=true;
     boolean saveFailed;
+    boolean firstRun;
+    static final class Draft {
+        int step,theme=-1,volume;
+        boolean shortcuts,animations,quiet,muted;
+        Draft(DesktopPreferences prefs) {
+            volume=prefs.volume;
+            shortcuts=prefs.shortcuts;
+            animations=prefs.animations;
+            quiet=prefs.quiet;
+            muted=prefs.muted;
+        }
+    }
+    Draft draft() {
+        var d=new Draft(this);
+        if (!firstRun) return d;
+        d.step=number(p,"wizard.step",2,0);
+        d.theme=number(p,"wizard.theme",THEMES.size(),0)-1;
+        d.volume=number(p,"wizard.volume",100,volume);
+        d.shortcuts=Boolean.parseBoolean(p.getProperty("wizard.shortcuts",String.valueOf(shortcuts)));
+        d.animations=Boolean.parseBoolean(p.getProperty("wizard.animations",String.valueOf(animations)));
+        d.quiet=Boolean.parseBoolean(p.getProperty("wizard.quiet",String.valueOf(quiet)));
+        d.muted=Boolean.parseBoolean(p.getProperty("wizard.muted",String.valueOf(muted)));
+        return d;
+    }
+    void checkpoint(Draft d) {
+        firstRun=true;
+        p.setProperty("wizard.step",String.valueOf(d.step));
+        p.setProperty("wizard.theme",String.valueOf(d.theme+1));
+        p.setProperty("wizard.volume",String.valueOf(d.volume));
+        p.setProperty("wizard.shortcuts",String.valueOf(d.shortcuts));
+        p.setProperty("wizard.animations",String.valueOf(d.animations));
+        p.setProperty("wizard.quiet",String.valueOf(d.quiet));
+        p.setProperty("wizard.muted",String.valueOf(d.muted));
+        save();
+    }
+    void finish(Draft d) {
+        if (d!=null) {
+            if (d.theme>=0) applyTheme(d.theme);
+            shortcuts=d.shortcuts;
+            animations=d.animations;
+            quiet=d.quiet;
+            muted=d.muted;
+            volume=d.volume;
+        }
+        firstRun=false;
+        p.keySet().removeIf(k->k.toString().startsWith("wizard."));
+        save();
+    }
     private final Path file;
 
     private final Properties p=new Properties();
@@ -44,6 +92,7 @@ final class DesktopPreferences {
         prefix=retro?"retro.":"";
         try (var in=Files.newInputStream(file)) {
             p.load(in);
+            firstRun=p.containsKey("wizard.step");
             custom=Boolean.parseBoolean(p.getProperty(prefix+"custom"));
             wallpaper=Math.max(0,BACKGROUNDS.indexOf(p.getProperty(prefix+"wallpaper","aurora")));
             taskbar=number(p,prefix+"taskbar",BARS.length-1,0);
@@ -54,7 +103,7 @@ final class DesktopPreferences {
             muted=Boolean.parseBoolean(p.getProperty("muted"));
             shortcuts=!"false".equals(p.getProperty(prefix+"shortcuts"));
         } catch (NoSuchFileException ignored) {
-            // First launch.
+            firstRun=true;
         } catch (IOException | IllegalArgumentException ex) {
             System.err.println("Mine-OS desktop preferences: "+ex);
         }
