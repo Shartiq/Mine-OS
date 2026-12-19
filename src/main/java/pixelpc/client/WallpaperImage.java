@@ -11,6 +11,9 @@ final class WallpaperImage {
     static final int WIDTH=848, HEIGHT=480;
 
     static BufferedImage read(Path path) throws IOException {
+        return read(path,true);
+    }
+    static BufferedImage read(Path path,boolean crop) throws IOException {
         if (!Files.isRegularFile(path) || Files.size(path)>16L*1024*1024) throw new IOException("File size");
         try (var stream=new FileImageInputStream(path.toFile())) {
             var readers=ImageIO.getImageReaders(stream);
@@ -25,16 +28,20 @@ final class WallpaperImage {
                 if (w<1 || h<1 || w>8192 || h>8192 || (long)w*h>24000000)
                     throw new IOException("Image dimensions");
                 int cw=Math.min(w,Math.max(1,h*WIDTH/HEIGHT)), ch=Math.min(h,Math.max(1,w*HEIGHT/WIDTH));
+                if (!crop) { cw=w; ch=h; }
                 var options=reader.getDefaultReadParam();
                 options.setSourceRegion(new java.awt.Rectangle((w-cw)/2,(h-ch)/2,cw,ch));
-                int step=Math.max(1,cw/WIDTH);
+                int step=Math.max(1,Math.max(cw/WIDTH,ch/HEIGHT));
                 options.setSourceSubsampling(step,step,0,0);
                 var original=reader.read(0,options);
-                var scaled=new BufferedImage(WIDTH,HEIGHT,BufferedImage.TYPE_INT_RGB);
+                double scale=Math.min(1,Math.min((double)WIDTH/w,(double)HEIGHT/h));
+                int dx=crop?WIDTH:Math.max(1,(int)Math.round(w*scale));
+                int dy=crop?HEIGHT:Math.max(1,(int)Math.round(h*scale));
+                var scaled=new BufferedImage(dx,dy,crop?BufferedImage.TYPE_INT_RGB:BufferedImage.TYPE_INT_ARGB);
                 var g=scaled.createGraphics();
                 try {
                     g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                    g.drawImage(original,0,0,WIDTH,HEIGHT,null);
+                    g.drawImage(original,0,0,dx,dy,null);
                 } finally { g.dispose(); }
                 return scaled;
             } finally { reader.dispose(); }

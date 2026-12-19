@@ -64,6 +64,8 @@ public final class App extends TextApp {
     private Drive.Entry clipboard;
     private pixelpc.PcSpecs specs;
     private int copying,copyTotal;
+    private Runnable gallery;
+    public void gallery(Runnable show) { gallery=show; }
     public boolean copying() { return copying>0; }
     public void hardware(pixelpc.PcSpecs specs) { this.specs=specs; }
     public void tick(boolean visible) {
@@ -372,6 +374,7 @@ public final class App extends TextApp {
         }
         error="";
         if (y>=26 && y<44) {
+            if (gallery!=null && x>=213 && x<238) { gallery.run(); return; }
             if (x>=240 && x<266) { search.open(drive); return; }
             if (x>=70 && x<153) visit(0);
             if (x>=333 && x<409) visit(Drive.BIN);
@@ -421,7 +424,13 @@ public final class App extends TextApp {
         String path=bin()?tr("bin"):"";
         for (int id=dir;id>0;id=drive.get(id).parent()) path="/"+drive.get(id).name()+path;
         if (path.isEmpty()) path="/";
-        int pathWidth=46;
+        int pathWidth=gallery==null?46:20;
+        if (gallery!=null) {
+            g.fill(213,26,238,44,px>=213 && px<238 && my>=26 && my<44?0xff5677aa:0xff314872);
+            g.fill(218,29,233,41,0xffbde2ff);
+            g.fill(228,31,231,34,0xffffaf39);
+            for (int i=0;i<7;i++) g.fill(225-i,34+i,226+i,35+i,0xff207760);
+        }
         g.fill(240,26,266,44,px>=240 && px<266 && my>=26 && my<44?0xff506db2:0xff273957);
         g.fill(247,30,255,38,WHITE);
         g.fill(248,31,254,37,0xff273957);

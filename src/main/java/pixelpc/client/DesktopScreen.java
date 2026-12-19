@@ -30,6 +30,7 @@ final class DesktopScreen extends Screen {
     private final BlockPos pos;
     private final UUID device;
     private final LoginPanel login;
+    private final LocalGallery gallery=new LocalGallery();
     private final CustomWallpaper photo=new CustomWallpaper();
     private DesktopPreferences prefs;
     private final KeyboardLayout keyboard=new KeyboardLayout();
@@ -108,6 +109,7 @@ final class DesktopScreen extends Screen {
             if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
             if (!guest && prefs.custom) photo.load(prefs,false);
             apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token,specs);
+            if (!guest) apps.gallery(()->{ settings=true; gallery.open=true; });
             apps.personalize=()->settings=true;
             tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
         } else if (apps!=null) {
@@ -132,7 +134,7 @@ final class DesktopScreen extends Screen {
             onClose();
             return;
         }
-        if (apps!=null) { photo.tick(prefs); apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
+        if (apps!=null) { photo.tick(prefs); gallery.tick(); apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
         if (temperature>=0 && nextLoad++%20==0) {
             int load=apps==null?(age<READY?40:0):apps.tasks.percent(0)+apps.tasks.percent(1);
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
@@ -312,6 +314,7 @@ final class DesktopScreen extends Screen {
         tools.draw(g,mx,my);
         if (setup!=null) { setup.draw(g,mx,my); return; }
         if (profile.open) { profile.render(g,mx,my); return; }
+        if (gallery.open) { gallery.draw(g,font,prefs,mx,my,photo); return; }
         if (settings) renderSettings(g,mx,my);
         if (about) {
             drawHardware(g);
@@ -425,6 +428,7 @@ final class DesktopScreen extends Screen {
 
     private String ui(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
     private void endSession() {
+        gallery.close();
         photo.close();
         tools.close();
         apps.removed();
@@ -477,6 +481,13 @@ final class DesktopScreen extends Screen {
         }
         if (profile.open) {
             if (event.button()==0) profile.click(x,y);
+            return true;
+        }
+        if (gallery.open) {
+            if (event.button()==0 && gallery.click((int)x,(int)y,prefs,photo)) {
+                gallery.close();
+                settings=false;
+            }
             return true;
         }
         if (settings) {
@@ -575,6 +586,11 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (gallery.open) {
+            if (event.key()==256) { gallery.close(); settings=false; }
+            else if (event.key()==263 || event.key()==262) gallery.step(event.key()==263?-1:1);
+            return true;
+        }
         if (setup!=null) {
             if (event.key()==256 && setup.back()) setup=null;
             return true;
@@ -645,6 +661,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
+        if (gallery.open) { gallery.step(-(int)Math.signum(vertical)); return true; }
         if (apps==null || setup!=null) return true;
         if (apps.tasks.open) { apps.tasks.scroll(vertical); return true; }
         if (tools.active()) { tools.scroll(vertical); return true; }

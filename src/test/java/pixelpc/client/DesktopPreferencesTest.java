@@ -15,6 +15,8 @@ public class DesktopPreferencesTest {
             var picture=new java.awt.image.BufferedImage(400,100,1);
             for (int x=110;x<290;x++) for (int y=0;y<100;y++) picture.setRGB(x,y,0xff00ff00);
             javax.imageio.ImageIO.write(picture,"png",source.toFile());
+            var full=WallpaperImage.read(source,false);
+            assert full.getWidth()==400 && full.getHeight()==100 && full.getRGB(1,1)==0xff000000;
             var cropped=WallpaperImage.read(source);
             assert cropped.getWidth()==848 && cropped.getHeight()==480;
             assert cropped.getRGB(1,1)==0xff00ff00;
@@ -29,6 +31,7 @@ public class DesktopPreferencesTest {
             try { WallpaperImage.read(source); throw new AssertionError(); } catch (java.io.IOException expected) {}
             javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8193,1,1),"png",source.toFile());
             try { WallpaperImage.read(source); throw new AssertionError(); } catch (java.io.IOException expected) {}
+            try { WallpaperImage.read(source,false); throw new AssertionError(); } catch (java.io.IOException expected) {}
             Files.delete(source);
             Files.delete(prefs.imagePath());
             prefs.custom=false;

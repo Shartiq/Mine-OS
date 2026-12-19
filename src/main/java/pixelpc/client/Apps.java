@@ -243,6 +243,7 @@ final class Apps {
     private <T extends DesktopApp> T find(Class<T> type) {
         return catalog.stream().filter(type::isInstance).map(type::cast).findFirst().orElseThrow();
     }
+    void gallery(Runnable show) { files.gallery(show); }
     void openFiles() { session.open(find(pixelpc.client.apps.files.App.class)); }
     void toggleDesktop() { cancelDrag(); session.toggleDesktop(); }
     void showDesktop() { cancelDrag(); session.open(null); }

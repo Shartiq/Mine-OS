@@ -22,20 +22,27 @@ final class CustomWallpaper {
         return loaded && prefs.custom?KEY:fallback;
     }
     boolean busy() { return pending!=null; }
-    private static Path choose() {
+    static synchronized String choose(boolean multiple) {
         try (var stack=MemoryStack.stackPush()) {
             var filters=stack.pointers(stack.UTF8("*.png"),stack.UTF8("*.jpg"),stack.UTF8("*.jpeg"));
-            String path=TinyFileDialogs.tinyfd_openFileDialog("Mine-OS - Wallpaper","",filters,"PNG / JPEG",false);
-            return path==null?null:Path.of(path);
+            return TinyFileDialogs.tinyfd_openFileDialog("Mine-OS - PNG / JPEG","",filters,"PNG / JPEG",multiple);
         }
     }
     void load(DesktopPreferences prefs,boolean pick) {
+        load(prefs,pick,null);
+    }
+    void load(DesktopPreferences prefs,boolean pick,Path selected) {
         if (busy()) return;
         failed=false;
         var cache=prefs.imagePath();
         pending=CompletableFuture.supplyAsync(()->{
             try {
-                Path source=pick?choose():cache;
+                Path source=selected;
+                if (!pick) source=cache;
+                else if (source==null) {
+                    String choice=choose(false);
+                    if (choice!=null) source=Path.of(choice);
+                }
                 if (source==null) return null;
                 var image=WallpaperImage.read(source);
                 if (pick) WallpaperImage.save(image,cache);
@@ -48,16 +55,19 @@ final class CustomWallpaper {
         try {
             var image=pending.join();
             if (image==null) return;
-            int w=image.getWidth(),h=image.getHeight();
-            var pixels=new NativeImage(w,h,false);
-            for (int y=0;y<h;y++) for (int x=0;x<w;x++) pixels.setPixel(x,y,image.getRGB(x,y));
-            Minecraft.getInstance().getTextureManager().register(KEY,new DynamicTexture(()->"Mine-OS wallpaper",pixels));
+            upload(KEY,image);
             loaded=true;
             if (!prefs.custom) { prefs.custom=true; prefs.save(); }
         } catch (CompletionException ex) {
             failed=true;
             if (!loaded && prefs.custom) { prefs.custom=false; prefs.save(); }
         } finally { pending=null; }
+    }
+    static void upload(Identifier key,BufferedImage image) {
+        int w=image.getWidth(),h=image.getHeight();
+        var pixels=new NativeImage(w,h,false);
+        for (int y=0;y<h;y++) for (int x=0;x<w;x++) pixels.setPixel(x,y,image.getRGB(x,y));
+        Minecraft.getInstance().getTextureManager().register(key,new DynamicTexture(()->"Mine-OS image",pixels));
     }
     void close() {
         pending=null;
