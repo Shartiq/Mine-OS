@@ -22,6 +22,9 @@ final class CustomWallpaper {
         return loaded && prefs.custom?KEY:fallback;
     }
     boolean busy() { return pending!=null; }
+    static synchronized String chooseFolder() {
+        return TinyFileDialogs.tinyfd_selectFolderDialog("Mine-OS - PNG / JPEG","");
+    }
     static synchronized String choose(boolean multiple) {
         try (var stack=MemoryStack.stackPush()) {
             var filters=stack.pointers(stack.UTF8("*.png"),stack.UTF8("*.jpg"),stack.UTF8("*.jpeg"));

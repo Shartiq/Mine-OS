@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
 final class LocalGallery {
     private static final Identifier KEY=Identifier.fromNamespaceAndPath("pixelpc","local/gallery");
     private List<Path> files=List.of();
-    private CompletableFuture<String> picker;
+    private CompletableFuture<List<Path>> picker;
     private CompletableFuture<BufferedImage> pending;
     private int index,w,h;
     boolean open;
@@ -38,10 +38,11 @@ final class LocalGallery {
         if (!open) return;
         try {
             if (picker!=null && picker.isDone()) {
-                String paths=picker.join();
+                var paths=picker.join();
                 picker=null;
-                if (paths==null || paths.isBlank()) return;
-                files=java.util.Arrays.stream(paths.split("\\|")).map(Path::of).toList();
+                if (paths==null) return;
+                files=paths;
+                applied=failed=false;
                 index=0;
                 step(0);
             }
@@ -69,8 +70,16 @@ final class LocalGallery {
     boolean click(int x,int y,DesktopPreferences prefs,CustomWallpaper photo) {
         if (x>=389 && x<410 && y>=9 && y<27) return true;
         if (busy()) return false;
-        if (x>=15 && x<134 && y>=35 && y<55 && !photo.busy())
-            picker=CompletableFuture.supplyAsync(()->CustomWallpaper.choose(true));
+        if (x>=15 && x<134 && y>=35 && y<55 && !photo.busy()) {
+            boolean folder=x>=75;
+            picker=CompletableFuture.supplyAsync(()->{
+                String choice=folder?CustomWallpaper.chooseFolder():CustomWallpaper.choose(true);
+                if (choice==null || choice.isBlank()) return null;
+                if (!folder) return java.util.Arrays.stream(choice.split("\\|")).map(Path::of).toList();
+                try { return WallpaperImage.folder(Path.of(choice)); }
+                catch (java.io.IOException bad) { throw new CompletionException(bad); }
+            });
+        }
         if (y>=61 && y<201 && x>=15 && x<134) {
             int next=index/7*7+(y-61)/20;
             if (next<files.size()) step(next-index);
@@ -93,13 +102,15 @@ final class LocalGallery {
         g.text(font,"x",396,14,0xffffffff,false);
         g.fill(15,35,134,55,0xff354e81);
         g.text(font,tr("pickImages"),21,41,0xffffffff,false);
+        g.fill(74,35,134,55,0xff285853);
+        g.text(font,tr("pickFolder"),80,41,0xffffffff,false);
         g.fill(144,35,409,182,0xff090e19);
         for (int i=index/7*7;i<Math.min(files.size(),index/7*7+7);i++) {
             int y=61+i%7*20;
             g.fill(15,y,134,y+18,i==index?0xff395a91:mx>=15 && mx<134 && my>=y && my<y+18?0xff304366:0xff202c45);
             g.text(font,font.plainSubstrByWidth(files.get(i).getFileName().toString(),108),20,y+5,0xffe1edff,false);
         }
-        if (busy() || failed || w==0) {
+        if (busy() || failed || files.isEmpty() || w==0) {
             String msg=busy()?"...":tr(failed?"photoError":"localImages");
             g.text(font,msg,276-font.width(msg)/2,104,failed?0xffff9fa1:0xffafbfdf,false);
         } else {

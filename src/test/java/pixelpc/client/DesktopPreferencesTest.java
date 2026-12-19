@@ -15,6 +15,11 @@ public class DesktopPreferencesTest {
             var picture=new java.awt.image.BufferedImage(400,100,1);
             for (int x=110;x<290;x++) for (int y=0;y<100;y++) picture.setRGB(x,y,0xff00ff00);
             javax.imageio.ImageIO.write(picture,"png",source.toFile());
+            Files.copy(source,dir.resolve("a.JPEG"));
+            Files.writeString(dir.resolve("not-a-photo.txt"),"");
+            assert WallpaperImage.folder(dir).equals(java.util.List.of(dir.resolve("a.JPEG"),source));
+            Files.delete(dir.resolve("a.JPEG"));
+            Files.delete(dir.resolve("not-a-photo.txt"));
             var full=WallpaperImage.read(source,false);
             assert full.getWidth()==400 && full.getHeight()==100 && full.getRGB(1,1)==0xff000000;
             var cropped=WallpaperImage.read(source);
@@ -59,6 +64,18 @@ public class DesktopPreferencesTest {
             var modern=new DesktopPreferences(file);
             assert modern.taskbar==4 && new DesktopPreferences(file,true).taskbar==7;
             assert modern.wallpaper==8 && !modern.shortcuts && modern.output()==0;
+            assert DesktopPreferences.THEMES.size()==DesktopPreferences.BACKGROUNDS.size();
+            modern.custom=true;
+            for (int i=0;i<DesktopPreferences.THEMES.size();i++) {
+                modern.applyTheme(i);
+                modern.save();
+                var saved=new DesktopPreferences(file);
+                var theme=DesktopPreferences.THEMES.get(i);
+                assert !saved.custom && saved.wallpaper==i && saved.accent==theme.accent();
+                assert saved.taskbar==theme.bar() && saved.output()==0 && !saved.shortcuts;
+            }
+            modern.applyTheme(0);
+            assert modern.taskbar==0 && modern.accent==0 && modern.wallpaper==0;
             modern.save();
             assert new DesktopPreferences(file,true).wallpaper==4;
             Files.writeString(file,"wallpaper=bliss\nshortcuts=false");

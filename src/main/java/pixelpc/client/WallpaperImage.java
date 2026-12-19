@@ -10,6 +10,16 @@ import javax.imageio.stream.FileImageInputStream;
 final class WallpaperImage {
     static final int WIDTH=848, HEIGHT=480;
 
+    static java.util.List<Path> folder(Path dir) throws IOException {
+        try (var entries=Files.list(dir)) {
+            return entries.filter(p->{
+                String name=p.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+                return (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg"))
+                    && Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS);
+            }).sorted(java.util.Comparator.comparing(p->p.getFileName().toString(),String.CASE_INSENSITIVE_ORDER)).toList();
+        }
+    }
+
     static BufferedImage read(Path path) throws IOException {
         return read(path,true);
     }

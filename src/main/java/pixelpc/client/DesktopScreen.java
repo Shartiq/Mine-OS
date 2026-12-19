@@ -45,6 +45,7 @@ final class DesktopScreen extends Screen {
     private int age,bootElapsed;
     private final pixelpc.PcSpecs specs;
     private boolean menu, about, settings;
+    private int previewTheme=-1;
     private SystemSetup setup;
     private void setup() {
         menu=about=settings=false;
@@ -277,12 +278,17 @@ final class DesktopScreen extends Screen {
         drawDesktop(g,mx,my);
     }
 
-    private void modernBar(GuiGraphicsExtractor g,int mx,int my) {
-        g.fill(0,BAR,W,H,prefs.bar(switch(specs.system()) {
+    private int systemBar() {
+        if (specs.classic()) return 0xff2254be;
+        return switch(specs.system()) {
             case PRO -> 0xff302058;
             case LITE -> 0xff0c4349;
             default -> 0xff12182a;
-        }));
+        };
+    }
+
+    private void modernBar(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(0,BAR,W,H,prefs.bar(systemBar()));
         g.fill(0,BAR,W,BAR+2,0xff373f59);
         g.fill(0,BAR,58,H,menu || (mx>=0 && mx<58 && my>=BAR) ? 0xff5360bc : 0xff262f52);
         g.fill(0,BAR,58,BAR+2,prefs.color());
@@ -353,7 +359,7 @@ final class DesktopScreen extends Screen {
 
     private static int settingAt(double x,double y) {
         if (x>=394 && x<410 && y>=8 && y<24) return CLOSE;
-        if (x>=153 && x<405 && y>=186 && y<206) return SHORTCUTS;
+        if (x>=153 && x<288 && y>=186 && y<206) return SHORTCUTS;
         if (x>=18 && x<141) {
             if (y>=172 && y<208 && (x-18)%31<28 && (y-172)%18<15)
                 return TASKBAR-(int)((x-18)/31)-4*(int)((y-172)/18);
@@ -369,11 +375,67 @@ final class DesktopScreen extends Screen {
         return -1;
     }
 
+    private String themeName(int index) {
+        return label(specs.classic() && index==0?"meadow":DesktopPreferences.BACKGROUNDS.get(index));
+    }
+    private void renderThemes(GuiGraphicsExtractor g,int mx,int my) {
+        int hover=settingAt(mx,my);
+        var theme=DesktopPreferences.THEMES.get(previewTheme);
+        int accent=DesktopPreferences.COLORS[theme.accent()];
+        int bar=theme.bar()==0?systemBar():DesktopPreferences.BARS[theme.bar()];
+        g.text(font,ui("themeStore"),17,12,WHITE,false);
+        g.text(font,ui("included"),155,12,accent,false);
+        g.text(font,"x",399,11,hover==CLOSE?0xffff808d:WHITE,false);
+        for (int i=0;i<WALLS.size();i++) {
+            int x=tileX(i),y=tileY(i);
+            var item=DesktopPreferences.THEMES.get(i);
+            int tint=DesktopPreferences.COLORS[item.accent()];
+            g.fill(x,y,x+80,y+47,previewTheme==i?tint:hover==i?WHITE:0xff354363);
+            g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(i),x+2,y+2,0f,0f,76,37,76,37);
+            g.fill(x+2,y+38,x+78,y+45,item.bar()==0?systemBar():DesktopPreferences.BARS[item.bar()]);
+            g.fill(x+4,y+39,x+18,y+44,tint);
+        }
+        g.text(font,font.plainSubstrByWidth(themeName(previewTheme),125),18,35,accent,false);
+        g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(previewTheme),18,50,0f,0f,124,70,124,70);
+        g.fill(45,62,115,102,0xff1b2437);
+        g.fill(45,62,115,65,accent);
+        g.fill(51,72,103,76,0xff91a8c6);
+        g.fill(51,81,84,85,0xff91a8c6);
+        g.fill(87,91,109,98,accent);
+        g.fill(18,112,142,121,bar);
+        g.fill(20,114,40,119,accent);
+        for (int i=0;i<3;i++) {
+            int y=131+26*i;
+            boolean hoverButton=mx>=18 && mx<142 && my>=y && my<y+21;
+            g.fill(18,y,142,y+21,i==0?hoverButton?WHITE:accent:hoverButton?0xff435477:0xff263651);
+            String title=ui(i==0?"themeApply":i==1?"themeReset":"cancel");
+            g.text(font,title,80-font.width(title)/2,y+6,i==0?INK:WHITE,false);
+        }
+        if (prefs.saveFailed) g.text(font,label("save_failed"),154,191,0xffff9d9d,false);
+    }
+    private void themeClick(int action,double x,double y) {
+        if (action>=0) previewTheme=action;
+        else if (action==CLOSE) previewTheme=-1;
+        else if (x>=18 && x<142 && y>=131 && y<204 && (y-131)%26<21) {
+            switch ((int)(y-131)/26) {
+                case 0 -> {
+                    prefs.applyTheme(previewTheme);
+                    photo.failed=false;
+                    if (!guest) prefs.save();
+                    if (guest || !prefs.saveFailed) { previewTheme=-1; settings=false; }
+                }
+                case 1 -> previewTheme=0;
+                case 2 -> previewTheme=-1;
+            }
+        }
+    }
+
     private void renderSettings(GuiGraphicsExtractor g,int mx,int my) {
         int hover=settingAt(mx,my);
         g.fill(8,5,416,213,0xff141a2b);
         if (specs.classic()) Retro.bar(g,8,5,416,26,0xff579cff,0xff144ac2);
         else g.fill(8,5,416,26,0xff242c45);
+        if (previewTheme>=0) { renderThemes(g,mx,my); return; }
         g.text(font,label("settings"),18,12,WHITE,false);
         g.text(font,label("wallpaper"),153,12,WHITE,false);
         g.text(font,ui("accent"),18,34,prefs.color(),false);
@@ -401,7 +463,7 @@ final class DesktopScreen extends Screen {
             else if (prefs.taskbar==i) g.fill(x+12,y+6,x+16,y+10,WHITE);
         }
         int tile=hover>=0?hover:prefs.wallpaper;
-        String name=label(specs.classic() && tile==0?"meadow":DesktopPreferences.BACKGROUNDS.get(tile));
+        String name=themeName(tile);
         if (guest) g.text(font,name,387-font.width(name),12,prefs.color(),false);
         else {
             boolean over=my>=8 && my<24;
@@ -418,16 +480,19 @@ final class DesktopScreen extends Screen {
             g.fill(x,y,x+80,y+47,!prefs.custom && i==prefs.wallpaper?prefs.color():hover==i?0xff97a5ff:0xff343d57);
             g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(i),x+2,y+2,0f,0f,76,43,76,43);
         }
-        g.fill(153,186,405,206,hover==SHORTCUTS?0xff343e60:0xff222a40);
+        g.fill(153,186,288,206,hover==SHORTCUTS?0xff343e60:0xff222a40);
         g.text(font,label("shortcuts"),160,192,WHITE,false);
-        g.fill(374,190,398,202,prefs.shortcuts?0xff5964db:0xff505973);
-        int knob=prefs.shortcuts?388:376;
+        g.fill(258,190,282,202,prefs.shortcuts?0xff5964db:0xff505973);
+        g.fill(294,186,405,206,mx>=294 && mx<405 && my>=186 && my<206?0xff5278be:0xff35549c);
+        g.text(font,ui("themeStore"),301,192,WHITE,false);
+        int knob=prefs.shortcuts?272:260;
         g.fill(knob,192,knob+8,200,WHITE);
         if (prefs.saveFailed) g.text(font,label("save_failed"),86,209,0xffff9d9d);
     }
 
     private String ui(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }
     private void endSession() {
+        previewTheme=-1;
         gallery.close();
         photo.close();
         tools.close();
@@ -492,6 +557,11 @@ final class DesktopScreen extends Screen {
         }
         if (settings) {
             if (event.button()!=0) return true;
+            if (previewTheme>=0) { themeClick(settingAt(x,y),x,y); return true; }
+            if (x>=294 && x<405 && y>=186 && y<206) {
+                if (!photo.busy()) previewTheme=prefs.wallpaper;
+                return true;
+            }
             if (!guest && x>=230 && x<390 && y>=8 && y<24) {
                 if (x<292 || x>=295) photo.load(prefs,x>=295);
                 return true;
@@ -589,6 +659,13 @@ final class DesktopScreen extends Screen {
         if (gallery.open) {
             if (event.key()==256) { gallery.close(); settings=false; }
             else if (event.key()==263 || event.key()==262) gallery.step(event.key()==263?-1:1);
+            return true;
+        }
+        if (previewTheme>=0) {
+            if (event.key()==256) previewTheme=-1;
+            else if (event.key()==257) themeClick(-1,20,133);
+            else if (event.key()==263 || event.key()==262)
+                previewTheme=Math.floorMod(previewTheme+(event.key()==263?-1:1),WALLS.size());
             return true;
         }
         if (setup!=null) {
