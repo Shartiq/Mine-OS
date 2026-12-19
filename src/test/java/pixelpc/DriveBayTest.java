@@ -45,7 +45,7 @@ public class DriveBayTest implements ModInitializer {
                     verifyAdminCommands();
                     report.println("Mine-OS admin permissions and command parsing passed");
                     verify();
-                    report.println("Mine-OS creative tab, search, icon, OS install, fallback, Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
+                    report.println("Independent peripherals, creative tab, search, icon, OS install, fallback, Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
                 } catch (Throwable failure) {
                     failure.printStackTrace(report);
                 }
@@ -109,6 +109,29 @@ public class DriveBayTest implements ModInitializer {
                 throw new AssertionError("Lite install");
         }
     }
+    private static void verifyPeripherals() {
+        var monitor=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","monitor"));
+        var def=monitor.getStateDefinition();
+        for (var facing:net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var state=monitor.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING,facing);
+            for (var slot:java.util.List.of("keyboard","mouse","desk_mat","webcam")) {
+                var property=(net.minecraft.world.level.block.state.properties.BooleanProperty)def.getProperty(slot);
+                if (state.getValue(property)) throw new AssertionError("Unexpected attachment "+slot);
+                state=state.setValue(property,true);
+            }
+            for (var slot:java.util.List.of("keyboard","mouse","desk_mat","webcam")) {
+                var axis=facing.getClockWise();
+                double dx=switch(slot) { case "keyboard" -> 2; case "mouse" -> -5.5; default -> 0; };
+                double dz=slot.equals("webcam")?1:slot.equals("desk_mat")?7.8:5.1;
+                double y=slot.equals("webcam")?16:slot.equals("desk_mat")?0.14:0.7;
+                var point=new net.minecraft.world.phys.Vec3((8+dx*axis.getStepX()+dz*facing.getStepX())/16,
+                    y/16,(8+dx*axis.getStepZ()+dz*facing.getStepZ())/16);
+                var hit=new net.minecraft.world.phys.BlockHitResult(point,net.minecraft.core.Direction.UP,BlockPos.ZERO,false);
+                if (!Hardware.attachmentAt(state,BlockPos.ZERO,hit).getName().equals(slot))
+                    throw new AssertionError(facing+" "+slot);
+            }
+        }
+    }
     private static void verify() {
         // Settings-only startup skips world loading, so bind the vanilla item defaults here.
         var lookup=net.minecraft.data.registries.VanillaRegistries.createLookup();
@@ -127,6 +150,7 @@ public class DriveBayTest implements ModInitializer {
             if (actual.size()!=expected.size() || !expected.equals(new java.util.HashSet<>(actual)))
                 throw new AssertionError("Creative tab mismatch: "+actual);
         }
+        verifyPeripherals();
         var starter=create("assembly_bench");
         add(starter.rig,"tower","board_mini","cpu_m1","ram_8","gpu_4");
         var desktop=create("tower");

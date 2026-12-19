@@ -857,3 +857,7 @@ for i,lang in enumerate(('en_us','ru_ru','uk_ua')):
     obj=json.loads(path.read_text(encoding='utf8'))
     obj.update({'gui.pixelpc.pc.'+key:names[i] for key,names in perf.items()})
     write(path,obj)
+
+# Apply the independent Blockbench accessories after generating the monitor and its drops.
+import runpy
+runpy.run_path(str(Path(__file__).with_name("tools") / "peripherals.py"))

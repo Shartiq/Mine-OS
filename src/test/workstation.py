@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.67.2.jar") as jar:
+with ZipFile("dist/pixelpc-0.68.0.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -149,21 +149,53 @@ with ZipFile("dist/pixelpc-0.67.2.jar") as jar:
         assert parts.count("desk_top") == 1
         assert parts.count("desk_trim") == sides.count("false")
         assert parts.count("desk_leg") == sum(sides[i] == sides[i-1] == "false" for i in range(4))
-    for d, lit, view, keyboard, webcam in itertools.product(directions, boolean, range(8), boolean, boolean):
-        state = dict(facing=d, lit=lit, view=str(view), keyboard=keyboard, webcam=webcam)
+    accessories = ("keyboard", "mouse", "desk_mat")
+    pools = data["data/pixelpc/loot_table/blocks/monitor.json"]["pools"][1:]
+    assert len(pools) == 3
+    for name, pool in zip(accessories, pools):
+        assert pool["entries"][0]["name"] == "pixelpc:" + name
+        assert pool["conditions"][-1]["properties"] == {name: "true"}
+    for d, lit, view, keyboard, mouse, desk_mat, webcam in itertools.product(
+            directions, boolean, range(8), boolean, boolean, boolean, boolean):
+        state = dict(facing=d, lit=lit, view=str(view), keyboard=keyboard, mouse=mouse, desk_mat=desk_mat, webcam=webcam)
         parts = list(models("monitor", state))
-        assert parts == (["monitor_on"+str(view) if lit == "true" else "monitor"]
-                         + (["keyboard_docked"] if keyboard == "true" else [])
-                         + (["webcam_docked"] if webcam == "true" else []))
+        expected = ["monitor_on"+str(view) if lit == "true" else "monitor"]
+        if webcam == "true":
+            expected.append("webcam_docked")
+        if desk_mat == "true":
+            expected.append("desk_mat_docked")
+        for name in ("keyboard", "mouse"):
+            if state[name] == "true":
+                expected.append(name + ("_raised" if desk_mat == "true" else "_docked"))
+        assert parts == expected, state
     monitor = data["data/pixelpc/loot_table/blocks/monitor.json"]["pools"][0]["entries"][0]
     copy = monitor["functions"][0]
     assert copy["function"] == "minecraft:copy_state" and copy["properties"] == ["webcam"]
     assert copy["conditions"][0]["properties"] == {"webcam":"true"}
     assert data[prefix+"items/monitor.json"]["model"]["cases"][0]["model"]["model"].endswith("/monitor_webcam")
     assert data["data/pixelpc/recipe/webcam.json"]["result"]["id"] == "pixelpc:webcam"
-    for kind in ("keyboard", "keyboard_docked"):
-        parts = data[f"{prefix}models/block/{kind}.json"]["elements"]
-        assert [p["faces"]["up"].get("rotation", 0) for p in parts] == [180, 180, 0]
+    for name in accessories:
+        variants = data[f"{prefix}blockstates/{name}.json"]["variants"]
+        for i, direction in enumerate(directions):
+            yaw = (i * 90 + 180) % 360
+            assert variants["facing=" + direction]["y"] == yaw
+            for layer in data[prefix+"blockstates/monitor.json"]["multipart"]:
+                if layer["when"].get("facing") == direction and name in layer["when"]:
+                    assert layer["apply"]["y"] == yaw
+        model = data[f"{prefix}models/block/{name}.json"]
+        assert len(model["elements"]) == {"keyboard":274, "mouse":80, "desk_mat":8}[name]
+        for part in model["elements"]:
+            for face in part["faces"].values():
+                assert all(0 <= v <= 16 for v in face["uv"])
+        for suffix in (["_docked"] if name == "desk_mat" else ["_docked", "_raised"]):
+            parts = data[f"{prefix}models/block/{name}{suffix}.json"]["elements"]
+            assert min(part["from"][1] for part in parts) == (0.107 if suffix == "_raised" else 0)
+            assert all(10.2 <= part["from"][2] <= part["to"][2] <= 16 for part in parts)
+            if name == "mouse":
+                assert min(part["from"][0] for part in parts) > 12
+            if name == "keyboard":
+                assert max(part["to"][0] for part in parts) < 12
+    print("Verified independent peripheral models, orientation, drops and 1024 monitor states.")
     # Faces pointing in the same direction at the same depth compete in the depth buffer.
     pad = data[prefix+"models/block/console.json"]["elements"]
     for a, b in itertools.combinations(pad, 2):
@@ -233,11 +265,11 @@ with ZipFile("dist/pixelpc-0.67.2.jar") as jar:
         reachable.update(added)
     missing = (items | set(inputs)) - reachable
     assert not missing, {item: set(inputs.get(item, {})) - reachable for item in missing}
-    kit = "assembly_bench tower board_mini cpu_m1 ram_8 gpu_4 hdd_128 monitor keyboard chair desk"
+    kit = "assembly_bench tower board_mini cpu_m1 ram_8 gpu_4 hdd_128 monitor keyboard mouse desk_mat chair desk"
     total = sum((inputs["pixelpc:" + item] for item in kit.split()), Counter())
     assert {k.removeprefix("minecraft:"): v for k, v in total.items()} == dict(
         iron_ingot=25, redstone=13, copper_ingot=7, gold_ingot=2, gold_nugget=9, quartz=6,
-        lapis_lazuli=1, glass_pane=5, stone_button=3, iron_bars=1, crafting_table=1,
-        dark_oak_slab=3, black_wool=2, black_carpet=2, leather=2), total
+        lapis_lazuli=1, glass_pane=5, stone_button=4, iron_nugget=1, iron_bars=1, crafting_table=1,
+        dark_oak_slab=3, black_wool=2, black_carpet=5, leather=2), total
     print(f"Verified {len(items)} Survival items and starter crafting totals.")
 print("Verified desk joins, webcam and keyboard combinations, eight microphone angles, mouse orientation, speakers, discs and chair halves.")

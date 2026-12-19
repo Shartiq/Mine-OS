@@ -395,27 +395,220 @@
     {
       "when": {
         "facing": "north",
-        "keyboard": "true"
+        "webcam": "true"
       },
       "apply": {
-        "model": "pixelpc:block/keyboard_docked",
+        "model": "pixelpc:block/webcam_docked",
         "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "webcam": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/webcam_docked",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "webcam": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/webcam_docked",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "webcam": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/webcam_docked",
+        "y": 270
       }
     },
     {
       "when": {
         "facing": "north",
-        "webcam": "true"
+        "desk_mat": "true"
       },
       "apply": {
-        "model": "pixelpc:block/webcam_docked",
+        "model": "pixelpc:block/desk_mat_docked",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "keyboard": "true",
+        "desk_mat": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/keyboard_docked",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "keyboard": "true",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/keyboard_raised",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "mouse": "true",
+        "desk_mat": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/mouse_docked",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "mouse": "true",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/mouse_raised",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/desk_mat_docked",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "keyboard": "true",
+        "desk_mat": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/keyboard_docked",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "keyboard": "true",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/keyboard_raised",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "mouse": "true",
+        "desk_mat": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/mouse_docked",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "mouse": "true",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/mouse_raised",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/desk_mat_docked",
         "y": 0
       }
     },
     {
       "when": {
-        "facing": "east",
-        "keyboard": "true"
+        "facing": "south",
+        "keyboard": "true",
+        "desk_mat": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/keyboard_docked",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "keyboard": "true",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/keyboard_raised",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "mouse": "true",
+        "desk_mat": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/mouse_docked",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "mouse": "true",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/mouse_raised",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "desk_mat": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/desk_mat_docked",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "keyboard": "true",
+        "desk_mat": "false"
       },
       "apply": {
         "model": "pixelpc:block/keyboard_docked",
@@ -424,52 +617,35 @@
     },
     {
       "when": {
-        "facing": "east",
-        "webcam": "true"
+        "facing": "west",
+        "keyboard": "true",
+        "desk_mat": "true"
       },
       "apply": {
-        "model": "pixelpc:block/webcam_docked",
+        "model": "pixelpc:block/keyboard_raised",
         "y": 90
       }
     },
     {
       "when": {
-        "facing": "south",
-        "keyboard": "true"
+        "facing": "west",
+        "mouse": "true",
+        "desk_mat": "false"
       },
       "apply": {
-        "model": "pixelpc:block/keyboard_docked",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "webcam": "true"
-      },
-      "apply": {
-        "model": "pixelpc:block/webcam_docked",
-        "y": 180
+        "model": "pixelpc:block/mouse_docked",
+        "y": 90
       }
     },
     {
       "when": {
         "facing": "west",
-        "keyboard": "true"
+        "mouse": "true",
+        "desk_mat": "true"
       },
       "apply": {
-        "model": "pixelpc:block/keyboard_docked",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "webcam": "true"
-      },
-      "apply": {
-        "model": "pixelpc:block/webcam_docked",
-        "y": 270
+        "model": "pixelpc:block/mouse_raised",
+        "y": 90
       }
     }
   ]

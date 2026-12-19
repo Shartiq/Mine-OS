@@ -72,7 +72,7 @@
   "gui.pixelpc.error": "Помилка файлу",
   "block.pixelpc.tower": "Системний блок",
   "block.pixelpc.monitor": "Монітор",
-  "block.pixelpc.keyboard": "Клавіатура та миша на килимку",
+  "block.pixelpc.keyboard": "Клавіатура",
   "gui.pixelpc.connect": "Увімкни системний блок поруч із монітором",
   "gui.pixelpc.dm": "Особисті",
   "gui.pixelpc.invalid": "Назва зайнята або ліміт",
@@ -655,7 +655,7 @@
   "gui.pixelpc.web.offline": "Локальні сторінки Mine-OS",
   "gui.pixelpc.web.missing": "Сторінку не знайдено",
   "gui.pixelpc.web.missing.body": "Введи mine://home або натисни на будинок. Зовнішні сайти поки недоступні.",
-  "gui.pixelpc.web.setup.body": "Постав корпус поруч із монітором. Натисни ПКМ по корпусу, потім по екрану. Натисни на монітор із клавіатурою в руці, щоб додати килимок.",
+  "gui.pixelpc.web.setup.body": "Постав корпус поруч із монітором. Натисни ПКМ по корпусу, потім по екрану. Натисни ПКМ по монітору з клавіатурою, мишею або килимком. Щоб зняти предмет, натисни Shift + ПКМ по ньому порожньою рукою.",
   "gui.pixelpc.web.discs.body": "Став диски один на один, до чотирьох штук. Shift + ПКМ порожньою рукою знімає верхній диск.",
   "gui.pixelpc.web.music.body": "У Minetify натисни Folder, додай MP3, WAV, FLAC, OGG, M4A, AAC, Opus та натисни [R]. Постав колонки в межах 3 блоків від монітора й натисни Speakers для трансляції.",
   "gui.pixelpc.web.mine.body": "Натискай на руду. Кожен десятий удар дає вп’ятеро більше монет. Купи вагонетку для автоматичного видобутку.",
@@ -1338,5 +1338,7 @@
   "gui.pixelpc.dime.autoSpin": "Авто",
   "gui.pixelpc.dime.autoTitle": "Автопрокрутка · кількість",
   "gui.pixelpc.dime.autoStake": "За оберт",
-  "gui.pixelpc.dime.autoHint": "Стоп або Esc завершує серію"
+  "gui.pixelpc.dime.autoHint": "Стоп або Esc завершує серію",
+  "block.pixelpc.mouse": "Миша",
+  "block.pixelpc.desk_mat": "Килимок для миші"
 }

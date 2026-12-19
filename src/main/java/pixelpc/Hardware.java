@@ -32,9 +32,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import static pixelpc.ComputerBlock.LIT;
 
 public class Hardware extends HorizontalDirectionalBlock {
-    enum Kind { TOWER, MONITOR, KEYBOARD }
+    enum Kind { TOWER, MONITOR, KEYBOARD, MOUSE, DESK_MAT }
     static final IntegerProperty VIEW = IntegerProperty.create("view",0,7);
     private static final BooleanProperty DOCKED=BooleanProperty.create("keyboard");
+    private static final BooleanProperty MOUSE=BooleanProperty.create("mouse");
+    private static final BooleanProperty PAD=BooleanProperty.create("desk_mat");
     private static final BooleanProperty CAMERA=BooleanProperty.create("webcam");
     private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(box(6.5,14.9,6,9.5,16,7.7));
 
@@ -58,17 +60,19 @@ public class Hardware extends HorizontalDirectionalBlock {
     static final class Monitor extends Hardware {
         Monitor(Properties properties) {
             super(properties,Kind.MONITOR);
-            registerDefaultState(defaultBlockState().setValue(CAMERA,false));
+            registerDefaultState(defaultBlockState().setValue(CAMERA,false).setValue(MOUSE,false).setValue(PAD,false));
         }
 
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
             super.createBlockStateDefinition(b);
-            b.add(CAMERA);
+            b.add(CAMERA,MOUSE,PAD);
         }
         @Override protected MapCodec<Hardware> codec() { return simpleCodec(Monitor::new); }
     }
 
-    private static final Map<Direction,VoxelShape> MAT=Shapes.rotateHorizontal(box(0,0,0,16,1.5,5.8));
+    private static final Map<Direction,VoxelShape> MAT=Shapes.rotateHorizontal(box(0,0,0,16,0.14,5.8));
+    private static final Map<Direction,VoxelShape> KEYS=Shapes.rotateHorizontal(box(5,0,0.7,15,0.77,5.1));
+    private static final Map<Direction,VoxelShape> POINTER=Shapes.rotateHorizontal(box(1.6,0,1.28,3.4,0.9,4.52));
     private final Kind kind;
     private final Map<Direction,VoxelShape> shapes;
 
@@ -80,7 +84,9 @@ public class Hardware extends HorizontalDirectionalBlock {
             case TOWER -> box(4,0,1,12,16,15);
             case MONITOR -> Shapes.or(box(3,0,6,13,0.5,12),box(7,0.5,7,9,7,9),
                 box(0,3,6.4,16,15,7.5),box(4,5,7.5,12,12,8.5));
-            case KEYBOARD -> box(0,0,4,16,1.5,12);
+            case KEYBOARD -> box(3,0,5.8,13,0.65,10.2);
+            case MOUSE -> box(7.1,0,6.38,8.9,0.78,9.62);
+            case DESK_MAT -> box(0,0,4.46,16,0.14,11.54);
         });
     }
 
@@ -92,7 +98,12 @@ public class Hardware extends HorizontalDirectionalBlock {
         var facing=s.getValue(FACING);
         var shape=shapes.get(facing);
         if (kind==Kind.MONITOR && s.getValue(CAMERA)) shape=Shapes.or(shape,LENS.get(facing));
-        return kind==Kind.MONITOR && s.getValue(DOCKED) ? Shapes.or(shape,MAT.get(facing)) : shape;
+        if (kind==Kind.MONITOR) {
+            if (s.getValue(DOCKED)) shape=Shapes.or(shape,KEYS.get(facing));
+            if (s.getValue(MOUSE)) shape=Shapes.or(shape,POINTER.get(facing));
+            if (s.getValue(PAD)) shape=Shapes.or(shape,MAT.get(facing));
+        }
+        return shape;
     }
 
     static boolean monitor(BlockState s) {
@@ -144,8 +155,10 @@ public class Hardware extends HorizontalDirectionalBlock {
         }
         if (kind==Kind.TOWER && DriveBay.models.containsKey(stack.getItem()))
             return DriveBay.insert(level,pos,player,stack);
-        if (kind==Kind.MONITOR && player.mayBuild() && (stack.is(PixelPC.webcam) || stack.is(PixelPC.keyboard.asItem()))) {
-            var slot=stack.is(PixelPC.webcam)?CAMERA:DOCKED;
+        if (kind==Kind.MONITOR && player.mayBuild()) {
+            var slot=stack.is(PixelPC.webcam)?CAMERA:stack.is(PixelPC.keyboard.asItem())?DOCKED:
+                stack.is(PixelPC.mouse.asItem())?MOUSE:stack.is(PixelPC.deskMat.asItem())?PAD:null;
+            if (slot==null) return super.useItemOn(stack,state,level,pos,player,hand,hit);
             if (state.getValue(slot)) return InteractionResult.SUCCESS;
             if (!level.isClientSide() && level.setBlockAndUpdate(pos,state.setValue(slot,true))) {
                 stack.consume(1,player);
@@ -156,9 +169,25 @@ public class Hardware extends HorizontalDirectionalBlock {
         return super.useItemOn(stack,state,level,pos,player,hand,hit);
     }
 
+    static BooleanProperty attachmentAt(BlockState state,BlockPos pos,BlockHitResult hit) {
+        var point=hit.getLocation().subtract(pos.getX(),pos.getY(),pos.getZ());
+        if (state.getValue(CAMERA) && point.y*16>=14.85) return CAMERA;
+        Direction axis=state.getValue(FACING).getClockWise();
+        double x=8+16*((point.x-0.5)*axis.getStepX()+(point.z-0.5)*axis.getStepZ());
+        if (point.y*16<1) {
+            if (state.getValue(MOUSE) && x>=1.59 && x<=3.41 && point.y*16>0.14) return MOUSE;
+            if (state.getValue(DOCKED) && x>=4.99 && x<=15.01 && point.y*16>0.14) return DOCKED;
+            if (state.getValue(PAD)) return PAD;
+        }
+        if (state.getValue(DOCKED)) return DOCKED;
+        if (state.getValue(MOUSE)) return MOUSE;
+        if (state.getValue(PAD)) return PAD;
+        return CAMERA;
+    }
+
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
                                                          Player player,BlockHitResult hit) {
-        if (kind==Kind.KEYBOARD) return InteractionResult.PASS;
+        if (kind!=Kind.MONITOR && kind!=Kind.TOWER) return InteractionResult.PASS;
         if (kind==Kind.TOWER && !state.getValue(LIT) && player.isShiftKeyDown() && player.getMainHandItem().isEmpty())
             return DriveBay.eject(level,pos,player);
         if (player instanceof ServerPlayer user && user.mayBuild()) {
@@ -166,13 +195,13 @@ public class Hardware extends HorizontalDirectionalBlock {
                 level.setBlockAndUpdate(pos,state.cycle(LIT));
                 level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,state.getValue(LIT)?0.6F:1.2F);
             } else if (user.isShiftKeyDown() && user.getMainHandItem().isEmpty()
-                    && (state.getValue(DOCKED) || state.getValue(CAMERA))) {
-                boolean camera=state.getValue(CAMERA) && (!state.getValue(DOCKED)
-                    || hit.getLocation().y-pos.getY()>=14.85/16);
-                if (level.setBlockAndUpdate(pos,state.setValue(camera?CAMERA:DOCKED,false))) {
+                    && (state.getValue(DOCKED) || state.getValue(CAMERA) || state.getValue(PAD) || state.getValue(MOUSE))) {
+                var slot=attachmentAt(state,pos,hit);
+                if (level.setBlockAndUpdate(pos,state.setValue(slot,false))) {
                     level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.45F,1.0F);
                     if (!user.hasInfiniteMaterials()) {
-                        var part=new ItemStack(camera?PixelPC.webcam:PixelPC.keyboard.asItem());
+                        var part=new ItemStack(slot==CAMERA?PixelPC.webcam:slot==MOUSE?PixelPC.mouse.asItem():
+                            slot==PAD?PixelPC.deskMat.asItem():PixelPC.keyboard.asItem());
                         if (!user.addItem(part)) user.drop(part,false);
                     }
                 }

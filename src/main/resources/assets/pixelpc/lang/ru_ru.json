@@ -72,7 +72,7 @@
   "gui.pixelpc.error": "Ошибка файла",
   "block.pixelpc.tower": "Системный блок",
   "block.pixelpc.monitor": "Монитор",
-  "block.pixelpc.keyboard": "Клавиатура и мышь на коврике",
+  "block.pixelpc.keyboard": "Клавиатура",
   "gui.pixelpc.connect": "Включи системный блок рядом с монитором",
   "gui.pixelpc.dm": "Личные",
   "gui.pixelpc.invalid": "Имя занято или лимит",
@@ -655,7 +655,7 @@
   "gui.pixelpc.web.offline": "Локальные страницы Mine-OS",
   "gui.pixelpc.web.missing": "Страница не найдена",
   "gui.pixelpc.web.missing.body": "Попробуй mine://home или нажми на домик. Внешние сайты пока недоступны.",
-  "gui.pixelpc.web.setup.body": "Поставь корпус вплотную к монитору. Нажми ПКМ по корпусу, затем по экрану. Чтобы добавить коврик, нажми на монитор с клавиатурой в руке.",
+  "gui.pixelpc.web.setup.body": "Поставь корпус вплотную к монитору. Нажми ПКМ по корпусу, затем по экрану. ПКМ по монитору с клавиатурой, мышью или ковриком присоединяет предмет. Чтобы снять его, нажми Shift + ПКМ по нему пустой рукой.",
   "gui.pixelpc.web.discs.body": "Поставь диск на стол и нажимай по нему другими дисками. В стопке помещается четыре. Shift + ПКМ пустой рукой снимает верхний.",
   "gui.pixelpc.web.music.body": "В Minetify нажми Folder, добавь MP3, WAV, FLAC, OGG, M4A, AAC, Opus и нажми [R]. Поставь колонки в пределах 3 блоков от монитора и нажми Speakers для трансляции.",
   "gui.pixelpc.web.mine.body": "Нажимай на руду. Каждый десятый удар даёт в пять раз больше монет. Купи вагонетку, чтобы начать автоматическую добычу.",
@@ -1338,5 +1338,7 @@
   "gui.pixelpc.dime.autoSpin": "Авто",
   "gui.pixelpc.dime.autoTitle": "Автокрутка · число вращений",
   "gui.pixelpc.dime.autoStake": "За вращение",
-  "gui.pixelpc.dime.autoHint": "Стоп или Esc завершает серию"
+  "gui.pixelpc.dime.autoHint": "Стоп или Esc завершает серию",
+  "block.pixelpc.mouse": "Мышь",
+  "block.pixelpc.desk_mat": "Коврик для мыши"
 }

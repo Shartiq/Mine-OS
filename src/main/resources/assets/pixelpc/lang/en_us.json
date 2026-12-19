@@ -72,7 +72,7 @@
   "gui.pixelpc.error": "File error",
   "block.pixelpc.tower": "PC tower",
   "block.pixelpc.monitor": "Monitor",
-  "block.pixelpc.keyboard": "Keyboard and mouse mat",
+  "block.pixelpc.keyboard": "Keyboard",
   "gui.pixelpc.connect": "Power on a tower next to the monitor",
   "gui.pixelpc.dm": "Messages",
   "gui.pixelpc.invalid": "Invalid name or limit reached",
@@ -655,7 +655,7 @@
   "gui.pixelpc.web.offline": "Local Mine-OS pages",
   "gui.pixelpc.web.missing": "Page not found",
   "gui.pixelpc.web.missing.body": "Try mine://home or click the house. External websites are unavailable.",
-  "gui.pixelpc.web.setup.body": "Place the tower next to the monitor. Right-click the tower, then the screen. Use the keyboard on the monitor to dock the mat.",
+  "gui.pixelpc.web.setup.body": "Place the tower next to the monitor. Right-click the tower, then the screen. Right-click the monitor with a keyboard, mouse or desk mat. Sneak and right-click a part with an empty hand to remove it.",
   "gui.pixelpc.web.discs.body": "Use a disc on another disc to stack up to four. Sneak and right-click with an empty hand to remove the top disc.",
   "gui.pixelpc.web.music.body": "Open Folder in Minetify, add MP3, WAV, FLAC, OGG, M4A, AAC, Opus files and press [R]. Place speakers within 3 blocks of the monitor and press Speakers to share audio.",
   "gui.pixelpc.web.mine.body": "Click ore to earn coins. Every tenth strike pays five times as much. Buy a minecart to automate mining.",
@@ -1338,5 +1338,7 @@
   "gui.pixelpc.dime.autoSpin": "Auto",
   "gui.pixelpc.dime.autoTitle": "Auto spin · choose count",
   "gui.pixelpc.dime.autoStake": "Per spin",
-  "gui.pixelpc.dime.autoHint": "Stop or Esc ends the series"
+  "gui.pixelpc.dime.autoHint": "Stop or Esc ends the series",
+  "block.pixelpc.mouse": "Mouse",
+  "block.pixelpc.desk_mat": "Desk mat"
 }

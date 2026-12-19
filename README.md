@@ -1,10 +1,14 @@
-# Mine-OS · Pixel PC 0.67.2
+# Mine-OS · Pixel PC 0.68.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
 ![Mine-OS desktop preview](docs/desktop.png)
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
+
+## What's new in 0.68.0
+
+Malyxon's Blockbench keyboard, mouse and desk mat are separate items. Older keyboard kits become keyboards. Craft a mouse with a stone button above an iron nugget and a mat with three black carpets in a row. Place each on its own or right-click the monitor to attach it. Sneak and right-click the part with an empty hand to detach it. Breaking the monitor drops each fitted desk accessory separately.
 
 ## What's new in 0.67.2
 
@@ -112,7 +116,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.67.2.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.68.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -154,22 +158,24 @@ For a quick test, place the standalone `pixelpc:computer` and right-click it. Th
 
 ### Survival starter workstation
 
-Craft one assembly bench, tower, Mini board, M1, 8 GB RAM, G4, 128 GB HDD, monitor, keyboard kit, chair and one batch of three desks. The crafting inputs below count finished vanilla ingredients. Keep a second crafting table for your own use.
+Craft one assembly bench, tower, Mini board, M1, 8 GB RAM, G4, 128 GB HDD, monitor, keyboard, mouse, desk mat, chair and one batch of three desks. The crafting inputs below count finished vanilla ingredients. Keep a second crafting table for your own use.
 
 - 25 iron ingots, 13 redstone dust, 7 copper ingots, 2 gold ingots, 9 gold nuggets, 6 Nether quartz and 1 lapis lazuli
-- 5 glass panes, 3 stone buttons, 1 iron bars item and 1 crafting table
-- 3 dark oak slabs, 2 black wool, 2 black carpets and 2 leather
+- 5 glass panes, 4 stone buttons, 1 iron nugget, 1 iron bars item and 1 crafting table
+- 3 dark oak slabs, 2 black wool, 5 black carpets and 2 leather
 
 At the bench, insert the tower, Mini board, M1, RAM and G4 in that order. Collect the assembled tower with an empty hand. Insert the HDD after placement with the power off. This build supports Lite and Standard. After installing Lite, restart and check that the OS selection persists.
 
-For a modular workstation, place three desk sections in a row, a monitor in the middle and a tower immediately to its right. Right-click the monitor with the keyboard kit. Place the chair in front, leave room for the backrest and right-click to sit. Right-click the tower to toggle power, then right-click the monitor. Press Shift to stand up.
+For a modular workstation, place three desk sections in a row, a monitor in the middle and a tower immediately to its right. Right-click the monitor with each accessory. Place the chair in front, leave room for the backrest and right-click to sit. Right-click the tower to toggle power, then right-click the monitor. Press Shift to stand up.
 
 | Creative test command | Item |
 | --- | --- |
 | `/give @s pixelpc:desk 4` | Three sections and an optional corner |
 | `/give @s pixelpc:monitor` | Display |
 | `/give @s pixelpc:tower` | Tower |
-| `/give @s pixelpc:keyboard` | Keyboard and mouse |
+| `/give @s pixelpc:keyboard` | Keyboard |
+| `/give @s pixelpc:mouse` | Mouse |
+| `/give @s pixelpc:desk_mat` | Desk mat |
 | `/give @s pixelpc:chair` | Chair |
 | `/give @s pixelpc:assembly_bench` | PC assembly bench |
 | `/give @s pixelpc:webcam` | In-game camera |
@@ -360,7 +366,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.67.2.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.68.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 
