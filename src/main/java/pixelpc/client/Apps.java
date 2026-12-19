@@ -116,7 +116,17 @@ final class Apps {
         });
     }
 
-    void tick() { session.tick(); tasks.tick(files.copying()); if (notifications.ticks>0) notifications.ticks--; }
+    private void checkDisk(Drive disk,String name) {
+        if (disk!=null && disk.checkConnection()) notifications.post(name,tr("diskInterrupted"),files);
+    }
+    void tick() {
+        session.tick();
+        tasks.tick(files.copying());
+        checkDisk(desktop,"Mine-OS");
+        checkDisk(cloud,"MineCloud");
+        if (portable!=null) checkDisk(portable,portable.medium().label());
+        if (notifications.ticks>0) notifications.ticks--;
+    }
     int memory() { return session.memory(); }
     List<DesktopApp> programs() { return List.copyOf(catalog); }
     boolean readyForRestart() {
@@ -166,7 +176,7 @@ final class Apps {
                     cloud=Drive.remote(disk.data(),disk.action().startsWith("r")?null:
                         data->ClientPlayNetworking.send(new DiskPacket(token,"cwrite",data)),null,plan);
                     files.switcher(this::volume,nextVolume(notes.drive()));
-                } catch (java.io.IOException bad) { notifications.post("MineCloud",tr("error"),files); }
+                } catch (java.io.IOException bad) { notifications.post("MineCloud",tr("diskRecovery"),files); }
                 return;
             }
             var model=pixelpc.Medium.fromPacket(disk.action());
@@ -177,7 +187,7 @@ final class Apps {
                         data->ClientPlayNetworking.send(new DiskPacket(token,"mwrite",data)),model);
                     volume(portable);
                     notifications.post(model.label(),tr(viewer?"readonly":"mounted"),files);
-                } catch (java.io.IOException bad) { notifications.post("Mine-OS",tr("error"),files); }
+                } catch (java.io.IOException bad) { notifications.post("Mine-OS",tr("diskRecovery"),files); }
                 return;
             }
             boolean previousError=diskError;
@@ -192,7 +202,7 @@ final class Apps {
                 case "cok" -> { if (cloud!=null) cloud.acknowledge(); }
                 case "cerror" -> {
                     if (cloud!=null) cloud.reject();
-                    notifications.post("MineCloud",tr("error"),files);
+                    notifications.post("MineCloud",tr("diskRecovery"),files);
                 }
                 case "change","mchange","cchange" -> {
                     Drive target=disk.action().equals("cchange")?cloud:disk.action().equals("change")?desktop:portable;
@@ -201,7 +211,7 @@ final class Apps {
                     if (!target.follow(disk.data())) {
                         target.reject();
                         if (target==desktop) diskError=true;
-                        else notifications.post("Mine-OS",tr("error"),files);
+                        else notifications.post("Mine-OS",tr("diskRecovery"),files);
                     } else if (notes.drive()==target) {
                         files.sharedChanged();
                         if (current!=target.current()) notes.documentChanged();
@@ -210,7 +220,7 @@ final class Apps {
                 case "mok" -> { if (portable!=null) portable.acknowledge(); }
                 case "merror" -> {
                     if (portable!=null) portable.reject();
-                    notifications.post("Mine-OS",tr("error"),files);
+                    notifications.post("Mine-OS",tr("diskRecovery"),files);
                 }
                 case "removed" -> {
                     if (portable!=null) {
@@ -224,7 +234,7 @@ final class Apps {
                 case "ok" -> { if (desktop!=null) desktop.acknowledge(); }
                 case "error" -> { diskError=true; if (desktop!=null) desktop.reject(); }
             }
-            if (!previousError && diskError) notifications.post("Mine-OS",tr("error"),files);
+            if (!previousError && diskError) notifications.post("Mine-OS",tr("diskRecovery"),files);
             else if (disk.action().equals("readonly")) notifications.post("Mine-OS",tr("readonly"),files);
             return;
         }

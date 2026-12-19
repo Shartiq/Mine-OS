@@ -10,6 +10,18 @@ public class SharedDriveTest {
         var race=Drive.server(dir.resolve("draft.vfs"));
         race.load();
         var queue=new ArrayList<byte[]>();
+        var offline=Drive.remote(race.snapshot(),data->{throw new IllegalStateException("test disconnect");});
+        offline.edit("Local draft");
+        offline.save();
+        assert offline.readOnly() && offline.failed() && offline.dirty && !offline.pending();
+        assert offline.checkConnection() && !offline.checkConnection() && offline.text.equals("Local draft");
+        var slow=Drive.remote(race.snapshot(),data->{});
+        slow.edit("No confirmation");
+        slow.save();
+        for (int i=1;i<400;i++) assert !slow.checkConnection();
+        assert slow.checkConnection() && !slow.pending() && slow.readOnly() && slow.failed();
+        slow.acknowledge();
+        assert slow.readOnly() && slow.text.equals("No confirmation");
         var writer=Drive.remote(race.snapshot(),queue::add);
         var viewer=Drive.remote(race.snapshot(),null);
         writer.edit("Правка до автосохранения");

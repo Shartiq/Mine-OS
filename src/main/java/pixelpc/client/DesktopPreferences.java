@@ -33,7 +33,7 @@ final class DesktopPreferences {
         catch (NumberFormatException bad) { return fallback; }
     }
     boolean shortcuts=true;
-    boolean saveFailed;
+    boolean saveFailed,loadFailed;
     boolean firstRun;
     static final class Draft {
         int step,theme=-1,volume;
@@ -105,6 +105,8 @@ final class DesktopPreferences {
         } catch (NoSuchFileException ignored) {
             firstRun=true;
         } catch (IOException | IllegalArgumentException ex) {
+            p.clear();
+            loadFailed=true;
             System.err.println("Mine-OS desktop preferences: "+ex);
         }
     }
@@ -124,6 +126,11 @@ final class DesktopPreferences {
         p.setProperty(prefix+"shortcuts",Boolean.toString(shortcuts));
         try {
             Files.createDirectories(file.getParent());
+            if (loadFailed) {
+                // Preserve the original before writing clean preferences.
+                if (Files.exists(file)) Files.copy(file,file.resolveSibling(file.getFileName()+"."+java.util.UUID.randomUUID()+".bak"));
+                loadFailed=false;
+            }
             Path tmp=Files.createTempFile(file.getParent(),"mine-os-", ".tmp");
             try {
                 try (var out=Files.newOutputStream(tmp)) { p.store(out,"Mine-OS"); }

@@ -114,6 +114,16 @@ public class DesktopPreferencesTest {
             assert java.util.Arrays.equals(DesktopAudio.mix(pcm),new byte[4]);
             DesktopAudio.set(100);
             assert DesktopAudio.mix(pcm)==pcm && pcm[1]==-128;
+            Files.writeString(file,"broken=\\uQQQQ");
+            var damaged=new DesktopPreferences(file);
+            assert damaged.loadFailed && !damaged.firstRun;
+            damaged.save();
+            assert !damaged.saveFailed && !damaged.loadFailed;
+            try (var backups=Files.list(dir)) {
+                var backup=backups.filter(path->path.toString().endsWith(".bak")).findFirst().orElseThrow();
+                assert Files.readString(backup).equals("broken=\\uQQQQ");
+                Files.delete(backup);
+            }
             var log=new NotificationLog();
             for (int i=0;i<40;i++) log.post("test",""+i,null);
             assert log.items.size()==32 && log.unread==32 && log.items.getFirst().detail().equals("39");

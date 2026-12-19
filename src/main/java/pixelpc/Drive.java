@@ -24,7 +24,18 @@ public class Drive {
     }
     private java.util.function.Consumer<byte[]> sender;
     private boolean shared,readOnly;
-    private int pending;
+    private int pending,unansweredTicks;
+    private boolean interrupted;
+    // A late acknowledgment cannot safely turn a failed write back into a new edit.
+    public boolean checkConnection() {
+        if (pending>0 && ++unansweredTicks>=400) {
+            reject();
+            interrupted=true;
+        }
+        boolean notify=interrupted;
+        interrupted=false;
+        return notify;
+    }
     private Medium medium;
     private CloudPlan cloud;
     public CloudPlan plan() { return cloud; }
@@ -57,7 +68,7 @@ public class Drive {
     public boolean shared() { return shared; }
     public boolean readOnly() { return readOnly; }
     public boolean pending() { return pending>0; }
-    public void acknowledge() { if (pending>0) pending--; }
+    public void acknowledge() { if (pending>0) { pending--; unansweredTicks=0; } }
     public void reject() { failed=readOnly=true; pending=0; }
     public static Drive server(Path path) { return new Drive(path); }
     private Drive(Path path) { file=path; old=null; }
@@ -360,7 +371,13 @@ public class Drive {
                 if (op==0) writeEntry(out,get(key));
                 else { out.writeInt(0); out.writeByte(op); out.writeInt(key); }
                 pending++;
-                sender.accept(bytes.toByteArray());
+                try { sender.accept(bytes.toByteArray()); }
+                catch (RuntimeException disconnected) {
+                    reject();
+                    interrupted=true;
+                    System.getLogger("Mine-OS").log(System.Logger.Level.WARNING,"Disk update not confirmed",disconnected);
+                    return false;
+                }
                 dirty=false;
                 return true;
             } catch (IOException ex) { failed=true; return false; }

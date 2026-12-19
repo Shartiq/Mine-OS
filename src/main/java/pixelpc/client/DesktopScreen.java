@@ -117,6 +117,7 @@ final class DesktopScreen extends Screen {
             apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token,specs);
             if (!guest) apps.gallery(()->{ settings=true; gallery.open=true; });
             apps.personalize=()->settings=true;
+            if (!guest && prefs.loadFailed) apps.notifications.post("Mine-OS",ui("prefsRecovery"),null);
             if (!guest && prefs.firstRun) welcome=prefs.draft();
             tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
         } else if (apps!=null) {
@@ -141,7 +142,15 @@ final class DesktopScreen extends Screen {
             onClose();
             return;
         }
-        if (apps!=null) { photo.tick(prefs); gallery.tick(); apps.tick(); profile.tick(); if (refresh++%5==0) language=keyboard.current(); } else login.tick();
+        if (apps!=null) {
+            boolean wasLoading=photo.busy();
+            photo.tick(prefs);
+            if (wasLoading && !photo.busy() && photo.failed) apps.notifications.post("Mine-OS",ui("photoError"),null);
+            gallery.tick();
+            apps.tick();
+            profile.tick();
+            if (refresh++%5==0) language=keyboard.current();
+        } else login.tick();
         if (temperature>=0 && nextLoad++%20==0) {
             int load=apps==null?(age<READY?40:0):apps.tasks.percent(0)+apps.tasks.percent(1);
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(

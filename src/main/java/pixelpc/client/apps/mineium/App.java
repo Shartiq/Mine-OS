@@ -11,6 +11,7 @@ public final class App implements DesktopApp {
 
     private final Mineium web;
     public App(Context c) { web=new Mineium(c); }
+    public void onNotice(java.util.function.Consumer<String> send) { web.notices(send); }
     public void services(java.util.function.Consumer<String> launch) { web.launch=launch; }
     public void bind(java.util.UUID token,java.util.function.Consumer<String> send) {
         web.exchange.bind(token,send);

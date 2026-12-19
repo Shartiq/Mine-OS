@@ -15,6 +15,23 @@ public class DriveBayTest implements ModInitializer {
         var block=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc",name));
         return (DriveBay)((EntityBlock)block).newBlockEntity(BlockPos.ZERO,block.defaultBlockState());
     }
+    private static void verifyAdminCommands() {
+        var dispatcher=new com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack>();
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.invoker().register(
+            dispatcher,null,net.minecraft.commands.Commands.CommandSelection.DEDICATED);
+        var node=dispatcher.getRoot().getChild("mineos");
+        var user=new net.minecraft.commands.CommandSourceStack(net.minecraft.commands.CommandSource.NULL,
+            net.minecraft.world.phys.Vec3.ZERO,net.minecraft.world.phys.Vec2.ZERO,null,
+            net.minecraft.server.permissions.PermissionSet.NO_PERMISSIONS,"test",
+            net.minecraft.network.chat.Component.literal("test"),null,null);
+        var admin=user.withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS);
+        if (node==null || node.canUse(user) || !node.canUse(admin)) throw new AssertionError("Mine-OS permissions");
+        for (var key:ServerSettings.KEYS) {
+            String command="mineos "+key+" false";
+            if (!dispatcher.parse(command,user).getReader().canRead()
+                    || dispatcher.parse(command,admin).getReader().canRead()) throw new AssertionError(command);
+        }
+    }
     public void onInitialize() {
         // --initSettings exits after registry freeze. Stacks cannot be created in mod init.
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -22,6 +39,8 @@ public class DriveBayTest implements ModInitializer {
                 try {
                     TrackTransferTest.verify();
                     report.println("Track upload, restart, author and download passed");
+                    verifyAdminCommands();
+                    report.println("Mine-OS admin permissions and command parsing passed");
                     verify();
                     report.println("OS install, fallback, Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
                 } catch (Throwable failure) {
