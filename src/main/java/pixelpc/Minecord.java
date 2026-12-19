@@ -632,7 +632,7 @@ public final class Minecord {
             bay.heat.sample(bay.model(),load,level.getGameTime());
             bay.setChanged();
             if (bay.heat.locked())
-                level.setBlockAndUpdate(bay.getBlockPos(),bay.getBlockState().setValue(ComputerBlock.LIT,false));
+                ComputerBlock.setPower(level,bay.getBlockPos(),false);
         });
         sessions.forEach((player,s)->{
             if (s.machine==null || !loads.containsKey(s.machine)) return;

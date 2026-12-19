@@ -17,6 +17,8 @@ public final class MineOSClient implements ClientModInitializer {
         DesktopAudio.set(new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
             .getConfigDir().resolve("mine-os-desktop.properties")).output());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(Minetify.INSTANCE::tick);
+        var power=new PowerSounds();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(power::tick);
         // Background screenshot tour, only with -Dpixelpc.preview=<folder>.
         if (pixelpc.client.apps.steamine.Preview.enabled())
             net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc->{
@@ -25,6 +27,7 @@ public final class MineOSClient implements ClientModInitializer {
             });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
             (handler,mc)->{
+                power.clear();
                 VoiceAudio.disconnect();
                 Minetify.INSTANCE.disconnect();
             });
@@ -40,6 +43,10 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
+            if (packet.action().equals("power")) {
+                power.receive(context.client(),packet);
+                return;
+            }
             if (packet.action().equals("atmOpen")) {
                 try {
                     context.client().setScreen(new AtmScreen(java.util.UUID.fromString(packet.target()),

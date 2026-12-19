@@ -109,6 +109,20 @@ public class ComputerBlock extends HorizontalDirectionalBlock implements net.min
         return SHAPES.get(state.getValue(FACING));
     }
 
+    // Emit once at the physical switch. Monitors, login screens and lids aren't power sources.
+    static boolean setPower(Level level,BlockPos pos,boolean on) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return false;
+        var state=server.getBlockState(pos);
+        if (!(state.getBlock() instanceof ComputerBlock || state.getBlock() instanceof Hardware.Tower)
+                || state.getValue(LIT)==on || !server.setBlockAndUpdate(pos,state.setValue(LIT,on))) return false;
+        var event=new Control("power",Long.toString(pos.asLong()),on?"on":"off");
+        for (var player:server.players()) {
+            if (pos.closerToCenterThan(player.position(),16) && ServerPlayNetworking.canSend(player,Control.TYPE))
+                ServerPlayNetworking.send(player,event);
+        }
+        return true;
+    }
+
     @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
 
     @Override protected InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack,BlockState state,
@@ -134,11 +148,7 @@ public class ComputerBlock extends HorizontalDirectionalBlock implements net.min
                     return InteractionResult.SUCCESS;
                 }
             }
-            if (powered == shutdown) {
-                level.setBlockAndUpdate(pos, state.setValue(LIT, !shutdown));
-                level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS,
-                    0.45F, shutdown ? 0.65F : 1.1F);
-            }
+            if (powered==shutdown && !setPower(level,pos,!shutdown)) return InteractionResult.SUCCESS;
             if (!shutdown && ServerPlayNetworking.canSend(user, OpenComputer.TYPE)) {
                 Minecord.open(user,pos,!powered);
             }

@@ -163,8 +163,7 @@ public class Hardware extends HorizontalDirectionalBlock {
             return DriveBay.eject(level,pos,player);
         if (player instanceof ServerPlayer user && user.mayBuild()) {
             if (kind==Kind.TOWER) {
-                level.setBlockAndUpdate(pos,state.cycle(LIT));
-                level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,state.getValue(LIT)?0.6F:1.2F);
+                ComputerBlock.setPower(level,pos,!state.getValue(LIT));
             } else if (user.isShiftKeyDown() && user.getMainHandItem().isEmpty()
                     && (state.getValue(DOCKED) || state.getValue(CAMERA))) {
                 boolean camera=state.getValue(CAMERA) && (!state.getValue(DOCKED)
