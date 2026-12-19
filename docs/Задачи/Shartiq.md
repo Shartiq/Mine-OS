@@ -4,6 +4,46 @@
 
 Ядро Mine-OS, архитектура приложений, MineID и файловая система.
 
+## Planned work
+
+Start with [[#ID-10 · Двухэтапная проверка|ID-10]] once [[vobenq]] confirms the MineMail flow. Next up are DC-23 and DC-24. The remaining items can move independently as dependencies clear.
+
+### DC-23 · Four- and five-reel slots
+
+Connect the reel selector to marmello's DC-06 payout tables. Check all three widths, old history and auto spin.
+
+### DC-24 · Free spins, Wild and Scatter
+
+After DC-23, define substitutions, triggers and bonus limits. Verify free spins debit nothing and each payout is recorded once.
+
+### ID-11 · MineBank resource exchange
+
+Agree rates with marmello (EC-07) and reconcile ATM purchases with MineBank history. Check round-trip rates, full inventories and duplicate requests against the ledger.
+
+### OS-03 · Notification center
+
+Extend NotificationLog with app sources, unread counts and links back to apps. Check read state, dismissal and reopening the source app.
+
+### OS-04 · Theme store and personalization
+
+Build on OS-02 and taskbar settings with previews, apply and restore defaults. Check that cancelling preserves the old theme and applied settings survive restart.
+
+### FS-05 · ZIP archives
+
+Add create and extract actions to Explorer with size and path checks. Round-trip nested folders and reject paths outside the destination.
+
+### FS-06 · Image viewer and gallery
+
+Reuse OS-02 image loading to browse pictures from Explorer. Check large and corrupt images, folder navigation and wallpaper selection.
+
+### DC-25 · Poker tournaments and leaderboards
+
+Build on DC-17 through DC-20. Define entry, elimination and tie rules. Verify reconnects, final standings and one payout per prize.
+
+### DC-26 · Server event predictions
+
+Wait for the team to define eligible events, result sources and cancellation rules. Review examples of settled, tied and cancelled events before implementation.
+
 ## ID-06 · MineCloud · 0.31.0
 
 Ветка `shartiq/id-06-minecloud`. Личный диск MineID в рамках мира, ручные копии «Шахты», четыре тарифа и разовая доплата через MineBank. См. [[Что уже работает#MineCloud]].
