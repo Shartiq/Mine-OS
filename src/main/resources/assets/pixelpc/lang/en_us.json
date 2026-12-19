@@ -1,4 +1,5 @@
 {
+  "itemGroup.pixelpc.mine_os": "Mine-OS",
   "gui.pixelpc.micAbsent": "No mic",
   "gui.pixelpc.micRange": "Place a microphone within 3 blocks",
   "gui.pixelpc.micInternal": "Built-in microphone · 8 kHz",

@@ -45,7 +45,7 @@ public class DriveBayTest implements ModInitializer {
                     verifyAdminCommands();
                     report.println("Mine-OS admin permissions and command parsing passed");
                     verify();
-                    report.println("OS install, fallback, Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
+                    report.println("Mine-OS creative tab, search, icon, OS install, fallback, Retro PC, PC assembly, CPU M1-M3, hardware profiles, GPU, RAM, drive bay save/load and transfer passed");
                 } catch (Throwable failure) {
                     failure.printStackTrace(report);
                 }
@@ -114,6 +114,19 @@ public class DriveBayTest implements ModInitializer {
         var lookup=net.minecraft.data.registries.VanillaRegistries.createLookup();
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(batch -> batch.apply());
         var access=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var tab=BuiltInRegistries.CREATIVE_MODE_TAB.getOptional(
+            Identifier.fromNamespaceAndPath("pixelpc","mine_os")).orElseThrow();
+        tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
+            net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS,false,access));
+        var expected=BuiltInRegistries.ITEM.keySet().stream().filter(id->id.getNamespace().equals("pixelpc"))
+            .collect(java.util.stream.Collectors.toSet());
+        if (expected.isEmpty() || !tab.getIconItem().is(item("computer").getItem()))
+            throw new AssertionError("Missing Mine-OS icon or items");
+        for (var stacks:java.util.List.of(tab.getDisplayItems(),tab.getSearchTabDisplayItems())) {
+            var actual=stacks.stream().map(stack->BuiltInRegistries.ITEM.getKey(stack.getItem())).toList();
+            if (actual.size()!=expected.size() || !expected.equals(new java.util.HashSet<>(actual)))
+                throw new AssertionError("Creative tab mismatch: "+actual);
+        }
         var starter=create("assembly_bench");
         add(starter.rig,"tower","board_mini","cpu_m1","ram_8","gpu_4");
         var desktop=create("tower");

@@ -2,7 +2,10 @@ package pixelpc;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -27,13 +30,10 @@ public final class PixelPC implements ModInitializer {
         Seat.register();
         var cameraKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","webcam"));
         webcam=Registry.register(BuiltInRegistries.ITEM,cameraKey,new Item(new Item.Properties().setId(cameraKey)));
-        var tab=ResourceKey.create(Registries.CREATIVE_MODE_TAB,Identifier.withDefaultNamespace("functional_blocks"));
-        CreativeModeTabEvents.modifyOutputEvent(tab).register(output->output.accept(webcam));
         for (var part:PcPart.values()) {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",part.name()));
             var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
             part.bind(item);
-            CreativeModeTabEvents.modifyOutputEvent(tab).register(output->output.accept(item));
         }
         register("atm",AtmBlock::new);
         register("speaker",AccessoryBlock.Speaker::new);
@@ -52,7 +52,6 @@ public final class PixelPC implements ModInitializer {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",model.name()));
             var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key).stacksTo(1)));
             DriveBay.models.put(item,model);
-            CreativeModeTabEvents.modifyOutputEvent(tab).register(output->output.accept(item));
         }
         register("desk",DeskBlock::new);
         for (var kind : Hardware.Kind.values()) {
@@ -60,6 +59,23 @@ public final class PixelPC implements ModInitializer {
             var hardware=register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> kind==Hardware.Kind.MONITOR?new Hardware.Monitor(p):new Hardware(p,kind));
             if (kind==Hardware.Kind.KEYBOARD) keyboard=hardware;
         }
+        var tab=ResourceKey.create(Registries.CREATIVE_MODE_TAB,Identifier.fromNamespaceAndPath("pixelpc","mine_os"));
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,tab,FabricCreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.pixelpc.mine_os"))
+            .icon(()->new ItemStack(computer)).build());
+        CreativeModeTabEvents.modifyOutputEvent(tab).register(output->{
+            for (String name:java.util.List.of("computer","minebook_go","minebook_one","minebook_pro",
+                    "desk","chair","monitor","keyboard","tower","assembly_bench"))
+                output.accept(tabItem(name));
+            for (var part:PcPart.values()) output.accept(tabItem(part.name()));
+            for (var drive:Medium.values()) output.accept(tabItem(drive.name()));
+            for (String name:java.util.List.of("webcam","microphone","speaker","console","disc","atm"))
+                output.accept(tabItem(name));
+        });
+    }
+
+    private static Item tabItem(String name) {
+        return BuiltInRegistries.ITEM.getOptional(Identifier.fromNamespaceAndPath("pixelpc",name)).orElseThrow();
     }
 
     private Block register(String name,java.util.function.Function<BlockBehaviour.Properties,Block> factory) {
@@ -72,9 +88,7 @@ public final class PixelPC implements ModInitializer {
                 .lightLevel(state -> state.hasProperty(ComputerBlock.LIT) && state.getValue(ComputerBlock.LIT) ? 6 : 0)));
         var properties=new Item.Properties().setId(itemKey).useBlockDescriptionPrefix();
         if (ComputerBlock.laptop(computer.defaultBlockState())) properties.stacksTo(1);
-        var item = Registry.register(BuiltInRegistries.ITEM, itemKey,new BlockItem(computer,properties));
-        var tab = ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("functional_blocks"));
-        CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> output.accept(item));
+        Registry.register(BuiltInRegistries.ITEM, itemKey,new BlockItem(computer,properties));
         return computer;
     }
 }

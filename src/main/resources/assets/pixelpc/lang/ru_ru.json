@@ -1,4 +1,5 @@
 {
+  "itemGroup.pixelpc.mine_os": "Mine-OS",
   "gui.pixelpc.micAbsent": "Нет микро",
   "gui.pixelpc.micRange": "Поставь микрофон в радиусе 3 блоков",
   "gui.pixelpc.micInternal": "Встроенный микрофон · 8 кГц",
