@@ -55,15 +55,22 @@ final class DesktopTray {
     }
     void click(double x,double y) {
         if (panel>=3) { close(); return; }
-        if (x<204 || x>=420 || y>=216 || y<(panel==1?116:30)) { close(); return; }
+        if (x<204 || x>=420 || y>=216 || y<(panel==1?116:10)) { close(); return; }
         if (panel==2) {
-            if (y<56 && x>=348) log.clear();
-            else if (y>=56) {
-                int i=log.offset+(int)(y-56)/31;
-                if (i<log.items.size() && i<log.offset+5) {
-                    var target=log.items.get(i).target();
-                    close();
-                    apps.openNotification(target);
+            if (y<33) {
+                if (x>=348) log.clear();
+            } else if (y<56) {
+                if (x<302) log.filter(); else log.readAll();
+            } else if (y<211) {
+                var n=log.at(log.offset+(int)(y-56)/31);
+                if (n==null) return;
+                if (x>=396) log.dismiss(n);
+                else {
+                    log.read(n);
+                    if (n.target()!=null) {
+                        close();
+                        apps.openNotification(n.target());
+                    }
                 }
             }
         } else if (y>=137 && y<157) {
@@ -108,10 +115,14 @@ final class DesktopTray {
         g.fill(363,225,366,228,bell);
         g.fill(359,233,370,235,bell);
         g.fill(363,236,366,237,bell);
-        if (log.unread>0) g.fill(368,224,373,229,accent);
+        if (log.unread>0) {
+            g.fill(364,221,377,232,accent);
+            String count=String.valueOf(log.unread);
+            g.text(font,count,371-font.width(count)/2,223,0xff111827,false);
+        }
         if (panel==0 && (!toast || prefs.quiet || log.ticks<=0 || log.items.isEmpty())) return;
         g.nextStratum();
-        int top=panel==2?30:panel==1?116:181;
+        int top=panel==2?10:panel==1?116:181;
         g.fill(204,top,420,216,PANEL);
         g.fill(204,top,420,top+1,accent);
         if (panel>=3) {
@@ -121,15 +132,20 @@ final class DesktopTray {
         }
         if (panel==0) { row(g,log.items.getFirst(),184,false); return; }
         if (panel==2) {
-            g.text(font,tr("alerts"),212,39,WHITE,false);
-            g.text(font,tr("clearLog"),354,39,x>=348 && y<56?accent:SOFT,false);
-            if (log.items.isEmpty()) g.text(font,tr("noAlerts"),212,68,SOFT,false);
-            for (int i=0;i<5 && i+log.offset<log.items.size();i++) {
+            g.text(font,tr("alerts")+" ("+log.count()+")",212,19,WHITE,false);
+            g.text(font,tr("clearLog"),352,19,x>=348 && y<33?accent:SOFT,false);
+            g.fill(208,34,300,52,log.onlyNew?accent:0xff283955);
+            g.text(font,tr("unread")+" "+log.unread,213,39,log.onlyNew?PANEL:WHITE,false);
+            g.text(font,tr("readAll"),306,39,x>=302 && y>=33 && y<56?accent:SOFT,false);
+            if (log.count()==0) g.text(font,tr("noAlerts"),212,68,SOFT,false);
+            for (int i=0;i<5 && i+log.offset<log.count();i++) {
                 int t=56+i*31;
-                row(g,log.items.get(log.offset+i),t,x>=204 && x<420 && y>=t && y<t+31);
+                boolean over=x>=204 && x<420 && y>=t && y<t+31;
+                row(g,log.at(log.offset+i),t,over);
+                g.text(font,"x",402,t+10,over && x>=396?0xffff8998:SOFT,false);
             }
-            if (log.items.size()>5) {
-                int t=56+130*log.offset/(log.items.size()-5);
+            if (log.count()>5) {
+                int t=56+130*log.offset/(log.count()-5);
                 g.fill(417,t,419,t+25,accent);
             }
         } else {
@@ -149,8 +165,9 @@ final class DesktopTray {
     }
     private void row(GuiGraphicsExtractor g,NotificationLog.Notice n,int t,boolean hover) {
         g.fill(208,t,416,t+29,hover?0xff35496a:0xff23304a);
-        g.text(font,n.title(),214,t+4,prefs.color(),false);
-        g.text(font,n.time(),380,t+4,SOFT,false);
-        g.text(font,font.plainSubstrByWidth(n.detail(),196),214,t+16,WHITE,false);
+        if (n.fresh()) g.fill(208,t,210,t+29,prefs.color());
+        g.text(font,font.plainSubstrByWidth(n.title(),140),214,t+4,n.fresh()?prefs.color():SOFT,false);
+        g.text(font,n.time(),361,t+4,SOFT,false);
+        g.text(font,font.plainSubstrByWidth(n.detail(),180),214,t+16,WHITE,false);
     }
 }

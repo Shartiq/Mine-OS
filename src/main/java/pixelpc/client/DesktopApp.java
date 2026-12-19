@@ -30,6 +30,7 @@ public interface DesktopApp {
     // Desktop coordinates, as for mouse events. Content starts at (window.left + 2, 21).
     void render(GuiGraphicsExtractor g,int mx,int my);
 
+    default void onNotice(java.util.function.Consumer<String> send) {}
     default void open() {}
     default void focus(boolean visible) {}
     default void tick(boolean visible) {}

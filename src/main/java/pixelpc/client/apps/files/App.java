@@ -70,8 +70,11 @@ public final class App extends TextApp {
         shares.tick();
         if (copying>0 && --copying==0) completeCopy();
     }
+    private java.util.function.Consumer<String> notice=message->{};
+    public void onNotice(java.util.function.Consumer<String> send) { notice=send; }
     private void completeCopy() {
         error=drive.copy(dir,clipboard);
+        notice.accept(tr(error.isEmpty()?"copyDone":error)+" · "+clipboard.name());
         if (error.isEmpty()) {
             selected=drive.list(dir).stream().mapToInt(Drive.Entry::id).max().orElse(0);
             clipboard=null;

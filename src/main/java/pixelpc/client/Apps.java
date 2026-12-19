@@ -106,7 +106,10 @@ final class Apps {
             cord.onMessage(()->notifications.post("Minecord",tr("newMessage"),cord));
         }
         if (guest) { desktop=personal; desktop.load(); }
-        for (var app:catalog) icons.put(app.getClass().getName(),app);
+        for (var app:catalog) {
+            icons.put(app.getClass().getName(),app);
+            app.onNotice(detail->notifications.post(app.title(),detail,app));
+        }
         files.bind(personal,()->{
             notes.documentChanged();
             session.open(notes);
