@@ -407,9 +407,11 @@ final class DesktopScreen extends Screen {
             for (int i=0;i<9;i++) {
                 int x=56+105*(i%3),y=61+35*(i/3);
                 g.fill(x,y,x+100,y+32,i==d.theme?accent:hoverRect(mx,my,x,y,100,32)?WHITE:0xff31405a);
-                g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(i),x+2,y+2,0f,0f,49,28,49,28);
-                g.text(font,font.plainSubstrByWidth(themeName(i),43),x+54,y+11,i==d.theme?INK:WHITE,false);
-                g.fill(x+54,y+24,x+93,y+27,DesktopPreferences.COLORS[DesktopPreferences.THEMES.get(i).accent()]);
+                g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(i),x+2,y+2,0f,19f,96,16,96,54);
+                g.fill(x+2,y+18,x+98,y+30,0xff101a30);
+                g.fill(x+4,y+4,x+13,y+13,DesktopPreferences.COLORS[DesktopPreferences.THEMES.get(i).accent()]);
+                String title=themeName(i);
+                g.text(font,title,x+50-font.width(title)/2,y+20,WHITE,false);
             }
         } else if (d.step==1) {
             for (int i=0;i<3;i++) {
@@ -534,7 +536,7 @@ final class DesktopScreen extends Screen {
             g.fill(92,8,148,24,hoverRect(mx,my,92,8,56,16)?0xff5372aa:0xff3854ae);
             g.text(font,ui("wizard"),97,12,WHITE,false);
         }
-        g.text(font,label("wallpaper"),153,12,WHITE,false);
+        g.text(font,ui("wallTitle"),153,12,WHITE,false);
         g.text(font,ui("accent"),18,34,prefs.color(),false);
         for (int i=0;i<DesktopPreferences.COLORS.length;i++) {
             int x=18+i%3*41,y=50+i/3*24;
@@ -551,7 +553,7 @@ final class DesktopScreen extends Screen {
             int left=enabled?128:121;
             g.fill(left,y+8,left+6,y+14,INK);
         }
-        g.text(font,ui("taskbar"),18,158,WHITE,false);
+        g.text(font,ui("barTitle"),18,158,WHITE,false);
         for (int i=0;i<DesktopPreferences.BARS.length;i++) {
             int x=18+i%4*31,y=172+i/4*18;
             g.fill(x,y,x+28,y+15,prefs.taskbar==i?WHITE:hover==TASKBAR-i?prefs.color():0xff49536d);
@@ -568,7 +570,6 @@ final class DesktopScreen extends Screen {
             g.text(font,ui("photoLast"),235,12,prefs.custom?prefs.color():WHITE,false);
             g.fill(295,8,390,24,over && mx>=295 && mx<390?0xff507beb:0xff3854ae);
             g.text(font,photo.busy()?"...":ui("photoPick"),301,12,WHITE,false);
-            if (photo.failed) g.text(font,ui("photoError"),153,176,0xffffabab,false);
         }
         g.fill(394,8,410,24,hover==CLOSE?0xffce435d:0xff39425f);
         g.text(font,"x",399,11,WHITE,false);
@@ -578,13 +579,16 @@ final class DesktopScreen extends Screen {
             g.blit(RenderPipelines.GUI_TEXTURED,wallpaper(i),x+2,y+2,0f,0f,76,43,76,43);
         }
         g.fill(153,186,288,206,hover==SHORTCUTS?0xff343e60:0xff222a40);
-        g.text(font,label("shortcuts"),160,192,WHITE,false);
+        g.text(font,ui("iconsTitle"),160,192,WHITE,false);
         g.fill(258,190,282,202,prefs.shortcuts?0xff5964db:0xff505973);
         g.fill(294,186,405,206,mx>=294 && mx<405 && my>=186 && my<206?0xff5278be:0xff35549c);
         g.text(font,ui("themeStore"),301,192,WHITE,false);
         int knob=prefs.shortcuts?272:260;
         g.fill(knob,192,knob+8,200,WHITE);
-        if (prefs.saveFailed) g.text(font,label("save_failed"),86,209,0xffff9d9d);
+        if (prefs.saveFailed || (!guest && photo.failed)) {
+            g.fill(151,168,408,183,0xff401f31);
+            g.text(font,prefs.saveFailed?label("save_failed"):ui("photoError"),155,171,0xffffbabb,false);
+        }
     }
 
     private String ui(String key) { return Component.translatable("gui.pixelpc.fs."+key).getString(); }

@@ -1,5 +1,7 @@
 """Run after build.ps1 to check every furniture model combination in the JAR."""
 import itertools
+from pathlib import Path
+import re
 import json
 from zipfile import ZipFile
 
@@ -15,8 +17,46 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.66.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.67.0.jar") as jar:
     assert jar.testzip() is None
+
+    def unique(entries):
+        assert len(entries) == len(dict(entries)), "Duplicate language key"
+        return dict(entries)
+
+    def parameters(value):
+        tokens = re.findall(r"%(?:(\d+)\$)?([sd])", value)
+        return sorted((int(number or i), kind) for i, (number, kind) in enumerate(tokens, 1))
+
+    client = Path("src/main/java/pixelpc/client")
+    required = set()
+    for source, method, namespace in [
+        ("DesktopScreen", "label", ""), ("DesktopScreen", "ui", "fs."),
+        ("SystemSetup", "tr", "os."), ("apps/mineium/Mineium", "tr", "web.")
+    ]:
+        code = (client / (source + ".java")).read_text(encoding="utf8")
+        for key in re.findall(r'\b' + method + r'\("([\w.]+)"\)', code):
+            required.add("gui.pixelpc." + namespace + key)
+    # Conservative default-font estimate in logical pixels. Resource packs can differ.
+    widths = {"settings": 75, "save_failed": 248, "web.retryBrowser": 100,
+              "fs.photoError": 248, "fs.wallTitle": 74, "fs.iconsTitle": 96,
+              "fs.barTitle": 122, "fs.wizard": 49, "fs.photoPick": 84, "fs.photoLast": 53,
+              "fs.quiet": 94, "fs.animations": 94, "fs.themeStore": 99}
+    widths.update(dict.fromkeys("aurora frontier campfire outpost crescent spire mesa portal village meadow".split(), 94))
+    widths.update({"fs.intro" + str(i): 310 for i in range(3)})
+    widths.update({"fs." + k + "Intro": 70 for k in ("skip", "prev", "done", "next")})
+    for locale in ("en_us", "ru_ru", "uk_ua"):
+        labels = json.loads(jar.read(prefix + "lang/" + locale + ".json"), object_pairs_hook=unique)
+        if locale == "en_us":
+            baseline = labels
+        assert labels.keys() == baseline.keys(), (locale, labels.keys() ^ baseline.keys())
+        assert required <= labels.keys(), (locale, required - labels.keys())
+        for key, value in labels.items():
+            assert value.strip() and parameters(value) == parameters(baseline[key]), (locale, key)
+        for key, limit in widths.items():
+            value = labels["gui.pixelpc." + key]
+            assert sum(4 if ch == " " else 6 for ch in value) <= limit, (locale, key, value)
+    print(f"Verified {len(baseline)} keys in three languages and {len(widths)} compact UI labels.")
     assert "pixelpc/client/Retro.class" in jar.namelist()
     import struct
     for name,size in [("gui/meadow",(424,240)),("block/screen_on",(64,64))]:

@@ -470,7 +470,7 @@ final class Mineium {
         g.text(f,"★",289,35,tab!=null && links.contains(value)?0xffc47800:INK,false);
         for (int i=0;i<3;i++) g.fill(305,34+i*4,315,36+i*4,INK);
         if (bookmarks) {
-            g.text(f,"Bookmarks  /  ★",74,57,BLUE,false);
+            g.text(f,tr("bookmarks")+"  /  ★",74,57,BLUE,false);
             for (int i=0;i<links.size();i++)
                 g.text(f,f.plainSubstrByWidth(links.get(i),330),74,72+i*14,INK,false);
             return;
