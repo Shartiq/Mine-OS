@@ -963,6 +963,7 @@
   "gui.pixelpc.os.timeout": "No response. Reopen this PC.",
   "gui.pixelpc.os.recovery": "Temporary OS. Reinsert the SSD and reopen this PC.",
   "gui.pixelpc.steamine.incompatible": "Not compatible with this PC",
+  "gui.pixelpc.dime.leftLine": "Center line from left. Stake included. RTP 92%",
   "gui.pixelpc.dime.home": "Home",
   "gui.pixelpc.dime.favorites": "Favorites",
   "gui.pixelpc.dime.recent": "Recent",

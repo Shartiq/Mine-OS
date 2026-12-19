@@ -283,19 +283,21 @@ final class MineBank implements PokerRooms.Ledger {
             }
         } else if (!request.equals("sync") && !request.startsWith("watch ")) {
             String[] parts=request.split(" ",-1);
-            boolean spin=parts.length==3 && parts[0].equals("spin");
+            boolean variant=parts.length==4 && parts[0].equals("spin") && parts[3].matches("[345]");
+            boolean spin=variant || parts.length==3 && parts[0].equals("spin");
+            int width=variant?Integer.parseInt(parts[3]):3;
             boolean launch=parts.length==3 && parts[0].equals("launch");
             boolean drop=parts.length==5 && parts[0].equals("drop")
                 && parts[3].matches("8|10|12") && parts[4].matches("[012]");
             boolean game=launch || spin || drop;
             boolean withdraw=parts.length==3 && parts[0].equals("withdraw");
             int start=game || withdraw?1:0;
-            if (parts.length!=(drop?5:start+2) || !parts[start+1].matches(game?"[1-9][0-9]{0,17}":"[1-9][0-9]{0,9}")) status="invalid";
+            if (parts.length!=(drop?5:variant?4:start+2) || !parts[start+1].matches(game?"[1-9][0-9]{0,17}":"[1-9][0-9]{0,9}")) status="invalid";
             else if (!parts[start].equals(Long.toString(rev))) status="stale";
             else {
                 long amount=Long.parseLong(parts[start+1]);
                 Plinko board=drop?new Plinko(Integer.parseInt(parts[3]),Integer.parseInt(parts[4]),0):null;
-                int gain=drop?board.factor(0)/10-1:launch?Crash.MAX/100-1:spin?Slots.TRIPLES.getLast()-1:1;
+                int gain=drop?board.factor(0)/10-1:launch?Crash.MAX/100-1:spin?Slots.payouts(width).getLast()-1:1;
                 if (withdraw && amount>balance) status="shortfall";
                 else if (withdraw && amount>MAX-main.balance()) status="bankLimit";
                 else if (game && amount>balance) status="low";
@@ -322,10 +324,10 @@ final class MineBank implements PokerRooms.Ledger {
                         next.setProperty("rev."+id,Long.toString(rev+1));
                         status="dropped";
                     } else if (spin) {
-                        Slots result=Slots.spin();
-                        long paid=amount*result.multiplier();
-                        balance+=paid-amount;
-                        row=now+" "+(paid-amount)+" "+balance+" "+amount+" "+result.code();
+                        Slots result=Slots.spin(width);
+                        long delta=amount*(result.multiplier()-1);
+                        balance+=delta;
+                        row=now+" "+delta+" "+balance+" "+amount+" "+result.code();
                         next.setProperty("rev."+id,Long.toString(rev+1));
                         status="spun";
                     } else {

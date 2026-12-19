@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.63.0
+# Mine-OS · Pixel PC 0.64.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,7 +6,11 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.63.0
+## What's new in 0.64.0
+
+The ATM now sells resources for Emers in Survival. Dime Slots supports three, four or five reels. Choose the width above the payout table before starting a spin or an auto series. Existing three-reel history remains readable.
+
+## Desktop in 0.63.0
 
 - **Notifications** — press Ctrl+J or click the bell. Toggle Unread, mark all read, dismiss a row with × or select it to open its source. The last 32 messages stay in the current desktop session.
 - **Gallery** — in Explorer, use the picture icon next to Search. Choose a local folder or select individual PNG or JPEG files. Browse with the wheel or arrow keys and select Set wallpaper to crop a copy for the desktop. Guest sessions cannot open local pictures.
@@ -86,7 +90,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.63.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.64.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -272,7 +276,7 @@ For the five Emer games, the server settles rounds. Enter a stake from 0.01 Ɛ. 
 | Game | How to play |
 | --- | --- |
 | Poker | Join a private Emer table or play Texas Hold'em with three bots and free practice chips. Call, check, fold, raise to a street total or go all-in. The best five cards from two private cards and five community cards win at showdown. |
-| Slots | Only the center line counts. A left pair pays ×2. Three lanterns, leaves, bolts, crystals or crowns pay ×5, ×8, ×12, ×20 or ×30 respectively. |
+| Slots | The longest run from the left on the center line pays once, including the stake. Partial runs of 2, 3 or 4 pay ×2, ×5 or ×15. Full lines in lantern, leaf, bolt, crystal and crown order pay ×5/8/12/20/30 on 3 reels, ×20/30/45/70/110 on 4 and ×75/125/175/275/425 on 5. Theoretical RTP is 92% for each width. |
 | Crash | Cash out before the flight ends. The multiplier reaches ×1000 after 42 seconds if the round lasts that long. Closing the window does not pause it. |
 | Plinko | Choose a risk level and 8, 10 or 12 rows. Review the bin multipliers before dropping the ball. |
 | Blackjack | Hit, stand or double when eligible. The dealer stands on 17. Return to the table to resume an unfinished hand. |
@@ -294,7 +298,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.63.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.64.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

@@ -25,17 +25,21 @@ final class Reels {
     private boolean particles;
     private static int duration(int reel) { return 850+reel*340; }
     private long elapsed() { return (System.nanoTime()-started)/1_000_000; }
-    boolean running() { return stops<3; }
+    int width() { return target.width(); }
+    boolean running() { return stops<width(); }
+    void select(int width) {
+        if (!running() && width!=width()) start(Slots.of(width,width==3?7:width==4?38:194),false);
+    }
     void start(Slots result,boolean animate) {
-        from=target;
+        from=width()==result.width()?target:Slots.of(result.width(),0);
         target=result;
         started=System.nanoTime();
         particles=animate;
-        stops=animate?0:3;
+        stops=animate?0:width();
     }
     int tick() {
         int before=stops;
-        while (stops<3 && elapsed()>=duration(stops)) stops++;
+        while (stops<width() && elapsed()>=duration(stops)) stops++;
         return stops==before?0:stops;
     }
 
@@ -50,9 +54,9 @@ final class Reels {
 
     void draw(GuiGraphicsExtractor g,int left,int width,boolean won) {
         long ms=elapsed();
-        int stride=(width-12)/3;
+        int stride=(width-12)/width();
         int line=won?0xff5fffc4:0xffffbd54;
-        for (int i=0;i<3;i++) {
+        for (int i=0;i<width();i++) {
             int x=left+6+i*stride, cx=x+stride/2;
             g.fill(x,55,x+stride-3,143,0xff110f23);
             g.fill(x,79,x+stride-3,119,won?0xff13473f:0xff342750);
@@ -76,7 +80,7 @@ final class Reels {
             g.fill(left+i,94+i,left+i+1,104-i,line);
             g.fill(left+width-2-i,94+i,left+width-1-i,104-i,line);
         }
-        if (won && particles && ms<2450) {
+        if (won && particles && ms<duration(width()-1)+920) {
             for (int i=0;i<18;i++) {
                 int x=left+5+(i*47)%(width-10);
                 int y=141-(int)((ms/11+i*31)%84);

@@ -65,6 +65,27 @@ public final class MineMailTest {
             if (expected>2) triples++;
         }
         assert total==115 && pairs==20 && triples==5;
+        int nextCode=125;
+        for (int width=4;width<=5;width++) {
+            int size=width==4?625:3125;
+            int[] prizes=width==4?new int[]{20,30,45,70,110}:new int[]{75,125,175,275,425};
+            int sum=0;
+            for (int digits=0;digits<size;digits++) {
+                Slots result=new Slots(nextCode++);
+                assert result.width()==width && result.equals(Slots.of(width,digits));
+                int value=0,match=1;
+                for (int i=0;i<width;i++) {
+                    value=value*5+result.symbol(i);
+                    if (i==match && result.symbol(i)==result.symbol(0)) match++;
+                }
+                assert value==digits;
+                int expected=match==width?prizes[result.symbol(0)]:new int[]{0,0,2,5,15}[match];
+                assert result.multiplier()==expected;
+                sum+=expected;
+            }
+            assert sum*100==92*size;
+        }
+        try { new Slots(nextCode); throw new AssertionError(); } catch (IllegalArgumentException expected) {}
         try (var store=new MineIdStore(dir)) {
             assert store.dime(b,"spin 0 10").join().message().equals("login");
             for (String bad:new String[]{"spin 53 1.1","spin 53 -1","spin 53 0","spin 53 10 124","spin 53 9223372036854775808"})
@@ -79,8 +100,18 @@ public final class MineMailTest {
             int delta=25*(new Slots(Integer.parseInt(row[4])).multiplier()-1);
             assert row[3].equals("25") && Integer.parseInt(row[1])==delta && Integer.parseInt(row[2])==176+delta;
             assert new MineBank(dir).dime(a,"sync",1101).message().equals(response.message().replaceFirst("spun","ok"));
+            for (int width=4;width<=5;width++) {
+                String request="spin "+(50+width)+" 1 "+width;
+                String reply=store.dime(a,request).join().message();
+                assert reply.startsWith("spun "+(51+width)+" ");
+                var fields=reply.lines().skip(1).findFirst().orElseThrow().split(" ");
+                var result=new Slots(Integer.parseInt(fields[4]));
+                assert result.width()==width && result.multiplier()-1==Integer.parseInt(fields[1]);
+                assert store.dime(a,request).join().message().startsWith("stale ");
+                assert new MineBank(dir).dime(a,"sync",1101).message().equals(reply.replaceFirst("spun","ok"));
+            }
         }
-        System.out.println("Slots: all 125 outcomes, RTP, wallet, authorization, replay and restart OK");
+        System.out.println("Slots: all 3875 outcomes, RTP, wallet, authorization, replay and restart OK");
         Files.delete(dir.resolve("bank.dat"));
         Files.delete(dir.resolve("minemail.properties"));
         Files.delete(dir);

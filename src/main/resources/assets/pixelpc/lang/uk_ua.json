@@ -963,6 +963,7 @@
   "gui.pixelpc.os.timeout": "Немає відповіді. Відкрий ПК знову.",
   "gui.pixelpc.os.recovery": "Тимчасова ОС. Поверни SSD і відкрий ПК знову.",
   "gui.pixelpc.steamine.incompatible": "Цей ПК не підходить",
+  "gui.pixelpc.dime.leftLine": "Середній ряд зліва. Ставку враховано. RTP 92%",
   "gui.pixelpc.dime.home": "Головна",
   "gui.pixelpc.dime.favorites": "Обране",
   "gui.pixelpc.dime.recent": "Недавні",

@@ -92,7 +92,7 @@ public final class DimeSite {
         if (waiting>0 || reels.running() || !linked) return;
         if (revision<0) { request("sync"); return; }
         if (balance<stake()) { notice="low"; return; }
-        request("spin "+revision+" "+stake());
+        request("spin "+revision+" "+stake()+" "+reels.width());
     }
     private java.util.List<Entry> entries=java.util.List.of();
     private static final java.time.format.DateTimeFormatter DATE=java.time.format.DateTimeFormatter
@@ -259,7 +259,8 @@ public final class DimeSite {
             if (notice.equals("cashed") || notice.equals("bust")) notice="";
             if (!entries.isEmpty() && entries.getFirst().result!=null) {
                 boolean fresh=notice.equals("spun");
-                reels.start(entries.getFirst().result,fresh && ui.animations);
+                if (fresh || revision==0 || !selectedWidth)
+                    reels.start(entries.getFirst().result,fresh && ui.animations);
             }
             if (notice.equals("dropped")) {
                 notice="";
@@ -356,15 +357,15 @@ public final class DimeSite {
             Entry row=entries.get(offset+i);
             int y=142+i*18;
             box(g,x,y,408-x,16,TILE);
-            text(g,row.date,x+4,y+4,74,SUB);
+            text(g,row.date,x+4,y+4,69,SUB);
             if (row.poker) text(g,"Poker",x+79,y+4,34,GOLD);
             else if (row.number>=0) text(g,"R "+row.number,x+79,y+4,34,GOLD);
             else if (row.hand!=null) text(g,"BJ",x+84,y+4,24,GOLD);
             else if (row.ball!=null) text(g,"P "+row.ball.label(row.ball.column(row.ball.rows()))+"×",x+77,y+4,36,ACCENT[2]);
             else if (row.crash!=0) text(g,Crash.label(Math.abs(row.crash)),x+77,y+4,36,row.crash>0?ACCENT[3]:ACCENT[1]);
             else if (row.result==null) text(g,row.amount.startsWith("-")?"→ MB":"← MB",x+78,y+4,34,ACCENT[4]);
-            else for (int j=0;j<3;j++) Reels.icon(g,row.result.symbol(j),x+79+j*11,y+3,1);
-            text(g,row.amount,211,y+4,104,row.amount.startsWith("-")?ACCENT[1]:ACCENT[3]);
+            else for (int j=0;j<row.result.width();j++) Reels.icon(g,row.result.symbol(j),x+74+j*10,y+3,1);
+            text(g,row.amount,222,y+4,94,row.amount.startsWith("-")?ACCENT[1]:ACCENT[3]);
             text(g,row.after,320,y+4,87,WHITE);
         }
         if (entries.size()>4) {
@@ -921,21 +922,26 @@ public final class DimeSite {
         return !entries.isEmpty() && entries.getFirst().result!=null && entries.getFirst().result.multiplier()>0;
     }
 
+    private boolean selectedWidth;
     private void drawSlots(GuiGraphicsExtractor g,int x) {
         boolean moving=reels.running(), busy=moving || pins.moving() || waiting>0;
         Entry last=entries.isEmpty()?null:entries.getFirst();
-        boolean result=last!=null && last.result!=null;
+        boolean result=last!=null && last.result!=null && last.result.width()==reels.width();
         boolean win=result && won() && !moving;
         box(g,x,50,297-x,98,0xff28203e);
         reels.draw(g,x,297-x,win);
         box(g,301,50,111,98,NAV);
-        text(g,tr("pays"),307,55,102,GOLD);
+        int width=reels.width();
+        for (int n=3;n<=5;n++)
+            button(g,303+(n-3)*36,51,34,16,""+n,n==width?BLUE:TILE,n==width?WHITE:SUB);
         for (int i=0;i<5;i++) {
-            int y=68+i*13;
-            for (int j=0;j<3;j++) Reels.icon(g,i,309+j*14,y,1);
-            text(g,"×"+Slots.TRIPLES.get(i),370,y,38,WHITE);
+            int y=71+i*12;
+            for (int j=0;j<width;j++) Reels.icon(g,i,307+j*11,y,1);
+            text(g,"×"+Slots.payouts(width).get(i),367,y,41,WHITE);
         }
-        text(g,tr("pair")+" ×"+Slots.PAIR,307,134,101,SUB);
+        String partial="";
+        for (int n=2;n<width;n++) partial+=n+":×"+Slots.partial(n)+" ";
+        text(g,partial,304,134,106,SUB);
         String label=tr("center");
         int color=SUB;
         if (!linked) label=tr("signin");
@@ -948,7 +954,7 @@ public final class DimeSite {
             color=win?ACCENT[3]:WHITE;
         }
         text(g,label,x+3,153,408-x,color);
-        text(g,tr("line"),x+3,167,408-x,SUB);
+        text(g,tr("leftLine"),x+3,167,408-x,SUB);
         drawBet(g,x,busy || auto.running());
         if (auto.running()) {
             button(g,285,183,127,28,tr("autoStop")+"  "+auto.progress(),0xffa83350,WHITE);
@@ -998,6 +1004,17 @@ public final class DimeSite {
                 }
             } else if (ui.game>=0 && ui.game<=4) {
                 if (pins.moving() || cards.moving() || wheel.moving()) return;
+                if (ui.game==0 && x>=303 && x<411 && y>=51 && y<67 && (x-303)%36<34
+                        && waiting==0 && !reels.running() && !auto.running()) {
+                    reels.select(3+(x-303)/36);
+                    if (!entries.isEmpty() && entries.getFirst().result!=null
+                            && entries.getFirst().result.width()==reels.width())
+                        reels.start(entries.getFirst().result,false);
+                    selectedWidth=true;
+                    notice="";
+                    feedback();
+                    return;
+                }
                 if (ui.game==4 && y<183 && !reels.running()) {
                     rouletteClick(x,y,(left+96)/2);
                     return;
