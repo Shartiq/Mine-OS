@@ -56,7 +56,7 @@ final class AtmSession {
             }));
     }
 
-    void sell(Control packet,MineIdStore store) {
+    void sell(Control packet,MineIdStore store,boolean purchases) {
         if (account==null || !active() || !token.toString().equals(packet.target()) || packet.value().length()>96) return;
         String[] args=packet.value().split(" ",-1);
         var sale=AtmSale.parse(args,sequence);
@@ -68,7 +68,11 @@ final class AtmSession {
         nextSale=level.getGameTime()+5;
         int slot=sale.slot(),count=sale.count();
         var inventory=player.getInventory();
-        if (sale.buying()) { buy(sale,store); return; }
+        if (sale.buying()) {
+            if (!purchases) result("disabled",0,0);
+            else buy(sale,store);
+            return;
+        }
         var stack=inventory.getItem(slot);
         var id=BuiltInRegistries.ITEM.getKey(stack.getItem());
         String item=id.getPath();

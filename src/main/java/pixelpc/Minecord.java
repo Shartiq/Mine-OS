@@ -148,7 +148,48 @@ public final class Minecord {
         }
     }
 
+    private static ServerSettings settings;
+    private static int applySettings(net.minecraft.commands.CommandSourceStack source,String key,boolean value) {
+        try {
+            if (key==null) settings.load();
+            else settings.set(key,value);
+        } catch (java.io.IOException | IllegalArgumentException bad) {
+            LOG.log(System.Logger.Level.WARNING,"Mine-OS settings unchanged",bad);
+            source.sendFailure(net.minecraft.network.chat.Component.literal("Check mine-os.properties and the server log. Settings unchanged."));
+            return 0;
+        }
+        if (!settings.allows("speakers")) {
+            for (var p:java.util.List.copyOf(broadcasts.keySet())) {
+                broadcasts.remove(p);
+                reply(p,"speakers","off","");
+            }
+        }
+        sessions.forEach((p,s)->{
+            if (!settings.allows("voice") || !settings.allows("camera")) stopVideo(p,s);
+            if (!settings.allows("voice") && !s.voice.isEmpty()) {
+                s.voice="";
+                reply(p,"voice","","");
+            }
+        });
+        source.sendSuccess(()->net.minecraft.network.chat.Component.literal(settings.status()),true);
+        return 1;
+    }
+
     static void register() {
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register((dispatcher,context,selection)->{
+            var root=net.minecraft.commands.Commands.literal("mineos")
+                .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_ADMINS))
+                .executes(ctx->{
+                    ctx.getSource().sendSuccess(()->net.minecraft.network.chat.Component.literal(settings.status()),false);
+                    return 1;
+                }).then(net.minecraft.commands.Commands.literal("reload").executes(ctx->applySettings(ctx.getSource(),null,false)));
+            for (String key:ServerSettings.KEYS) {
+                root.then(net.minecraft.commands.Commands.literal(key).then(net.minecraft.commands.Commands.argument("enabled",
+                    com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(ctx->applySettings(ctx.getSource(),key,
+                        com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx,"enabled")))));
+            }
+            dispatcher.register(root);
+        });
         PayloadTypeRegistry.clientboundPlay().register(DiskPacket.TYPE,DiskPacket.CLIENTBOUND);
         PayloadTypeRegistry.serverboundPlay().register(DiskPacket.TYPE,DiskPacket.SERVERBOUND);
         ServerPlayNetworking.registerGlobalReceiver(DiskPacket.TYPE,(packet,ctx)->diskWrite(ctx.player(),packet));
@@ -202,6 +243,11 @@ public final class Minecord {
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            settings=new ServerSettings(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT));
+            try { settings.load(); }
+            catch (java.io.IOException | IllegalArgumentException ex) {
+                LOG.log(System.Logger.Level.ERROR,"Check mine-os.properties. Optional services disabled until /mineos reload.",ex);
+            }
             profileDir=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("minecord-profiles");
             identities=new MineIdStore(profileDir.resolveSibling("mineid"));
             var path=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("minecord-rooms.txt");
@@ -286,6 +332,7 @@ public final class Minecord {
         String channel=managing?"idProfile":"mineid";
         if (s.pending || !s.allow(false)) { reply(player,channel,s.token.toString(),"wait"); return; }
         if (!managing && (action.equals("local") || action.equals("guest"))) {
+            if (!settings.allows(action)) { reply(player,channel,s.token.toString(),"disabled"); return; }
             s.guest=action.equals("guest");
             unlock(player,s,s.guest?UUID.randomUUID():s.local,s.guest?"-":"");
             return;
@@ -726,7 +773,7 @@ public final class Minecord {
     private static void control(ServerPlayer p,Control cmd) {
         if (cmd.action().equals("atmSell")) {
             var atm=terminals.get(p);
-            if (atm!=null) atm.sell(cmd,identities);
+            if (atm!=null) atm.sell(cmd,identities,settings.allows("purchases"));
             return;
         }
         var s=sessions.get(p);
@@ -821,6 +868,11 @@ public final class Minecord {
             return;
         }
         if (cmd.action().equals("speakers")) {
+            if (id.equals("on") && !settings.allows("speakers")) {
+                output(p,s,false);
+                reply(p,"restricted","speakers","");
+                return;
+            }
             output(p,s,id.equals("on"));
             return;
         }
@@ -837,6 +889,7 @@ public final class Minecord {
         if (!s.joined || !chat(p,s)) return;
         if (cmd.action().equals("camera")) {
             if (!id.equals("on") || !s.voice.equals(cmd.value())) return;
+            if (!settings.allows("camera")) { reply(p,"camera","off",""); reply(p,"restricted","camera",""); return; }
             if (!s.cameraReady()) { reply(p,"camera","missing",""); return; }
             if (!s.video && sessions.values().stream().filter(t->t.video && s.voice.equals(t.voice)).count()>=4) {
                 reply(p,"camera","full","");
@@ -893,6 +946,11 @@ public final class Minecord {
                 reply(p,"created",cmd.action(),name);
             }
             case "voice" -> {
+                if (!id.isEmpty() && !settings.allows("voice")) {
+                    reply(p,"voice","","");
+                    reply(p,"restricted","voice","");
+                    return;
+                }
                 var channel=rooms.find(id);
                 if (!id.isEmpty() && (channel==null || !channel.voice())) return;
                 stopVideo(p,s);

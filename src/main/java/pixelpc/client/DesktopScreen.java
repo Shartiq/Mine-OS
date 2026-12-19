@@ -71,6 +71,10 @@ final class DesktopScreen extends Screen {
 
     private int temperature=-1, nextLoad;
     void receive(CustomPacketPayload packet) {
+        if (apps!=null && packet instanceof Control restriction && restriction.action().equals("restricted")) {
+            apps.notifications.post("Mine-OS",ui("blocked_"+restriction.target()),null);
+            return;
+        }
         if (packet instanceof Control data && data.action().equals("temperature")) {
             if (login.token.toString().equals(data.target())) {
                 try { temperature=Math.clamp(Integer.parseInt(data.value()),0,100); }

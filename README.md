@@ -94,6 +94,21 @@ Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loa
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
+## Server controls
+
+Administrators and the console can run /mineos to inspect this world's settings. Run /mineos voice false to disable calls or replace voice with another key. Use true to enable it again. Changes are saved in mine-os.properties inside the world folder. Run /mineos reload after editing the file. Invalid values leave the running settings unchanged. On a first load error the six features stay off until the file is fixed.
+
+All six switches default to true.
+
+| Key | Effect when disabled |
+| --- | --- |
+| guest | Block new guest logins |
+| local | Block new offline logins. MineID login stays available |
+| voice | End current calls and prevent new joins |
+| camera | Stop outgoing video and block camera starts |
+| speakers | Stop nearby music broadcasts. Local playback still works |
+| purchases | Reject ATM purchases. Players can still sell resources |
+
 ## First boot
 
 ![Workstation layout](docs/setup.png)
