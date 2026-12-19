@@ -701,6 +701,8 @@
   "gui.pixelpc.send": "Отправить",
   "gui.pixelpc.message": "Написать в",
   "gui.pixelpc.startCam": "Камера",
+  "gui.pixelpc.camGreen": "Показать всем зелёный фон",
+  "gui.pixelpc.camRoom": "Показать всем комнату",
   "gui.pixelpc.camStandard": "Стандарт",
   "gui.pixelpc.camDetail": "Детально",
   "gui.pixelpc.camEco": "Эко",

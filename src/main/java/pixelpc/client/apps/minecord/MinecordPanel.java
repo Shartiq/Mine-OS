@@ -41,6 +41,7 @@ final class MinecordPanel {
     private final net.minecraft.core.BlockPos monitor;
     private final CameraFeeds feeds;
     private MonitorCamera camera;
+    private boolean chromaKey;
     private CameraRaster.Quality quality=CameraRaster.Quality.STANDARD;
     private final CallHardware.Camera builtIn;
     private CallHardware.Mic mic=CallHardware.Mic.NONE;
@@ -257,7 +258,7 @@ final class MinecordPanel {
             int interval=builtIn==null?quality.interval:builtIn.interval;
             if (ticks-lastFrame<interval || !camera.ready()) return;
             lastFrame=ticks;
-            var packet=new VideoFrame(mc.player.getUUID(),voice,camera.capture());
+            var packet=new VideoFrame(mc.player.getUUID(),voice,camera.capture(chromaKey));
             feeds.add(builtIn==null?packet:new VideoFrame(packet.sender(),voice,builtIn.frame(packet.pixels())),ticks);
             ClientPlayNetworking.send(packet);
         } catch (RuntimeException e) {
@@ -728,8 +729,11 @@ final class MinecordPanel {
         String heading=heading();
         g.fill(SIDE,21,420,HEADER,0xff272d41);
         boolean cameraSettings=!voice.isEmpty() && cameraAvailable();
-        label(g,heading,161,29,cameraSettings?109:feeds.any()?189:248,WHITE);
+        label(g,heading,161,29,cameraSettings?76:feeds.any()?189:248,WHITE);
         if (cameraSettings) {
+            g.fill(241,24,272,41,chromaKey?0xff127449:0xff414965);
+            centered(g,"OBS",241,272,29,WHITE);
+            if (chromaKey) g.fill(241,39,272,41,0xff65ff95);
             g.fill(275,24,354,41,quality==CameraRaster.Quality.STANDARD?0xff414965:0xff285457);
             String mode=builtIn==null?tr(quality.key):
                 (VideoFrame.WIDTH/builtIn.step)+"×"+(VideoFrame.HEIGHT/builtIn.step);
@@ -755,9 +759,11 @@ final class MinecordPanel {
             g.fill(155,47,416,65,0xff394571);
             label(g,ticks<errorUntil?error:tr("new"+create),162,52,249,WHITE);
         }
-        if (cameraSettings && !consent && !card.open() && mx>=275 && mx<354 && my>=24 && my<41) {
+        if (cameraSettings && !consent && !card.open() && my>=24 && my<41
+                && (mx>=241 && mx<272 || mx>=275 && mx<354)) {
             g.fill(155,44,417,61,0xff080b15);
-            String hint=builtIn==null?tr(quality.key+"Hint"):tr("camInternal")+" · "+tr(quality.key);
+            String hint=mx<272?tr(chromaKey?"camRoom":"camGreen"):
+                builtIn==null?tr(quality.key+"Hint"):tr("camInternal")+" · "+tr(quality.key);
             label(g,hint,160,49,252,WHITE);
         }
         if (consent) {
@@ -802,6 +808,10 @@ final class MinecordPanel {
         UUID self=accountId;
         if (x>=39 && x<SIDE && y>=184 && y<216) {
             card.show(self,mc.player.getGameProfile().name(),profile(self),true);
+            return;
+        }
+        if (!voice.isEmpty() && x>=241 && x<272 && y>=24 && y<41 && cameraAvailable()) {
+            chromaKey=!chromaKey;
             return;
         }
         if (!voice.isEmpty() && x>=275 && x<354 && y>=24 && y<41 && cameraAvailable()) {

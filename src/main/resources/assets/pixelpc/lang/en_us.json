@@ -701,6 +701,8 @@
   "gui.pixelpc.send": "Send",
   "gui.pixelpc.message": "Message",
   "gui.pixelpc.startCam": "Camera",
+  "gui.pixelpc.camGreen": "Show green background to everyone",
+  "gui.pixelpc.camRoom": "Show room to everyone",
   "gui.pixelpc.camStandard": "Standard",
   "gui.pixelpc.camDetail": "Detail",
   "gui.pixelpc.camEco": "Eco",

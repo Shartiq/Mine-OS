@@ -116,7 +116,7 @@ final class MonitorCamera {
             raster.part(skin,outerU,outerV,w,h,d,layer==PlayerModelPart.HAT?.5:.25,x,y,z,yaw,pitch,ox,oy);
     }
 
-    byte[] capture() {
+    byte[] capture(boolean chromaKey) {
         var p=mc.player;
         var appearance=p.getSkin();
         Identifier id=appearance.body().texturePath();
@@ -128,7 +128,7 @@ final class MonitorCamera {
             if (skin==null) throw new IllegalStateException("Missing player skin");
             skinId=id;
         }
-        raster.begin();
+        raster.begin(chromaKey);
         if (p.isInvisible()) return raster.frame();
         double x=p.getX()-lens.x,z=p.getZ()-lens.z,neck=p.getEyeY()-lens.y-.17;
         double body=Math.toRadians(p.yBodyRot),head=Math.toRadians(p.getYHeadRot());
