@@ -149,6 +149,40 @@ public final class Minecord {
     }
 
     private static ServerSettings settings;
+    private static void notifyCredit(java.util.UUID id,GameLibrary wallet) {
+        sessions.forEach((other,remote)->{
+            if (id.equals(remote.account) && remote.active(other)) {
+                reply(other,"bankBalance",remote.token.toString(),wallet.encode());
+                reply(other,"bankChanged",remote.token.toString(),"");
+            }
+        });
+    }
+
+    private static int giveEmers(net.minecraft.commands.CommandSourceStack source,String name,String input) {
+        long amount=MineBank.grantAmount(input);
+        if (amount==0 || identities==null) {
+            source.sendFailure(net.minecraft.network.chat.Component.literal(
+                amount==0?"Use a positive amount such as 500 or 12.50.":"MineBank unavailable."));
+            return 0;
+        }
+        var server=source.getServer();
+        identities.grantEmers(name,amount).whenComplete((grant,error)->server.execute(()->{
+            if (error!=null) {
+                LOG.log(System.Logger.Level.WARNING,"MineBank grant failed",error);
+                source.sendFailure(net.minecraft.network.chat.Component.literal("MineBank write failed."));
+            } else if (grant==null) {
+                source.sendFailure(net.minecraft.network.chat.Component.literal("Unknown MineID: "+name));
+            } else if (grant.wallet()==null) {
+                source.sendFailure(net.minecraft.network.chat.Component.literal("MineBank balance limit exceeded."));
+            } else {
+                notifyCredit(grant.id(),grant.wallet());
+                String message="Granted "+java.math.BigDecimal.valueOf(amount,2)+" EMR to "+grant.name();
+                source.sendSuccess(()->net.minecraft.network.chat.Component.literal(message),true);
+            }
+        }));
+        return 1;
+    }
+
     private static int applySettings(net.minecraft.commands.CommandSourceStack source,String key,boolean value) {
         try {
             if (key==null) settings.load();
@@ -188,6 +222,11 @@ public final class Minecord {
                     com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(ctx->applySettings(ctx.getSource(),key,
                         com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx,"enabled")))));
             }
+            root.then(net.minecraft.commands.Commands.literal("give")
+                .then(net.minecraft.commands.Commands.argument("mineid",com.mojang.brigadier.arguments.StringArgumentType.word())
+                    .then(net.minecraft.commands.Commands.argument("amount",com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .executes(ctx->giveEmers(ctx.getSource(),ctx.getArgument("mineid",String.class),
+                            ctx.getArgument("amount",String.class))))));
             dispatcher.register(root);
         });
         PayloadTypeRegistry.clientboundPlay().register(DiskPacket.TYPE,DiskPacket.CLIENTBOUND);
@@ -401,12 +440,7 @@ public final class Minecord {
         var server=s.level.getServer();
         identities.banking(player.getUUID(),s.account,request).whenComplete((result,error)->server.execute(()->{
             if (error==null && result.recipient()!=null) {
-                sessions.forEach((other,remote)->{
-                    if (result.recipient().equals(remote.account) && remote.active(other)) {
-                        reply(other,"bankBalance",remote.token.toString(),result.credited().encode());
-                        reply(other,"bankChanged",remote.token.toString(),"");
-                    }
-                });
+                notifyCredit(result.recipient(),result.credited());
             }
             if (sessions.get(player)!=s || !s.active(player)) return;
             s.bankPending=false;

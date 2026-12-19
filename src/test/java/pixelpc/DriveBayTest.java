@@ -26,6 +26,9 @@ public class DriveBayTest implements ModInitializer {
             net.minecraft.network.chat.Component.literal("test"),null,null);
         var admin=user.withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS);
         if (node==null || node.canUse(user) || !node.canUse(admin)) throw new AssertionError("Mine-OS permissions");
+        String give="mineos give Trader 512.25";
+        if (!dispatcher.parse(give,user).getReader().canRead()
+                || dispatcher.parse(give,admin).getReader().canRead()) throw new AssertionError("Grant permissions");
         for (var key:ServerSettings.KEYS) {
             String command="mineos "+key+" false";
             if (!dispatcher.parse(command,user).getReader().canRead()

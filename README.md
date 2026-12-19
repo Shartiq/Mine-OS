@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.67.0
+# Mine-OS · Pixel PC 0.67.1
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,7 +6,7 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.67.0
+## What's new in 0.67.1
 
 Steamine blocks overlapping purchases of the same license across sessions. First boot shows full theme names and compact settings labels. The browser bookmarks heading follows the game language. See the new Survival starter checklist and offline backup instructions below.
 
@@ -108,7 +108,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.67.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.67.1.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -124,6 +124,8 @@ The backup contains the full world except its session lock, Mine-OS client setti
 Run python src/test/recovery.py with both the legacy 0.61.0 and current JARs in dist to check the mod data formats.
 
 ## Server controls
+
+Use /mineos give Trader 512.25 to credit 512.25 Emers to an existing MineID, even offline. Replace Trader with the MineID login. Only administrators and the console can issue grants. Enter a positive amount with up to two decimal places. Check the confirmation or MineBank history before repeating the command.
 
 Administrators and the console can run /mineos to inspect this world's settings. Run /mineos voice false to disable calls or replace voice with another key. Use true to enable it again. Changes are saved in mine-os.properties inside the world folder. Run /mineos reload after editing the file. Invalid values leave the running settings unchanged. On a first load error the six features stay off until the file is fixed.
 
@@ -354,7 +356,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.67.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.67.1.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

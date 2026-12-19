@@ -27,6 +27,9 @@ public class AtmTest {
         assert purchase!=null && purchase.buying();
         for (String bad:List.of("1 buy diamond 1 1000","0 buy diamond 1 800","0 buy diamond_ore 1 1000",
                 "0 buy ender_pearl 17 2669","0 buy diamond 0 0","0 buy diamond 65 65000")) assert parse(bad)==null;
+        assert MineBank.grantAmount("512")==51200 && MineBank.grantAmount("0.01")==1;
+        for (var bad:List.of("-1","0","0.001","1e6","NaN","100000000","1.234"))
+            assert MineBank.grantAmount(bad)==0;
         var sale=parse("0 2 diamond 2 1600");
         var root=Files.createTempDirectory("atm");
         var owner=UUID.randomUUID();
@@ -61,13 +64,22 @@ public class AtmTest {
             try (var store=new MineIdStore(root)) {
                 assert store.library(account,false).join().balance()==600;
                 assert store.banking(owner,account,"send 0 Missing 1").join().message().startsWith("stale ");
+                assert store.grantEmers("Unknown",1).join()==null;
+                assert store.grantEmers("Trader",-1).join().wallet()==null;
+                assert store.grantEmers("Trader",MineBank.MAX).join().wallet()==null;
+                var grant=store.grantEmers("trader",MineBank.grantAmount("512.25")).join();
+                assert grant.id().equals(account) && grant.wallet().balance()==51825 && grant.wallet().mine();
+            }
+            try (var store=new MineIdStore(root)) {
+                var result=store.banking(owner,account,"sync").join();
+                assert result.wallet().balance()==51825 && result.message().contains("adminGrant - 51225");
                 Files.move(root.resolve("bank.dat"),root.resolve("saved.dat"));
                 Files.createDirectory(root.resolve("bank.dat"));
                 try {
                     sale.settle(store,account,()->{stack[0]-=2;return 2;},()->stack[0]=7);
                     throw new AssertionError("Committed despite write failure");
                 } catch (IOException expected) {
-                    assert stack[0]==7 && store.library(account,false).join().balance()==600;
+                    assert stack[0]==7 && store.library(account,false).join().balance()==51825;
                 }
             }
         } finally {

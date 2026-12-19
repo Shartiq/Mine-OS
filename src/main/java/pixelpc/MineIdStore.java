@@ -201,6 +201,19 @@ final class MineIdStore implements AutoCloseable {
         });
     }
 
+    // Only invoked by the operator command, never by the bank packet dispatcher.
+    record Grant(UUID id,String name,GameLibrary wallet) {}
+    CompletableFuture<Grant> grantEmers(String name,long amount) {
+        return run(()->{
+            try {
+                load();
+                var target=index.get(name);
+                if (target==null) return null;
+                return new Grant(target.id,target.name,bank.grant(target.id,amount));
+            } catch (IOException e) { throw new CompletionException(e); }
+        });
+    }
+
     CompletableFuture<MineBank.Result> banking(UUID owner,UUID account,String request) {
         return run(()->{
             try {

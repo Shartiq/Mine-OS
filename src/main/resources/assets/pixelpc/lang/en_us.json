@@ -126,6 +126,7 @@
   "gui.pixelpc.steamine.sync": "Syncing",
   "gui.pixelpc.steamine.libraryError": "MineID unavailable. Try again",
   "gui.pixelpc.steamine.funds": "Not enough Emers",
+  "gui.pixelpc.bank.adminGrant": "Admin grant",
   "gui.pixelpc.bank.incoming": "Emer transfer received",
   "gui.pixelpc.bank.cards": "Cards",
   "gui.pixelpc.bank.savings": "Savings",

@@ -126,6 +126,7 @@
   "gui.pixelpc.steamine.sync": "Синхронізація",
   "gui.pixelpc.steamine.libraryError": "Помилка MineID. Спробуй ще раз",
   "gui.pixelpc.steamine.funds": "Недостатньо емерів",
+  "gui.pixelpc.bank.adminGrant": "Видача адміном",
   "gui.pixelpc.bank.incoming": "Отримано переказ в емерах",
   "gui.pixelpc.bank.cards": "Картки",
   "gui.pixelpc.bank.savings": "Заощадження",

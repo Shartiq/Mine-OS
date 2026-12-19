@@ -149,6 +149,24 @@ final class MineBank implements PokerRooms.Ledger {
     }
 
     // Inventory exchanges run on the server thread. Serialize them with worker updates.
+    static long grantAmount(String input) {
+        if (!input.matches("[0-9]{1,8}(\\.[0-9]{1,2})?")) return 0;
+        return new java.math.BigDecimal(input).movePointRight(2).longValueExact();
+    }
+
+    synchronized GameLibrary grant(UUID id,long amount) throws IOException {
+        if (amount<=0 || amount>MAX) return null;
+        var data=read();
+        var before=wallet(data,id);
+        if (amount>MAX-before.balance()) return null;
+        var after=new GameLibrary(before.balance()+amount,before.mine());
+        var next=(Properties)data.clone();
+        next.setProperty("wallet."+id,after.encode());
+        record(next,id,System.currentTimeMillis()/1000,"adminGrant","-",amount);
+        commit(next);
+        return after;
+    }
+
     synchronized long exchange(UUID id,String item,int count) throws IOException {
         return resourceExchange(id,item,count,false);
     }
