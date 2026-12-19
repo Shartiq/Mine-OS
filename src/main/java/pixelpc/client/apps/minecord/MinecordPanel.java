@@ -57,7 +57,16 @@ final class MinecordPanel {
     private final Map<Integer,Minecord.Message> authors=new HashMap<>();
     private final ProfileTextures textures=new ProfileTextures();
     private final ProfileCard card;
-    void dispose() { stopInput(); audio.close(); feeds.clear(); textures.trim(0); }
+    void dispose() {
+        active=visible=backgroundVideo=false;
+        camera=null;
+        cameraWait=0;
+        voice="";
+        stopInput();
+        audio.close();
+        feeds.clear();
+        textures.trim(0);
+    }
     private static final MineProfile OFFLINE=MineProfile.DEFAULT.forViewer(false);
     private MineProfile profile(UUID id) {
         return profiles.getOrDefault(id,mc.player!=null && accountId.equals(id)?MineProfile.DEFAULT:OFFLINE);
@@ -111,16 +120,52 @@ final class MinecordPanel {
     }
     int limit() { return card.open()?card.limit():create.isEmpty()?Minecord.LIMIT:16; }
 
+    private boolean backgroundVideo;
+
     void focus(boolean show) {
         visible=show;
-        if (show) newMessage=false;
-        else { stopInput(); padsOpen=false; stopCamera(); feeds.clear(); }
+        backgroundVideo=!show && active && !voice.isEmpty() && (camera!=null || feeds.showing());
+        if (show) { newMessage=false; return; }
+        // Never start a pending capture in the background. A held key is not consent for Auto.
+        consent=padsOpen=adjusting=false;
+        pads.stop();
+        if (!automatic) audio.release();
+        if (cameraWait>0) stopCamera();
+        if (camera!=null) camera.look.cursor(-1,-1);
+        if (!backgroundVideo) feeds.clear();
+    }
+
+    boolean pip() { return backgroundVideo && active && !visible && !voice.isEmpty(); }
+    void restoreVideo() { if (feeds.any()) feeds.reveal(); }
+
+    CallPreview preview() {
+        if (visible || !active || voice.isEmpty()) return null;
+        if (pip() && feeds.any()) return CallPreview.VIDEO;
+        return automatic && audio.talking()?CallPreview.MIC:null;
+    }
+
+    void drawPreview(GuiGraphicsExtractor g,int mx,int my) {
+        var box=preview();
+        if (box==null || mc.player==null) return;
+        int x=box.x(),y=box.y();
+        g.nextStratum();
+        g.fill(x+2,y+2,x+box.width()+2,y+box.height()+2,0x77030812);
+        g.fill(x,y,x+box.width(),y+box.height(),box.hit(mx,my)?ACCENT:0xff384563);
+        g.fill(x+1,y+1,x+box.width()-1,y+box.height()-1,0xff121929);
+        if (box==CallPreview.VIDEO) feeds.corner(g,mc.player.getUUID(),x+2,y+2);
+        int bar=y+box.height()-13;
+        int light=controls.blocked()?0xffff7979:automatic?GREEN:GREY;
+        g.fill(x+5,bar+3,x+10,bar+8,light);
+        String state=controls.deaf()?"Deaf":controls.muted()?"Mute":automatic?"Auto":"PTT";
+        g.text(font,"Minecord",x+13,bar+1,WHITE,false);
+        g.text(font,state,x+box.width()-font.width(state)-5,bar+1,light,false);
     }
 
     void open(boolean show) {
         if (active!=show && joined) command("presence",show?"on":"off","");
         active=show;
         if (!active) {
+            backgroundVideo=false;
             stopCamera();
             feeds.clear();
             card.close();
@@ -144,10 +189,14 @@ final class MinecordPanel {
         feeds.expire(ticks);
         if (cameraWait>0 && --cameraWait==0) { command("camera","off",""); notice("camError"); }
         if (camera!=null) cameraTick();
+        if (backgroundVideo && camera==null && !feeds.any()) {
+            backgroundVideo=false;
+            command("pip","off","");
+        }
         textures.trim(64);
         if (cooldown>0) cooldown--;
         if (!active || voice.isEmpty()) return;
-        if (controls.blocked() || !visible || !mc.isWindowActive() || !available()) {
+        if (controls.blocked() || (!visible && !automatic) || !mc.isWindowActive() || !available()) {
             stopInput();
             return;
         }
@@ -185,7 +234,7 @@ final class MinecordPanel {
     }
 
     private boolean cameraAvailable() {
-        return visible && active && !voice.isEmpty() && available() && mc.level!=null
+        return (visible || pip() && camera!=null) && active && !voice.isEmpty() && available() && mc.level!=null
             && Hardware.hasWebcam(mc.level.getBlockState(monitor))
             && ClientPlayNetworking.canSend(VideoFrame.TYPE);
     }
@@ -218,7 +267,7 @@ final class MinecordPanel {
         }
     }
     void receive(VideoFrame packet) {
-        if (visible && active && !voice.isEmpty() && voice.equals(packet.channel()) && available()
+        if ((visible || pip()) && active && !voice.isEmpty() && voice.equals(packet.channel()) && available()
                 && packet.pixels().length==VideoFrame.SIZE && !mc.isBlocked(packet.sender()))
             feeds.add(packet,ticks);
     }
@@ -307,7 +356,7 @@ final class MinecordPanel {
                 boolean requested=cameraWait>0;
                 cameraWait=0;
                 if (id.equals("on")) {
-                    if (requested && voice.equals(value) && cameraAvailable()) {
+                    if (visible && requested && voice.equals(value) && cameraAvailable()) {
                         feeds.reveal();
                         camera=new MonitorCamera(mc,monitor);
                     } else command("camera","off","");
@@ -323,6 +372,7 @@ final class MinecordPanel {
                 catch (IllegalArgumentException ignored) {}
             }
             case "voice" -> {
+                backgroundVideo=false;
                 stopCamera();
                 feeds.clear();
                 audio.close();
@@ -671,7 +721,7 @@ final class MinecordPanel {
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {
-        if (camera!=null) camera.look.cursor(mx,my);
+        if (visible && camera!=null) camera.look.cursor(mx,my);
         g.fill(4,21,420,216,BASE);
         if (!available()) { centered(g,tr("offline"),4,420,110,WHITE); return; }
         sidebar(g,mx,my);

@@ -29,6 +29,7 @@ final class Apps {
     private final UUID token,account;
     private final ShortcutGrid grid;
     private final LinkedHashMap<String,DesktopApp> icons=new LinkedHashMap<>();
+    private final pixelpc.client.apps.minecord.App cord;
     private final pixelpc.client.apps.notes.App notes;
     private final pixelpc.client.apps.files.App files;
     private final Drive personal;
@@ -60,9 +61,10 @@ final class Apps {
             find(pixelpc.client.apps.minebank.App.class).bind(token,request->
                 ClientPlayNetworking.send(new Control("bank",token.toString(),request)));
         }
+        cord=guest?null:find(pixelpc.client.apps.minecord.App.class);
         session=new AppSession(catalog,view->{
             if (ClientPlayNetworking.canSend(Control.TYPE))
-                ClientPlayNetworking.send(new Control("view",Integer.toString(view),""));
+                ClientPlayNetworking.send(new Control("view",Integer.toString(view),cord!=null && cord.backgroundVideo()?"pip":""));
         },new WindowLayout(guest?null:layouts.resolve(device+"-windows.properties")));
         if (signed) {
             var bank=find(pixelpc.client.apps.minebank.App.class);
@@ -88,7 +90,6 @@ final class Apps {
                 notifications.post("MineCloud",Component.translatable("gui.pixelpc.bank."+status).getString(),files)));
         }
         if (!guest) {
-            var cord=find(pixelpc.client.apps.minecord.App.class);
             find(pixelpc.client.apps.mineium.App.class).services(service->{
                 if (service.equals("files")) {
                     session.open(files);
@@ -527,6 +528,20 @@ final class Apps {
                 else files.desktopAction(contextKey==null?0:Integer.parseInt(contextKey.substring(1)),action);
             }
         }
+    }
+
+    private boolean canPreview() {
+        return cord!=null && tabs.contains(cord) && tabs.selected!=cord && menuX<0 && dragging==null && !grid.captured();
+    }
+    boolean previewHit(double x,double y) {
+        return canPreview() && cord.previewHit(x,y);
+    }
+    void restorePreview() {
+        cord.restoreVideo();
+        session.open(cord);
+    }
+    void drawPreview(GuiGraphicsExtractor g,int mx,int my) {
+        if (canPreview()) cord.drawPreview(g,mx,my);
     }
 
     void render(GuiGraphicsExtractor g,int mx,int my) {

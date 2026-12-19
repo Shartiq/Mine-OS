@@ -329,7 +329,9 @@ final class DesktopScreen extends Screen {
     private void drawDesktop(GuiGraphicsExtractor g,int mx,int my) {
         boolean overlay=welcome!=null || setup!=null || menu || about || settings || profile.open || tools.active();
         overlay|=apps.tasks.open;
-        apps.render(g,overlay?-1:mx,overlay?-1:my);
+        boolean covered=overlay || apps.previewHit(mx,my);
+        apps.render(g,covered?-1:mx,covered?-1:my);
+        if (!overlay) apps.drawPreview(g,mx,my);
         if (welcome!=null) { drawWelcome(g,mx,my); return; }
         if (apps.tasks.open) { g.nextStratum(); apps.tasks.draw(g,mx,my); return; }
         tools.tray.draw(g,mx,my,!overlay,language);
@@ -709,6 +711,10 @@ final class DesktopScreen extends Screen {
             if (event.button()==0) tools.click(x,y); else tools.close();
             return true;
         }
+        if (!menu && !about && apps.previewHit(x,y)) {
+            if (event.button()==0) apps.restorePreview();
+            return true;
+        }
         if (event.button()!=0) {
             if (menu || about) return false;
             if (event.button()==1 && y>=BAR && y<H && x>=0 && x<W) {
@@ -863,7 +869,8 @@ final class DesktopScreen extends Screen {
         if (tools.active()) { tools.scroll(vertical); return true; }
         if (profile.open) { profile.scroll(vertical); return true; }
         if (menu) return apps.pageScroll(vertical);
-        return !about && !settings && apps.scroll((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120,vertical);
+        double dx=(x-width/2.0)/scale()+W/2.0,dy=(y-height/2.0)/scale()+120;
+        return !about && !settings && (apps.previewHit(dx,dy) || apps.scroll(dx,dy,vertical));
     }
 
     @Override

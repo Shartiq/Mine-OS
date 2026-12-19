@@ -90,10 +90,10 @@ public final class Minecord {
     private static final class Session {
         final ServerLevel level;
         final BlockPos pos;
-        boolean joined,present,video,watching;
+        boolean joined,present,video,watching,pip;
         long nextFrame;
         boolean cameraReady() {
-            return joined && present && watching && !voice.isEmpty() && Hardware.hasWebcam(level.getBlockState(pos));
+            return joined && present && (watching || pip && video) && !voice.isEmpty() && Hardware.hasWebcam(level.getBlockState(pos));
         }
         final Map<UUID,MineProfile> known=new HashMap<>();
         String room="", voice="";
@@ -914,17 +914,25 @@ public final class Minecord {
             stopVideo(p,s);
             return;
         }
-        if (cmd.action().equals("view")) {
-            s.watching=id.equals("1");
+        if (cmd.action().equals("pip") && id.equals("off")) {
+            s.pip=false;
             if (!s.watching) stopVideo(p,s);
-            if (id.matches("[0-35-7]")) preview(s,Integer.parseInt(id));
+            return;
+        }
+        if (cmd.action().equals("view")) {
+            if (!id.matches("[0-35-7]")) return;
+            s.pip=!id.equals("1") && cmd.value().equals("pip") && (s.watching || s.pip)
+                && s.joined && s.present && !s.voice.isEmpty();
+            s.watching=id.equals("1");
+            if (!s.watching && !s.pip) stopVideo(p,s);
+            preview(s,Integer.parseInt(id));
             return;
         }
         if (!s.joined || !chat(p,s)) return;
         if (cmd.action().equals("camera")) {
             if (!id.equals("on") || !s.voice.equals(cmd.value())) return;
             if (!settings.allows("camera")) { reply(p,"camera","off",""); reply(p,"restricted","camera",""); return; }
-            if (!s.cameraReady()) { reply(p,"camera","missing",""); return; }
+            if (!s.watching || !s.cameraReady()) { reply(p,"camera","missing",""); return; }
             if (!s.video && sessions.values().stream().filter(t->t.video && s.voice.equals(t.voice)).count()>=4) {
                 reply(p,"camera","full","");
                 return;
@@ -937,6 +945,7 @@ public final class Minecord {
             boolean present=id.equals("on");
             if (present!=s.present) {
                 s.present=present;
+                if (!present) s.pip=false;
                 if (!present && !s.voice.isEmpty()) {
                     stopVideo(p,s);
                     s.voice="";
@@ -993,6 +1002,7 @@ public final class Minecord {
                 var channel=rooms.find(id);
                 if (!id.isEmpty() && (channel==null || !channel.voice())) return;
                 stopVideo(p,s);
+                s.pip=false;
                 s.voice=id;
                 reply(p,"voice",id,"");
                 roster();
@@ -1019,7 +1029,7 @@ public final class Minecord {
         s.nextFrame=s.level.getGameTime()+(camera==null?2:camera.interval);
         var verified=new VideoFrame(p.getUUID(),s.voice,camera==null?frame.pixels():camera.frame(frame.pixels()));
         sessions.forEach((viewer,target)->{
-            if (viewer!=p && target.present && target.watching && s.voice.equals(target.voice) && chat(viewer,target)
+            if (viewer!=p && target.present && (target.watching || target.pip) && s.voice.equals(target.voice) && chat(viewer,target)
                     && ServerPlayNetworking.canSend(viewer,VideoFrame.TYPE)) ServerPlayNetworking.send(viewer,verified);
         });
     }

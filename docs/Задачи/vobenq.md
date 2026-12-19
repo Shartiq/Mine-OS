@@ -118,7 +118,9 @@ java -ea -cp build/tests pixelpc.client.VoiceLevelsTest
 
 ## CAM-05 · Minecord picture-in-picture
 
-Assigned to vobenq. Minimize Minecord during a voice call without leaving the channel or interrupting audio. If video is already on, keep the feed in a small corner window on the Mine-OS desktop. Never enable the camera automatically. Preserve mute and deafen. Restore the full view on click without rejoining. Stop the preview when the camera is disabled or removed. Leaving voice, signing out or closing the desktop must release the stream. Verify with two players, both with and without video, and repeat minimize and restore at several GUI scales.
+Ветка `vobenq/cam-05-minecord-pip` продолжает BETA-09. При сворачивании активное видео остаётся в правом нижнем углу. Клик возвращает в текущий звонок. Без видео индикатор появляется только при включённом Auto. Ручная передача прекращается при потере фокуса, Mute и Deafen сохраняются. Сервер разрешает новый запуск камеры только из открытого Minecord.
+
+`src/test/pip.ps1` проверяет 20 циклов сворачивания, четыре размера интерфейса, режим без видео, состояние Mute и Deafen, остановку входящего видео и закрытие рабочего стола. Проверки пройдены на тестовой Standard. Следующий шаг — звонок двух игроков. Свернуть окно с видео и без него, открыть другое приложение, вернуться по клику, снять веб-камеру и выйти из MineID. Проверить, что собеседник перестаёт получать видео и звук после выхода.
 
 ## CAM-01 · Camera quality
 
