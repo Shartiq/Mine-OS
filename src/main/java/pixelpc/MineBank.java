@@ -150,10 +150,13 @@ final class MineBank implements PokerRooms.Ledger {
 
     // Inventory exchanges run on the server thread. Serialize them with worker updates.
     synchronized long exchange(UUID id,String item,int count) throws IOException {
-        long amount=AtmPrices.total(item,count);
+        return resourceExchange(id,item,count,false);
+    }
+    synchronized long resourceExchange(UUID id,String item,int count,boolean buying) throws IOException {
+        long amount=buying?-AtmPrices.cost(item,count):AtmPrices.total(item,count);
         var data=read();
         var before=wallet(data,id);
-        if (amount>MAX-before.balance()) return -1;
+        if (amount>MAX-before.balance() || amount < -before.balance()) return -1;
         var after=new GameLibrary(before.balance()+amount,before.mine());
         var next=(Properties)data.clone();
         next.setProperty("wallet."+id,after.encode());

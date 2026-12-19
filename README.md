@@ -239,6 +239,8 @@ Click the mode in the header to cycle quality. All modes transmit 128×72 frames
 
 ### MineBank and the ATM
 
+Use **Buy** in Survival to spend MineBank Emers on resources. Choose an item and quantity, review the total and confirm. Purchases cost 125% of the sale price rounded up to the nearest 0.01 Ɛ. For example, a diamond costs 10 Ɛ. Ore blocks, raw metals and ancient debris are sale-only. The full order must fit into the hotbar or main inventory. The MineBank ledger shows the item, quantity and signed amount.
+
 Use **Start → MineBank** with a MineID. Issue a card, review purchases or transfer to another MineID by name. Flexible savings allow withdrawals. A term deposit locks at least 1 Ɛ for 24 hours. Claim it after maturity.
 
 Open **Careers → All jobs** to choose a shift. Deliver parcels through a maze, switch on lamps, repeat a melody, match artifacts, solve a sliding puzzle, copy pixel art or sort packages. Each profession tracks its own progress and pay.

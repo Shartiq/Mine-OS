@@ -6,6 +6,7 @@ import java.util.*;
 public final class AtmPrices {
     private AtmPrices() {}
     public static final Map<String,Integer> ITEMS;
+    public static final Map<String,Integer> SHOP;
     static {
         var prices=new LinkedHashMap<String,Integer>();
         for (String entry:List.of("coal:15","copper:8","iron:50","gold:100","redstone:10",
@@ -46,6 +47,20 @@ public final class AtmPrices {
         prices.put("heart_of_the_sea",3500);
         prices.put("nether_star",10000);
         ITEMS=Collections.unmodifiableMap(prices);
+        var shop=new LinkedHashMap<String,Integer>();
+        prices.forEach((item,price)->{
+            // Ore drops and smelting yields can be worth more than the raw material.
+            if (!item.endsWith("_ore") && !item.startsWith("raw_") && !item.equals("ancient_debris"))
+                shop.put(item,Math.ceilDiv(price*5,4));
+        });
+        SHOP=Collections.unmodifiableMap(shop);
+    }
+
+    public static long cost(String item,int count) {
+        Integer price=SHOP.get(item);
+        if (price==null || count<1 || count>(item.equals("ender_pearl")?16:64))
+            throw new IllegalArgumentException("Invalid ATM purchase");
+        return (long)price*count;
     }
 
     public static long total(String item,int quantity) {

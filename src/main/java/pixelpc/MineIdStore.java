@@ -158,6 +158,9 @@ final class MineIdStore implements AutoCloseable {
         });
     }
 
+    long purchaseResource(UUID account,String item,int count) throws IOException {
+        return bank.resourceExchange(account,item,count,true);
+    }
     long exchange(UUID authenticatedAccount,String item,int count) throws IOException {
         return bank.exchange(authenticatedAccount,item,count);
     }

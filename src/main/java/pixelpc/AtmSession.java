@@ -68,6 +68,7 @@ final class AtmSession {
         nextSale=level.getGameTime()+5;
         int slot=sale.slot(),count=sale.count();
         var inventory=player.getInventory();
+        if (sale.buying()) { buy(sale,store); return; }
         var stack=inventory.getItem(slot);
         var id=BuiltInRegistries.ITEM.getKey(stack.getItem());
         String item=id.getPath();
@@ -90,6 +91,42 @@ final class AtmSession {
         }
         if (balance<0) result("limit",0,0);
         else result("sold",sale.amount(),balance);
+    }
+    private void buy(AtmSale sale,MineIdStore store) {
+        var inventory=player.getInventory();
+        var item=BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(sale.item()));
+        var unit=new net.minecraft.world.item.ItemStack(item);
+        if (unit.isEmpty() || sale.count()>unit.getMaxStackSize()) { result("changed",0,0); return; }
+        var before=new java.util.LinkedHashMap<Integer,net.minecraft.world.item.ItemStack>();
+        var after=new java.util.LinkedHashMap<Integer,net.minecraft.world.item.ItemStack>();
+        int remaining=sale.count();
+        // Merge matching plain stacks first, then use empty slots. Never drop overflow.
+        for (int pass=0;pass<2 && remaining>0;pass++) {
+            for (int i=0;i<36 && remaining>0;i++) {
+                var stack=inventory.getItem(i);
+                if (pass==0 ? stack.isEmpty() || stack.getItem()!=item || !stack.getComponentsPatch().isEmpty()
+                            : !stack.isEmpty()) continue;
+                int add=Math.min(remaining,unit.getMaxStackSize()-stack.getCount());
+                if (add<=0) continue;
+                before.put(i,stack.copy());
+                after.put(i,unit.copyWithCount(stack.getCount()+add));
+                remaining-=add;
+            }
+        }
+        if (remaining!=0) { result("full",0,0); return; }
+        long balance;
+        try {
+            balance=sale.settle(store,account,()->{
+                after.forEach(inventory::setItem);
+                return sale.count();
+            },()->before.forEach(inventory::setItem));
+        } catch (java.io.IOException | RuntimeException failure) {
+            System.getLogger("MineBank").log(System.Logger.Level.WARNING,"ATM purchase failed",failure);
+            result("storage",0,0);
+            return;
+        } finally { inventory.setChanged(); }
+        if (balance<0) result("funds",0,0);
+        else result("bought",sale.amount(),balance);
     }
     private void result(String status,long amount,long balance) {
         reply("atmSale",status+" "+sequence+" "+amount+" "+balance);

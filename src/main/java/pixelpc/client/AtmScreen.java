@@ -22,16 +22,16 @@ final class AtmScreen extends Screen {
         PAPER=0xffeaf3ef, INK=0xff143340, MUTED=0xff45606a, RED=0xff9e3635;
     private final BlockPos pos;
     private final LoginPanel login;
-    private final List<Row> prices=new ArrayList<>();
+    private final List<Row> prices=new ArrayList<>(),shop=new ArrayList<>();
     private record Row(int slot,String id,ItemStack stack) {
-        int count() { return stack.getCount(); }
-        long price() { return AtmPrices.ITEMS.get(id); }
+        int count() { return slot==-2?stack.getMaxStackSize():stack.getCount(); }
+        long price() { return (slot==-2?AtmPrices.SHOP:AtmPrices.ITEMS).get(id); }
     }
     private Row selected;
     private String account="",status="";
     private long balance,sequence,paid;
     private int offset,quantity=1,waiting;
-    private boolean catalog,confirm,timeout;
+    private boolean buying,catalog,confirm,timeout;
 
     AtmScreen(UUID token,BlockPos pos) {
         super(Component.literal("MineBank"));
@@ -39,8 +39,10 @@ final class AtmScreen extends Screen {
         login=new LoginPanel(minecraft.font,token,true);
         for (String id:AtmPrices.ITEMS.keySet()) prices.add(new Row(-1,id,new ItemStack(
             BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id)))));
+        for (var row:prices) if (AtmPrices.SHOP.containsKey(row.id)) shop.add(new Row(-2,row.id,row.stack));
     }
     private List<Row> rows() {
+        if (buying) return shop;
         if (catalog) return prices;
         var items=new ArrayList<Row>();
         var inventory=minecraft.player.getInventory();
@@ -67,7 +69,7 @@ final class AtmScreen extends Screen {
                 timeout=confirm=false;
                 selected=null;
                 status=parts[0];
-                if (status.equals("sold")) {
+                if (status.equals("sold") || status.equals("bought")) {
                     paid=Long.parseLong(parts[2]);
                     balance=Long.parseLong(parts[3]);
                 }
@@ -124,19 +126,20 @@ final class AtmScreen extends Screen {
         right(g,money(balance),383,12,MINT);
         button(g,"×",393,6,24,20,true);
         g.fill(0,32,424,240,PAPER);
-        button(g,tr("inventory"),10,40,112,21,!catalog);
-        button(g,tr("prices"),126,40,112,21,catalog);
+        button(g,tr("inventory"),10,40,80,21,!catalog && !buying);
+        button(g,tr("prices"),93,40,72,21,catalog);
+        button(g,tr("buy"),168,40,70,21,buying);
         var list=rows();
         offset=Math.min(offset,Math.max(0,list.size()-6));
         if (list.isEmpty()) text(g,tr("empty"),16,88,222,MUTED);
         for (int i=0;i<6 && offset+i<list.size();i++) {
             var row=list.get(offset+i);
             int y=66+i*23;
-            boolean active=selected!=null && selected.slot==row.slot;
+            boolean active=selected!=null && selected.slot==row.slot && selected.id.equals(row.id);
             g.fill(10,y,238,y+22,active?MINT:hit(10,y,228,22)?0xffd2e7df:WHITE);
             g.item(row.stack,14,y+3);
-            text(g,row.stack.getHoverName().getString(),35,y+7,catalog?135:107,INK);
-            if (!catalog) right(g,"×"+row.count(),163,y+7,MUTED);
+            text(g,row.stack.getHoverName().getString(),35,y+7,catalog || buying?135:107,INK);
+            if (!catalog && !buying) right(g,"×"+row.count(),163,y+7,MUTED);
             right(g,money(row.price()),233,y+7,GREEN);
         }
         button(g,"▲",10,209,33,22,offset>0);
@@ -144,10 +147,10 @@ final class AtmScreen extends Screen {
         text(g,(list.isEmpty()?0:offset+1)+" – "+Math.min(offset+6,list.size())+" / "+list.size(),72,216,125,MUTED);
         g.fill(246,40,414,204,WHITE);
         if (selected==null) {
-            text(g,tr(catalog?"unit":"choose"),255,54,152,INK);
-            text(g,tr(catalog?"browse":"plain"),255,75,152,MUTED);
-            if (status.equals("sold")) {
-                text(g,"+"+money(paid),255,114,150,GREEN);
+            text(g,tr(buying?"pick":catalog?"unit":"choose"),255,54,152,INK);
+            text(g,tr(buying?"fromBank":catalog?"browse":"plain"),255,75,152,MUTED);
+            if (status.equals("sold") || status.equals("bought")) {
+                text(g,(buying?"-":"+")+money(paid),255,114,150,GREEN);
                 text(g,tr("balance"),255,143,150,MUTED);
                 text(g,money(balance),255,157,150,INK);
             }
@@ -160,15 +163,15 @@ final class AtmScreen extends Screen {
                 button(g,"+",289,92,30,22,quantity<selected.count());
                 button(g,"½",323,92,32,22,true);
                 button(g,tr("all"),359,92,46,22,true);
-            } else text(g,tr("confirm"),255,99,150,RED);
-            text(g,tr("receive"),255,124,150,MUTED);
-            text(g,"+"+money(selected.price()*quantity),255,139,150,GREEN);
+            } else text(g,tr(buying?"confirmBuy":"confirm"),255,99,150,RED);
+            text(g,tr(buying?"pay":"receive"),255,124,150,MUTED);
+            text(g,(buying?"-":"+")+money(selected.price()*quantity),255,139,150,GREEN);
             boolean enabled=survival() && waiting==0 && !timeout;
             if (confirm) button(g,tr("cancel"),255,168,69,26,enabled);
-            button(g,tr(confirm?"sell":"review"),confirm?328:255,168,confirm?77:150,26,enabled);
+            button(g,tr(buying?(confirm?"buy":"reviewBuy"):(confirm?"sell":"review")),confirm?328:255,168,confirm?77:150,26,enabled);
         }
         String key=!survival()?"survival":status;
-        if (!key.isEmpty()) text(g,tr(key),248,216,172,key.equals("sold")?GREEN:RED);
+        if (!key.isEmpty()) text(g,tr(key),248,216,172,(key.equals("sold") || key.equals("bought"))?GREEN:RED);
     }
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean twice) {
         if (event.button()!=0) return true;
@@ -177,7 +180,7 @@ final class AtmScreen extends Screen {
         if (hit(393,6,24,20)) { onClose(); return true; }
         if (waiting>0 || timeout) return true;
         if (hit(10,40,228,21)) {
-            catalog=mx>=126; selected=null; confirm=false; offset=0; status="";
+            buying=mx>=168; catalog=mx>=93 && !buying; selected=null; confirm=false; offset=0; status="";
         } else if (hit(10,209,33,22)) page(-6);
         else if (hit(205,209,33,22)) page(6);
         else if (!catalog && hit(10,66,228,138)) {
@@ -196,7 +199,7 @@ final class AtmScreen extends Screen {
                 waiting=200;
                 status="waiting";
                 ClientPlayNetworking.send(new Control("atmSell",login.token.toString(),
-                    sequence+" "+selected.slot+" "+selected.id+" "+quantity+" "+selected.price()*quantity));
+                    sequence+" "+(buying?"buy":selected.slot)+" "+selected.id+" "+quantity+" "+selected.price()*quantity));
             }
         }
         return true;
