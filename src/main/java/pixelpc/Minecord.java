@@ -937,6 +937,11 @@ public final class Minecord {
             boolean present=id.equals("on");
             if (present!=s.present) {
                 s.present=present;
+                if (!present && !s.voice.isEmpty()) {
+                    stopVideo(p,s);
+                    s.voice="";
+                    roster();
+                }
                 announce(s.account);
             }
             return;
@@ -1021,13 +1026,13 @@ public final class Minecord {
 
     private static void voice(ServerPlayer p,Voice packet) {
         var s=sessions.get(p);
-        if (!chat(p,s) || s.voice.isEmpty() || !s.voice.equals(packet.channel())
+        if (!chat(p,s) || !s.present || s.voice.isEmpty() || !s.voice.equals(packet.channel())
                 || packet.pcm().length!=Voice.SIZE || !s.allow(true)) return;
         var pcm=CallHardware.transmit(CallHardware.microphone(s.level,s.pos),packet.pcm());
         if (pcm==null) return;
         Voice frame=new Voice(p.getUUID(),s.voice,pcm);
         sessions.forEach((viewer,target)->{
-            if (viewer!=p && s.voice.equals(target.voice) && chat(viewer,target)
+            if (viewer!=p && target.present && s.voice.equals(target.voice) && chat(viewer,target)
                     && ServerPlayNetworking.canSend(viewer,Voice.TYPE)) ServerPlayNetworking.send(viewer,frame);
         });
     }

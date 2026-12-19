@@ -19,6 +19,26 @@ public class NotesTest {
         assert first.text.equals("старый текст");
         first.edit("one");
         first.save();
+        // The same player can switch MineIDs without changing workstation UUID.
+        var alice=UUID.randomUUID();
+        var bob=UUID.randomUUID();
+        var privateA=new Notes(dir,a,alice);
+        privateA.load();
+        assert !privateA.failed && privateA.text.isEmpty();
+        privateA.edit("Alice only");
+        privateA.put(0,0,"Private folder",true);
+        privateA.save();
+        var privateB=new Notes(dir,a,bob);
+        privateB.load();
+        assert !privateB.failed && privateB.text.isEmpty() && privateB.list(0).size()==1;
+        privateB.edit("Bob only");
+        privateB.save();
+        var again=new Notes(dir,a,alice);
+        again.load();
+        assert again.text.equals("Alice only") && again.list(0).size()==2;
+        var elsewhere=new Notes(dir,b,alice);
+        elsewhere.load();
+        assert elsewhere.text.isEmpty();
         var second=new Notes(dir,b);
         second.load();
         assert second.text.isEmpty();

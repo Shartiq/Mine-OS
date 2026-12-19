@@ -26,7 +26,7 @@ final class Apps {
     final TaskManager tasks;
     private final AppTabs<DesktopApp> tabs;
     private final List<DesktopApp> catalog;
-    private final UUID token;
+    private final UUID token,account;
     private final ShortcutGrid grid;
     private final LinkedHashMap<String,DesktopApp> icons=new LinkedHashMap<>();
     private final pixelpc.client.apps.notes.App notes;
@@ -44,6 +44,7 @@ final class Apps {
 
     Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,boolean signed,UUID token,pixelpc.PcSpecs specs) {
         this.token=token;
+        this.account=account;
         var layouts=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mine-os-layout");
         grid=new ShortcutGrid(guest?null:layouts.resolve(device+".properties"));
         this.guest=guest;
@@ -165,6 +166,8 @@ final class Apps {
         files.volume(d,next==d?null:()->volume(next),next);
     }
     void receive(CustomPacketPayload packet) {
+        // Filter delayed mail before it reaches any app or desktop notification.
+        if (packet instanceof Control mail && !MailDelivery.accept(mail.action(),mail.target(),account,guest)) return;
         if (packet instanceof DiskPacket disk) {
             if (!token.equals(disk.session()) || guest) return;
             if (disk.action().matches("(r?cloud|plan)[0-3]")) {

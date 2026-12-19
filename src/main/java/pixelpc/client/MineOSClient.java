@@ -24,7 +24,10 @@ public final class MineOSClient implements ClientModInitializer {
                     mc.setScreen(new pixelpc.client.apps.steamine.Preview());
             });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-            (handler,mc)->Minetify.INSTANCE.disconnect());
+            (handler,mc)->{
+                VoiceAudio.disconnect();
+                Minetify.INSTANCE.disconnect();
+            });
         EntityRendererRegistry.register(Seat.TYPE,NoopRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(Minecord.Message.TYPE, (line, context) -> {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(line);

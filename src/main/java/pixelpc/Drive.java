@@ -22,6 +22,12 @@ public class Drive {
         old=config.resolve("mine-os-notes").resolve(device+".txt");
         file=config.resolve("mine-os-files").resolve(device+".vfs");
     }
+    // A device can be shared by multiple MineIDs. Its legacy files have no owner
+    // metadata, so never import them automatically into the first login.
+    protected Drive(Path config,UUID device,UUID account) {
+        old=null;
+        file=config.resolve("mine-os-files").resolve(account.toString()).resolve(device+".vfs");
+    }
     private java.util.function.Consumer<byte[]> sender;
     private boolean shared,readOnly;
     private int pending,unansweredTicks;

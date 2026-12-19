@@ -11,7 +11,19 @@ public final class VoiceAudio {
     private static final AudioFormat FORMAT=new AudioFormat(16000,16,1,true,false);
     private final AudioFormat output;
     public VoiceAudio() { this(FORMAT); }
-    public VoiceAudio(AudioFormat output) { this.output=output; }
+    @FunctionalInterface interface Input {
+        TargetDataLine acquire() throws LineUnavailableException;
+    }
+    private static final Set<VoiceAudio> capturing=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Input input;
+    private TargetDataLine capture;
+
+    public VoiceAudio(AudioFormat output) { this(output,()->AudioSystem.getTargetDataLine(FORMAT)); }
+    VoiceAudio(AudioFormat output,Input input) { this.output=output; this.input=input; }
+
+    static void disconnect() {
+        for (var audio:capturing.toArray(VoiceAudio[]::new)) audio.release();
+    }
     private final ArrayBlockingQueue<byte[]> outgoing=new ArrayBlockingQueue<>(4);
     private final Map<UUID,Speaker> speakers=new HashMap<>();
     private final VoiceLevels levels=new VoiceLevels();
@@ -62,11 +74,15 @@ public final class VoiceAudio {
         int id=++generation;
         deadline=System.nanoTime()+30_000_000_000L;
         talking=true;
+        capturing.add(this);
         Thread.ofPlatform().daemon().name("Minecord input").start(()->{
-            try (TargetDataLine mic=AudioSystem.getTargetDataLine(FORMAT)) {
+            try (TargetDataLine mic=input.acquire()) {
                 if (id!=generation) return;
                 mic.open(FORMAT,Voice.SIZE*4);
-                if (id!=generation) return;
+                synchronized(this) {
+                    if (id!=generation) return;
+                    capture=mic;
+                }
                 mic.start();
                 var gate=new Gate();
                 while (id==generation && (automatic || System.nanoTime()<deadline)) {
@@ -82,7 +98,13 @@ public final class VoiceAudio {
             } catch (LineUnavailableException | RuntimeException ex) {
                 if (id==generation) failed=true;
             } finally {
-                synchronized(this) { if (id==generation) talking=false; }
+                synchronized(this) {
+                    if (id==generation) {
+                        capture=null;
+                        talking=false;
+                        capturing.remove(this);
+                    }
+                }
             }
         });
     }
@@ -91,6 +113,11 @@ public final class VoiceAudio {
         generation++;
         talking=false;
         outgoing.clear();
+        capturing.remove(this);
+        // A driver may be blocked in read(). Close the old line off the game thread.
+        var line=capture;
+        capture=null;
+        if (line!=null) Thread.ofPlatform().daemon().name("Minecord release").start(line::close);
     }
 
     public byte[] poll() { return outgoing.poll(); }
