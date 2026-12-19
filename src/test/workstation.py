@@ -158,4 +158,46 @@ with ZipFile("dist/pixelpc-0.66.0.jar") as jar:
     assert len(chair) == 8
     for d, half in itertools.product(directions, ["lower", "upper"]):
         assert chair[f"facing={d},half={half}"]["model"].endswith("chair_"+half)
+
+    # Vanilla inputs available without commands in an ordinary Survival world.
+    from collections import Counter
+    vanilla = set("""
+        iron_ingot copper_ingot redstone crafting_table glass_pane emerald hopper gold_ingot
+        lapis_lazuli quartz diamond black_wool leather stone_button black_concrete gold_nugget
+        amethyst_shard dark_oak_slab string paper iron_nugget iron_bars black_carpet
+    """.split())
+    reachable = {"minecraft:" + item for item in vanilla}
+    inputs = {}
+    items = {"pixelpc:" + name.split("/")[-1][:-5] for name in jar.namelist()
+             if name.startswith(prefix + "items/") and name.endswith(".json")}
+    for name in jar.namelist():
+        if not name.startswith("data/pixelpc/recipe/") or not name.endswith(".json"):
+            continue
+        recipe = json.loads(jar.read(name))
+        if recipe["type"] == "minecraft:crafting_shaped":
+            rows = recipe["pattern"]
+            assert 1 <= len(rows) <= 3 and all(1 <= len(r) == len(rows[0]) <= 3 for r in rows), name
+            parts = [recipe["key"][ch] for row in rows for ch in row if ch != " "]
+        else:
+            assert recipe["type"] == "minecraft:crafting_shapeless", name
+            parts = recipe["ingredients"]
+        assert 1 <= len(parts) <= 9, name
+        result = recipe["result"]
+        inputs[result["id"]] = Counter(parts)
+        if result["id"] == "pixelpc:desk":
+            assert result["count"] == 3
+    while True:
+        added = {item for item, parts in inputs.items() if set(parts) <= reachable} - reachable
+        if not added:
+            break
+        reachable.update(added)
+    missing = (items | set(inputs)) - reachable
+    assert not missing, {item: set(inputs.get(item, {})) - reachable for item in missing}
+    kit = "assembly_bench tower board_mini cpu_m1 ram_8 gpu_4 hdd_128 monitor keyboard chair desk"
+    total = sum((inputs["pixelpc:" + item] for item in kit.split()), Counter())
+    assert {k.removeprefix("minecraft:"): v for k, v in total.items()} == dict(
+        iron_ingot=25, redstone=13, copper_ingot=7, gold_ingot=2, gold_nugget=9, quartz=6,
+        lapis_lazuli=1, glass_pane=5, stone_button=3, iron_bars=1, crafting_table=1,
+        dark_oak_slab=3, black_wool=2, black_carpet=2, leather=2), total
+    print(f"Verified {len(items)} Survival items and starter crafting totals.")
 print("Verified desk joins, webcam and keyboard combinations, eight microphone angles, mouse orientation, speakers, discs and chair halves.")

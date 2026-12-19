@@ -111,6 +111,15 @@ public class DriveBayTest implements ModInitializer {
         var lookup=net.minecraft.data.registries.VanillaRegistries.createLookup();
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(batch -> batch.apply());
         var access=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var starter=create("assembly_bench");
+        add(starter.rig,"tower","board_mini","cpu_m1","ram_8","gpu_4");
+        var desktop=create("tower");
+        if (!desktop.rig.insert(starter.rig.finish()).isEmpty()) throw new AssertionError("Starter placement");
+        desktop.install(item("hdd_128"));
+        if (!desktop.installSystem(Edition.LITE)) throw new AssertionError("Starter installation");
+        var boot=reload(desktop,access).specs();
+        if (boot.system()!=Edition.LITE || boot.installed()!=Edition.LITE || boot.ram()!=8
+                || boot.gpu()!=4 || boot.disk()!=Medium.hdd_128) throw new AssertionError(boot);
         var laptop=create("minebook_one");
         var serial=laptop.address();
         var portable=item("minebook_one");

@@ -142,6 +142,16 @@ On a new client installation, the first non-guest login offers a three-step setu
 
 For a quick test, place the standalone `pixelpc:computer` and right-click it. This retro machine has limited hardware. Use a tower for apps that need a newer OS.
 
+### Survival starter workstation
+
+Craft one assembly bench, tower, Mini board, M1, 8 GB RAM, G4, 128 GB HDD, monitor, keyboard kit, chair and one batch of three desks. The crafting inputs below count finished vanilla ingredients. Keep a second crafting table for your own use.
+
+- 25 iron ingots, 13 redstone dust, 7 copper ingots, 2 gold ingots, 9 gold nuggets, 6 Nether quartz and 1 lapis lazuli
+- 5 glass panes, 3 stone buttons, 1 iron bars item and 1 crafting table
+- 3 dark oak slabs, 2 black wool, 2 black carpets and 2 leather
+
+At the bench, insert the tower, Mini board, M1, RAM and G4 in that order. Collect the assembled tower with an empty hand. Insert the HDD after placement with the power off. This build supports Lite and Standard. After installing Lite, restart and check that the OS selection persists.
+
 For a modular workstation, place three desk sections in a row, a monitor in the middle and a tower immediately to its right. Right-click the monitor with the keyboard kit. Place the chair in front, leave room for the backrest and right-click to sit. Right-click the tower to toggle power, then right-click the monitor. Press Shift to stand up.
 
 | Creative test command | Item |
