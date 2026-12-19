@@ -108,6 +108,17 @@ Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loa
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
+## Offline backup and recovery
+
+Close the game and stop the server first. With Python 3.11 or later, run the following commands from the repository. Replace the example paths with your own. Use a new destination for every run.
+
+    python tools/save_recovery.py backup "instance/saves/My World" "backups/before-update" --client "instance"
+    python tools/save_recovery.py restore "backups/before-update" "restored-copy"
+
+The backup contains the full world except its session lock, Mine-OS client settings, local projects and Minetify media. Omit --client for a server-only backup. Keep it private because it contains account and personal data. The tool checks SHA-256 digests and refuses to overwrite existing folders. To roll back, use the matching old mod version and load the restored world folder as a separate save. Use the restored config and minetify folders in a separate client instance.
+
+Run python src/test/recovery.py with both the legacy 0.61.0 and current JARs in dist to check the mod data formats.
+
 ## Server controls
 
 Administrators and the console can run /mineos to inspect this world's settings. Run /mineos voice false to disable calls or replace voice with another key. Use true to enable it again. Changes are saved in mine-os.properties inside the world folder. Run /mineos reload after editing the file. Invalid values leave the running settings unchanged. On a first load error the six features stay off until the file is fixed.
