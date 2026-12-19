@@ -42,6 +42,8 @@ final class MinecordPanel {
     private final CameraFeeds feeds;
     private MonitorCamera camera;
     private CameraRaster.Quality quality=CameraRaster.Quality.STANDARD;
+    private final CallHardware.Camera builtIn;
+    private CallHardware.Mic mic=CallHardware.Mic.NONE;
     private int lastFrame;
     private int cameraWait;
     private String guild="", selected="", voice="", roster="", draft="", create="", error="";
@@ -75,6 +77,12 @@ final class MinecordPanel {
         this.mc=mc;
         this.font=mc.font;
         monitor=pos.immutable();
+        builtIn=mc.level==null?null:CallHardware.camera(mc.level.getBlockState(monitor));
+        if (builtIn!=null) quality=switch(builtIn) {
+            case GO -> CameraRaster.Quality.ECO;
+            case ONE -> CameraRaster.Quality.STANDARD;
+            case PRO -> CameraRaster.Quality.DETAIL;
+        };
         feeds=new CameraFeeds(mc);
         card=new ProfileCard(font,textures,data->command("profile","",data));
     }
@@ -143,6 +151,7 @@ final class MinecordPanel {
             stopInput();
             return;
         }
+        if (!checkMic(false)) return;
         if (automatic && !audio.talking()) automatic=false;
         byte[] tone=pads.tick();
         if (tone!=null) {
@@ -164,6 +173,17 @@ final class MinecordPanel {
         error=tr(key);
         errorUntil=ticks+65;
     }
+    private boolean checkMic(boolean explain) {
+        mic=CallHardware.microphone(mc.level,monitor);
+        if (mic!=CallHardware.Mic.NONE) return true;
+        if (automatic || audio.talking() || consent) {
+            stopInput();
+            explain=true;
+        }
+        if (explain) notice("micRange");
+        return false;
+    }
+
     private boolean cameraAvailable() {
         return visible && active && !voice.isEmpty() && available() && mc.level!=null
             && Hardware.hasWebcam(mc.level.getBlockState(monitor))
@@ -185,10 +205,11 @@ final class MinecordPanel {
         if (!cameraAvailable()) { stopCamera(); return; }
         try {
             camera.scan(quality);
-            if (ticks-lastFrame<quality.interval || !camera.ready()) return;
+            int interval=builtIn==null?quality.interval:builtIn.interval;
+            if (ticks-lastFrame<interval || !camera.ready()) return;
             lastFrame=ticks;
             var packet=new VideoFrame(mc.player.getUUID(),voice,camera.capture());
-            feeds.add(packet,ticks);
+            feeds.add(builtIn==null?packet:new VideoFrame(packet.sender(),voice,builtIn.frame(packet.pixels())),ticks);
             ClientPlayNetworking.send(packet);
         } catch (RuntimeException e) {
             stopCamera();
@@ -626,11 +647,19 @@ final class MinecordPanel {
             }
         }
         g.fill(159,y,238,y+20,controls.blocked()?0xff4b3545:audio.transmitting()?0xff168768:0xff285457);
-        String status=controls.blocked()?"Mute":automatic?(audio.transmitting()?tr("onAir"):tr("micOn")):
+        String status=controls.blocked()?"Mute":mic==CallHardware.Mic.NONE?tr("micAbsent"):automatic?(audio.transmitting()?tr("onAir"):tr("micOn")):
             audio.talking()?tr("onAir"):tr("ptt");
         centered(g,status,159,238,y+6,WHITE);
         g.fill(240,y,279,y+20,automatic?0xffa13754:0xff414965);
         centered(g,automatic?"Stop":"Auto",240,279,y+6,WHITE);
+        if (!automatic && mx>=159 && mx<279 && my>=y && my<y+20) {
+            g.fill(155,y-48,417,y-32,0xff080b15);
+            label(g,tr(switch(mic) {
+                case NONE -> "micRange";
+                case BUILTIN -> "micInternal";
+                case STUDIO -> "micStudio";
+            }),160,y-44,250,GREEN);
+        }
         if (automatic && mx>=159 && mx<279 && my>=y && my<y+20) {
             g.fill(155,y-48,417,y-32,0xff080b15);
             label(g,tr("threshold")+" "+audio.threshold(),160,y-44,250,GREEN);
@@ -652,7 +681,9 @@ final class MinecordPanel {
         label(g,heading,161,29,cameraSettings?109:feeds.any()?189:248,WHITE);
         if (cameraSettings) {
             g.fill(275,24,354,41,quality==CameraRaster.Quality.STANDARD?0xff414965:0xff285457);
-            centered(g,tr(quality.key),275,354,29,WHITE);
+            String mode=builtIn==null?tr(quality.key):
+                (VideoFrame.WIDTH/builtIn.step)+"×"+(VideoFrame.HEIGHT/builtIn.step);
+            centered(g,mode,275,354,29,WHITE);
         }
         if (feeds.any()) {
             g.fill(357,24,413,41,0xff414965);
@@ -676,7 +707,8 @@ final class MinecordPanel {
         }
         if (cameraSettings && !consent && !card.open() && mx>=275 && mx<354 && my>=24 && my<41) {
             g.fill(155,44,417,61,0xff080b15);
-            label(g,tr(quality.key+"Hint"),160,49,252,WHITE);
+            String hint=builtIn==null?tr(quality.key+"Hint"):tr("camInternal")+" · "+tr(quality.key);
+            label(g,hint,160,49,252,WHITE);
         }
         if (consent) {
             g.fill(155,65,418,128,0xff111728);
@@ -711,7 +743,7 @@ final class MinecordPanel {
         if (consent) {
             consent=false;
             if (visible && !voice.isEmpty() && !controls.blocked() && mc.isWindowActive()
-                    && x>=161 && x<282 && y>=101 && y<122) {
+                    && x>=161 && x<282 && y>=101 && y<122 && checkMic(true)) {
                 automatic=true;
                 audio.activate();
             }
@@ -723,6 +755,7 @@ final class MinecordPanel {
             return;
         }
         if (!voice.isEmpty() && x>=275 && x<354 && y>=24 && y<41 && cameraAvailable()) {
+            if (builtIn!=null) { notice("camInternal"); return; }
             quality=quality.next();
             if (camera!=null) camera.restartScan();
             return;
@@ -779,7 +812,7 @@ final class MinecordPanel {
                 return;
             }
             if (padsOpen && y>=bar-33 && y<bar) {
-                if (!controls.blocked() && x>=159 && x<415 && y>=bar-18) pads.trigger((int)(x-159)/64);
+                if (!controls.blocked() && x>=159 && x<415 && y>=bar-18 && checkMic(true)) pads.trigger((int)(x-159)/64);
                 return;
             }
         }
@@ -792,6 +825,7 @@ final class MinecordPanel {
         }
         if (!voice.isEmpty() && y>=yCall && y<yCall+20) {
             if (!controls.blocked() && visible && mc.isWindowActive()) {
+                if (x>=159 && x<279 && !checkMic(true)) return;
                 if (x>=159 && x<238 && !automatic) audio.press();
                 if (x>=240 && x<279) {
                     boolean ask=!automatic;

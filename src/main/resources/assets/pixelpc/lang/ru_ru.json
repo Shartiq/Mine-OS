@@ -1,4 +1,9 @@
 {
+  "gui.pixelpc.micAbsent": "Нет микро",
+  "gui.pixelpc.micRange": "Поставь микрофон в радиусе 3 блоков",
+  "gui.pixelpc.micInternal": "Встроенный микрофон · 8 кГц",
+  "gui.pixelpc.micStudio": "Студийный микрофон · 16 кГц",
+  "gui.pixelpc.camInternal": "Камера зависит от модели",
   "block.pixelpc.minebook_go": "Ноутбук MineBook Go",
   "block.pixelpc.minebook_pro": "Ноутбук MineBook Pro",
   "gui.pixelpc.minebook.trip": "Перегрев! Ноутбук выключился при 100 °C. Дай ему остыть до 65 °C.",
