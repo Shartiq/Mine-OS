@@ -53,7 +53,7 @@ public class MineBankTest {
             assert bank.fund(id,52201,view.revision()).status().equals("bankLow");
             var deposit=bank.fund(id,1234,view.revision());
             assert deposit.bank().balance()==50966 && deposit.credit()==1234;
-            assert bank.fund(id,1234,view.revision()).status().equals("changed");
+            assert new MineBank(root).fund(id,1234,view.revision()).status().equals("changed");
             assert bank.steamine(id,-500)==734 && bank.steamine(id,100)==834;
             var restored=new MineBank(root).fund(id,0,-1);
             assert restored.bank().balance()==50966 && restored.credit()==834 && bank.steamine(a,0)==0;

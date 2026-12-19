@@ -60,6 +60,8 @@ public final class Service {
 
     public Path root() { return root; }
 
+    private record Purchase(Profile profile,String game) {}
+    private final Set<Purchase> pendingPurchases=new HashSet<>();
     private Wallet bank;
     public void bank(Wallet wallet) { bank=wallet; }
 
@@ -213,13 +215,47 @@ public final class Service {
                     String game=game(m);
                     if (Games.get(game)==null) { error(s,"unknown"); return; }
                     if (me.owns(game)) { refresh(me); return; }
-                    pay(s,-Games.get(game).price(),ok->{
-                        try {
-                            if (!ok) error(s,"noMoney");
-                            else if (!me.owns(game)) me.grant(game);
-                        } catch (IOException e) { error(s,"io"); }
+                    if (!banked(s)) {
+                        if (!me.purchase(game)) error(s,"noMoney");
                         refresh(me);
-                    });
+                        return;
+                    }
+                    UUID payer=s.account;
+                    if (!payer.equals(bank.account(client.player()))) { error(s,"denied"); return; }
+                    var purchase=new Purchase(me,game);
+                    if (s.paying || !pendingPurchases.add(purchase)) { error(s,"busy"); return; }
+                    s.paying=true;
+                    var wallet=bank;
+                    long price=Games.get(game).price();
+                    java.util.concurrent.CompletableFuture<Long> charge;
+                    try { charge=wallet.pay(payer,-price); }
+                    catch (RuntimeException failure) {
+                        s.paying=false;
+                        pendingPurchases.remove(purchase);
+                        error(s,"io");
+                        return;
+                    }
+                    charge.whenComplete((value,failure)->main.execute(()->{
+                        s.paying=false;
+                        pendingPurchases.remove(purchase);
+                        boolean active=sessions.get(client.player())==s && s.profile==me && payer.equals(s.account);
+                        if (failure!=null || value<0) {
+                            if (active) error(s,failure==null?"noMoney":"io");
+                            return;
+                        }
+                        // Complete the original order even if the buyer has disconnected.
+                        try { me.grant(game); }
+                        catch (IOException e) {
+                            wallet.pay(payer,price).whenComplete((v,err)->main.execute(()->{
+                                if (err!=null || v<0) System.getLogger(Service.class.getName()).log(
+                                    System.Logger.Level.ERROR,"License refund failed for "+payer+" "+game,err);
+                                if (sessions.get(client.player())==s && s.profile==me) error(s,"io");
+                            }));
+                            return;
+                        }
+                        for (Session other:online(me.name())) if (payer.equals(other.account)) other.balance=value;
+                        refresh(me);
+                    }));
                 }
                 case "install" -> {
                     String game=game(m);

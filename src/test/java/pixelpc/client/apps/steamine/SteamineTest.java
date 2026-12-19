@@ -77,6 +77,9 @@ public final class SteamineTest {
             var service=Hub.LOCAL.get(root.toAbsolutePath());
             var account=java.util.UUID.randomUUID();
             var balances=new java.util.HashMap<java.util.UUID,Long>(java.util.Map.of(account,0L));
+            var deferred=new java.util.concurrent.CompletableFuture<Long>();
+            var buyer=java.util.UUID.randomUUID();
+            int[] charges={0};
             service.bank(new pixelpc.steamine.Service.Wallet() {
                 long mainFunds=1000, revision, coinRevision;
                 public java.util.concurrent.CompletableFuture<pixelpc.Bimine.Funding> coinFund(
@@ -106,6 +109,7 @@ public final class SteamineTest {
                     long next=balances.getOrDefault(id,0L)+delta;
                     if (next<0) return java.util.concurrent.CompletableFuture.completedFuture(-1L);
                     balances.put(id,next);
+                    if (delta==-1000) { charges[0]++; return deferred; }
                     return java.util.concurrent.CompletableFuture.completedFuture(next);
                 }
             });
@@ -160,6 +164,20 @@ public final class SteamineTest {
             a.click(150,136);
             assert started[0]==1;
             System.out.println("Steamine MineStudio store, purchase, install and launch OK");
+            var remote=new pixelpc.steamine.Service.Client() {
+                public java.util.UUID player() { return buyer; }
+                public java.util.UUID device() { return buyer; }
+                public void send(String op,Wire.Msg msg) {}
+            };
+            service.handle(remote,"login",Wire.msg().put("name","Banker").put("pin","123456"));
+            service.handle(remote,"purchase",Wire.msg().put("game","blaster"));
+            service.leave(buyer);
+            a.send("purchase",Wire.msg().put("game","blaster"));
+            assert charges[0]==1 && balances.get(account)==4000 && !a.profile().owns("blaster");
+            deferred.complete(4000L);
+            a.send("purchase",Wire.msg().put("game","blaster"));
+            assert charges[0]==1 && a.profile().wallet()==4000;
+            assert Profile.access(root,"Banker","123456",false).owns("blaster");
             // The Steamine account's own wallet is untouched.
             assert pixelpc.steamine.Profile.access(root,"Banker","123456",false).wallet()==Profile.START_WALLET;
             System.out.println("Separate Steamine wallet, top-up confirmation and purchases OK");

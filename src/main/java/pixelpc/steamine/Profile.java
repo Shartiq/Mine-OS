@@ -157,8 +157,7 @@ public final class Profile {
         if (game==null) throw new IllegalStateException("Unknown game");
         if (owns(id)) return true;
         if (wallet()<game.price()) return false;
-        if (game.price()>0) addWallet(-game.price());
-        grant(id);
+        saveLicense(id,Map.of("wallet",Long.toString(wallet()-game.price())));
         return true;
     }
 
@@ -166,13 +165,19 @@ public final class Profile {
     void grant(String id) throws IOException {
         if (Games.get(id)==null) throw new IllegalStateException("Unknown game");
         if (owns(id)) return;
-        if (id.equals(Games.MINE)) update(Map.of("mine","true"));
+        saveLicense(id,Map.of());
+    }
+
+    private void saveLicense(String id,Map<String,String> payment) throws IOException {
+        var changes=new java.util.HashMap<>(payment);
+        if (id.equals(Games.MINE)) changes.put("mine","true");
         else {
             var set=games(data);
             set.add(id);
             set.remove(Games.MINE);
-            update(Map.of("games",String.join(",",set)));
+            changes.put("games",String.join(",",set));
         }
+        update(changes);
     }
 
     public void favorite(boolean value) throws IOException { favorite(Games.MINE,value); }
