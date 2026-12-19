@@ -32,7 +32,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import static pixelpc.ComputerBlock.LIT;
 
 public class Hardware extends HorizontalDirectionalBlock {
-    enum Kind { TOWER, MONITOR, KEYBOARD, MOUSE, DESK_MAT }
+    enum Kind { TOWER, MONITOR, KEYBOARD, MOUSE, DESK_MAT, DESK_KIT }
     static final IntegerProperty VIEW = IntegerProperty.create("view",0,7);
     private static final BooleanProperty DOCKED=BooleanProperty.create("keyboard");
     private static final BooleanProperty MOUSE=BooleanProperty.create("mouse");
@@ -57,6 +57,18 @@ public class Hardware extends HorizontalDirectionalBlock {
         @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
     }
 
+    static final class Mat extends Hardware {
+        Mat(Properties properties) {
+            super(properties,Kind.DESK_MAT);
+            registerDefaultState(defaultBlockState().setValue(MOUSE,false));
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
+            super.createBlockStateDefinition(b);
+            b.add(MOUSE);
+        }
+        @Override protected MapCodec<Hardware> codec() { return simpleCodec(Mat::new); }
+    }
+
     static final class Monitor extends Hardware {
         Monitor(Properties properties) {
             super(properties,Kind.MONITOR);
@@ -73,6 +85,8 @@ public class Hardware extends HorizontalDirectionalBlock {
     private static final Map<Direction,VoxelShape> MAT=Shapes.rotateHorizontal(box(0,0,0,16,0.14,5.8));
     private static final Map<Direction,VoxelShape> KEYS=Shapes.rotateHorizontal(box(5,0,0.7,15,0.77,5.1));
     private static final Map<Direction,VoxelShape> POINTER=Shapes.rotateHorizontal(box(1.6,0,1.28,3.4,0.9,4.52));
+    private static final Map<Direction,VoxelShape> MAT_KEYS=Shapes.rotateHorizontal(box(5,0,5.8,15,0.76,10.2));
+    private static final Map<Direction,VoxelShape> MAT_MOUSE=Shapes.rotateHorizontal(box(1.6,0,6.38,3.4,0.89,9.62));
     private final Kind kind;
     private final Map<Direction,VoxelShape> shapes;
 
@@ -86,7 +100,7 @@ public class Hardware extends HorizontalDirectionalBlock {
                 box(0,3,6.4,16,15,7.5),box(4,5,7.5,12,12,8.5));
             case KEYBOARD -> box(3,0,5.8,13,0.65,10.2);
             case MOUSE -> box(7.1,0,6.38,8.9,0.78,9.62);
-            case DESK_MAT -> box(0,0,4.46,16,0.14,11.54);
+            case DESK_MAT, DESK_KIT -> box(0,0,4.46,16,0.14,11.54);
         });
     }
 
@@ -103,6 +117,10 @@ public class Hardware extends HorizontalDirectionalBlock {
             if (s.getValue(MOUSE)) shape=Shapes.or(shape,POINTER.get(facing));
             if (s.getValue(PAD)) shape=Shapes.or(shape,MAT.get(facing));
         }
+        if (kind==Kind.DESK_KIT || kind==Kind.DESK_MAT && s.getValue(DOCKED))
+            shape=Shapes.or(shape,MAT_KEYS.get(facing));
+        if (kind==Kind.DESK_KIT || kind==Kind.DESK_MAT && s.getValue(MOUSE))
+            shape=Shapes.or(shape,MAT_MOUSE.get(facing));
         return shape;
     }
 
@@ -155,18 +173,35 @@ public class Hardware extends HorizontalDirectionalBlock {
         }
         if (kind==Kind.TOWER && DriveBay.models.containsKey(stack.getItem()))
             return DriveBay.insert(level,pos,player,stack);
-        if (kind==Kind.MONITOR && player.mayBuild()) {
-            var slot=stack.is(PixelPC.webcam)?CAMERA:stack.is(PixelPC.keyboard.asItem())?DOCKED:
-                stack.is(PixelPC.mouse.asItem())?MOUSE:stack.is(PixelPC.deskMat.asItem())?PAD:null;
-            if (slot==null) return super.useItemOn(stack,state,level,pos,player,hand,hit);
-            if (state.getValue(slot)) return InteractionResult.SUCCESS;
-            if (!level.isClientSide() && level.setBlockAndUpdate(pos,state.setValue(slot,true))) {
+        if ((kind==Kind.MONITOR || kind==Kind.DESK_MAT || kind==Kind.DESK_KIT) && player.mayBuild()) {
+            var next=fit(state,stack);
+            if (next==null) return super.useItemOn(stack,state,level,pos,player,hand,hit);
+            if (next!=state && !level.isClientSide() && level.setBlockAndUpdate(pos,next)) {
                 stack.consume(1,player);
                 level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.45F,1.4F);
             }
             return InteractionResult.SUCCESS;
         }
         return super.useItemOn(stack,state,level,pos,player,hand,hit);
+    }
+
+    // null delegates unrelated items to vanilla. An unchanged state never consumes a part.
+    static BlockState fit(BlockState state,ItemStack stack) {
+        var slot=stack.is(PixelPC.keyboard.asItem())?DOCKED:stack.is(PixelPC.mouse.asItem())?MOUSE:null;
+        if (state.is(PixelPC.deskMat) || state.is(PixelPC.kit)) {
+            if (slot==null) return null;
+            if (state.is(PixelPC.kit) || state.getValue(slot)) return state;
+            if (state.getValue(DOCKED) || state.getValue(MOUSE))
+                return PixelPC.kit.defaultBlockState().setValue(FACING,state.getValue(FACING));
+            return state.setValue(slot,true);
+        }
+        if (stack.is(PixelPC.kit.asItem())) {
+            if (state.getValue(DOCKED) || state.getValue(MOUSE) || state.getValue(PAD)) return state;
+            return state.setValue(DOCKED,true).setValue(MOUSE,true).setValue(PAD,true);
+        }
+        if (stack.is(PixelPC.webcam)) slot=CAMERA;
+        if (stack.is(PixelPC.deskMat.asItem())) slot=PAD;
+        return slot==null?null:state.setValue(slot,true);
     }
 
     static BooleanProperty attachmentAt(BlockState state,BlockPos pos,BlockHitResult hit) {

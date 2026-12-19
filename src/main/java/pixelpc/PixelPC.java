@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class PixelPC implements ModInitializer {
-    static Block keyboard,mouse,deskMat,tower;
+    static Block keyboard,mouse,deskMat,kit,tower;
     static Item webcam;
 
     @Override
@@ -56,10 +56,15 @@ public final class PixelPC implements ModInitializer {
         register("desk",DeskBlock::new);
         for (var kind : Hardware.Kind.values()) {
             if (kind==Hardware.Kind.TOWER) continue;
-            var hardware=register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> kind==Hardware.Kind.MONITOR?new Hardware.Monitor(p):new Hardware(p,kind));
+            var hardware=register(kind.name().toLowerCase(java.util.Locale.ROOT), p -> switch(kind) {
+                case MONITOR -> new Hardware.Monitor(p);
+                case DESK_MAT -> new Hardware.Mat(p);
+                default -> new Hardware(p,kind);
+            });
             if (kind==Hardware.Kind.KEYBOARD) keyboard=hardware;
             if (kind==Hardware.Kind.MOUSE) mouse=hardware;
             if (kind==Hardware.Kind.DESK_MAT) deskMat=hardware;
+            if (kind==Hardware.Kind.DESK_KIT) kit=hardware;
         }
         var tab=ResourceKey.create(Registries.CREATIVE_MODE_TAB,Identifier.fromNamespaceAndPath("pixelpc","mine_os"));
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,tab,FabricCreativeModeTab.builder()
@@ -67,7 +72,7 @@ public final class PixelPC implements ModInitializer {
             .icon(()->new ItemStack(computer)).build());
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output->{
             for (String name:java.util.List.of("computer","minebook_go","minebook_one","minebook_pro",
-                    "desk","chair","monitor","keyboard","mouse","desk_mat","tower","assembly_bench"))
+                    "desk","chair","monitor","keyboard","mouse","desk_mat","desk_kit","tower","assembly_bench"))
                 output.accept(tabItem(name));
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));
             for (var drive:Medium.values()) output.accept(tabItem(drive.name()));

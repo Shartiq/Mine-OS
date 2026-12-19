@@ -17,6 +17,7 @@
     "pixelpc:atm",
     "pixelpc:assembly_bench",
     "pixelpc:mouse",
-    "pixelpc:desk_mat"
+    "pixelpc:desk_mat",
+    "pixelpc:desk_kit"
   ]
 }

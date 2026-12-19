@@ -1340,5 +1340,6 @@
   "gui.pixelpc.dime.autoStake": "За вращение",
   "gui.pixelpc.dime.autoHint": "Стоп или Esc завершает серию",
   "block.pixelpc.mouse": "Мышь",
-  "block.pixelpc.desk_mat": "Коврик для мыши"
+  "block.pixelpc.desk_mat": "Коврик для мыши",
+  "block.pixelpc.desk_kit": "Клавиатура и мышь на коврике"
 }

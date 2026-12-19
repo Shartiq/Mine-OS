@@ -113,13 +113,26 @@ public class DriveBayTest implements ModInitializer {
         var monitor=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","monitor"));
         var def=monitor.getStateDefinition();
         for (var facing:net.minecraft.core.Direction.Plane.HORIZONTAL) {
-            var state=monitor.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING,facing);
+            var direction=net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
+            var state=monitor.defaultBlockState().setValue(direction,facing);
+            var mat=PixelPC.deskMat.defaultBlockState().setValue(direction,facing);
+            for (String first:java.util.List.of("keyboard","mouse")) {
+                var half=Hardware.fit(mat,item(first));
+                if (half==mat || Hardware.fit(half,item(first))!=half) throw new AssertionError("Duplicate accessory");
+                var complete=Hardware.fit(half,item(first.equals("keyboard")?"mouse":"keyboard"));
+                if (!complete.is(PixelPC.kit) || complete.getValue(direction)!=facing)
+                    throw new AssertionError("Kit assembly "+first);
+            }
+            var partial=Hardware.fit(state,item("mouse"));
+            if (Hardware.fit(partial,item("desk_kit"))!=partial) throw new AssertionError("Occupied monitor");
+            var assembled=Hardware.fit(Hardware.fit(state,item("webcam")),item("desk_kit"));
             for (var slot:java.util.List.of("keyboard","mouse","desk_mat","webcam")) {
                 var property=(net.minecraft.world.level.block.state.properties.BooleanProperty)def.getProperty(slot);
                 if (state.getValue(property)) throw new AssertionError("Unexpected attachment "+slot);
                 state=state.setValue(property,true);
             }
             for (var slot:java.util.List.of("keyboard","mouse","desk_mat","webcam")) {
+                if (assembled!=state) throw new AssertionError("Kit attachment");
                 var axis=facing.getClockWise();
                 double dx=switch(slot) { case "keyboard" -> 2; case "mouse" -> -5.5; default -> 0; };
                 double dz=slot.equals("webcam")?1:slot.equals("desk_mat")?7.8:5.1;

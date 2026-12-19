@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "pixelpc:block/desk_kit",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "pixelpc:block/desk_kit",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "pixelpc:block/desk_kit",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "pixelpc:block/desk_kit",
+      "y": 90
+    }
+  }
+}

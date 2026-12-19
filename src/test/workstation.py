@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.68.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.68.1.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -150,6 +150,22 @@ with ZipFile("dist/pixelpc-0.68.0.jar") as jar:
         assert parts.count("desk_trim") == sides.count("false")
         assert parts.count("desk_leg") == sum(sides[i] == sides[i-1] == "false" for i in range(4))
     accessories = ("keyboard", "mouse", "desk_mat")
+    recipe = data["data/pixelpc/recipe/desk_kit.json"]
+    assert recipe["type"] == "minecraft:crafting_shapeless"
+    assert sorted(recipe["ingredients"]) == sorted("pixelpc:" + name for name in accessories)
+    assert recipe["result"] == {"id": "pixelpc:desk_kit"}
+    assert len(data[prefix+"models/block/desk_kit.json"]["elements"]) == 362
+    assert data["data/pixelpc/loot_table/blocks/desk_kit.json"]["pools"][0]["entries"][0]["name"] == "pixelpc:desk_kit"
+    for d, keys, mouse in itertools.product(directions, boolean, boolean):
+        key = f"facing={d},keyboard={keys},mouse={mouse}"
+        block = data[prefix+"blockstates/desk_mat.json"]["variants"][key]["model"]
+        parts = {name for name, flag in (("keyboard",keys), ("mouse",mouse)) if flag == "true"}
+        assert len(data[prefix+"models/"+block.split(":")[1]+".json"]["elements"]) == (
+            8 + (274 if "keyboard" in parts else 0) + (80 if "mouse" in parts else 0))
+        pools = data["data/pixelpc/loot_table/blocks/desk_mat.json"]["pools"]
+        drops = [pool["entries"][0]["name"] for pool in pools
+                 if all(set(cond.get("properties", {})) <= parts for cond in pool["conditions"])]
+        assert sorted(drops) == sorted("pixelpc:"+name for name in parts | {"desk_mat"})
     pools = data["data/pixelpc/loot_table/blocks/monitor.json"]["pools"][1:]
     assert len(pools) == 3
     for name, pool in zip(accessories, pools):
@@ -178,7 +194,8 @@ with ZipFile("dist/pixelpc-0.68.0.jar") as jar:
         variants = data[f"{prefix}blockstates/{name}.json"]["variants"]
         for i, direction in enumerate(directions):
             yaw = (i * 90 + 180) % 360
-            assert variants["facing=" + direction]["y"] == yaw
+            rotations = [v["y"] for key, v in variants.items() if key.split(",")[0] == "facing=" + direction]
+            assert rotations == [yaw] * (4 if name == "desk_mat" else 1)
             for layer in data[prefix+"blockstates/monitor.json"]["multipart"]:
                 if layer["when"].get("facing") == direction and name in layer["when"]:
                     assert layer["apply"]["y"] == yaw

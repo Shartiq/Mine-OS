@@ -1,5 +1,6 @@
 """Export the three Blockbench sources, preserving embedded textures and per-face UVs."""
 import base64
+import copy
 import json
 from pathlib import Path
 
@@ -93,7 +94,7 @@ save(path, loot)
 
 path = resources / "data/minecraft/tags/block/mineable/pickaxe.json"
 tag = read(path)
-for name in names:
+for name in (*names, "desk_kit"):
     if "pixelpc:" + name not in tag["values"]:
         tag["values"].append("pixelpc:" + name)
 save(path, tag)
@@ -113,4 +114,51 @@ for lang, labels, hint in [
     strings.update({"block.pixelpc." + name: label for name, label in zip(names, labels)})
     key = "gui.pixelpc.web.setup.body"
     strings[key] = ". ".join(strings[key].split(". ")[:2] + [hint])
+    save(path, strings)
+
+# A placed mat accepts either accessory first. The second one completes the kit.
+kit = "desk_kit"
+save(data / "recipe/desk_kit.json", {
+    "type": "minecraft:crafting_shapeless", "category": "misc",
+    "ingredients": ["pixelpc:" + name for name in names], "result": {"id": "pixelpc:desk_kit"}})
+save(assets / "items/desk_kit.json", {"model": {"type": "minecraft:model", "model": "pixelpc:block/desk_kit"}})
+base = read(assets / "models/block/desk_mat.json")
+for part in ("keyboard", "mouse", kit):
+    model = copy.deepcopy(base)
+    for accessory in (("keyboard", "mouse") if part == kit else (part,)):
+        raised = read(assets / f"models/block/{accessory}_raised.json")
+        model["textures"][accessory] = raised["textures"]["skin"]
+        for cube in raised["elements"]:
+            for end in ("from", "to"):
+                cube[end][2] = round(cube[end][2] - 5.1, 6)
+            for face in cube["faces"].values():
+                face["texture"] = "#" + accessory
+            model["elements"].append(cube)
+    target = kit if part == kit else "desk_mat_" + part
+    save(assets / f"models/block/{target}.json", model, True)
+
+variants = read(assets / "blockstates/desk_mat.json")["variants"]
+save(assets / "blockstates/desk_kit.json", {"variants": {
+    key: dict(value, model="pixelpc:block/desk_kit") for key, value in variants.items()}})
+states = {}
+for key, value in variants.items():
+    for keys, mouse, target in (("false","false","desk_mat"), ("true","false","desk_mat_keyboard"),
+                                ("false","true","desk_mat_mouse"), ("true","true",kit)):
+        states[f"{key},keyboard={keys},mouse={mouse}"] = dict(value, model="pixelpc:block/" + target)
+save(assets / "blockstates/desk_mat.json", {"variants": states})
+mat = read(data / "loot_table/blocks/desk_mat.json")
+complete = copy.deepcopy(mat)
+complete["pools"][0]["entries"][0]["name"] = "pixelpc:desk_kit"
+save(data / "loot_table/blocks/desk_kit.json", complete)
+for part in ("keyboard", "mouse"):
+    pool = read(data / f"loot_table/blocks/{part}.json")["pools"][0]
+    pool["conditions"].append({"condition": "minecraft:block_state_property", "block": "pixelpc:desk_mat",
+                               "properties": {part: "true"}})
+    mat["pools"].append(pool)
+save(data / "loot_table/blocks/desk_mat.json", mat)
+for lang, title in [("en_us", "Keyboard, mouse and mat"), ("ru_ru", "Клавиатура и мышь на коврике"),
+                    ("uk_ua", "Клавіатура та миша на килимку")]:
+    path = assets / f"lang/{lang}.json"
+    strings = read(path)
+    strings["block.pixelpc.desk_kit"] = title
     save(path, strings)

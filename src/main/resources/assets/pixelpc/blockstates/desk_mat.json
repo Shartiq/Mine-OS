@@ -1,19 +1,67 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,keyboard=false,mouse=false": {
       "model": "pixelpc:block/desk_mat",
       "y": 180
     },
-    "facing=east": {
+    "facing=north,keyboard=true,mouse=false": {
+      "model": "pixelpc:block/desk_mat_keyboard",
+      "y": 180
+    },
+    "facing=north,keyboard=false,mouse=true": {
+      "model": "pixelpc:block/desk_mat_mouse",
+      "y": 180
+    },
+    "facing=north,keyboard=true,mouse=true": {
+      "model": "pixelpc:block/desk_kit",
+      "y": 180
+    },
+    "facing=east,keyboard=false,mouse=false": {
       "model": "pixelpc:block/desk_mat",
       "y": 270
     },
-    "facing=south": {
+    "facing=east,keyboard=true,mouse=false": {
+      "model": "pixelpc:block/desk_mat_keyboard",
+      "y": 270
+    },
+    "facing=east,keyboard=false,mouse=true": {
+      "model": "pixelpc:block/desk_mat_mouse",
+      "y": 270
+    },
+    "facing=east,keyboard=true,mouse=true": {
+      "model": "pixelpc:block/desk_kit",
+      "y": 270
+    },
+    "facing=south,keyboard=false,mouse=false": {
       "model": "pixelpc:block/desk_mat",
       "y": 0
     },
-    "facing=west": {
+    "facing=south,keyboard=true,mouse=false": {
+      "model": "pixelpc:block/desk_mat_keyboard",
+      "y": 0
+    },
+    "facing=south,keyboard=false,mouse=true": {
+      "model": "pixelpc:block/desk_mat_mouse",
+      "y": 0
+    },
+    "facing=south,keyboard=true,mouse=true": {
+      "model": "pixelpc:block/desk_kit",
+      "y": 0
+    },
+    "facing=west,keyboard=false,mouse=false": {
       "model": "pixelpc:block/desk_mat",
+      "y": 90
+    },
+    "facing=west,keyboard=true,mouse=false": {
+      "model": "pixelpc:block/desk_mat_keyboard",
+      "y": 90
+    },
+    "facing=west,keyboard=false,mouse=true": {
+      "model": "pixelpc:block/desk_mat_mouse",
+      "y": 90
+    },
+    "facing=west,keyboard=true,mouse=true": {
+      "model": "pixelpc:block/desk_kit",
       "y": 90
     }
   }

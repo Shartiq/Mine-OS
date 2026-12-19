@@ -1340,5 +1340,6 @@
   "gui.pixelpc.dime.autoStake": "Per spin",
   "gui.pixelpc.dime.autoHint": "Stop or Esc ends the series",
   "block.pixelpc.mouse": "Mouse",
-  "block.pixelpc.desk_mat": "Desk mat"
+  "block.pixelpc.desk_mat": "Desk mat",
+  "block.pixelpc.desk_kit": "Keyboard, mouse and mat"
 }

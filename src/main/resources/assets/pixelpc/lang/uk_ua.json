@@ -1340,5 +1340,6 @@
   "gui.pixelpc.dime.autoStake": "За оберт",
   "gui.pixelpc.dime.autoHint": "Стоп або Esc завершує серію",
   "block.pixelpc.mouse": "Миша",
-  "block.pixelpc.desk_mat": "Килимок для миші"
+  "block.pixelpc.desk_mat": "Килимок для миші",
+  "block.pixelpc.desk_kit": "Клавіатура та миша на килимку"
 }
