@@ -95,12 +95,11 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
                 assert variant["model"] == "pixelpc:block/"+name+("_on" if lit=="true" else "")
                 assert prefix+"models/"+variant["model"].split(":")[1]+".json" in data
         assert data[prefix+"items/"+name+".json"]["model"]["model"]=="pixelpc:block/"+name+"_closed"
-        assert data["data/pixelpc/recipe/"+name+".json"]["result"]["id"]=="pixelpc:"+name
         assert "pixelpc:"+name in data["data/minecraft/tags/block/mineable/pickaxe.json"]["values"]
         drop=data["data/pixelpc/loot_table/blocks/"+name+".json"]["pools"][0]["entries"][0]
         assert drop["name"]=="pixelpc:"+name and drop["functions"]==[
             dict(function="minecraft:copy_components",source="block_entity",include=["minecraft:custom_data"])]
-    print("Verified folded and open MineBook orientations, power states, recipes and drops.")
+    print("Verified folded and open MineBook orientations, power states and drops.")
     for disk in ("board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
         assert data[prefix+"items/"+disk+".json"]["model"]["model"]=="pixelpc:item/"+disk
         shape=data[prefix+"models/item/"+disk+".json"]
@@ -108,14 +107,13 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
             for face in element["faces"].values():
                 path=shape["textures"][face["texture"][1:]].split(":")[1]
                 assert prefix+"textures/"+path+".png" in jar.namelist()
-        assert data["data/pixelpc/recipe/"+disk+".json"]["result"]["id"]=="pixelpc:"+disk
         for language in ("ru_ru","uk_ua","en_us"):
             assert "item.pixelpc."+disk in data[prefix+"lang/"+language+".json"]
     cpu=data[prefix+"models/item/cpu_m1.json"]
     assert {"gui","firstperson_righthand","thirdperson_righthand","ground"} <= cpu["display"].keys()
     assert all(0<=a<b<=16 for part in cpu["elements"] for a,b in zip(part["from"],part["to"]))
     assert len(cpu["elements"])>=3
-    print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures, recipes and translations.")
+    print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures and translations.")
     for face in directions:
         for step in range(8):
             layers=list(models("assembly_bench",dict(facing=face,step=str(step))))
@@ -142,7 +140,6 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
     speakers = data[prefix+"blockstates/speaker.json"]["variants"]
     for index, direction in enumerate(directions):
         assert speakers["facing="+direction] == {"model":"pixelpc:block/speaker","y":index*90}
-    assert data["data/pixelpc/recipe/speaker.json"]["result"]["id"] == "pixelpc:speaker"
     assert "META-INF/jars/jlayer.jar" in jar.namelist()
     for sides in itertools.product(boolean, repeat=4):
         parts = list(models("desk", dict(zip(directions, sides))))
@@ -150,10 +147,6 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
         assert parts.count("desk_trim") == sides.count("false")
         assert parts.count("desk_leg") == sum(sides[i] == sides[i-1] == "false" for i in range(4))
     accessories = ("keyboard", "mouse", "desk_mat")
-    recipe = data["data/pixelpc/recipe/desk_kit.json"]
-    assert recipe["type"] == "minecraft:crafting_shapeless"
-    assert sorted(recipe["ingredients"]) == sorted("pixelpc:" + name for name in accessories)
-    assert recipe["result"] == {"id": "pixelpc:desk_kit"}
     assert len(data[prefix+"models/block/desk_kit.json"]["elements"]) == 362
     assert data["data/pixelpc/loot_table/blocks/desk_kit.json"]["pools"][0]["entries"][0]["name"] == "pixelpc:desk_kit"
     for d, keys, mouse in itertools.product(directions, boolean, boolean):
@@ -189,7 +182,6 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
     assert copy["function"] == "minecraft:copy_state" and copy["properties"] == ["webcam"]
     assert copy["conditions"][0]["properties"] == {"webcam":"true"}
     assert data[prefix+"items/monitor.json"]["model"]["cases"][0]["model"]["model"].endswith("/monitor_webcam")
-    assert data["data/pixelpc/recipe/webcam.json"]["result"]["id"] == "pixelpc:webcam"
     for name in accessories:
         variants = data[f"{prefix}blockstates/{name}.json"]["variants"]
         for i, direction in enumerate(directions):
@@ -248,45 +240,12 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
     for d, half in itertools.product(directions, ["lower", "upper"]):
         assert chair[f"facing={d},half={half}"]["model"].endswith("chair_"+half)
 
-    # Vanilla inputs available without commands in an ordinary Survival world.
-    from collections import Counter
-    vanilla = set("""
-        iron_ingot copper_ingot redstone crafting_table glass_pane emerald hopper gold_ingot
-        lapis_lazuli quartz diamond black_wool leather stone_button black_concrete gold_nugget
-        amethyst_shard dark_oak_slab string paper iron_nugget iron_bars black_carpet
-    """.split())
-    reachable = {"minecraft:" + item for item in vanilla}
-    inputs = {}
-    items = {"pixelpc:" + name.split("/")[-1][:-5] for name in jar.namelist()
-             if name.startswith(prefix + "items/") and name.endswith(".json")}
-    for name in jar.namelist():
-        if not name.startswith("data/pixelpc/recipe/") or not name.endswith(".json"):
-            continue
-        recipe = json.loads(jar.read(name))
-        if recipe["type"] == "minecraft:crafting_shaped":
-            rows = recipe["pattern"]
-            assert 1 <= len(rows) <= 3 and all(1 <= len(r) == len(rows[0]) <= 3 for r in rows), name
-            parts = [recipe["key"][ch] for row in rows for ch in row if ch != " "]
-        else:
-            assert recipe["type"] == "minecraft:crafting_shapeless", name
-            parts = recipe["ingredients"]
-        assert 1 <= len(parts) <= 9, name
-        result = recipe["result"]
-        inputs[result["id"]] = Counter(parts)
-        if result["id"] == "pixelpc:desk":
-            assert result["count"] == 3
-    while True:
-        added = {item for item, parts in inputs.items() if set(parts) <= reachable} - reachable
-        if not added:
-            break
-        reachable.update(added)
-    missing = (items | set(inputs)) - reachable
-    assert not missing, {item: set(inputs.get(item, {})) - reachable for item in missing}
-    kit = "assembly_bench tower board_mini cpu_m1 ram_8 gpu_4 hdd_128 monitor keyboard mouse desk_mat chair desk"
-    total = sum((inputs["pixelpc:" + item] for item in kit.split()), Counter())
-    assert {k.removeprefix("minecraft:"): v for k, v in total.items()} == dict(
-        iron_ingot=25, redstone=13, copper_ingot=7, gold_ingot=2, gold_nugget=9, quartz=6,
-        lapis_lazuli=1, glass_pane=5, stone_button=4, iron_nugget=1, iron_bars=1, crafting_table=1,
-        dark_oak_slab=3, black_wool=2, black_carpet=5, leather=2), total
-    print(f"Verified {len(items)} Survival items and starter crafting totals.")
+    # Only the two starting blocks can be crafted without MineBank.
+    recipes = {key: value for key, value in data.items() if key.startswith("data/pixelpc/recipe/")}
+    assert set(recipes) == {"data/pixelpc/recipe/atm.json", "data/pixelpc/recipe/assembly_bench.json"}
+    for recipe in recipes.values():
+        assert recipe["type"] == "minecraft:crafting_shaped"
+        assert all(item.startswith("minecraft:") for item in recipe["key"].values())
+        assert set("".join(recipe["pattern"])) - {" "} == set(recipe["key"])
+    print("Verified vanilla-only starter recipes and absence of hardware crafting recipes.")
 print("Verified desk joins, webcam and keyboard combinations, eight microphone angles, mouse orientation, speakers, discs and chair halves.")

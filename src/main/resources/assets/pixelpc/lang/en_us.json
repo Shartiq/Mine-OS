@@ -1344,5 +1344,8 @@
   "block.pixelpc.desk_kit": "Keyboard, mouse and mat",
   "gui.pixelpc.atm.withdraw": "Withdraw",
   "gui.pixelpc.atm.fee": "Fee",
-  "gui.pixelpc.atm.subtotal": "Resources"
+  "gui.pixelpc.atm.subtotal": "Resources",
+  "gui.pixelpc.atm.storePick": "Select an item",
+  "gui.pixelpc.atm.fixed": "No fee",
+  "gui.pixelpc.atm.storeConfirm": "Confirm purchase"
 }

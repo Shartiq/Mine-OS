@@ -341,11 +341,12 @@ public final class App implements DesktopApp {
                 g.fill(158,y,405,y+22,WHITE);
                 String label=row.peer.equals("-")?tr(row.type):(row.delta>0?"← ":"→ ")+row.peer;
                 if (row.type.equals("atm")) {
-                    String[] sale=row.peer.split(":");
-                    if (sale.length==2 && pixelpc.AtmPrices.ITEMS.containsKey(sale[0])) {
+                    int split=row.peer.lastIndexOf(':');
+                    String id=split<0?"":row.peer.substring(0,split);
+                    if (pixelpc.AtmPrices.ITEMS.containsKey(id) || pixelpc.AtmPrices.HARDWARE.containsKey(id)) {
                         var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
-                            net.minecraft.resources.Identifier.withDefaultNamespace(sale[0]));
-                        label="ATM ×"+sale[1]+" "+new net.minecraft.world.item.ItemStack(item).getHoverName().getString();
+                            net.minecraft.resources.Identifier.parse(id));
+                        label="ATM ×"+row.peer.substring(split+1)+" "+new net.minecraft.world.item.ItemStack(item).getHoverName().getString();
                     }
                 }
                 text(g,label,164,y+2,130,INK);

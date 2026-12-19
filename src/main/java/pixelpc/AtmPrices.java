@@ -2,12 +2,13 @@ package pixelpc;
 
 import java.util.*;
 
-// Vanilla item paths only. One hundred units equal 1 Ɛ.
+// Vanilla resources use plain paths. Hardware uses explicit pixelpc IDs. One hundred units equal 1 Ɛ.
 public final class AtmPrices {
     private AtmPrices() {}
     public static final int WITHDRAWAL_PERCENT=3;
     public static final Map<String,Integer> ITEMS;
     public static final Map<String,Integer> SHOP;
+    public static final Map<String,Integer> HARDWARE;
     static {
         var prices=new LinkedHashMap<String,Integer>();
         for (String entry:List.of("coal:15","copper:8","iron:50","gold:100","redstone:10",
@@ -55,6 +56,18 @@ public final class AtmPrices {
                 shop.put(item,price);
         });
         SHOP=Collections.unmodifiableMap(shop);
+        var equipment=new LinkedHashMap<String,Integer>();
+        // Fixed prices in whole Emers, grouped in display order.
+        for (String entry:List.of("computer:25","minebook_go:125","minebook_one:275","minebook_pro:550",
+                "desk:4","chair:8","monitor:15","keyboard:4","mouse:3","desk_mat:2","desk_kit:9",
+                "tower:10","board_mini:12","board_pro:35","cpu_m1:15","cpu_m2:45","cpu_m3:110",
+                "ram_8:6","ram_16:15","ram_32:35","gpu_4:18","gpu_8:55","gpu_16:140",
+                "hdd_128:5","hdd_512:12","ssd_256:22","ssd_1024:60",
+                "webcam:8","microphone:10","speaker:7","console:35","disc:3")) {
+            String[] pair=entry.split(":");
+            equipment.put("pixelpc:"+pair[0],100*Integer.parseInt(pair[1]));
+        }
+        HARDWARE=Collections.unmodifiableMap(equipment);
     }
 
     public record Quote(long subtotal,long fee) {
@@ -64,6 +77,11 @@ public final class AtmPrices {
     public static long cost(String item,int count) { return quote(item,count).total(); }
 
     public static Quote quote(String item,int count) {
+        Integer fixed=HARDWARE.get(item);
+        if (fixed!=null) {
+            if (count<1 || count>64) throw new IllegalArgumentException("Invalid store quantity");
+            return new Quote((long)fixed*count,0);
+        }
         Integer price=SHOP.get(item);
         if (price==null || count<1 || count>(item.equals("ender_pearl")?16:64))
             throw new IllegalArgumentException("Invalid ATM purchase");

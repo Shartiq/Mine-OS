@@ -98,13 +98,6 @@ for name in (*names, "desk_kit"):
     if "pixelpc:" + name not in tag["values"]:
         tag["values"].append("pixelpc:" + name)
 save(path, tag)
-for name, pattern, ingredients in [
-        ("mouse", ["B", "I"], {"B": "stone_button", "I": "iron_nugget"}),
-        ("desk_mat", ["CCC"], {"C": "black_carpet"})]:
-    save(data / f"recipe/{name}.json", {"type": "minecraft:crafting_shaped", "category": "misc",
-         "pattern": pattern, "key": {k: "minecraft:" + v for k, v in ingredients.items()},
-         "result": {"id": "pixelpc:" + name}})
-
 for lang, labels, hint in [
     ("en_us", ["Keyboard", "Mouse", "Desk mat"], "Right-click the monitor with a keyboard, mouse or desk mat. Sneak and right-click a part with an empty hand to remove it."),
     ("ru_ru", ["Клавиатура", "Мышь", "Коврик для мыши"], "ПКМ по монитору с клавиатурой, мышью или ковриком присоединяет предмет. Чтобы снять его, нажми Shift + ПКМ по нему пустой рукой."),
@@ -118,9 +111,6 @@ for lang, labels, hint in [
 
 # A placed mat accepts either accessory first. The second one completes the kit.
 kit = "desk_kit"
-save(data / "recipe/desk_kit.json", {
-    "type": "minecraft:crafting_shapeless", "category": "misc",
-    "ingredients": ["pixelpc:" + name for name in names], "result": {"id": "pixelpc:desk_kit"}})
 save(assets / "items/desk_kit.json", {"model": {"type": "minecraft:model", "model": "pixelpc:block/desk_kit"}})
 base = read(assets / "models/block/desk_mat.json")
 for part in ("keyboard", "mouse", kit):

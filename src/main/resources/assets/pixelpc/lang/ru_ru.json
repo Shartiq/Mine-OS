@@ -22,7 +22,7 @@
   "gui.pixelpc.atm.full": "Нет места в инвентаре",
   "gui.pixelpc.atm.funds": "Не хватает эмеров",
   "gui.pixelpc.atm.inventory": "Инвентарь",
-  "gui.pixelpc.atm.prices": "Расценки",
+  "gui.pixelpc.atm.prices": "Цены",
   "gui.pixelpc.atm.empty": "Нет подходящих предметов",
   "gui.pixelpc.atm.unit": "Цена за один предмет",
   "gui.pixelpc.atm.browse": "Листай колёсиком мыши",
@@ -1344,5 +1344,8 @@
   "block.pixelpc.desk_kit": "Клавиатура и мышь на коврике",
   "gui.pixelpc.atm.withdraw": "Вывести",
   "gui.pixelpc.atm.fee": "Комиссия",
-  "gui.pixelpc.atm.subtotal": "Ресурсы"
+  "gui.pixelpc.atm.subtotal": "Ресурсы",
+  "gui.pixelpc.atm.storePick": "Выбери товар",
+  "gui.pixelpc.atm.fixed": "Без комиссии",
+  "gui.pixelpc.atm.storeConfirm": "Подтверди покупку"
 }

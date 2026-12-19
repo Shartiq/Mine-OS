@@ -8,15 +8,17 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 ## What's new in 0.69.0
 
+Only the ATM and assembly bench can be crafted. Buy the other 32 items in the **Mine-OS** tab at the ATM. Store prices are final. Keep purchases enabled for Survival progression.
+
 The ATM now shows a 3% withdrawal fee instead of the old 25% markup. Review the resource subtotal, fee and total before confirming. Selling items remains free of fees.
 
 ## What's new in 0.68.1
 
-Combine a keyboard, mouse and desk mat in any crafting grid, or place the mat and right-click it with the other two parts in either order. The complete kit occupies one block and drops as one item. Use it on a monitor with no desk accessories to attach all three at once. A webcam can stay attached.
+Place the mat and right-click it with the other two parts in either order. The complete kit occupies one block and drops as one item. Use it on a monitor with no desk accessories to attach all three at once. A webcam can stay attached.
 
 ## What's new in 0.68.0
 
-Malyxon's Blockbench keyboard, mouse and desk mat are separate items. Older keyboard kits become keyboards. Craft a mouse with a stone button above an iron nugget and a mat with three black carpets in a row. Place each on its own or right-click the monitor to attach it. Sneak and right-click the part with an empty hand to detach it. Breaking the monitor drops each fitted desk accessory separately.
+Malyxon's Blockbench keyboard, mouse and desk mat are separate items. Older keyboard kits become keyboards. Place each on its own or right-click the monitor to attach it. Sneak and right-click the part with an empty hand to detach it. Breaking the monitor drops each fitted desk accessory separately.
 
 ## What's new in 0.67.2
 
@@ -166,11 +168,17 @@ For a quick test, place the standalone `pixelpc:computer` and right-click it. Th
 
 ### Survival starter workstation
 
-Craft one assembly bench, tower, Mini board, M1, 8 GB RAM, G4, 128 GB HDD, monitor, keyboard, mouse, desk mat, chair and one batch of three desks. The crafting inputs below count finished vanilla ingredients. Keep a second crafting table for your own use.
+Craft an ATM and a PC assembly bench. These are the only two Mine-OS recipes. Both use a standard crafting table.
 
-- 25 iron ingots, 13 redstone dust, 7 copper ingots, 2 gold ingots, 9 gold nuggets, 6 Nether quartz and 1 lapis lazuli
-- 5 glass panes, 4 stone buttons, 1 iron nugget, 1 iron bars item and 1 crafting table
-- 3 dark oak slabs, 2 black wool, 5 black carpets and 2 leather
+| Block | Top row | Middle row | Bottom row |
+| --- | --- | --- | --- |
+| ATM | Iron ingot, glass pane, iron ingot | Redstone, emerald, redstone | Iron ingot, hopper, iron ingot |
+| Assembly bench | Iron ingot, copper ingot, iron ingot | Redstone, crafting table, redstone | Iron ingot, empty, iron ingot |
+
+Sign in or register at the ATM. Sell resources for Emers, then open **Mine-OS**. A retro computer costs 25 Ɛ. For a modular workstation, buy the following for 110 Ɛ in total.
+
+- Tower, Mini board, M1, 8 GB RAM, G4 and 128 GB HDD for 66 Ɛ
+- Monitor, keyboard and mouse kit with mat, chair and three desk sections for 44 Ɛ
 
 At the bench, insert the tower, Mini board, M1, RAM and G4 in that order. Collect the assembled tower with an empty hand. Insert the HDD after placement with the power off. This build supports Lite and Standard. After installing Lite, restart and check that the OS selection persists.
 
@@ -319,7 +327,7 @@ Click the mode in the header to cycle quality. All modes transmit 128×72 frames
 
 ### MineBank and the ATM
 
-Use **Withdraw** in Survival to spend MineBank Emers on resources. Choose an item and quantity, review the total and confirm. The ATM adds 3% to the sale value of the whole order, rounding the fee up once to the nearest 0.01 Ɛ. A diamond costs 8 Ɛ plus 0.24 Ɛ in fees, for a total of 8.24 Ɛ. Ore blocks, raw metals and ancient debris are sale-only. The full order must fit into the hotbar or main inventory. The MineBank ledger shows the item, quantity and signed amount.
+Use **Sell** for inventory items and **Mine-OS** for hardware. Use **Withdraw** in Survival to spend MineBank Emers on resources. Choose an item and quantity, review the total and confirm. The ATM adds 3% to the sale value of the whole order, rounding the fee up once to the nearest 0.01 Ɛ. A diamond costs 8 Ɛ plus 0.24 Ɛ in fees, for a total of 8.24 Ɛ. Ore blocks, raw metals and ancient debris are sale-only. The full order must fit into the hotbar or main inventory. The MineBank ledger shows the item, quantity and signed amount.
 
 Use **Start → MineBank** with a MineID. Issue a card, review purchases or transfer to another MineID by name. Flexible savings allow withdrawals. A term deposit locks at least 1 Ɛ for 24 hours. Claim it after maturity.
 

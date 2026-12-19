@@ -22,7 +22,7 @@
   "gui.pixelpc.atm.full": "Немає місця в інвентарі",
   "gui.pixelpc.atm.funds": "Бракує емерів",
   "gui.pixelpc.atm.inventory": "Інвентар",
-  "gui.pixelpc.atm.prices": "Розцінки",
+  "gui.pixelpc.atm.prices": "Ціни",
   "gui.pixelpc.atm.empty": "Немає відповідних предметів",
   "gui.pixelpc.atm.unit": "Ціна за один предмет",
   "gui.pixelpc.atm.browse": "Гортай коліщатком миші",
@@ -1344,5 +1344,8 @@
   "block.pixelpc.desk_kit": "Клавіатура та миша на килимку",
   "gui.pixelpc.atm.withdraw": "Вивести",
   "gui.pixelpc.atm.fee": "Комісія",
-  "gui.pixelpc.atm.subtotal": "Ресурси"
+  "gui.pixelpc.atm.subtotal": "Ресурси",
+  "gui.pixelpc.atm.storePick": "Вибери товар",
+  "gui.pixelpc.atm.fixed": "Без комісії",
+  "gui.pixelpc.atm.storeConfirm": "Підтвердь покупку"
 }

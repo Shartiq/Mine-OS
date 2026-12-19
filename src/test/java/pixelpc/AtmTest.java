@@ -32,6 +32,16 @@ public class AtmTest {
         }
         assert AtmPrices.cost("oak_log",1)==11 && AtmPrices.cost("oak_log",64)==660;
         assert parse("0 buy diamond 1 1000")==null;
+        assert AtmPrices.HARDWARE.size()==32;
+        for (var entry:AtmPrices.HARDWARE.entrySet()) {
+            String id=entry.getKey();
+            assert AtmPrices.quote(id,1).fee()==0;
+            assert parse("0 buy "+id+" 1 "+entry.getValue())!=null;
+            assert parse("0 buy "+id+" 1 0")==null;
+            assert parse("0 1 "+id+" 1 "+entry.getValue())==null;
+        }
+        for (var invalid:List.of("pixelpc:atm","pixelpc:assembly_bench","minecraft:diamond","pixelpc:unknown"))
+            assert parse("0 buy "+invalid+" 1 100")==null;
         var purchase=parse("0 buy diamond 1 824");
         assert purchase!=null && purchase.buying();
         for (String bad:List.of("1 buy diamond 1 824","0 buy diamond 1 800","0 buy diamond_ore 1 1000",
@@ -68,7 +78,7 @@ public class AtmTest {
                 var max=UUID.randomUUID();
                 Files.writeString(Files.createDirectories(root.resolve("libraries")).resolve(max+".txt"),
                     new GameLibrary(MineBank.MAX,false).encode());
-                assert sale.settle(store,max,()->{stack[0]-=2;return 2;},()->stack[0]=6)==-1 && stack[0]==6;
+                assert sale.settle(store,max,()->{stack[0]-=2;return 2;},()->stack[0]=7)==-1 && stack[0]==7;
             }
             try (var store=new MineIdStore(root)) {
                 assert store.library(account,false).join().balance()==776;
@@ -82,13 +92,20 @@ public class AtmTest {
             try (var store=new MineIdStore(root)) {
                 var result=store.banking(owner,account,"sync").join();
                 assert result.wallet().balance()==52001 && result.message().contains("adminGrant - 51225");
+                var kit=parse("0 buy pixelpc:desk_kit 1 900");
+                assert kit.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=7)==51101;
+                assert stack[0]==8;
+                assert store.banking(owner,account,"sync").join().message().contains("atm pixelpc:desk_kit:1 -900");
+                var pro=parse("0 buy pixelpc:minebook_pro 1 55000");
+                assert pro.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=8)==-1;
+                assert stack[0]==8;
                 Files.move(root.resolve("bank.dat"),root.resolve("saved.dat"));
                 Files.createDirectory(root.resolve("bank.dat"));
                 try {
-                    sale.settle(store,account,()->{stack[0]-=2;return 2;},()->stack[0]=7);
+                    kit.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=8);
                     throw new AssertionError("Committed despite write failure");
                 } catch (IOException expected) {
-                    assert stack[0]==7 && store.library(account,false).join().balance()==52001;
+                    assert stack[0]==8 && store.library(account,false).join().balance()==51101;
                 }
             }
         } finally {

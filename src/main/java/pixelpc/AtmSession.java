@@ -98,7 +98,7 @@ final class AtmSession {
     }
     private void buy(AtmSale sale,MineIdStore store) {
         var inventory=player.getInventory();
-        var item=BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(sale.item()));
+        var item=BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(sale.item()));
         var unit=new net.minecraft.world.item.ItemStack(item);
         if (unit.isEmpty() || sale.count()>unit.getMaxStackSize()) { result("changed",0,0); return; }
         var before=new java.util.LinkedHashMap<Integer,net.minecraft.world.item.ItemStack>();

@@ -190,9 +190,6 @@ for lang,label in [('en_us','Computer'),('ru_ru','Компьютер'),('uk_ua',
     path=assets/f'lang/{lang}.json'
     if not path.exists(): write(path,{'block.pixelpc.computer':label})
 item='pixelpc:computer'
-write(data/'recipe/computer.json',{'type':'minecraft:crafting_shaped','category':'misc',
-    'pattern':['IGI','IRI',' B '], 'key':{'I':'minecraft:iron_ingot','G':'minecraft:glass_pane','R':'minecraft:redstone','B':'minecraft:stone_button'},
-    'result':{'id':item}})
 write(data/'loot_table/blocks/computer.json',{'type':'minecraft:block','pools':[{'rolls':1,
     'entries':[{'type':'minecraft:item','name':item}],'conditions':[{'condition':'minecraft:survives_explosion'}]}]})
 write(root/'data/minecraft/tags/block/mineable/pickaxe.json',{'replace':False,'values':[item]})
@@ -285,14 +282,7 @@ for kind in ('tower','monitor','keyboard'):
     write(assets/f'items/{kind}.json',{'model':{'type':'minecraft:model','model':f'pixelpc:block/{kind}'}})
     write(data/f'loot_table/blocks/{kind}.json',{'type':'minecraft:block','pools':[{'rolls':1,
         'entries':[{'type':'minecraft:item','name':'pixelpc:'+kind}],'conditions':[{'condition':'minecraft:survives_explosion'}]}]})
-    pattern={'tower':['II','IR','IB'],'monitor':['GGG','GIG',' I '],'keyboard':['BB','WW']}[kind]
-    keys={'I':'iron_ingot','G':'glass_pane','R':'redstone','B':'stone_button','W':'black_carpet'}
-    write(data/f'recipe/{kind}.json',{'type':'minecraft:crafting_shaped','category':'misc','pattern':pattern,
-        'key':{k:'minecraft:'+v for k,v in keys.items() if k in ''.join(pattern)},'result':{'id':'pixelpc:'+kind}})
 write(root/'data/minecraft/tags/block/mineable/pickaxe.json',{'replace':False,'values':['pixelpc:'+k for k in ('computer','tower','monitor','keyboard')]})
-write(data/'recipe/disassemble.json',{'type':'minecraft:crafting_shapeless','category':'misc',
-    'ingredients':['pixelpc:computer','minecraft:leather','minecraft:string'],'result':{'id':'minecraft:bundle',
-    'components':{'minecraft:bundle_contents':[{'id':'pixelpc:'+kind,'count':1} for kind in ('tower','monitor','keyboard')]}}})
 for lang,words in {'en_us':['PC tower','Monitor','Keyboard and mouse mat','Power on a tower next to the monitor'],
                    'ru_ru':['Системный блок','Монитор','Клавиатура и мышь на коврике','Включи системный блок рядом с монитором'],
                    'uk_ua':['Системний блок','Монітор','Клавіатура та миша на килимку','Увімкни системний блок поруч із монітором']}.items():
@@ -324,8 +314,9 @@ def furnish_item(kind,names,pattern,ingredients,count=1):
     write(assets/f'items/{kind}.json',{'model':{'type':'minecraft:model','model':'pixelpc:block/'+kind}})
     write(data/f'loot_table/blocks/{kind}.json',{'type':'minecraft:block','pools':[{'rolls':1,
         'entries':[{'type':'minecraft:item','name':item}],'conditions':[{'condition':'minecraft:survives_explosion'}]}]})
-    write(data/f'recipe/{kind}.json',{'type':'minecraft:crafting_shaped','category':'misc','pattern':pattern,
-        'key':{k:'minecraft:'+v for k,v in ingredients.items()},'result':{'id':item,'count':count}})
+    if kind=="assembly_bench":
+        write(data/f'recipe/{kind}.json',{'type':'minecraft:crafting_shaped','category':'misc','pattern':pattern,
+            'key':{k:'minecraft:'+v for k,v in ingredients.items()},'result':{'id':item,'count':count}})
     for lang,name in zip(('en_us','ru_ru','uk_ua'),names):
         path=assets/f'lang/{lang}.json'
         obj=json.loads(path.read_text(encoding='utf8'))
@@ -627,9 +618,6 @@ write(assets/'items/webcam.json',{'model':model_ref('webcam')})
 write(assets/'items/monitor.json',{'model':{'type':'minecraft:select','property':'minecraft:block_state',
     'block_state_property':'webcam','cases':[{'when':'true','model':model_ref('monitor_webcam')}],
     'fallback':model_ref('monitor')}})
-write(data/'recipe/webcam.json',{'type':'minecraft:crafting_shaped','category':'misc',
-    'pattern':['IGI',' R '],'key':{'I':'minecraft:iron_nugget','G':'minecraft:glass_pane','R':'minecraft:redstone'},
-    'result':{'id':'pixelpc:webcam','count':1}})
 for lang,title in [('en_us','Webcam'),('ru_ru','Веб-камера'),('uk_ua','Вебкамера')]:
     path=assets/f'lang/{lang}.json'
     obj=json.loads(path.read_text(encoding='utf8'))
@@ -682,9 +670,6 @@ write(assets/'models/item/cpu_m1.json',{'parent':'minecraft:block/block',
         for k in ('cpu_board','cpu_contacts','cpu_lid','graphite','metal')}},
     'display':cpu_view,'elements':cpu_parts})
 write(assets/'items/cpu_m1.json',{'model':{'type':'minecraft:model','model':'pixelpc:item/cpu_m1'}})
-write(data/'recipe/cpu_m1.json',{'type':'minecraft:crafting_shaped','category':'misc',
-    'pattern':['GRG','CQC','GRG'],'key':{'G':'minecraft:gold_nugget','R':'minecraft:redstone',
-    'C':'minecraft:copper_ingot','Q':'minecraft:quartz'},'result':{'id':'pixelpc:cpu_m1','count':1}})
 for lang,title in [('en_us','PixelCore M1 Processor'),('ru_ru','Процессор PixelCore M1'),('uk_ua','Процесор PixelCore M1')]:
     path=assets/f'lang/{lang}.json'
     obj=json.loads(path.read_text(encoding='utf8'))
@@ -700,11 +685,6 @@ def component(key,names,pattern,parts):
     path=assets/f'models/item/{key}.json'
     path.write_text(json.dumps(model,indent=2).split('"elements":')[0]+'"elements": [\n'+
         ',\n'.join('    '+json.dumps(el,separators=(',',':')) for el in parts)+'\n  ]\n}\n',encoding='utf8')
-    ingredients=dict(I='iron_ingot',C='copper_ingot',G='gold_ingot',D='diamond',R='redstone',
-                     Q='quartz',A='amethyst_shard',L='lapis_lazuli',N='gold_nugget',B='iron_bars')
-    write(data/f'recipe/{key}.json',{'type':'minecraft:crafting_shaped','category':'misc',
-        'pattern':pattern,'key':{k:'minecraft:'+ingredients[k] for k in sorted(set(''.join(pattern))-{' '})},
-        'result':{'id':'pixelpc:'+key,'count':1}})
     for lang,label in zip(('en_us','ru_ru','uk_ua'),names):
         path=assets/f'lang/{lang}.json'
         obj=json.loads(path.read_text(encoding='utf8'))

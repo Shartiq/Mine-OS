@@ -163,6 +163,15 @@ public class DriveBayTest implements ModInitializer {
             if (actual.size()!=expected.size() || !expected.equals(new java.util.HashSet<>(actual)))
                 throw new AssertionError("Creative tab mismatch: "+actual);
         }
+        var storeItems=new java.util.HashSet<>(AtmPrices.HARDWARE.keySet());
+        storeItems.add("pixelpc:atm");
+        storeItems.add("pixelpc:assembly_bench");
+        if (!storeItems.equals(expected.stream().map(Object::toString).collect(java.util.stream.Collectors.toSet())))
+            throw new AssertionError("Incomplete ATM hardware catalog");
+        for (String id:AtmPrices.HARDWARE.keySet()) {
+            var stock=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)));
+            if (stock.isEmpty() || AtmPrices.cost(id,stock.getMaxStackSize())<=0) throw new AssertionError(id);
+        }
         verifyPeripherals();
         var starter=create("assembly_bench");
         add(starter.rig,"tower","board_mini","cpu_m1","ram_8","gpu_4");
