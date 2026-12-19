@@ -14,10 +14,10 @@
   "gui.pixelpc.atm.disabled": "Покупки отключены",
   "gui.pixelpc.atm.buy": "Купить",
   "gui.pixelpc.atm.pick": "Выбери ресурс",
-  "gui.pixelpc.atm.fromBank": "Оплата через MineBank",
-  "gui.pixelpc.atm.confirmBuy": "Подтверди покупку",
-  "gui.pixelpc.atm.reviewBuy": "К покупке",
-  "gui.pixelpc.atm.pay": "К списанию",
+  "gui.pixelpc.atm.fromBank": "Со счёта MineBank",
+  "gui.pixelpc.atm.confirmBuy": "Подтверди вывод",
+  "gui.pixelpc.atm.reviewBuy": "Проверить",
+  "gui.pixelpc.atm.pay": "Итого",
   "gui.pixelpc.atm.bought": "Предметы выданы",
   "gui.pixelpc.atm.full": "Нет места в инвентаре",
   "gui.pixelpc.atm.funds": "Не хватает эмеров",
@@ -1341,5 +1341,8 @@
   "gui.pixelpc.dime.autoHint": "Стоп или Esc завершает серию",
   "block.pixelpc.mouse": "Мышь",
   "block.pixelpc.desk_mat": "Коврик для мыши",
-  "block.pixelpc.desk_kit": "Клавиатура и мышь на коврике"
+  "block.pixelpc.desk_kit": "Клавиатура и мышь на коврике",
+  "gui.pixelpc.atm.withdraw": "Вывести",
+  "gui.pixelpc.atm.fee": "Комиссия",
+  "gui.pixelpc.atm.subtotal": "Ресурсы"
 }

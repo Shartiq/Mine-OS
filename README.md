@@ -1,10 +1,14 @@
-# Mine-OS · Pixel PC 0.68.1
+# Mine-OS · Pixel PC 0.69.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
 ![Mine-OS desktop preview](docs/desktop.png)
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
+
+## What's new in 0.69.0
+
+The ATM now shows a 3% withdrawal fee instead of the old 25% markup. Review the resource subtotal, fee and total before confirming. Selling items remains free of fees.
 
 ## What's new in 0.68.1
 
@@ -120,7 +124,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.68.1.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.69.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -315,7 +319,7 @@ Click the mode in the header to cycle quality. All modes transmit 128×72 frames
 
 ### MineBank and the ATM
 
-Use **Buy** in Survival to spend MineBank Emers on resources. Choose an item and quantity, review the total and confirm. Purchases cost 125% of the sale price rounded up to the nearest 0.01 Ɛ. For example, a diamond costs 10 Ɛ. Ore blocks, raw metals and ancient debris are sale-only. The full order must fit into the hotbar or main inventory. The MineBank ledger shows the item, quantity and signed amount.
+Use **Withdraw** in Survival to spend MineBank Emers on resources. Choose an item and quantity, review the total and confirm. The ATM adds 3% to the sale value of the whole order, rounding the fee up once to the nearest 0.01 Ɛ. A diamond costs 8 Ɛ plus 0.24 Ɛ in fees, for a total of 8.24 Ɛ. Ore blocks, raw metals and ancient debris are sale-only. The full order must fit into the hotbar or main inventory. The MineBank ledger shows the item, quantity and signed amount.
 
 Use **Start → MineBank** with a MineID. Issue a card, review purchases or transfer to another MineID by name. Flexible savings allow withdrawals. A term deposit locks at least 1 Ɛ for 24 hours. Claim it after maturity.
 
@@ -370,7 +374,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.68.1.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.69.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

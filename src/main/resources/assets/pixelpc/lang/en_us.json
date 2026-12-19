@@ -14,10 +14,10 @@
   "gui.pixelpc.atm.disabled": "Purchases disabled",
   "gui.pixelpc.atm.buy": "Buy",
   "gui.pixelpc.atm.pick": "Choose a resource",
-  "gui.pixelpc.atm.fromBank": "Pay with MineBank",
-  "gui.pixelpc.atm.confirmBuy": "Confirm purchase",
+  "gui.pixelpc.atm.fromBank": "From MineBank",
+  "gui.pixelpc.atm.confirmBuy": "Confirm withdrawal",
   "gui.pixelpc.atm.reviewBuy": "Review",
-  "gui.pixelpc.atm.pay": "Total cost",
+  "gui.pixelpc.atm.pay": "Total",
   "gui.pixelpc.atm.bought": "Items delivered",
   "gui.pixelpc.atm.full": "Inventory full",
   "gui.pixelpc.atm.funds": "Insufficient funds",
@@ -1341,5 +1341,8 @@
   "gui.pixelpc.dime.autoHint": "Stop or Esc ends the series",
   "block.pixelpc.mouse": "Mouse",
   "block.pixelpc.desk_mat": "Desk mat",
-  "block.pixelpc.desk_kit": "Keyboard, mouse and mat"
+  "block.pixelpc.desk_kit": "Keyboard, mouse and mat",
+  "gui.pixelpc.atm.withdraw": "Withdraw",
+  "gui.pixelpc.atm.fee": "Fee",
+  "gui.pixelpc.atm.subtotal": "Resources"
 }

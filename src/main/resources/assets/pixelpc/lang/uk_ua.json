@@ -14,10 +14,10 @@
   "gui.pixelpc.atm.disabled": "Покупки вимкнено",
   "gui.pixelpc.atm.buy": "Купити",
   "gui.pixelpc.atm.pick": "Вибери ресурс",
-  "gui.pixelpc.atm.fromBank": "Оплата через MineBank",
-  "gui.pixelpc.atm.confirmBuy": "Підтвердь покупку",
-  "gui.pixelpc.atm.reviewBuy": "До купівлі",
-  "gui.pixelpc.atm.pay": "До сплати",
+  "gui.pixelpc.atm.fromBank": "З рахунку MineBank",
+  "gui.pixelpc.atm.confirmBuy": "Підтвердь виведення",
+  "gui.pixelpc.atm.reviewBuy": "Перевірити",
+  "gui.pixelpc.atm.pay": "Разом",
   "gui.pixelpc.atm.bought": "Предмети видано",
   "gui.pixelpc.atm.full": "Немає місця в інвентарі",
   "gui.pixelpc.atm.funds": "Бракує емерів",
@@ -1341,5 +1341,8 @@
   "gui.pixelpc.dime.autoHint": "Стоп або Esc завершує серію",
   "block.pixelpc.mouse": "Миша",
   "block.pixelpc.desk_mat": "Килимок для миші",
-  "block.pixelpc.desk_kit": "Клавіатура та миша на килимку"
+  "block.pixelpc.desk_kit": "Клавіатура та миша на килимку",
+  "gui.pixelpc.atm.withdraw": "Вивести",
+  "gui.pixelpc.atm.fee": "Комісія",
+  "gui.pixelpc.atm.subtotal": "Ресурси"
 }

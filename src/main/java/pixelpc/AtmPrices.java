@@ -5,6 +5,7 @@ import java.util.*;
 // Vanilla item paths only. One hundred units equal 1 Ɛ.
 public final class AtmPrices {
     private AtmPrices() {}
+    public static final int WITHDRAWAL_PERCENT=3;
     public static final Map<String,Integer> ITEMS;
     public static final Map<String,Integer> SHOP;
     static {
@@ -51,16 +52,24 @@ public final class AtmPrices {
         prices.forEach((item,price)->{
             // Ore drops and smelting yields can be worth more than the raw material.
             if (!item.endsWith("_ore") && !item.startsWith("raw_") && !item.equals("ancient_debris"))
-                shop.put(item,Math.ceilDiv(price*5,4));
+                shop.put(item,price);
         });
         SHOP=Collections.unmodifiableMap(shop);
     }
 
-    public static long cost(String item,int count) {
+    public record Quote(long subtotal,long fee) {
+        public long total() { return subtotal+fee; }
+    }
+
+    public static long cost(String item,int count) { return quote(item,count).total(); }
+
+    public static Quote quote(String item,int count) {
         Integer price=SHOP.get(item);
         if (price==null || count<1 || count>(item.equals("ender_pearl")?16:64))
             throw new IllegalArgumentException("Invalid ATM purchase");
-        return (long)price*count;
+        long subtotal=(long)price*count;
+        // Round once per withdrawal, never once per unit.
+        return new Quote(subtotal,Math.ceilDiv(subtotal*WITHDRAWAL_PERCENT,100L));
     }
 
     public static long total(String item,int quantity) {

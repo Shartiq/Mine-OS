@@ -25,7 +25,8 @@ final class AtmScreen extends Screen {
     private final List<Row> prices=new ArrayList<>(),shop=new ArrayList<>();
     private record Row(int slot,String id,ItemStack stack) {
         int count() { return slot==-2?stack.getMaxStackSize():stack.getCount(); }
-        long price() { return (slot==-2?AtmPrices.SHOP:AtmPrices.ITEMS).get(id); }
+        long price() { return AtmPrices.ITEMS.get(id); }
+        long amount(int n) { return slot==-2?AtmPrices.cost(id,n):AtmPrices.total(id,n); }
     }
     private Row selected;
     private String account="",status="";
@@ -120,6 +121,13 @@ final class AtmScreen extends Screen {
         else draw(g);
         g.pose().popMatrix();
     }
+    private static String feeLabel() {
+        return tr("fee")+" "+AtmPrices.WITHDRAWAL_PERCENT+"%";
+    }
+    private void line(GuiGraphicsExtractor g,String label,String value,int y,int color) {
+        text(g,label,255,y,146-font.width(value),color);
+        right(g,value,405,y,color);
+    }
     private void draw(GuiGraphicsExtractor g) {
         text(g,"MineBank  /  ATM",12,12,123,MINT);
         text(g,"@"+account,138,12,125,WHITE);
@@ -128,7 +136,7 @@ final class AtmScreen extends Screen {
         g.fill(0,32,424,240,PAPER);
         button(g,tr("inventory"),10,40,80,21,!catalog && !buying);
         button(g,tr("prices"),93,40,72,21,catalog);
-        button(g,tr("buy"),168,40,70,21,buying);
+        button(g,tr("withdraw"),168,40,70,21,buying);
         var list=rows();
         offset=Math.min(offset,Math.max(0,list.size()-6));
         if (list.isEmpty()) text(g,tr("empty"),16,88,222,MUTED);
@@ -149,6 +157,7 @@ final class AtmScreen extends Screen {
         if (selected==null) {
             text(g,tr(buying?"pick":catalog?"unit":"choose"),255,54,152,INK);
             text(g,tr(buying?"fromBank":catalog?"browse":"plain"),255,75,152,MUTED);
+            if (buying) text(g,feeLabel(),255,91,150,MUTED);
             if (status.equals("sold") || status.equals("bought")) {
                 text(g,(buying?"-":"+")+money(paid),255,114,150,GREEN);
                 text(g,tr("balance"),255,143,150,MUTED);
@@ -164,11 +173,19 @@ final class AtmScreen extends Screen {
                 button(g,"½",323,92,32,22,true);
                 button(g,tr("all"),359,92,46,22,true);
             } else text(g,tr(buying?"confirmBuy":"confirm"),255,99,150,RED);
-            text(g,tr(buying?"pay":"receive"),255,124,150,MUTED);
-            text(g,(buying?"-":"+")+money(selected.price()*quantity),255,139,150,GREEN);
+            if (buying) {
+                var quote=AtmPrices.quote(selected.id,quantity);
+                line(g,tr("subtotal"),money(quote.subtotal()),119,INK);
+                line(g,feeLabel(),"+"+money(quote.fee()),133,MUTED);
+                g.fill(255,145,405,146,PAPER);
+                line(g,tr("pay"),"-"+money(quote.total()),151,quote.total()>balance?RED:GREEN);
+            } else {
+                text(g,tr("receive"),255,124,150,MUTED);
+                text(g,"+"+money(selected.amount(quantity)),255,139,150,GREEN);
+            }
             boolean enabled=survival() && waiting==0 && !timeout;
             if (confirm) button(g,tr("cancel"),255,168,69,26,enabled);
-            button(g,tr(buying?(confirm?"buy":"reviewBuy"):(confirm?"sell":"review")),confirm?328:255,168,confirm?77:150,26,enabled);
+            button(g,tr(buying?(confirm?"withdraw":"reviewBuy"):(confirm?"sell":"review")),confirm?328:255,168,confirm?77:150,26,enabled);
         }
         String key=!survival()?"survival":status;
         if (!key.isEmpty()) text(g,tr(key),248,216,172,(key.equals("sold") || key.equals("bought"))?GREEN:RED);
@@ -199,7 +216,7 @@ final class AtmScreen extends Screen {
                 waiting=200;
                 status="waiting";
                 ClientPlayNetworking.send(new Control("atmSell",login.token.toString(),
-                    sequence+" "+(buying?"buy":selected.slot)+" "+selected.id+" "+quantity+" "+selected.price()*quantity));
+                    sequence+" "+(buying?"buy":selected.slot)+" "+selected.id+" "+quantity+" "+selected.amount(quantity)));
             }
         }
         return true;

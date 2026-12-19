@@ -20,12 +20,21 @@ public class AtmTest {
                 "0 1 stone 1 1","0 1 diamond 0 0","0 2 diamond 65 52000","0 1 diamond -1 -800"))
             assert parse(bad)==null:bad;
         for (var item:AtmPrices.SHOP.keySet()) {
-            assert AtmPrices.cost(item,1)>AtmPrices.total(item,1);
+            for (int n=1;n<=(item.equals("ender_pearl")?16:64);n++) {
+                long base=AtmPrices.total(item,n);
+                var quote=AtmPrices.quote(item,n);
+                assert quote.subtotal()==base && quote.fee()==(base*3+99)/100;
+                assert AtmPrices.cost(item,n)==base+quote.fee();
+                assert parse("0 buy "+item+" "+n+" "+quote.total())!=null;
+                assert parse("0 buy "+item+" "+n+" "+base)==null;
+            }
             assert !item.endsWith("_ore") && !item.startsWith("raw_");
         }
-        var purchase=parse("0 buy diamond 1 1000");
+        assert AtmPrices.cost("oak_log",1)==11 && AtmPrices.cost("oak_log",64)==660;
+        assert parse("0 buy diamond 1 1000")==null;
+        var purchase=parse("0 buy diamond 1 824");
         assert purchase!=null && purchase.buying();
-        for (String bad:List.of("1 buy diamond 1 1000","0 buy diamond 1 800","0 buy diamond_ore 1 1000",
+        for (String bad:List.of("1 buy diamond 1 824","0 buy diamond 1 800","0 buy diamond_ore 1 1000",
                 "0 buy ender_pearl 17 2669","0 buy diamond 0 0","0 buy diamond 65 65000")) assert parse(bad)==null;
         assert MineBank.grantAmount("512")==51200 && MineBank.grantAmount("0.01")==1;
         for (var bad:List.of("-1","0","0.001","1e6","NaN","100000000","1.234"))
@@ -48,8 +57,8 @@ public class AtmTest {
                     sale.settle(store,account,()->{stack[0]--;return 1;},()->stack[0]=6);
                     throw new AssertionError("Partial sale");
                 } catch (IOException expected) { assert stack[0]==6; }
-                assert purchase.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=6)==600;
-                assert stack[0]==7 && store.banking(owner,account,"sync").join().message().contains("atm diamond:1 -1000");
+                assert purchase.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=6)==776;
+                assert stack[0]==7 && store.banking(owner,account,"sync").join().message().contains("atm diamond:1 -824");
                 assert purchase.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=7)==-1;
                 assert stack[0]==7;
                 try {
@@ -62,24 +71,24 @@ public class AtmTest {
                 assert sale.settle(store,max,()->{stack[0]-=2;return 2;},()->stack[0]=6)==-1 && stack[0]==6;
             }
             try (var store=new MineIdStore(root)) {
-                assert store.library(account,false).join().balance()==600;
+                assert store.library(account,false).join().balance()==776;
                 assert store.banking(owner,account,"send 0 Missing 1").join().message().startsWith("stale ");
                 assert store.grantEmers("Unknown",1).join()==null;
                 assert store.grantEmers("Trader",-1).join().wallet()==null;
                 assert store.grantEmers("Trader",MineBank.MAX).join().wallet()==null;
                 var grant=store.grantEmers("trader",MineBank.grantAmount("512.25")).join();
-                assert grant.id().equals(account) && grant.wallet().balance()==51825 && grant.wallet().mine();
+                assert grant.id().equals(account) && grant.wallet().balance()==52001 && grant.wallet().mine();
             }
             try (var store=new MineIdStore(root)) {
                 var result=store.banking(owner,account,"sync").join();
-                assert result.wallet().balance()==51825 && result.message().contains("adminGrant - 51225");
+                assert result.wallet().balance()==52001 && result.message().contains("adminGrant - 51225");
                 Files.move(root.resolve("bank.dat"),root.resolve("saved.dat"));
                 Files.createDirectory(root.resolve("bank.dat"));
                 try {
                     sale.settle(store,account,()->{stack[0]-=2;return 2;},()->stack[0]=7);
                     throw new AssertionError("Committed despite write failure");
                 } catch (IOException expected) {
-                    assert stack[0]==7 && store.library(account,false).join().balance()==51825;
+                    assert stack[0]==7 && store.library(account,false).join().balance()==52001;
                 }
             }
         } finally {
