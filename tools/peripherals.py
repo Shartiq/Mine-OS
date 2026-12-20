@@ -10,7 +10,9 @@ root = Path(__file__).resolve().parents[1]
 resources = root / "src/main/resources"
 assets = resources / "assets/pixelpc"
 data = resources / "data/pixelpc"
-sources = {p.stem: p for p in (root / "models/blockbench").rglob("*.bbmodel")}
+# Standalone fan designs are editable source assets, separate from the installed case fans.
+sources = {p.stem: p for p in (root / "models/blockbench").rglob("*.bbmodel")
+           if p.parent != root / "models/blockbench/components/fans"}
 directions = ("north", "east", "south", "west")
 used = set()
 titles = {}
