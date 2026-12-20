@@ -66,6 +66,32 @@ public class DriveBayTest implements ModInitializer {
         return (DriveBay)BlockEntity.loadStatic(BlockPos.ZERO,bay.getBlockState(),bay.saveWithFullMetadata(access),access);
     }
     private static void assembly(RegistryAccess access) {
+        for (String chassis:java.util.List.of("tower_basic","tower","tower_pro")) {
+            var bench=create("assembly_bench");
+            add(bench.rig,chassis);
+            int count=bench.rig.fanCount();
+            if (count!=(chassis.equals("tower")?3:chassis.equals("tower_basic")?1:5))
+                throw new AssertionError("Case fan count");
+            for (int i=count-1;i>=0;i--) {
+                if (!bench.rig.swapFan(i,Fan.stack(i+1)).isEmpty()) throw new AssertionError("Stock fan returned");
+                bench=reload(bench,access);
+                if (Fan.model(bench.rig.fan(i))!=i+1 || bench.rig.ready()) throw new AssertionError("Partial bench");
+            }
+            if (Fan.model(bench.rig.swapFan(0,Fan.stack(5)))!=1) throw new AssertionError("Fan exchange");
+            int mask=bench.rig.fanMask();
+            add(bench.rig,"board_mini","cpu_m2","ram_8","gpu_8");
+            var pc=bench.rig.finish();
+            if (!bench.rig.empty() || bench.rig.fanMask()!=0) throw new AssertionError("Bench not cleared");
+            var installed=create(chassis);
+            if (!installed.rig.insert(pc).isEmpty()) throw new AssertionError("Invalid fan build");
+            installed=reload(installed,access);
+            if (!installed.rig.ready() || installed.rig.fanMask()!=mask ||
+                installed.getUpdateTag(access).getIntOr("CaseFans",0)!=mask) throw new AssertionError("Lost fans");
+            int dropped=0;
+            while (!installed.rig.empty()) if (Fan.model(installed.rig.undo())!=0) dropped++;
+            if (dropped!=count) throw new AssertionError("Incorrect fan drops");
+        }
+
         for (int processor=1;processor<=3;processor++) for (var gpu:new int[]{4,8,16}) {
             var bench=create("assembly_bench");
             if (!bench.rig.insert(item("ram_8")).equals("case")) throw new AssertionError("Missing tower");

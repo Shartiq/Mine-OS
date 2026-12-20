@@ -3,10 +3,7 @@ package pixelpc;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -40,41 +37,16 @@ final class AssemblyBlock extends HorizontalDirectionalBlock implements EntityBl
     @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
     @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
             Player player,InteractionHand hand,BlockHitResult hit) {
-        if (hand==InteractionHand.MAIN_HAND) interact(level,pos,player,stack);
+        if (player instanceof ServerPlayer user) Assembly.open(user,pos);
         return InteractionResult.SUCCESS;
     }
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
             Player player,BlockHitResult hit) {
-        interact(level,pos,player,ItemStack.EMPTY);
+        if (player instanceof ServerPlayer user) Assembly.open(user,pos);
         return InteractionResult.SUCCESS;
     }
     @Override protected void tick(BlockState state,net.minecraft.server.level.ServerLevel level,BlockPos pos,
                                   net.minecraft.util.RandomSource random) {
         if (level.getBlockEntity(pos) instanceof DriveBay bay) level.setBlockAndUpdate(pos,bay.visualState());
-    }
-    private void interact(Level level,BlockPos pos,Player player,ItemStack stack) {
-        if (!(player instanceof ServerPlayer user) || !user.mayBuild()
-                || !(level.getBlockEntity(pos) instanceof DriveBay bay)) return;
-        var rig=bay.rig;
-        String message;
-        if (!stack.isEmpty()) {
-            String issue=rig.insert(stack);
-            if (!issue.isEmpty()) { hint(user,issue); return; }
-            stack.consume(1,user);
-            message=rig.hint();
-        } else {
-            boolean undo=user.isShiftKeyDown();
-            var item=undo?rig.undo():rig.finish();
-            if (item.isEmpty()) { hint(user,rig.hint()); return; }
-            message=undo?rig.hint():"done";
-            if (!user.addItem(item)) user.drop(item,false);
-        }
-        bay.setChanged();
-        level.setBlockAndUpdate(pos,bay.visualState());
-        level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,0.75F+rig.stage()*0.1F);
-        hint(user,message);
-    }
-    private static void hint(ServerPlayer user,String key) {
-        user.sendSystemMessage(Component.translatable("gui.pixelpc.pc."+key),true);
     }
 }

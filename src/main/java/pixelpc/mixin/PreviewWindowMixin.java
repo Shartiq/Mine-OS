@@ -14,7 +14,7 @@ public abstract class PreviewWindowMixin {
         at=@At(value="INVOKE",target="Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
     private static void pixelpc$hiddenPreview(int width,int height,String title,long monitor,GpuBackend backend,
                                              CallbackInfoReturnable<Long> info) {
-        if (System.getProperty("pixelpc.preview")==null) return;
+        if (System.getProperty("pixelpc.preview")==null && System.getProperty("pixelpc.testAssembly")==null) return;
         // GLFW is part of the game at runtime; called reflectively to keep it off the build path.
         try {
             var hint=Class.forName("org.lwjgl.glfw.GLFW").getMethod("glfwWindowHint",int.class,int.class);

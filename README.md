@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.71.5
+# Mine-OS · Pixel PC 0.72.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,7 +6,13 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.71.5
+## What's new in 0.72.0
+
+Right-click the PC assembly bench to open **PC Assembly 2.0**. Drag inside the viewport to rotate the case, scroll to zoom or use Reset. The inventory lists PC parts first when they fit. Drag a part onto the highlighted connector. Closing the screen leaves the build on the bench.
+
+Five optional 120 mm fans are available at the ATM and in Creative. Frostik P12 costs 8 Ɛ, Hush Wings 3 costs 18 Ɛ, Noctis N12 costs 24 Ɛ, Lumi Li SL Arc costs 45 Ɛ and Cosair QL Pearl costs 55 Ɛ. Classic Tower supports one mount, Shadow Glass three and Prism V10 five. Drop a fan onto a numbered mount or the matching slot under the case. Click an occupied slot to recover the fan. Stock cooling is included.
+
+## Hardware from 0.71.5
 
 Shadow Glass has two front fans, a rear fan, a CPU cooler and a horizontal graphics card. The right-hand tray of an assembled Shadow Glass or Prism V10 shows the installed HDD or SSD. Power down and sneak-right-click with an empty hand to remove it.
 
@@ -16,7 +22,7 @@ The creative tab lists monitors and mice from budget to premium and drives by ty
 
 An empty chassis no longer powers monitors. Assemble a motherboard, CPU, RAM and GPU at the bench before switching it on. The open case shows the same components on the bench and after placement. Existing PCs rebuild their previews from saved parts.
 
-Malyxon's 28 Blockbench models are part of Mine-OS. The ATM stocks 45 items. Prices below are in Emers.
+Malyxon's 28 Blockbench models are part of Mine-OS. The ATM stocks 50 items. Prices below are in Emers.
 
 | Hardware | Basic | Standard | Pro |
 | --- | --- | --- | --- |
@@ -32,7 +38,7 @@ Minecord uses the best microphone within three blocks. Desk Mic simulates low fi
 
 ## What's new in 0.69.0
 
-Only the ATM and assembly bench can be crafted. Buy the other 32 items in the **Mine-OS** tab at the ATM. Store prices are final. Keep purchases enabled for Survival progression.
+Only the ATM and assembly bench can be crafted. Buy the other items in the **Mine-OS** tab at the ATM. Store prices are final. Keep purchases enabled for Survival progression.
 
 The ATM now shows a 3% withdrawal fee instead of the old 25% markup. Review the resource subtotal, fee and total before confirming. Selling items remains free of fees.
 
@@ -150,7 +156,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.71.5.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.72.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -204,7 +210,7 @@ Sign in or register at the ATM. Sell resources for Emers, then open **Mine-OS**.
 - Tower, Mini board, M1, 8 GB RAM, G4 and 128 GB HDD for 330 Ɛ
 - Mine-OS Display, desk kit with mat, chair and three desk sections for 400 Ɛ
 
-At the bench, insert the tower, Mini board, M1, RAM and G4 in that order. Collect the assembled tower with an empty hand. Insert the HDD after placement with the power off. This build supports Lite and Standard. After installing Lite, restart and check that the OS selection persists.
+Open the bench and drag the tower, Mini board, M1, RAM and G4 into place in that order. Select **Take PC**. Insert the HDD after placement with the power off. This build supports Lite and Standard. After installing Lite, restart and check that the OS selection persists.
 
 For a modular workstation, place three desk sections in a row, a monitor in the middle and a tower immediately to its right. Right-click the monitor with each accessory. Place the chair in front, leave room for the backrest and right-click to sit. Right-click the tower to toggle power, then right-click the monitor. Press Shift to stand up.
 
@@ -223,7 +229,7 @@ For a modular workstation, place three desk sections in a row, a monitor in the 
 
 ### Hardware and operating systems
 
-Right-click the assembly bench with each part in order. Start with the tower, add a Mini or Pro motherboard, an M1, M2 or M3 CPU, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Collect the finished PC with an empty hand. Shift-right-click with an empty hand to take the last component back.
+Right-click the assembly bench to open the 3D view. Start with the tower, add a Mini or Pro motherboard, an M1, M2 or M3 CPU, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Select **Take PC** to collect the finished build. Drag an assembled PC back onto the empty bench to upgrade it. Use **Undo** to recover parts in reverse order.
 
 - Mini accepts one 8 or 16 GB module. Pro accepts one or two 8, 16 or 32 GB modules.
 - The drive bay accepts one HDD (128 GB, 500 GB, 512 GB or 3 TB) or SSD (256 GB or 1 TB). Power down before changing drives. Right-click the powered-off machine with the drive to insert it.
@@ -406,7 +412,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.71.5.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.72.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

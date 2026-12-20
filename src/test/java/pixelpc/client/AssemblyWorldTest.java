@@ -1,0 +1,142 @@
+package pixelpc.client;
+
+import java.nio.file.*;
+import java.util.UUID;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.*;
+import pixelpc.*;
+
+// Only loaded from the preview runner's separate test mod and fresh game directory.
+public final class AssemblyWorldTest implements ClientModInitializer {
+    private Path out;
+    private BlockPos bench,site;
+    private int ticks,step;
+    private boolean started;
+    private static final String[] KIT={"tower_pro","board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_arc","fan_pearl"};
+    public void onInitializeClient() {
+        if (System.getProperty("pixelpc.testAssembly")==null) return;
+        out=Path.of(System.getProperty("pixelpc.testAssembly"));
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+    }
+    private static MouseButtonEvent mouse(AssemblyScreen s,int x,int y) {
+        float scale=Math.min(s.width/500f,s.height/288f);
+        return new MouseButtonEvent(s.width/2f+(x-246)*scale,s.height/2f+(y-140)*scale,new MouseButtonInfo(0,0));
+    }
+    private void shot(Minecraft mc,String name) {
+        Screenshot.takeScreenshot(mc.getMainRenderTarget(),img->{
+            try(img) { img.writeToFile(out.resolve(name+".png")); }
+            catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
+        });
+    }
+    private void tick(Minecraft mc) {
+        if (!started && mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
+            started=true;
+            String name="Bench-"+UUID.randomUUID();
+            var settings=new LevelSettings(name,GameType.SURVIVAL,LevelSettings.DifficultySettings.DEFAULT,false,WorldDataConfiguration.DEFAULT);
+            mc.createWorldOpenFlows().createFreshLevel(name,settings,new WorldOptions(42L,false,false),
+                WorldPresets::createFlatWorldDimensions,mc.screen);
+            return;
+        }
+        if (!started || mc.player==null || mc.level==null || mc.getSingleplayerServer()==null) return;
+        if (bench==null) {
+            if (mc.screen!=null || !mc.player.onGround()) return;
+            bench=mc.player.blockPosition().relative(mc.player.getDirection(),2);
+            var server=mc.getSingleplayerServer();
+            var id=mc.player.getUUID();
+            server.execute(()->{
+                var player=server.getPlayerList().getPlayer(id);
+                var level=player.level();
+                level.setBlockAndUpdate(bench,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","assembly_bench")).defaultBlockState());
+                for (int i=0;i<KIT.length;i++) player.getInventory().setItem(9+i,AssemblyScreen.item(KIT[i]));
+                player.inventoryMenu.broadcastChanges();
+            });
+            return;
+        }
+        if (++ticks>500) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
+        if (step==9 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
+            shot(mc,"mounts");
+            s.mouseReleased(mouse(s,186,238));
+        }
+        if (ticks%9!=0) return;
+        if (step==0) {
+            if (!Assembly.bench(mc.level.getBlockState(bench))) return;
+            mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(bench),Direction.UP,bench,false));
+        } else if (step<=12) {
+            if (!(mc.screen instanceof AssemblyScreen s)) return;
+            if (step==1) shot(mc,"empty");
+            if (step==4) shot(mc,"cpu");
+            if (step<=8) {
+                int[][] targets={{150,129},{126,120},{110,102},{131,103},{137,103},{122,143},{157,238},{186,238}};
+                var p=targets[step-1];
+                s.mouseClicked(mouse(s,345,68),false);
+                s.mouseDragged(mouse(s,p[0],p[1]),-100,35);
+                if (step!=8) s.mouseReleased(mouse(s,p[0],p[1]));
+            } else if (step==9) {
+                shot(mc,"assembled");
+                if (!s.rig.ready() || s.rig.memory()!=32 || s.rig.fanMask()!=44) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());
+                s.mouseClicked(mouse(s,150,115),false);
+                s.mouseDragged(mouse(s,135,160),-30,75);
+                s.mouseReleased(mouse(s,135,160));
+                s.mouseScrolled(s.width/3,s.height/2,0,1);
+            } else if (step==10) {
+                shot(mc,"rotated");
+            } else if (step==11) {
+                s.mouseClicked(mouse(s,416,259),false);
+            } else {
+                if (!s.rig.empty()) throw new AssertionError("Bench still occupied");
+                s.onClose();
+            }
+        } else if (step==13) {
+            int count=0;
+            for (int i=0;i<36;i++) {
+                var stack=mc.player.getInventory().getItem(i);
+                if (!stack.isEmpty()) {
+                    var rig=new Rig();
+                    if (!stack.has(DataComponents.CONTAINER) || !rig.insert(stack).isEmpty() || rig.fanMask()!=44)
+                        throw new AssertionError("Inventory mismatch "+stack);
+                    count+=stack.getCount();
+                }
+            }
+            if (count!=1) throw new AssertionError("Expected exactly one PC");
+            shot(mc,"bench");
+            site=bench.relative(mc.player.getDirection().getClockWise());
+            var server=mc.getSingleplayerServer();
+            var id=mc.player.getUUID();
+            server.execute(()->{
+                var player=server.getPlayerList().getPlayer(id);
+                var inv=player.getInventory();
+                for (int i=1;i<36;i++) if (inv.getItem(i).has(DataComponents.CONTAINER))
+                    inv.setItem(0,inv.removeItemNoUpdate(i));
+                player.inventoryMenu.broadcastChanges();
+            });
+        } else if (step==14) {
+            if (!mc.player.getMainHandItem().has(DataComponents.CONTAINER)) return;
+            mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(
+                Vec3.atCenterOf(site.below()).add(0,.5,0),Direction.UP,site.below(),false));
+        } else if (step==15) {
+            if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=44)
+                throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
+            shot(mc,"placed");
+            try { Files.writeString(out.resolve("done.txt"),"Survival drag, rotation, zoom, fans PC recovery and placement passed"); }
+            catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+            mc.stop();
+        }
+        System.out.println("Assembly test step "+step);
+        step++;
+    }
+}

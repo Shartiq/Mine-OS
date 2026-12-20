@@ -7,7 +7,9 @@ param(
     [string]$Version = '',
     [string]$Out = 'build/preview',
     [int]$Timeout = 300,
-    [string]$Language = 'ru_ru'
+    [string]$Language = 'ru_ru',
+    [switch]$Assembly,
+    [switch]$AssemblyWorld
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '../..')
@@ -62,11 +64,22 @@ try {
         Set-Content (Join-Path $game 'options.txt') -Encoding ascii
     Remove-Item (Join-Path $Out '*.png'),(Join-Path $Out 'done.txt') -ErrorAction SilentlyContinue
 
+    $preview="-Dpixelpc.preview=$Out"
+    if ($AssemblyWorld) {
+        $preview="-Dpixelpc.testAssembly=$Out"
+        $classes=Join-Path $Out 'assembly-test'
+        New-Item -ItemType Directory -Force $classes | Out-Null
+        $cp="$jar;.tools/client.jar;.tools/loader.jar;"+((Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';')
+        & "$env:JAVA_HOME/bin/javac.exe" -proc:none -cp $cp -d $classes src/test/java/pixelpc/client/AssemblyWorldTest.java
+        if ($LASTEXITCODE) {throw "Assembly test compilation failed"}
+        '{"schemaVersion":1,"id":"pixelpc_world_test","version":"1.0.0","environment":"client","depends":{"pixelpc":"*"},"entrypoints":{"client":["pixelpc.client.AssemblyWorldTest"]}}' | Set-Content (Join-Path $classes 'fabric.mod.json') -Encoding ascii
+        [IO.Compression.ZipFile]::CreateFromDirectory($classes,(Join-Path $game 'mods/assembly-test.jar'))
+    }
     $natives = Join-Path $dir 'natives'
     $arguments = @(
         '-Xmx2G','-Xss1M','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',
         "-Djava.library.path=$natives","-Dorg.lwjgl.system.SharedLibraryExtractPath=$natives",
-        "-Dpixelpc.preview=$Out",
+        $preview,"-Dpixelpc.assembly=$($Assembly.IsPresent)",
         '-cp',($classpath -join ';'),$profile.mainClass,
         '--username','Preview','--version',$Version,'--gameDir',$game,
         '--assetsDir',(Join-Path $Minecraft 'assets'),'--assetIndex',$profile.assetIndex.id,

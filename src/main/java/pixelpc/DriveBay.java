@@ -18,8 +18,20 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.*;
 
-final class DriveBay extends BlockEntity {
+public final class DriveBay extends BlockEntity {
     static BlockEntityType<DriveBay> type;
+    public static BlockEntityType<DriveBay> type() { return type; }
+    UUID revision=UUID.randomUUID();
+    private int clientFans;
+    public int visibleFans() { return clientFans; }
+    @Override public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var tag=new net.minecraft.nbt.CompoundTag();
+        tag.putInt("CaseFans",rig.fanMask());
+        return tag;
+    }
+    @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
     static final Map<Item,Medium> models=new LinkedHashMap<>();
     private ItemStack disk=ItemStack.EMPTY;
 
@@ -45,8 +57,7 @@ final class DriveBay extends BlockEntity {
     BlockState visualState() {
         var state=getBlockState();
         if (state.getBlock() instanceof AssemblyBlock)
-            return state.setValue(AssemblyBlock.STEP,rig.stage()).setValue(AssemblyBlock.CASE,rig.chassis())
-                .setValue(AssemblyBlock.CPU,rig.chip()).setValue(AssemblyBlock.GPU,rig.card());
+            return Assembly.model(state,rig);
         if (!(state.getBlock() instanceof Hardware.Tower)) return state;
         if (state.getBlock() instanceof Hardware.WindowedTower) {
             var model=models.get(disk.getItem());
@@ -124,6 +135,7 @@ final class DriveBay extends BlockEntity {
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        clientFans=in.getIntOr("CaseFans",0);
         restoreId(in.getStringOr("minebook_id",""));
         if (portableId!=null) heat.restore(in.getIntOr("Temperature",320),in.getLongOr("HeatTime",-1),in.getBooleanOr("Overheated",false),
             in.getIntOr("ActiveSeconds",0));

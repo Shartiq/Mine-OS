@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.71.5.jar") as jar:
+with ZipFile("dist/pixelpc-0.72.0.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -244,7 +244,7 @@ with ZipFile("dist/pixelpc-0.71.5.jar") as jar:
                 expected = ((14.8-0.86*y*16)/16,(13+(x*16-5)*0.47)/16,(8+(z*16-8)*0.86)/16,u,v)
                 assert all(abs(a-b)<1e-6 for a,b in zip(bench,expected)), name
     assert widths[0]<widths[1]<widths[2]
-    assert len([n for n in jar.namelist() if n.startswith(prefix+"textures/block/bb_") and n.endswith(".png")]) == 28
+    assert len([n for n in jar.namelist() if n.startswith(prefix+"textures/block/bb_") and n.endswith(".png")]) == 33
 
     grades = {"false":None,"true":"","basic":"_basic","pro":"_pro"}
     for d, keys, mouse in itertools.product(directions,grades,grades):
@@ -277,7 +277,7 @@ with ZipFile("dist/pixelpc-0.71.5.jar") as jar:
                 variant=data[f"{prefix}blockstates/{name}.json"]["variants"][f"facing={facing},diagonal={flag}"]
                 assert variant["y"]==i*90
                 assert "pixelpc/meshes/"+variant["model"].split(":")[1]+".bin" in binaries
-    print("Verified 28 hardware textures, mesh faces, 12288 monitor states and tier-specific drops.")
+    print("Verified 33 hardware textures, mesh faces, 12288 monitor states and tier-specific drops.")
     discs = data[prefix+"blockstates/disc.json"]["variants"]
     pools = data["data/pixelpc/loot_table/blocks/disc.json"]["pools"]
     for n in range(1, 5):

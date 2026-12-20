@@ -1,0 +1,194 @@
+package pixelpc.client;
+
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.vertex.*;
+import com.mojang.math.Axis;
+import java.io.*;
+import java.util.*;
+import net.fabricmc.fabric.api.client.rendering.v1.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
+import pixelpc.*;
+import org.joml.Vector3f;
+
+final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.Frame> {
+    record Frame(int x0,int y0,int x1,int y1,float scale,float yaw,float pitch,
+                 BlockState model,int chassis,int fans) implements PictureInPictureRenderState {
+        public ScreenRectangle scissorArea() { return null; }
+        public ScreenRectangle bounds() { return new ScreenRectangle(x0,y0,x1-x0,y1-y0); }
+    }
+
+    static void register() {
+        PictureInPictureRendererRegistry.register(c->new AssemblyRenderer(c.bufferSource()));
+        BlockEntityRendererRegistry.register(DriveBay.type(),ctx->new Installed());
+    }
+    private AssemblyRenderer(MultiBufferSource.BufferSource buffers) { super(buffers); }
+    public Class<Frame> getRenderStateClass() { return Frame.class; }
+    protected String getTextureLabel() { return "Mine-OS assembly"; }
+    @Override protected float getTranslateY(int height,int scale) { return height*.5f; }
+
+    private static QuadInstance light(int light) {
+        var instance=new QuadInstance();
+        instance.setColor(-1);
+        instance.setLightCoords(light);
+        instance.setOverlayCoords(OverlayTexture.NO_OVERLAY);
+        return instance;
+    }
+    private void draw(PoseStack pose,List<BakedQuad> quads,QuadInstance instance) {
+        if (quads.isEmpty()) return;
+        var out=bufferSource.getBuffer(RenderTypes.entityCutout(quads.getFirst().materialInfo().sprite().atlasLocation()));
+        for (var quad:quads) out.putBakedQuad(pose.last(),quad,instance);
+    }
+    @Override protected void renderToTexture(Frame frame,PoseStack pose) {
+        var mc=Minecraft.getInstance();
+        mc.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
+        pose.pushPose();
+        pose.scale(1,-1,-1);
+        pose.mulPose(Axis.XP.rotation(frame.pitch));
+        pose.mulPose(Axis.YP.rotation(frame.yaw));
+        pose.translate(-.5f,-.5f,-.5f);
+        var parts=new ArrayList<BlockStateModelPart>();
+        mc.getModelManager().getBlockStateModelSet().get(frame.model).collectParts(RandomSource.create(42),parts);
+        // Undo laid_flat() from the Blockbench exporter. Layer zero is the workbench.
+        pose.pushPose();
+        pose.scale(1/.47f,1/.86f,1/.86f);
+        pose.mulPose(Axis.ZP.rotationDegrees(-90));
+        pose.translate(-14.8f/16,-10.65f/16,-1.12f/16);
+        var full=light(0xf000f0);
+        for (int i=1;i<parts.size();i++) {
+            var part=parts.get(i);
+            draw(pose,part.getQuads(null),full);
+            for (Direction side:Direction.values()) draw(pose,part.getQuads(side),full);
+        }
+        pose.popPose();
+        for (int i=0;i<Fan.count(frame.chassis);i++) {
+            int id=(frame.fans>>3*i)&7;
+            if (id==0) continue;
+            var mesh=mesh(id);
+            pose.pushPose();
+            position(pose,Fan.mount(frame.chassis,i));
+            pose.translate(-.5f,-.5f,-.5f);
+            draw(pose,mesh.frame,full);
+            draw(pose,mesh.rotor,full);
+            pose.popPose();
+        }
+        pose.popPose();
+    }
+
+    private static void position(PoseStack pose,Fan.Mount mount) {
+        pose.translate(mount.x()/16,mount.y()/16,mount.z()/16);
+        pose.mulPose(Axis.YP.rotationDegrees(mount.yaw()));
+        pose.mulPose(Axis.XP.rotationDegrees(mount.pitch()));
+        float s=mount.size()/12;
+        // Shallow cartridges sit in front of the original case grilles, clear of the GPU.
+        pose.scale(s,s,s*.43f);
+    }
+    private record Mesh(List<BakedQuad> frame,List<BakedQuad> rotor) {}
+    private static final Map<Integer,Mesh> MESHES=new HashMap<>();
+    private static Object models;
+    private static Mesh mesh(int id) {
+        var mc=Minecraft.getInstance();
+        var set=mc.getModelManager().getBlockStateModelSet();
+        if (set!=models) { MESHES.clear(); models=set; }
+        return MESHES.computeIfAbsent(id,key->{
+            class Capture extends ItemStackRenderState {
+                LayerRenderState layer;
+                @Override public LayerRenderState newLayer() { return layer=super.newLayer(); }
+            }
+            var capture=new Capture();
+            mc.getItemModelResolver().updateForTopItem(capture,Fan.stack(key),ItemDisplayContext.NONE,mc.level,null,0);
+            var quads=capture.layer==null?List.<BakedQuad>of():capture.layer.prepareQuadList();
+            String path="/pixelpc/meshes/item/"+Fan.values()[key-1].name()+".rotor";
+            try (var stream=AssemblyRenderer.class.getResourceAsStream(path)) {
+                int cut=stream==null?quads.size():Math.min(quads.size(),new DataInputStream(stream).readInt());
+                var frame=new ArrayList<>(quads.subList(0,cut));
+                if (cut>0) {
+                    // Dark intake screen behind the rotor masks the stock blade texture.
+                    var q=quads.getFirst();
+                    float a=.16f,b=.84f,z=.549f;
+                    frame.add(new BakedQuad(new Vector3f(a,a,z),new Vector3f(a,b,z),new Vector3f(b,b,z),new Vector3f(b,a,z),
+                        q.packedUV0(),q.packedUV1(),q.packedUV2(),q.packedUV3(),Direction.NORTH,q.materialInfo()));
+                }
+                return new Mesh(List.copyOf(frame),List.copyOf(quads.subList(cut,quads.size())));
+            } catch (IOException e) { throw new UncheckedIOException(e); }
+        });
+    }
+    static final class Fans extends BlockEntityRenderState {
+        Mesh[] installed=new Mesh[5];
+        int chassis,rotation;
+        boolean bench;
+        float angle;
+    }
+    private static final class Installed implements BlockEntityRenderer<DriveBay,Fans> {
+        public Fans createRenderState() { return new Fans(); }
+        @Override public boolean shouldRender(DriveBay bay,Vec3 camera) {
+            return bay.visibleFans()!=0 && bay.getBlockState().hasProperty(BlockStateProperties.HORIZONTAL_FACING) && camera.closerThan(Vec3.atCenterOf(bay.getBlockPos()),12);
+        }
+        public void extractRenderState(DriveBay bay,Fans out,float dt,Vec3 camera,ModelFeatureRenderer.CrumblingOverlay overlay) {
+            BlockEntityRenderState.extractBase(bay,out,overlay);
+            var block=bay.getBlockState();
+            out.bench=Assembly.bench(block);
+            out.chassis=Assembly.chassis(block);
+            out.rotation=switch(block.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
+                case EAST -> -90; case WEST -> 90; case SOUTH -> 180; default -> 0;
+            };
+            out.angle=!out.bench && block.getValue(BlockStateProperties.LIT)
+                ?((bay.getLevel().getGameTime()%60)+dt)*12:0;
+            for (int i=0;i<5;i++) {
+                int id=(bay.visibleFans()>>(3*i))&7;
+                out.installed[i]=id==0?null:mesh(id);
+            }
+        }
+        public void submit(Fans s,PoseStack pose,SubmitNodeCollector sink,CameraRenderState camera) {
+            pose.pushPose();
+            pose.translate(.5f,0,.5f);
+            pose.mulPose(Axis.YP.rotationDegrees(s.rotation));
+            pose.translate(-.5f,0,-.5f);
+            if (s.bench) {
+                pose.translate(14.8f/16,10.65f/16,1.12f/16);
+                pose.mulPose(Axis.ZP.rotationDegrees(90));
+                pose.scale(.47f,.86f,.86f);
+            }
+            for (int i=0;i<Fan.count(s.chassis);i++) {
+                Mesh mesh=s.installed[i];
+                if (mesh==null) continue;
+                pose.pushPose();
+                position(pose,Fan.mount(s.chassis,i));
+                submitPart(pose,sink,mesh.frame,s.lightCoords);
+                pose.mulPose(Axis.ZP.rotationDegrees(s.angle));
+                submitPart(pose,sink,mesh.rotor,s.lightCoords);
+                pose.popPose();
+            }
+            pose.popPose();
+        }
+        private static void submitPart(PoseStack pose,SubmitNodeCollector sink,List<BakedQuad> quads,int light) {
+            if (quads.isEmpty()) return;
+            pose.pushPose();
+            pose.translate(-.5f,-.5f,-.5f);
+            var type=RenderTypes.entityCutout(quads.getFirst().materialInfo().sprite().atlasLocation());
+            sink.submitCustomGeometry(pose,type,(p,out)->{
+                var info=light(light);
+                for (var q:quads) out.putBakedQuad(p,q,info);
+            });
+            pose.popPose();
+        }
+    }
+}

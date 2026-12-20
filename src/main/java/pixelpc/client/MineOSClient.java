@@ -15,13 +15,21 @@ public final class MineOSClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         StudioMeshes.register();
+        AssemblyRenderer.register();
+        ClientPlayNetworking.registerGlobalReceiver(pixelpc.Assembly.View.TYPE,(packet,ctx)->{
+            if ("open".equals(packet.status())) ctx.client().setScreen(new AssemblyScreen(packet));
+            else if (ctx.client().screen instanceof AssemblyScreen screen) screen.receive(packet);
+        });
         DesktopAudio.set(new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
             .getConfigDir().resolve("mine-os-desktop.properties")).output());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(Minetify.INSTANCE::tick);
         // Background screenshot tour, only with -Dpixelpc.preview=<folder>.
         if (pixelpc.client.apps.steamine.Preview.enabled())
             net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc->{
-                if (mc.getOverlay()==null && mc.screen!=null && !(mc.screen instanceof pixelpc.client.apps.steamine.Preview))
+                if (mc.getOverlay()!=null || mc.screen==null) return;
+                if (Boolean.getBoolean("pixelpc.assembly")) {
+                    if (!(mc.screen instanceof AssemblyPreview)) mc.setScreen(AssemblyPreview.create());
+                } else if (!(mc.screen instanceof pixelpc.client.apps.steamine.Preview))
                     mc.setScreen(new pixelpc.client.apps.steamine.Preview());
             });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(

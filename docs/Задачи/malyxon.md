@@ -50,6 +50,10 @@
 
 Обе сборки прошли workstation.py и apps.ps1, включая 432 комбинации железа и ОС. На Fabric проверены сохранение Pro, смена диска, восстановление и установка Lite на ретро-ПК. В клиенте осталось пройти установку через Ctrl+I и проверить предупреждение перед покупкой несовместимой игры.
 
+## PC-06 · PC Assembly 2.0
+
+In review on malyxon/pc-06-assembly-2. See Rig, Assembly, AssemblyScreen and AssemblyRenderer. Right-click the bench and drag compatible parts onto the rotating case. Check fan exchange, undo, reloading an unfinished build and two players editing one bench. Run workstation.py, apps.ps1 and preview.ps1 -AssemblyWorld.
+
 ## MAP-01 · MineMap · карта мира
 
 Сделать прототип карты вокруг игрока. Начать с текущей позиции, масштаба и пользовательских меток. Согласовать с [[Shartiq]] доступ к данным карты и отображение изученных территорий.

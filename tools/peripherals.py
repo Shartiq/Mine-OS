@@ -10,9 +10,7 @@ root = Path(__file__).resolve().parents[1]
 resources = root / "src/main/resources"
 assets = resources / "assets/pixelpc"
 data = resources / "data/pixelpc"
-# Standalone fan designs are editable source assets, separate from the installed case fans.
-sources = {p.stem: p for p in (root / "models/blockbench").rglob("*.bbmodel")
-           if p.parent != root / "models/blockbench/components/fans"}
+sources = {p.stem: p for p in (root / "models/blockbench").rglob("*.bbmodel")}
 directions = ("north", "east", "south", "west")
 used = set()
 titles = {}
@@ -308,6 +306,19 @@ for name in windowed_drives[:2]:
         element["faces"] = {sides[k]:v for k,v in element["faces"].items()}
     drive_models(name,(drive,[]))
 
+
+# The rotor is the last group in each source. Keep its quads contiguous for the world renderer.
+for name,source,title in [
+    ("fan_frostik","frostik_p12","Frostik P12"), ("fan_hush","hush_wings_3","Hush Wings 3"),
+    ("fan_noctis","noctis_n12","Noctis N12"), ("fan_arc","lumi_li_sl_arc","Lumi Li SL Arc"),
+    ("fan_pearl","cosair_ql_pearl","Cosair QL Pearl")]:
+    doc,skin=load(source)
+    rotor=next(g["children"] for g in doc["outliner"] if g["name"]=="Rotor")
+    doc["elements"].sort(key=lambda e:e["uuid"] in rotor)
+    start=sum(len(e["faces"]) for e in doc["elements"] if e["uuid"] not in rotor)
+    emit(name,model(name,doc,skin,lambda v:[8+v[0],2+v[1],8+v[2]],view(1.05,16,202,8)), "item")
+    (resources/f"pixelpc/meshes/item/{name}.rotor").write_bytes(struct.pack(">i",start))
+    register(name,title+" · 120 mm",item=True)
 
 # Free meshes use local vertices around an element origin. Fit inventory models
 # independently of physical drive capacity and the CPU/GPU performance tiers.

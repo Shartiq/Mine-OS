@@ -12,4 +12,4 @@ Open a .bbmodel directly in Blockbench. Each Generic Model includes a 128 × 128
 | Premium | Lumi Li SL Arc | 7 | [Lian Li UNI FAN SL-INF](https://lian-li.com/product/uni-fan-sl-infinity/) |
 | Premium | Cosair QL Pearl | 9 | [Corsair QL120 White](https://www.corsair.com/eu/en/p/case-fans/co-9050104-ww/icue-ql120-rgb-120mm-pwm-white-fan-triple-fan-kit-with-lighting-node-core-co-9050104-ww) |
 
-These are original designs with fictional names and tiers. The case models in the current mod still use their existing fans. Running `node tools/fans.mjs` from the repository root regenerates the five source models and overwrites edits to those files.
+These are original designs with fictional names and tiers. PC Assembly 2.0 supports optional fan upgrades alongside the built-in case fans. Running `node tools/fans.mjs` from the repository root regenerates the five source models and overwrites edits to those files.

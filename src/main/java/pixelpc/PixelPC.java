@@ -29,6 +29,7 @@ public final class PixelPC implements ModInitializer {
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
+        Assembly.register();
         Minecord.register();
         TrackServer.register();
         SteamineServer.register();
@@ -39,6 +40,10 @@ public final class PixelPC implements ModInitializer {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",part.name()));
             var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
             part.bind(item);
+        }
+        for (var fan:Fan.values()) {
+            var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",fan.name()));
+            fan.item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
         }
         register("atm",AtmBlock::new);
         register("speaker",AccessoryBlock.Speaker::new);
@@ -95,6 +100,7 @@ public final class PixelPC implements ModInitializer {
                     "desk","chair","monitor_basic","monitor_pro","monitor","keyboard_basic","keyboard","keyboard_pro",
                     "mouse_basic","mouse_pro","mouse","desk_mat","desk_kit","tower_basic","tower","tower_pro","assembly_bench"))
                 output.accept(tabItem(name));
+            for (var fan:Fan.values()) output.accept(fan.item);
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));
             // Keep Medium ordinals stable for saved disks and network packets.
             java.util.Arrays.stream(Medium.values())
