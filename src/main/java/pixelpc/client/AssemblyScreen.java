@@ -254,7 +254,7 @@ class AssemblyScreen extends Screen {
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
         if (rotate) {
             yaw+=(float)(dx/scale()*.016);
-            pitch=Math.clamp(pitch-(float)(dy/scale()*.016),-1.48f,1.48f);
+            pitch=Math.clamp(pitch+(float)(dy/scale()*.016),-1.48f,1.48f);
         }
         return true;
     }

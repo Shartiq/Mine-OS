@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.72.0
+# Mine-OS · Pixel PC 0.72.1
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,17 +6,17 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.72.0
+## What's new in 0.72.1
 
 Right-click the PC assembly bench to open **PC Assembly 2.0**. Drag inside the viewport to rotate the case, scroll to zoom or use Reset. The inventory lists PC parts first when they fit. Drag a part onto the highlighted connector. Closing the screen leaves the build on the bench.
 
-Five optional 120 mm fans are available at the ATM and in Creative. Frostik P12 costs 8 Ɛ, Hush Wings 3 costs 18 Ɛ, Noctis N12 costs 24 Ɛ, Lumi Li SL Arc costs 45 Ɛ and Cosair QL Pearl costs 55 Ɛ. Classic Tower supports one mount, Shadow Glass three and Prism V10 five. Drop a fan onto a numbered mount or the matching slot under the case. Click an occupied slot to recover the fan. Stock cooling is included.
+Five optional 120 mm fans are available at the ATM and in Creative. Frostik P12 costs 8 Ɛ, Hush Wings 3 costs 18 Ɛ, Noctis N12 costs 24 Ɛ, Lumi Li SL Arc costs 45 Ɛ and Cosair QL Pearl costs 55 Ɛ. Classic Tower supports one mount, Shadow Glass three and Prism V10 five. Drop a fan onto a numbered mount or the matching slot under the case. Click an occupied slot to recover the fan. Case mounts start empty. Drag up or down to tilt the case.
 
 ## Hardware from 0.71.5
 
-Shadow Glass has two front fans, a rear fan, a CPU cooler and a horizontal graphics card. The right-hand tray of an assembled Shadow Glass or Prism V10 shows the installed HDD or SSD. Power down and sneak-right-click with an empty hand to remove it.
+Shadow Glass has two front fan mounts, a rear mount, a CPU cooler and a horizontal graphics card. The right-hand tray of an assembled Shadow Glass or Prism V10 shows the installed HDD or SSD. Power down and sneak-right-click with an empty hand to remove it.
 
-Prism V10 has two bottom intakes below the GPU, two top exhaust fans, a rear exhaust and an air cooler on the CPU. All six fans spin and light up when the PC is on. Cooling is cosmetic.
+Prism V10 has two bottom fan mounts below the GPU, two top mounts toward the front, a rear mount and an air cooler on the CPU. Installed fans spin when the PC is on. Cooling is cosmetic.
 
 The creative tab lists monitors and mice from budget to premium and drives by type and capacity.
 
@@ -156,7 +156,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.72.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.72.1.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -412,7 +412,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.72.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.72.1.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

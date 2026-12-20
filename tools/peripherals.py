@@ -222,14 +222,6 @@ prism_frame = [
     ("graphite",[5.52,4.81,5.38],[6.54,5.14,14.69]),
     ("graphite",[9.96,4.81,5.38],[10.39,5.14,14.69]),
     ("pc_trim1",[10.39,4.93,5.65],[10.43,5.03,14.46])]
-for z in (6.66,10.66):
-    fan(prism_frame,[6.42,5.14,z],[10.16,5.69,z+3.74],("up","down"))
-    prism_frame.append(("pc_trim0",[10.16,5.31,z+0.15],[10.21,5.46,z+3.59]))
-for z in (6.88,11.02):
-    fan(prism_frame,[6.17,13.62,z],[9.91,14.12,z+3.74],("up","down"))
-    prism_frame.append(("pc_trim0",[9.91,13.78,z+0.15],[9.95,13.91,z+3.59]))
-fan(prism_frame,[6.31,9.67,14.22],[9.81,13.17,14.73],("south","north"))
-prism_frame.append(("pc_trim1",[9.81,9.83,14.37],[9.85,13.01,14.5]))
 
 def shifted(pair,dy,dz):
     obj,mesh = copy.deepcopy(pair)
@@ -266,11 +258,6 @@ shadow_frame = [
     ("rubber",[6.08,7.63,4.9],[6.34,7.86,6.44]),
     ("rubber",[6.08,7.86,6.21],[6.34,10.98,6.44]),
     ("rubber",[6.08,10.75,6.44],[6.34,10.98,7.24])]
-for y in (4.24,9.38):
-    fan(shadow_frame,[6.05,y,2.14],[9.97,y+3.92,2.83],("south","north"))
-    shadow_frame.append(("pc_trim0",[9.97,y+0.13,2.38],[10.03,y+3.79,2.58]))
-fan(shadow_frame,[6.08,9.5,13.74],[9.88,13.3,14.30],("south","north"))
-shadow_frame.append(("pc_trim1",[9.88,9.65,13.94],[9.94,13.15,14.12]))
 
 windowed_part("board",cuboids([
     ("graphite",[5.51,5.21,7.45],[5.8,13.47,14.55]),

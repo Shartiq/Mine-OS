@@ -17,7 +17,8 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.72.0.jar") as jar:
+version = json.loads(Path("src/main/resources/fabric.mod.json").read_text(encoding="utf8"))["version"]
+with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -187,10 +188,7 @@ with ZipFile("dist/pixelpc-0.72.0.jar") as jar:
     for form in ("tower_open","tower_on0","bench_tower_open"):
         elements = data[prefix+"models/block/"+form+".json"]["elements"]
         fans = [e for e in elements if any(f["texture"]=="#pc_fan" for f in e["faces"].values())]
-        assert len(fans)==3
-        if not form.startswith("bench"):
-            assert sum(e["to"][2]<3 for e in fans)==2
-            assert sum(e["from"][2]>13.7 for e in fans)==1
+        assert not fans, form
     for i in range(3):
         chip = data[prefix+f"models/block/shadow_chip{i}.json"]["elements"]
         assert sum(e["faces"].get("east",{}).get("texture")=="#pc_fan" for e in chip)==1
@@ -204,17 +202,13 @@ with ZipFile("dist/pixelpc-0.72.0.jar") as jar:
         fans = [e for e in elements if any(f["texture"]=="#pc_fan" for f in e["faces"].values())]
         bench = form.startswith("bench")
         powered = form=="tower_pro_on0"
-        assert len(fans)==(5 if bench else 6)
-        obj = data[prefix+"models/block/"+form+".json"]
-        assert obj["textures"]["pc_fan"]=="pixelpc:block/"+("prism_spin" if powered else "pc_fan")
-        assert all((e.get("light_emission",0)>0)==powered for e in fans)
+        assert len(fans)==(0 if bench else 1), form
         if not bench:
-            assert sum(e["from"][1]>13 for e in fans)==2
-            assert sum(e["from"][2]>14 and "south" in e["faces"] for e in fans)==1
-            assert sum("east" in e["faces"] for e in fans)==1
-            intakes = [e for e in fans if e["to"][1]<6]
-            assert len(intakes)==2 and intakes[0]["to"][2]<intakes[1]["from"][2]
-            intake_top=max(e["to"][1] for e in intakes)
+            obj = data[prefix+"models/block/"+form+".json"]
+            assert obj["textures"]["pc_fan"]=="pixelpc:block/"+("prism_spin" if powered else "pc_fan")
+            assert "east" in fans[0]["faces"]
+            assert (fans[0].get("light_emission",0)>0)==powered
+    intake_top=5.45+1.415*3.84/12*0.68
     atlas = prefix+"textures/block/prism_spin.png"
     assert json.loads(jar.read(atlas+".mcmeta"))["animation"]["frametime"]==1
     assert struct.unpack(">II",jar.read(atlas)[16:24])==(64,384)

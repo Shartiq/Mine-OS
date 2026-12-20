@@ -27,7 +27,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import pixelpc.*;
-import org.joml.Vector3f;
 
 final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.Frame> {
     record Frame(int x0,int y0,int x1,int y1,float scale,float yaw,float pitch,
@@ -98,8 +97,8 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         pose.mulPose(Axis.YP.rotationDegrees(mount.yaw()));
         pose.mulPose(Axis.XP.rotationDegrees(mount.pitch()));
         float s=mount.size()/12;
-        // Shallow cartridges sit in front of the original case grilles, clear of the GPU.
-        pose.scale(s,s,s*.43f);
+        // Keep the installed depth inside the chassis rails.
+        pose.scale(s,s,s*.68f);
     }
     private record Mesh(List<BakedQuad> frame,List<BakedQuad> rotor) {}
     private static final Map<Integer,Mesh> MESHES=new HashMap<>();
@@ -119,15 +118,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             String path="/pixelpc/meshes/item/"+Fan.values()[key-1].name()+".rotor";
             try (var stream=AssemblyRenderer.class.getResourceAsStream(path)) {
                 int cut=stream==null?quads.size():Math.min(quads.size(),new DataInputStream(stream).readInt());
-                var frame=new ArrayList<>(quads.subList(0,cut));
-                if (cut>0) {
-                    // Dark intake screen behind the rotor masks the stock blade texture.
-                    var q=quads.getFirst();
-                    float a=.16f,b=.84f,z=.549f;
-                    frame.add(new BakedQuad(new Vector3f(a,a,z),new Vector3f(a,b,z),new Vector3f(b,b,z),new Vector3f(b,a,z),
-                        q.packedUV0(),q.packedUV1(),q.packedUV2(),q.packedUV3(),Direction.NORTH,q.materialInfo()));
-                }
-                return new Mesh(List.copyOf(frame),List.copyOf(quads.subList(cut,quads.size())));
+                return new Mesh(List.copyOf(quads.subList(0,cut)),List.copyOf(quads.subList(cut,quads.size())));
             } catch (IOException e) { throw new UncheckedIOException(e); }
         });
     }

@@ -70,7 +70,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         if (++ticks>500) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
         if (step==9 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
             shot(mc,"mounts");
-            s.mouseReleased(mouse(s,186,238));
+            s.mouseReleased(mouse(s,215,238));
         }
         if (ticks%9!=0) return;
         if (step==0) {
@@ -81,17 +81,17 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             if (step==1) shot(mc,"empty");
             if (step==4) shot(mc,"cpu");
             if (step<=8) {
-                int[][] targets={{150,129},{126,120},{110,102},{131,103},{137,103},{122,143},{157,238},{186,238}};
+                int[][] targets={{150,129},{126,120},{110,102},{131,103},{137,103},{122,143},{186,238},{215,238}};
                 var p=targets[step-1];
                 s.mouseClicked(mouse(s,345,68),false);
                 s.mouseDragged(mouse(s,p[0],p[1]),-100,35);
                 if (step!=8) s.mouseReleased(mouse(s,p[0],p[1]));
             } else if (step==9) {
                 shot(mc,"assembled");
-                if (!s.rig.ready() || s.rig.memory()!=32 || s.rig.fanMask()!=44) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());
+                if (!s.rig.ready() || s.rig.memory()!=32 || s.rig.fanMask()!=352) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());
                 s.mouseClicked(mouse(s,150,115),false);
-                s.mouseDragged(mouse(s,135,160),-30,75);
-                s.mouseReleased(mouse(s,135,160));
+                s.mouseDragged(mouse(s,135,70),-30,-75);
+                s.mouseReleased(mouse(s,135,70));
                 s.mouseScrolled(s.width/3,s.height/2,0,1);
             } else if (step==10) {
                 shot(mc,"rotated");
@@ -107,7 +107,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 var stack=mc.player.getInventory().getItem(i);
                 if (!stack.isEmpty()) {
                     var rig=new Rig();
-                    if (!stack.has(DataComponents.CONTAINER) || !rig.insert(stack).isEmpty() || rig.fanMask()!=44)
+                    if (!stack.has(DataComponents.CONTAINER) || !rig.insert(stack).isEmpty() || rig.fanMask()!=352)
                         throw new AssertionError("Inventory mismatch "+stack);
                     count+=stack.getCount();
                 }
@@ -129,7 +129,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(
                 Vec3.atCenterOf(site.below()).add(0,.5,0),Direction.UP,site.below(),false));
         } else if (step==15) {
-            if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=44)
+            if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=352)
                 throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
             shot(mc,"placed");
             try { Files.writeString(out.resolve("done.txt"),"Survival drag, rotation, zoom, fans PC recovery and placement passed"); }
