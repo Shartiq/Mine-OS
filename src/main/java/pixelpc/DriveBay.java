@@ -48,9 +48,9 @@ final class DriveBay extends BlockEntity {
             return state.setValue(AssemblyBlock.STEP,rig.stage()).setValue(AssemblyBlock.CASE,rig.chassis())
                 .setValue(AssemblyBlock.CPU,rig.chip()).setValue(AssemblyBlock.GPU,rig.card());
         if (!(state.getBlock() instanceof Hardware.Tower)) return state;
-        if (state.getBlock() instanceof Hardware.Prism) {
+        if (state.getBlock() instanceof Hardware.WindowedTower) {
             var model=models.get(disk.getItem());
-            state=state.setValue(Hardware.Prism.DRIVE,model==null?0:model.ordinal()+1);
+            state=state.setValue(Hardware.WindowedTower.DRIVE,model==null?0:model.ordinal()+1);
         }
         return state.setValue(ComputerBlock.LIT,rig.ready() && state.getValue(ComputerBlock.LIT))
             .setValue(Hardware.VIEW,rig.ready()?rig.card()+1:0)
@@ -211,7 +211,7 @@ final class DriveBay extends BlockEntity {
     }
     private void driveChanged() {
         setChanged();
-        if (getBlockState().getBlock() instanceof Hardware.Prism && getLevel()!=null)
+        if (getBlockState().getBlock() instanceof Hardware.WindowedTower && getLevel()!=null)
             getLevel().setBlockAndUpdate(getBlockPos(),visualState());
     }
 

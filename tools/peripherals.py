@@ -226,19 +226,60 @@ for z in (6.88,11.02):
 fan(prism_frame,[6.31,9.67,14.22],[9.81,13.17,14.73],("south","north"))
 prism_frame.append(("pc_trim1",[9.81,9.83,14.37],[9.85,13.01,14.5]))
 
-hardware_layer("prism_board",[
+def shifted(pair,dy,dz):
+    obj,mesh = copy.deepcopy(pair)
+    for e in obj["elements"]:
+        for key in ("from","to"):
+            e[key][1] += dy
+            e[key][2] += dz
+    for i in range(0,len(mesh),5):
+        mesh[i+1] += dy/16
+        mesh[i+2] += dz/16
+    return obj,mesh
+
+
+def windowed_part(name,pair):
+    mounted("prism_"+name,pair)
+    mounted("shadow_"+name,shifted(pair,-0.55,-0.86))
+
+
+def drive_models(name,pair):
+    emit("prism_"+name,pair)
+    emit("shadow_"+name,shifted(pair,0.47,-2.06))
+
+
+# Shadow Glass has a straight front panel. The tray sits between the board and intake fans.
+shadow_frame = [
+    ("carbon",[5.13,3.56,3.42],[5.51,13.26,6.58]),
+    ("graphite",[5.51,8.43,3.55],[6.49,12.33,6.03]),
+    ("metal",[6.49,8.43,3.55],[6.79,12.33,3.62]),
+    ("metal",[6.49,8.43,5.96],[6.79,12.33,6.03]),
+    ("rubber",[6.49,8.48,4.27],[6.69,8.68,5.31]),
+    ("graphite",[5.13,3.56,6.59],[5.51,13.14,13.82]),
+    ("graphite",[5.51,3.56,6.59],[5.80,4.66,13.69]),
+    ("rubber",[6.08,7.63,4.67],[6.34,8.48,4.9]),
+    ("rubber",[6.08,7.63,4.9],[6.34,7.86,6.44]),
+    ("rubber",[6.08,7.86,6.21],[6.34,10.98,6.44]),
+    ("rubber",[6.08,10.75,6.44],[6.34,10.98,7.24])]
+for y in (4.24,9.38):
+    fan(shadow_frame,[6.05,y,2.14],[9.97,y+3.92,2.83],("south","north"))
+    shadow_frame.append(("pc_trim0",[9.97,y+0.13,2.38],[10.03,y+3.79,2.58]))
+fan(shadow_frame,[6.08,9.5,13.74],[9.88,13.3,14.30],("south","north"))
+shadow_frame.append(("pc_trim1",[9.88,9.65,13.94],[9.94,13.15,14.12]))
+
+windowed_part("board",cuboids([
     ("graphite",[5.51,5.21,7.45],[5.8,13.47,14.55]),
     ("cpu_board",[5.8,5.29,7.53],[5.97,13.39,14.47]),
     ("metal",[5.97,9.43,10.44],[6.12,12.55,13.56]),
     ("graphite",[5.97,6.48,8.15],[6.32,6.93,14.36]),
     ("graphite",[5.97,5.69,10.42],[6.18,6.02,14.17]),
     ("carbon",[5.97,8.46,7.62],[6.16,12.98,8.37]),
-    ("graphite",[5.97,12.69,10.38],[6.38,13.23,13.7])])
+    ("graphite",[5.97,12.69,10.38],[6.38,13.23,13.7])]))
 for i,z in enumerate((9.56,8.87)):
-    hardware_layer("prism_ram"+str(i),[
+    windowed_part("ram"+str(i),cuboids([
         ("graphite",[5.97,9.02,z],[7.55,12.72,z+0.38]),
         ("silver",[7.55,9.15,z],[7.65,12.59,z+0.38]),
-        ("pc_trim0",[7.65,9.33,z+0.07],[7.72,12.41,z+0.31])])
+        ("pc_trim0",[7.65,9.33,z+0.07],[7.72,12.41,z+0.31])]))
 
 cooler = [("metal",[6.49,9.7,10.71],[7.11,12.28,13.29])]
 for i in range(7):
@@ -248,8 +289,8 @@ fan(cooler,[7.31,9.51,10.52],[7.79,12.47,13.48],("east",))
 
 
 # Keep this list in the same order as Medium, including the two original cuboid drives.
-prism_drives = ("hdd_128","hdd_512","ssd_256","ssd_1024","hdd_500","hdd_3072")
-for name in prism_drives[:2]:
+windowed_drives = ("hdd_128","hdd_512","ssd_256","ssd_1024","hdd_500","hdd_3072")
+for name in windowed_drives[:2]:
     drive = read(assets / f"models/item/{name}.json")
     sides = dict(north="east",east="south",south="west",west="north",up="up",down="down")
     for element in drive["elements"]:
@@ -258,7 +299,7 @@ for name in prism_drives[:2]:
         element["from"] = [6.49+(10-Z)*0.16,8.21+(y-1)*0.22,6.85+(x-8)*0.185]
         element["to"] = [6.49+(10-z)*0.16,8.21+(Y-1)*0.22,6.85+(X-8)*0.185]
         element["faces"] = {sides[k]:v for k,v in element["faces"].items()}
-    emit("prism_"+name,(drive,[]))
+    drive_models(name,(drive,[]))
 
 
 # Free meshes use local vertices around an element origin. Fit inventory models
@@ -282,7 +323,7 @@ for name, source, title in [
     emit(name, model(name,doc,skin,fitted(doc,size,(8,8-height,8)),display), "item")
     register(name,title,item=True)
     transform = fitted(doc,1)
-    if name in prism_drives:
+    if name in windowed_drives:
         # Face the label out (+X) and the connector down, preserving the drive's aspect ratio.
         hdd = name.startswith("hdd")
         scale = (3.25 if hdd else 2.92)/dims[2 if hdd else 0]
@@ -290,7 +331,7 @@ for name, source, title in [
             x,y,z = transform(vertex)
             length,width = (z-8,8-x) if hdd else (x-8,z-8)
             return [6.49+y*scale,8.21+(dims[2 if hdd else 0]/2-length)*scale,6.85+width*scale]
-        emit("prism_"+name,model(name,doc,skin,tray,display))
+        drive_models(name,model(name,doc,skin,tray,display))
     if name.startswith("gpu_"):
         # Fan face points out of the side window. Keep the card inside the narrowest case.
         scale = min(6.46/dims[0],3.34/dims[1])
@@ -304,7 +345,17 @@ for name, source, title in [
         def horizontal(vertex):
             x,y,z = transform(vertex)
             return [6.23+y*scale,6.72-(z-8)*scale,14.76-(x-8+dims[0]/2)*scale]
-        mounted("prism_"+panel_id[3:],model(panel_id,doc,skin,horizontal,display))
+        card = model(panel_id,doc,skin,horizontal,display)
+        mounted("prism_"+panel_id[3:],card)
+        # Route the power lead around the free end of each card, below the drive tray.
+        end = 14.30-dims[0]*scale
+        lead = cuboids([
+            ("rubber",[8.68,5.07,end+0.26],[8.90,5.94,end+0.51]),
+            ("rubber",[8.68,5.07,5.68],[8.90,5.29,end+0.26]),
+            ("rubber",[8.68,5.29,5.68],[8.90,7.55,5.90]),
+            ("rubber",[6.21,7.33,5.68],[8.68,7.55,5.90]),
+            ("rubber",[6.08,7.33,5.68],[6.31,7.63,5.90])])
+        mounted("shadow_"+panel_id[3:],combine(shifted(card,-0.55,-0.46),lead))
     elif name.startswith("cpu_"):
         def socket(vertex):
             x,y,z = transform(vertex)
@@ -315,7 +366,7 @@ for name, source, title in [
             x,y,z = transform(vertex)
             return [6.12+y*0.37/dims[1],10.99-(x-8)*2.75/dims[2],12+(z-8)*2.75/dims[2]]
         chip = model(chip_id,doc,skin,prism_socket,display)
-        mounted("prism_"+chip_id[3:],combine(chip,cuboids(cooler)))
+        windowed_part(chip_id[3:],combine(chip,cuboids(cooler)))
 
 for name, source, title, size in [
     ("console","voxel_arc_slim_digital","Voxel Arc Slim Digital",1.55),
@@ -439,9 +490,11 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     # The original closed shell remains the inventory model and the empty block.
     doc["elements"] = [e for e in doc["elements"] if e["name"] not in ("Vented cover","Smoke","Tempered glass","Fastener")]
     shell = model(name,doc,skin,point,base[0]["display"])
-    prefix = "prism_" if name=="tower_pro" else "pc_"
+    prefix = {"tower":"shadow_", "tower_pro":"prism_", "tower_basic":"pc_"}[name]
     if name=="tower_pro":
         shell = combine(shell,cuboids(prism_frame))
+    elif name=="tower":
+        shell = combine(shell,cuboids(shadow_frame))
     mounted(name+"_open",shell)
     on = copy.deepcopy(shell)
     on[0]["textures"]["running"]="pixelpc:block/aqua"
@@ -458,9 +511,9 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
         for i in range(3):
             layers.append(layer(prefix+"chip"+str(i),d,layout=f"{i}|{i+3}",**ready))
             layers.append(layer(prefix+"graphics"+str(i),d,view=str(i+1)))
-        if name=="tower_pro":
-            layers.extend(layer("prism_"+drive,d,drive=str(i),**ready)
-                          for i,drive in enumerate(prism_drives,1))
+        if name!="tower_basic":
+            layers.extend(layer(prefix+drive,d,drive=str(i),**ready)
+                          for i,drive in enumerate(windowed_drives,1))
     state(name,layers)
 
 layers = []
@@ -468,7 +521,7 @@ for d in directions:
     layers.append(layer("assembly_bench",d))
     for i,case in enumerate(("tower","tower_basic","tower_pro")):
         layers.append(layer("bench_"+case+"_open",d,chassis=str(i),step="1|2|3|4|5|6|7"))
-    for cases,prefix in (("0|1","bench_pc_"),("2","bench_prism_")):
+    for cases,prefix in (("0","bench_shadow_"),("1","bench_pc_"),("2","bench_prism_")):
         layers.extend([layer(prefix+"board",d,chassis=cases,step="2|3|4|5|6|7"),
             layer(prefix+"ram0",d,chassis=cases,step="4|5|6|7"),layer(prefix+"ram1",d,chassis=cases,step="5|7")])
         for i in range(3):

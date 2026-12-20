@@ -67,15 +67,15 @@ public class Hardware extends HorizontalDirectionalBlock {
         @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
     }
 
-    static final class Prism extends Tower {
+    static final class WindowedTower extends Tower {
         // Zero is an empty tray. Occupied slots use the same model IDs as PcSpecs.
         static final IntegerProperty DRIVE=IntegerProperty.create("drive",0,Medium.values().length);
-        Prism(Properties properties) { super(properties); }
+        WindowedTower(Properties properties) { super(properties); }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
             super.createBlockStateDefinition(b);
             b.add(DRIVE);
         }
-        @Override protected MapCodec<Hardware> codec() { return simpleCodec(Prism::new); }
+        @Override protected MapCodec<Hardware> codec() { return simpleCodec(WindowedTower::new); }
     }
 
     static final class Mat extends Hardware {

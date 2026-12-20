@@ -244,16 +244,18 @@ public class DriveBayTest implements ModInitializer {
             throw new AssertionError("Missing processor or incorrect translation key");
         if (DriveBay.models.size()!=Medium.values().length) throw new AssertionError("Missing drive models");
         DriveBay.models.forEach((item,model)->{
-            var prism=create("tower_pro");
-            add(prism.rig,"tower_pro","board_pro","cpu_m3","ram_32","gpu_16");
-            if (prism.visualState().getValue(Hardware.Prism.DRIVE)!=0) throw new AssertionError("Tray not empty");
-            prism.install(new ItemStack(item));
-            var loaded=reload(prism,access);
-            if (loaded.visualState().getValue(Hardware.Prism.DRIVE)!=model.ordinal()+1)
-                throw new AssertionError("Wrong drive preview "+model);
-            loaded.setBlockState(loaded.visualState());
-            loaded.take();
-            if (loaded.visualState().getValue(Hardware.Prism.DRIVE)!=0) throw new AssertionError("Stale drive");
+            for (String id:java.util.List.of("tower","tower_pro")) {
+                var windowed=create(id);
+                add(windowed.rig,id,"board_pro","cpu_m3","ram_32","gpu_16");
+                if (windowed.visualState().getValue(Hardware.WindowedTower.DRIVE)!=0) throw new AssertionError("Tray not empty");
+                windowed.install(new ItemStack(item));
+                var loaded=reload(windowed,access);
+                if (loaded.visualState().getValue(Hardware.WindowedTower.DRIVE)!=model.ordinal()+1)
+                    throw new AssertionError("Wrong drive preview "+model);
+                loaded.setBlockState(loaded.visualState());
+                loaded.take();
+                if (loaded.visualState().getValue(Hardware.WindowedTower.DRIVE)!=0) throw new AssertionError("Stale drive");
+            }
             var tower=create("tower");
             var stack=new ItemStack(item);
             if (stack.getMaxStackSize()!=1) throw new AssertionError("Stackable drive");

@@ -50,13 +50,13 @@ public final class PixelPC implements ModInitializer {
         register("disc",AccessoryBlock.Discs::new);
         register("chair",ChairBlock::new);
         var computer=register("computer",ComputerBlock::new);
-        tower=register("tower",Hardware.Tower::new);
+        tower=register("tower",Hardware.WindowedTower::new);
         var bench=register("assembly_bench",AssemblyBlock::new);
         var go=register("minebook_go",p -> new ComputerBlock.Laptop(p,MineBook.GO));
         var one=register("minebook_one",p -> new ComputerBlock.Laptop(p,MineBook.ONE));
         var pro=register("minebook_pro",p -> new ComputerBlock.Laptop(p,MineBook.PRO));
         var classic=register("tower_basic",Hardware.Tower::new);
-        var prism=register("tower_pro",Hardware.Prism::new);
+        var prism=register("tower_pro",Hardware.WindowedTower::new);
         DriveBay.register(computer,tower,bench,go,one,pro,classic,prism);
         register("monitor_basic",Hardware.Monitor::new);
         register("monitor_pro",Hardware.Monitor::new);
