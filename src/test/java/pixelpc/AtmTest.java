@@ -32,7 +32,7 @@ public class AtmTest {
         }
         assert AtmPrices.cost("oak_log",1)==11 && AtmPrices.cost("oak_log",64)==660;
         assert parse("0 buy diamond 1 1000")==null;
-        assert AtmPrices.HARDWARE.size()==50;
+        assert AtmPrices.HARDWARE.size()==48;
         for (String id:java.util.List.of("pixelpc:mouse","pixelpc:monitor")) {
             assert AtmPrices.HARDWARE.get(id)>AtmPrices.HARDWARE.get(id+"_pro");
             assert AtmPrices.HARDWARE.get(id+"_pro")>AtmPrices.HARDWARE.get(id+"_basic");
@@ -96,17 +96,17 @@ public class AtmTest {
             try (var store=new MineIdStore(root)) {
                 var result=store.banking(owner,account,"sync").join();
                 assert result.wallet().balance()==52001 && result.message().contains("adminGrant - 51225");
-                var kit=parse("0 buy pixelpc:desk_kit 1 9000");
-                assert kit.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=7)==43001;
+                var gpu=parse("0 buy pixelpc:gpu_4 1 9000");
+                assert gpu.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=7)==43001;
                 assert stack[0]==8;
-                assert store.banking(owner,account,"sync").join().message().contains("atm pixelpc:desk_kit:1 -9000");
+                assert store.banking(owner,account,"sync").join().message().contains("atm pixelpc:gpu_4:1 -9000");
                 var pro=parse("0 buy pixelpc:minebook_pro 1 275000");
                 assert pro.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=8)==-1;
                 assert stack[0]==8;
                 Files.move(root.resolve("bank.dat"),root.resolve("saved.dat"));
                 Files.createDirectory(root.resolve("bank.dat"));
                 try {
-                    kit.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=8);
+                    gpu.settle(store,account,()->{stack[0]++;return 1;},()->stack[0]=8);
                     throw new AssertionError("Committed despite write failure");
                 } catch (IOException expected) {
                     assert stack[0]==8 && store.library(account,false).join().balance()==43001;

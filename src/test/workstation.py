@@ -101,7 +101,7 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
         assert drop["name"]=="pixelpc:"+name and drop["functions"]==[
             dict(function="minecraft:copy_components",source="block_entity",include=["minecraft:custom_data"])]
     print("Verified folded and open MineBook orientations, power states and drops.")
-    for disk in ("hdd_500","hdd_3072","board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
+    for disk in ("hdd_500","hdd_3072","board_mini","board_plus","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
         assert data[prefix+"items/"+disk+".json"]["model"]["model"]=="pixelpc:item/"+disk
         shape=data[prefix+"models/item/"+disk+".json"]
         for element in shape["elements"]:
@@ -114,23 +114,24 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
     assert {"gui","firstperson_righthand","thirdperson_righthand","ground"} <= cpu["display"].keys()
     assert all(0<=a<b<=16 for part in cpu["elements"] for a,b in zip(part["from"],part["to"]))
     assert "pixelpc/meshes/item/cpu_m1.bin" in jar.namelist()
+    for item in ("board_mini","board_plus","board_pro","ram_8","ram_16","ram_32"):
+        assert len(jar.read("pixelpc/meshes/item/"+item+".bin"))>1000
     print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures and translations.")
     for face in directions:
         for case,chassis in enumerate(("tower","tower_basic","tower_pro")):
             part = ("shadow_","pc_","prism_")[case]
             for step,cpu,gpu in itertools.product(range(8),range(3),range(3)):
                 layers=list(models("assembly_bench",dict(facing=face,step=str(step),chassis=str(case),cpu=str(cpu),gpu=str(gpu))))
-                assert len(layers)==[1,2,3,4,5,6,6,7][step]
+                assert len(layers)==[1,2,2,3,3,3,4,4][step]
                 assert ("bench_"+chassis+"_open" in layers)==(step>0)
                 assert ("bench_"+part+"chip"+str(cpu) in layers)==(step>=3)
-                assert ("bench_"+part+"ram1" in layers)==(step in (5,7))
+                assert not any(name.endswith(("ram0","ram1","board")) for name in layers)
                 assert ("bench_"+part+"graphics"+str(gpu) in layers)==(step>=6)
                 assert all(prefix+"models/block/"+name+".json" in data for name in layers)
             for view,lit,layout in itertools.product(range(8),boolean,range(6)):
                 layers=list(models(chassis,dict(facing=face,view=str(view),lit=lit,layout=str(layout))))
                 if 1<=view<=3:
-                    assert sorted(layers)==sorted([chassis+("_on0" if lit=="true" else "_open"),part+"board",part+"ram0"]+(
-                        [part+"ram1"] if layout>=3 else [])+[part+"chip"+str(layout%3),part+"graphics"+str(view-1)])
+                    assert sorted(layers)==sorted([chassis+("_on0" if lit=="true" else "_open")]+[part+"chip"+str(layout%3),part+"graphics"+str(view-1)])
                 else:
                     assert layers==[chassis]
                 assert all(prefix+"models/block/"+name+".json" in data for name in layers)
@@ -191,7 +192,7 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
         assert not fans, form
     for i in range(3):
         chip = data[prefix+f"models/block/shadow_chip{i}.json"]["elements"]
-        assert sum(e["faces"].get("east",{}).get("texture")=="#pc_fan" for e in chip)==1
+        assert not any(f["texture"]=="#pc_fan" for e in chip for f in e["faces"].values())
         blob = jar.read(f"pixelpc/meshes/block/shadow_graphics{i}.bin")
         points = list(struct.iter_unpack(">fffff",blob[4:]))
         assert all(6.1<x*16<10.4 and 5.4<y*16<7 and 6.1<z*16<14.33 for x,y,z,u,v in points)
@@ -200,21 +201,14 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
     for form in ("tower_pro_open","tower_pro_on0","bench_tower_pro_open"):
         elements = data[prefix+"models/block/"+form+".json"]["elements"]
         fans = [e for e in elements if any(f["texture"]=="#pc_fan" for f in e["faces"].values())]
-        bench = form.startswith("bench")
-        powered = form=="tower_pro_on0"
-        assert len(fans)==(0 if bench else 1), form
-        if not bench:
-            obj = data[prefix+"models/block/"+form+".json"]
-            assert obj["textures"]["pc_fan"]=="pixelpc:block/"+("prism_spin" if powered else "pc_fan")
-            assert "east" in fans[0]["faces"]
-            assert (fans[0].get("light_emission",0)>0)==powered
+        assert not fans, form
     intake_top=5.45+1.415*3.84/12*0.68
     atlas = prefix+"textures/block/prism_spin.png"
     assert json.loads(jar.read(atlas+".mcmeta"))["animation"]["frametime"]==1
     assert struct.unpack(">II",jar.read(atlas)[16:24])==(64,384)
     for i in range(3):
         chip = data[prefix+f"models/block/bench_prism_chip{i}.json"]["elements"]
-        assert sum(any(face["texture"]=="#pc_fan" for face in e["faces"].values()) for e in chip)==1
+        assert sum(any(face["texture"]=="#pc_fan" for face in e["faces"].values()) for e in chip)==0
         assert all("#pc_fan"!=f["texture"] for e in data[prefix+f"models/block/prism_chip{i}.json"]["elements"]
                    for f in e["faces"].values())
         blob = jar.read(f"pixelpc/meshes/block/prism_graphics{i}.bin")
@@ -238,7 +232,7 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
                 expected = ((14.8-0.86*y*16)/16,(13+(x*16-5)*0.47)/16,(8+(z*16-8)*0.86)/16,u,v)
                 assert all(abs(a-b)<1e-6 for a,b in zip(bench,expected)), name
     assert widths[0]<widths[1]<widths[2]
-    assert len([n for n in jar.namelist() if n.startswith(prefix+"textures/block/bb_") and n.endswith(".png")]) == 33
+    assert len([n for n in jar.namelist() if n.startswith(prefix+"textures/block/bb_") and n.endswith(".png")]) == 39
 
     grades = {"false":None,"true":"","basic":"_basic","pro":"_pro"}
     for d, keys, mouse in itertools.product(directions,grades,grades):
@@ -271,7 +265,7 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
                 variant=data[f"{prefix}blockstates/{name}.json"]["variants"][f"facing={facing},diagonal={flag}"]
                 assert variant["y"]==i*90
                 assert "pixelpc/meshes/"+variant["model"].split(":")[1]+".bin" in binaries
-    print("Verified 33 hardware textures, mesh faces, 12288 monitor states and tier-specific drops.")
+    print("Verified 39 hardware textures, mesh faces, 12288 monitor states and tier-specific drops.")
     discs = data[prefix+"blockstates/disc.json"]["variants"]
     pools = data["data/pixelpc/loot_table/blocks/disc.json"]["pools"]
     for n in range(1, 5):

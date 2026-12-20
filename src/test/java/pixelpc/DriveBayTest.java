@@ -78,8 +78,13 @@ public class DriveBayTest implements ModInitializer {
                 if (Fan.model(bench.rig.fan(i))!=i+1 || bench.rig.ready()) throw new AssertionError("Partial bench");
             }
             if (Fan.model(bench.rig.swapFan(0,Fan.stack(5)))!=1) throw new AssertionError("Fan exchange");
+            add(bench.rig,"board_plus","cpu_m2");
+            if (!bench.rig.insert(item("ram_32")).equals("plus")) throw new AssertionError("Plus limit");
+            add(bench.rig,"ram_8","ram_16","gpu_8");
+            if ((bench.rig.visuals()>>>18)!=(2 | 1<<2 | 2<<4)) throw new AssertionError("Mixed DIMMs");
+            if (!bench.rig.finish().isEmpty()) throw new AssertionError("Missing CPU fan");
+            bench.rig.swapFan(Fan.CPU,Fan.stack(2));
             int mask=bench.rig.fanMask();
-            add(bench.rig,"board_mini","cpu_m2","ram_8","gpu_8");
             var pc=bench.rig.finish();
             if (!bench.rig.empty() || bench.rig.fanMask()!=0) throw new AssertionError("Bench not cleared");
             var installed=create(chassis);
@@ -89,7 +94,7 @@ public class DriveBayTest implements ModInitializer {
                 installed.getUpdateTag(access).getIntOr("CaseFans",0)!=mask) throw new AssertionError("Lost fans");
             int dropped=0;
             while (!installed.rig.empty()) if (Fan.model(installed.rig.undo())!=0) dropped++;
-            if (dropped!=count) throw new AssertionError("Incorrect fan drops");
+            if (dropped!=count+1) throw new AssertionError("Incorrect fan drops");
         }
 
         for (int processor=1;processor<=3;processor++) for (var gpu:new int[]{4,8,16}) {
@@ -102,12 +107,14 @@ public class DriveBayTest implements ModInitializer {
             if (!bench.rig.finish().isEmpty()) throw new AssertionError("No GPU");
             bench=reload(bench,access);
             add(bench.rig,"gpu_"+gpu);
+            bench.rig.swapFan(Fan.CPU,Fan.stack(1));
             if (bench.rig.stage()!=6) throw new AssertionError("One DIMM");
             var pc=bench.rig.finish();
             if (!bench.rig.empty() || !bench.rig.insert(pc).isEmpty()) throw new AssertionError("Reassembly");
-            for (var id:new String[]{"gpu_"+gpu,"ram_16","cpu_m1","board_mini"})
+            for (var id:new String[]{"gpu_"+gpu,"ram_16","fan_frostik","cpu_m1","board_mini"})
                 if (!bench.rig.undo().is(item(id).getItem())) throw new AssertionError("Removal "+id);
             add(bench.rig,"board_pro","cpu_m"+processor,"ram_32","ram_32","gpu_"+gpu);
+            bench.rig.swapFan(Fan.CPU,Fan.stack(4));
             if (bench.rig.stage()!=7 || bench.rig.memory()!=64) throw new AssertionError("Pro limit");
             var tower=create("tower");
             int card=gpu==4?0:gpu==8?1:2;
@@ -163,7 +170,7 @@ public class DriveBayTest implements ModInitializer {
                 var half=Hardware.fit(mat,item(first));
                 if (half==mat || Hardware.fit(half,item(first))!=half) throw new AssertionError("Duplicate accessory");
                 var complete=Hardware.fit(half,item(first.equals("keyboard")?"mouse":"keyboard"));
-                if (!complete.is(PixelPC.kit) || complete.getValue(direction)!=facing)
+                if (!complete.is(PixelPC.deskMat) || complete.getValue(Hardware.DOCKED)!=Hardware.Grade.STANDARD || complete.getValue(Hardware.MOUSE)!=Hardware.Grade.STANDARD || complete.getValue(direction)!=facing)
                     throw new AssertionError("Kit assembly "+first);
             }
             var partial=Hardware.fit(state,item("mouse"));
@@ -204,6 +211,7 @@ public class DriveBayTest implements ModInitializer {
             net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS,false,access));
         var expected=BuiltInRegistries.ITEM.keySet().stream().filter(id->id.getNamespace().equals("pixelpc"))
             .collect(java.util.stream.Collectors.toSet());
+        expected.removeIf(id->java.util.Set.of("desk_kit","hdd_128","hdd_512").contains(id.getPath()));
         if (expected.isEmpty() || !tab.getIconItem().is(item("computer").getItem()))
             throw new AssertionError("Missing Mine-OS icon or items");
         for (var stacks:java.util.List.of(tab.getDisplayItems(),tab.getSearchTabDisplayItems())) {
@@ -214,7 +222,8 @@ public class DriveBayTest implements ModInitializer {
             for (var group:java.util.List.of(
                     java.util.List.of("monitor_basic","monitor_pro","monitor"),
                     java.util.List.of("mouse_basic","mouse_pro","mouse"),
-                    java.util.List.of("hdd_128","hdd_500","hdd_512","hdd_3072","ssd_256","ssd_1024")))
+                    java.util.List.of("board_mini","board_plus","board_pro"),
+                    java.util.List.of("hdd_500","hdd_3072","ssd_256","ssd_1024")))
                 if (java.util.Collections.indexOfSubList(paths,group)<0)
                     throw new AssertionError("Creative tier order: "+paths);
         }
@@ -230,6 +239,7 @@ public class DriveBayTest implements ModInitializer {
         for (String id:java.util.List.of("tower_basic","tower","tower_pro")) {
             var rig=new Rig();
             add(rig,id,"board_mini","cpu_m1","ram_8","gpu_4");
+            rig.swapFan(Fan.CPU,Fan.stack(3));
             var assembled=rig.finish();
             var chassis=create(id);
             if (!assembled.is(item(id).getItem()) || !chassis.rig.insert(assembled).isEmpty()
@@ -239,6 +249,7 @@ public class DriveBayTest implements ModInitializer {
         var starter=create("assembly_bench");
         add(starter.rig,"tower","board_mini","cpu_m1","ram_8","gpu_4");
         var desktop=create("tower");
+        starter.rig.swapFan(Fan.CPU,Fan.stack(3));
         if (!desktop.rig.insert(starter.rig.finish()).isEmpty()) throw new AssertionError("Starter placement");
         desktop.install(item("hdd_128"));
         if (!desktop.installSystem(Edition.LITE)) throw new AssertionError("Starter installation");

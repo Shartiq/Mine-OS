@@ -6,7 +6,35 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "pixelpc:desk_kit"
+          "name": "pixelpc:desk_mat"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pixelpc:keyboard"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pixelpc:mouse"
         }
       ],
       "conditions": [

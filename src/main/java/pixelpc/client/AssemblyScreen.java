@@ -105,7 +105,7 @@ class AssemblyScreen extends Screen {
         int c=rig.chassis();
         if (Fan.model(row.stack)!=0) {
             var result=new ArrayList<Target>();
-            for (int i=0;i<rig.fanCount();i++) {
+            for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i)) {
                 var m=Fan.mount(c,i);
                 result.add(project(m.x(),m.y(),m.z(),i));
             }
@@ -138,7 +138,7 @@ class AssemblyScreen extends Screen {
         return i<rows.size()?rows.get(i):null;
     }
     private int mountAt(int x,int y) {
-        for (int i=0;i<rig.fanCount();i++) if (hit(x,y,145+29*i,229,27,20)) return i;
+        for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i)) if (hit(x,y,i==Fan.CPU?116:145+29*i,229,27,20)) return i;
         return -1;
     }
     private void preview(GuiGraphicsExtractor g,float s) {
@@ -149,7 +149,7 @@ class AssemblyScreen extends Screen {
             if (dragged!=null && dragged.compatible) { show=new Rig(); show.insert(dragged.stack); }
         }
         var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),pixels()*s,
-            yaw,pitch,Assembly.preview(show),show.chassis(),show.fanMask());
+            yaw,pitch,Assembly.preview(show),show.chassis(),show.visuals());
         ((AssemblyGuiAccess)g).pixelpc$assemblyGui().addPicturesInPictureState(frame);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float dt) {
@@ -165,7 +165,7 @@ class AssemblyScreen extends Screen {
         label(g,"PC ASSEMBLY",37,11,90,INK);
         label(g,"2.0",116,11,23,MINT);
         label(g,rig.empty()?tr("preview"):rig.component(0).getHoverName().getString(),151,11,210,DIM);
-        for (int i=0;i<5;i++) g.fill(374+i*15,13,386+i*15,17,(i<Math.min(4,rig.size()) || rig.ready())?MINT:LINE);
+        for (int i=0;i<5;i++) g.fill(374+i*15,13,386+i*15,17,(i<Math.min(4,rig.size()) || rig.canFinish())?MINT:LINE);
         centered(g,"X",461,11,20,hit(x,y,460,5,22,21)?RED:INK);
         g.fill(LEFT,TOP,LEFT+VW,TOP+VH,0xff111d2b);
         for (int i=18;i<290;i+=12) for (int j=43;j<224;j+=12) g.fill(i,j,i+1,j+1,0xff304156);
@@ -182,14 +182,14 @@ class AssemblyScreen extends Screen {
             int c=t.equals(nearest)?MINT:BLUE;
             g.fill(t.x-10,t.y-10,t.x+11,t.y+11,0xdf102236);
             outline(g,t.x-11,t.y-11,23,23,c);
-            centered(g,t.fan<0?"+":"F"+(t.fan+1),t.x-10,t.y-4,21,c);
+            centered(g,t.fan<0?"+":t.fan==Fan.CPU?"CPU":"F"+(t.fan+1),t.x-10,t.y-4,21,c);
         }
-        label(g,tr("fans"),12,235,122,DIM);
-        for (int i=0;i<rig.fanCount();i++) {
-            int l=145+29*i;
+        label(g,tr("fans"),12,235,100,DIM);
+        for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i)) {
+            int l=i==Fan.CPU?116:145+29*i;
             var stack=rig.fan(i);
             g.fill(l,229,l+27,249,CARD);
-            if (stack.isEmpty()) centered(g,"F"+(i+1),l,235,27,DIM);
+            if (stack.isEmpty()) centered(g,i==Fan.CPU?"CPU":"F"+(i+1),l,235,27,i==Fan.CPU?BLUE:DIM);
             else g.item(stack,l+5,231);
             if (i==mountAt(x,y) || focus!=null && focus.compatible && Fan.model(focus.stack)>0)
                 outline(g,l,229,27,20,MINT);
@@ -215,14 +215,14 @@ class AssemblyScreen extends Screen {
         }
         label(g,rig.empty()?tr("controls"):rig.memory()+" GB RAM   /   "+tr("controls"),12,261,280,DIM);
         int m=mountAt(x,y);
-        String status=waiting>0?"...":!notice.isEmpty()?tr(notice):rig.ready()?tr("complete"):tr(rig.hint());
+        String status=waiting>0?"...":!notice.isEmpty()?tr(notice):rig.canFinish()?tr("complete"):tr(rig.hint());
         if (focus!=null) status=focus.compatible?tr("drop"):tr("incompatible");
         if (m>=0 && !rig.fan(m).isEmpty()) status=tr("remove");
         label(g,status,302,232,180,focus!=null && !focus.compatible?RED:BLUE);
         g.fill(301,249,372,272,hit(x,y,301,249,71,23)?LINE:CARD);
         centered(g,tr("undo"),301,257,71,rig.empty()?DIM:INK);
-        g.fill(377,249,481,272,rig.ready()?MINT:LINE);
-        centered(g,tr("take"),377,257,104,rig.ready()?BG:DIM);
+        g.fill(377,249,481,272,rig.canFinish()?MINT:LINE);
+        centered(g,tr("take"),377,257,104,rig.canFinish()?BG:DIM);
         if (dragged!=null) g.item(dragged.stack,x+5,y+4);
         g.pose().popMatrix();
     }
@@ -242,7 +242,7 @@ class AssemblyScreen extends Screen {
             int m=mountAt(x,y);
             if (m>=0 && !rig.fan(m).isEmpty()) send(Assembly.REMOVE,m,ItemStack.EMPTY);
             else if (!rig.empty() && hit(x,y,301,249,71,23)) send(Assembly.UNDO,-1,ItemStack.EMPTY);
-            else if (rig.ready() && hit(x,y,377,249,104,23)) send(Assembly.FINISH,-1,ItemStack.EMPTY);
+            else if (rig.canFinish() && hit(x,y,377,249,104,23)) send(Assembly.FINISH,-1,ItemStack.EMPTY);
             else {
                 Row row=rowAt(x,y);
                 if (row!=null && row.compatible) dragged=row;

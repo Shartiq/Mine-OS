@@ -36,6 +36,8 @@ final class AssemblyPreview extends AssemblyScreen {
                 parts.add(item(id));
             parts.add(Fan.stack(4));
             parts.add(Fan.stack(5));
+            while (parts.size()<11) parts.add(ItemStack.EMPTY);
+            parts.add(Fan.stack(2));
             rig=Rig.load(ItemContainerContents.fromItems(parts));
             if (ticks==14) rig=new Rig();
             if (ticks==30) mouseScrolled(width/3,height/2,0,1);

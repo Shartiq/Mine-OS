@@ -10,8 +10,19 @@ import net.minecraft.world.item.component.ItemLore;
 
 // Slot order is also the removal order in reverse. Slot zero holds a bare tower.
 public final class Rig {
-    private final ItemStack[] fans={ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY};
+    private final ItemStack[] fans={ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY};
     public int fanCount() { return empty()?0:Fan.count(chassis()); }
+    public boolean mountAvailable(int i) {
+        return i==Fan.CPU?size()>=3:i>=0 && i<fanCount();
+    }
+    public boolean canFinish() { return ready() && !fans[Fan.CPU].isEmpty(); }
+    public int visuals() {
+        int bits=fanMask();
+        if (size()>1) bits|=(part(1)==PcPart.board_mini?1:part(1)==PcPart.board_plus?2:3)<<18;
+        for(int i=3;i<size() && part(i).ram();i++)
+            bits|=(part(i).size==8?1:part(i).size==16?2:3)<<(20+2*(i-3));
+        return bits;
+    }
     public ItemStack fan(int i) { return fans[i]; }
     public int fanMask() {
         int bits=0;
@@ -36,7 +47,7 @@ public final class Rig {
         return p!=null && p.gpu();
     }
     ItemStack swapFan(int i,ItemStack stack) {
-        if (i<0 || i>=fanCount() || !stack.isEmpty() && Fan.model(stack)==0)
+        if (!mountAvailable(i) || !stack.isEmpty() && Fan.model(stack)==0)
             throw new IllegalArgumentException("Invalid case fan");
         var old=fans[i];
         fans[i]=stack.copyWithCount(1);
@@ -68,9 +79,9 @@ public final class Rig {
             case 1 -> "board";
             case 2 -> "cpu";
             case 3 -> part(1)==PcPart.board_mini?"mini":"ram";
-            case 4 -> part(1)==PcPart.board_pro?"more":"gpu";
+            case 4 -> part(1).size==2?"more":"gpu";
             case 5 -> "gpu";
-            default -> "ready";
+            default -> canFinish()?"ready":"cooler";
         };
     }
     public String insert(ItemStack stack) {
@@ -98,25 +109,27 @@ public final class Rig {
                 if (!p.cpu()) return "cpu";
             } else if (p.ram()) {
                 if (slots.size()-3>=part(1).size) return "full";
-                if (part(1)==PcPart.board_mini && p.size>16) return "mini";
+                if (part(1)!=PcPart.board_pro && p.size>16) return part(1)==PcPart.board_mini?"mini":"plus";
             } else if (!p.gpu() || slots.size()<4) return hint();
         }
         slots.add(stack.copyWithCount(1));
         return "";
     }
     ItemStack undo() {
+        if (slots.size()==3 && !fans[Fan.CPU].isEmpty()) return swapFan(Fan.CPU,ItemStack.EMPTY);
         if (slots.size()==1) for (int i=fanCount()-1;i>=0;i--)
             if (!fans[i].isEmpty()) return swapFan(i,ItemStack.EMPTY);
         return empty()?ItemStack.EMPTY:slots.removeLast();
     }
     ItemStack finish() {
-        if (!ready()) return ItemStack.EMPTY;
+        if (!canFinish()) return ItemStack.EMPTY;
         var tower=slots.getFirst().copy();
         tower.set(DataComponents.CONTAINER,pack(1));
         var lines=new ArrayList<Component>();
         for (var p:slots.subList(1,slots.size())) lines.add(p.getHoverName().copy());
         for (int i=0;i<fanCount();i++) if (!fans[i].isEmpty())
             lines.add(Component.literal("F"+(i+1)+"  ").append(fans[i].getHoverName()));
+        lines.add(Component.literal("CPU  ").append(fans[Fan.CPU].getHoverName()));
         lines.add(Component.literal("RAM "+memory()+" GB  /  VRAM "+gpu()+" GB"));
         tower.set(DataComponents.LORE,new ItemLore(lines));
         slots.clear();
@@ -143,7 +156,7 @@ public final class Rig {
             if (slot<0) {
                 if (gap || stack.has(DataComponents.CONTAINER) || !insert(stack).isEmpty()) return false;
             } else {
-                if (slot>=fanCount() || Fan.model(stack)==0) return false;
+                if (!mountAvailable(slot) || Fan.model(stack)==0) return false;
                 swapFan(slot,stack);
             }
         }

@@ -655,7 +655,7 @@
   "gui.pixelpc.web.offline": "Local Mine-OS pages",
   "gui.pixelpc.web.missing": "Page not found",
   "gui.pixelpc.web.missing.body": "Try mine://home or click the house. External websites are unavailable.",
-  "gui.pixelpc.web.setup.body": "Fit a board, CPU, RAM and GPU at the assembly bench. Place the PC beside the monitor. Right-click the PC, then the screen. Attach accessories with right-click. Sneak and right-click with an empty hand to remove them.",
+  "gui.pixelpc.web.setup.body": "Fit a board, CPU, CPU fan, RAM and GPU at the assembly bench. Place the PC beside the monitor. Right-click the PC, then the screen. Attach accessories with right-click. Sneak and right-click with an empty hand to remove them.",
   "gui.pixelpc.web.discs.body": "Use a disc on another disc to stack up to four. Sneak and right-click with an empty hand to remove the top disc.",
   "gui.pixelpc.web.music.body": "Open Folder in Minetify, add MP3, WAV, FLAC, OGG, M4A, AAC, Opus files and press [R]. Place speakers within 3 blocks of the monitor and press Speakers to share audio.",
   "gui.pixelpc.web.mine.body": "Click ore to earn coins. Every tenth strike pays five times as much. Buy a minecart to automate mining.",
@@ -1381,5 +1381,8 @@
   "gui.pixelpc.pc.undo": "Undo",
   "gui.pixelpc.pc.take": "Take PC",
   "gui.pixelpc.pc.changed": "Bench updated",
-  "gui.pixelpc.pc.installed": "Installed"
+  "gui.pixelpc.pc.installed": "Installed",
+  "item.pixelpc.board_plus": "Orbit Plus · 2×16 GB",
+  "gui.pixelpc.pc.cooler": "Fit a CPU fan",
+  "gui.pixelpc.pc.plus": "Plus · max 16 GB per slot"
 }

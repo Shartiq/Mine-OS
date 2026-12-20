@@ -35,37 +35,6 @@
     {
       "when": {
         "facing": "north",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_board",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_ram0",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
-        "layout": "3|4|5",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_ram1",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
         "layout": "0|3",
         "view": "1|2|3"
       },
@@ -221,37 +190,6 @@
       },
       "apply": {
         "model": "pixelpc:block/tower_on0",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_board",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_ram0",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "layout": "3|4|5",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_ram1",
         "y": 90
       }
     },
@@ -419,37 +357,6 @@
     {
       "when": {
         "facing": "south",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_board",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_ram0",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "layout": "3|4|5",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_ram1",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
         "layout": "0|3",
         "view": "1|2|3"
       },
@@ -605,37 +512,6 @@
       },
       "apply": {
         "model": "pixelpc:block/tower_on0",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_board",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_ram0",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "layout": "3|4|5",
-        "view": "1|2|3"
-      },
-      "apply": {
-        "model": "pixelpc:block/shadow_ram1",
         "y": 270
       }
     },

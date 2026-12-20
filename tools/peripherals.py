@@ -198,18 +198,6 @@ for i,z in enumerate((7.25,8.23)):
 
 
 # Prism V10: looking through the +X window, the rear of the PC is on the left (+Z).
-# Recessed fan frames leave a visible edge around each rotor.
-def fan(frame,lo,hi,faces):
-    frame.append(("graphite",lo,hi))
-    axis = {"east":0,"up":1,"south":2}[faces[0]]
-    start,end = list(lo),list(hi)
-    for i in range(3):
-        inset = -0.025 if i==axis else 0.14
-        start[i] += inset
-        end[i] -= inset
-    frame.append(("pc_fan",start,end,faces))
-
-
 prism_frame = [
     ("carbon",[5.51,4.91,5.6],[5.83,12.74,7.32]),
     ("graphite",[5.83,7.96,5.61],[6.49,11.86,8.09]),
@@ -277,7 +265,11 @@ cooler = [("metal",[6.49,9.7,10.71],[7.11,12.28,13.29])]
 for i in range(7):
     y = 9.6+i*0.44
     cooler.append(("silver",[6.55,y,10.59],[7.31,y+0.15,13.41]))
-fan(cooler,[7.31,9.51,10.52],[7.79,12.47,13.48],("east",))
+# Board and memory are selected by the block entity so mixed DIMMs render independently.
+for name in ("board_mini","board_plus","board_pro","ram_8","ram_16","ram_32"):
+    doc,skin=load(name)
+    emit(name,model(name,doc,skin,lambda v:[8+c for c in v],view(1,14,22,8)), "item")
+    save(assets/f"items/{name}.json",{"model":{"type":"minecraft:model","model":f"pixelpc:item/{name}"}})
 
 
 # Keep this list in the same order as Medium, including the two original cuboid drives.
@@ -321,6 +313,16 @@ for name, source, title in [
     ("ssd_256","blockvault_850_pro_256gb","BlockVault 850 Pro · SSD 256 GB"),
     ("ssd_1024","blockvault_990_pro_1tb","BlockVault 990 Pro · SSD 1 TB")]:
     doc, skin = load(source)
+    if name.startswith("cpu_"):
+        # Retain the original engraved spreader. Gold bars on its edge identify each tier.
+        tier=int(name[-1])
+        for i in range(tier):
+            x=.255-i*.092
+            corners=[(x,.0804,.31),(x+.044,.0804,.31),(x+.083,.0804,.215),(x+.039,.0804,.215)]
+            face={"vertices":list("abcd"),"texture":0,
+                  "uv":dict(zip("abcd",[[450,6],[455,6],[455,11],[450,11]]))}
+            doc["elements"].append({"type":"mesh","origin":[0,0,0],
+                "vertices":dict(zip("abcd",corners)),"faces":{"mark":face}})
     dims = [b-a for a,b in bounds(doc)]
     size = 14/max(dims)
     height = dims[1]*size/2
@@ -371,11 +373,9 @@ for name, source, title in [
             x,y,z = transform(vertex)
             return [6.12+y*0.37/dims[1],10.99-(x-8)*2.75/dims[2],12+(z-8)*2.75/dims[2]]
         chip = model(chip_id,doc,skin,prism_socket,display)
-        # On the bench the rotor follows the CPU. Once assembled its texture follows case power.
         complete = combine(chip,cuboids(cooler))
         mounted("shadow_"+chip_id[3:],shifted(complete,-0.55,-0.86))
-        emit("bench_prism_"+chip_id[3:],laid_flat(complete))
-        emit("prism_"+chip_id[3:],combine(chip,cuboids(cooler[:-1])))
+        mounted("prism_"+chip_id[3:],complete)
 
 for name, source, title, size in [
     ("console","voxel_arc_slim_digital","Voxel Arc Slim Digital",1.55),
@@ -436,6 +436,7 @@ def attachments(owner):
     return [drop(name,owner,name.split("_")[0],grade) for name,_,_,grade in devices]
 
 
+save(data/"loot_table/blocks/desk_kit.json",{"type":"minecraft:block","pools":[drop(n) for n in ("desk_mat","keyboard","mouse")]})
 save(data/"loot_table/blocks/desk_mat.json",{"type":"minecraft:block","pools":[drop("desk_mat")]+attachments("desk_mat")})
 camera = read(assets/"models/block/webcam_docked.json")
 for name,source,title in [("monitor_basic","craftjitsu_monitor","CraftJitsu LCD"),
@@ -505,12 +506,9 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     elif name=="tower":
         shell = combine(shell,cuboids(shadow_frame))
     emit("bench_"+name+"_open",laid_flat(shell))
-    if name=="tower_pro":
-        shell = combine(shell,cuboids([cooler[-1]]))
     emit(name+"_open",shell)
     on = copy.deepcopy(shell)
     if name=="tower_pro":
-        on[0]["textures"]["pc_fan"]="pixelpc:block/prism_spin"
         on[0]["textures"]["pc_trim0"]="pixelpc:block/aqua"
         for part in on[0]["elements"]:
             if any(face["texture"] in ("#pc_fan","#pc_trim0","#pc_trim1") for face in part["faces"].values()):
@@ -525,8 +523,7 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
         ready = {"view":"1|2|3"}
         layers.extend([layer(name,d,view="0|4|5|6|7"),
             layer(name+"_open",d,lit="false",**ready),layer(name+"_on0",d,lit="true",**ready),
-            layer(prefix+"board",d,**ready),layer(prefix+"ram0",d,**ready),
-            layer(prefix+"ram1",d,layout="3|4|5",**ready)])
+            ])
         for i in range(3):
             layers.append(layer(prefix+"chip"+str(i),d,layout=f"{i}|{i+3}",**ready))
             layers.append(layer(prefix+"graphics"+str(i),d,view=str(i+1)))
@@ -541,8 +538,6 @@ for d in directions:
     for i,case in enumerate(("tower","tower_basic","tower_pro")):
         layers.append(layer("bench_"+case+"_open",d,chassis=str(i),step="1|2|3|4|5|6|7"))
     for cases,prefix in (("0","bench_shadow_"),("1","bench_pc_"),("2","bench_prism_")):
-        layers.extend([layer(prefix+"board",d,chassis=cases,step="2|3|4|5|6|7"),
-            layer(prefix+"ram0",d,chassis=cases,step="4|5|6|7"),layer(prefix+"ram1",d,chassis=cases,step="5|7")])
         for i in range(3):
             layers.append(layer(prefix+"chip"+str(i),d,chassis=cases,cpu=str(i),step="3|4|5|6|7"))
             layers.append(layer(prefix+"graphics"+str(i),d,chassis=cases,gpu=str(i),step="6|7"))

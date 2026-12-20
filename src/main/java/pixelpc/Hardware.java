@@ -232,8 +232,6 @@ public class Hardware extends HorizontalDirectionalBlock {
             var slot=part.kind==Kind.KEYBOARD?DOCKED:MOUSE;
             if (state.is(PixelPC.kit) || state.getValue(slot)!=Grade.NONE) return state;
             var next=state.setValue(slot,part.grade);
-            if (mat && next.getValue(DOCKED)==Grade.STANDARD && next.getValue(MOUSE)==Grade.STANDARD)
-                return PixelPC.kit.defaultBlockState().setValue(FACING,state.getValue(FACING));
             return next;
         }
         if (mat) return null;

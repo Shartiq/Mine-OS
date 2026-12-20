@@ -22,11 +22,13 @@ public final class DriveBay extends BlockEntity {
     static BlockEntityType<DriveBay> type;
     public static BlockEntityType<DriveBay> type() { return type; }
     UUID revision=UUID.randomUUID();
-    private int clientFans;
+    private int clientFans,visuals;
+    public int visuals() { return visuals; }
     public int visibleFans() { return clientFans; }
     @Override public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag=new net.minecraft.nbt.CompoundTag();
         tag.putInt("CaseFans",rig.fanMask());
+        tag.putInt("AssemblyVisuals",rig.visuals());
         return tag;
     }
     @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -136,6 +138,7 @@ public final class DriveBay extends BlockEntity {
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         clientFans=in.getIntOr("CaseFans",0);
+        visuals=in.getIntOr("AssemblyVisuals",clientFans);
         restoreId(in.getStringOr("minebook_id",""));
         if (portableId!=null) heat.restore(in.getIntOr("Temperature",320),in.getLongOr("HeatTime",-1),in.getBooleanOr("Overheated",false),
             in.getIntOr("ActiveSeconds",0));

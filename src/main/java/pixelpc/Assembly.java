@@ -87,7 +87,7 @@ public final class Assembly {
                 send(user,bay,"changed"); return;
             }
             if (Fan.model(held)!=0) {
-                if (action.mount<0 || action.mount>=rig.fanCount()) { send(user,bay,"case"); return; }
+                if (!rig.mountAvailable(action.mount)) { send(user,bay,"case"); return; }
                 back=rig.swapFan(action.mount,held);
             } else {
                 String issue=rig.insert(held);
@@ -98,7 +98,7 @@ public final class Assembly {
         } else {
             if (action.slot==UNDO) back=rig.undo();
             else if (action.slot==FINISH) back=rig.finish();
-            else if (action.slot==REMOVE && action.mount>=0 && action.mount<rig.fanCount())
+            else if (action.slot==REMOVE && rig.mountAvailable(action.mount))
                 back=rig.swapFan(action.mount,ItemStack.EMPTY);
             if (back.isEmpty()) { send(user,bay,rig.hint()); return; }
         }

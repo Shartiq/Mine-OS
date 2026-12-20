@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.72.1
+# Mine-OS · Pixel PC 0.73.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,11 +6,14 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.72.1
+## What's new in 0.73.0
+
+Orbit Mini, Plus and Pro boards and the 8, 16 and 32 GB Pulse DIMMs now have distinct Blockbench models. M1, M2 and M3 processors have one, two or three gold marks. Existing assembled PCs keep working. When rebuilding a PC on the bench, fit a fan to the CPU socket before collecting it.
+
 
 Right-click the PC assembly bench to open **PC Assembly 2.0**. Drag inside the viewport to rotate the case, scroll to zoom or use Reset. The inventory lists PC parts first when they fit. Drag a part onto the highlighted connector. Closing the screen leaves the build on the bench.
 
-Five optional 120 mm fans are available at the ATM and in Creative. Frostik P12 costs 8 Ɛ, Hush Wings 3 costs 18 Ɛ, Noctis N12 costs 24 Ɛ, Lumi Li SL Arc costs 45 Ɛ and Cosair QL Pearl costs 55 Ɛ. Classic Tower supports one mount, Shadow Glass three and Prism V10 five. Drop a fan onto a numbered mount or the matching slot under the case. Click an occupied slot to recover the fan. Case mounts start empty. Drag up or down to tilt the case.
+Five 120 mm fan models are available at the ATM and in Creative. Frostik P12 costs 8 Ɛ, Hush Wings 3 costs 18 Ɛ, Noctis N12 costs 24 Ɛ, Lumi Li SL Arc costs 45 Ɛ and Cosair QL Pearl costs 55 Ɛ. Classic Tower supports one mount, Shadow Glass three and Prism V10 five. Drop a fan onto a numbered mount or the matching slot under the case. Click an occupied slot to recover the fan. Install one fan on the CPU before taking a new build. Case mounts start empty and are optional. Drag up or down to tilt the case.
 
 ## Hardware from 0.71.5
 
@@ -32,7 +35,7 @@ Malyxon's 28 Blockbench models are part of Mine-OS. The ATM stocks 50 items. Pri
 | Case | Classic Tower · 30 | Shadow Glass · 50 | Prism V10 · 160 |
 | Monitor | CraftJitsu LCD · 45 | MG Display · 95 | Mine-OS Display · 210 |
 
-Mix keyboards and mice on any monitor or mat. Breaking a mixed setup returns the exact parts. The EN keyboard and Mouse X2 still form the original desk kit. Existing saves keep standard attachments. Cases fit the same components and preserve the assembled hardware. Performance depends on the installed parts.
+Mix keyboards and mice on any monitor or mat. Breaking a mixed setup returns the exact parts. Buy and mount the keyboard, mouse and mat separately. Existing saves keep standard attachments. Cases fit the same components and preserve the assembled hardware. Performance depends on the installed parts.
 
 Minecord uses the best microphone within three blocks. Desk Mic simulates low fidelity, VoxBlock Desk uses 12-bit audio and VoxBlock RGB passes through the original 16-bit voice signal. ArcPad is a decorative controller. BlockVault Blue 500 GB and DeepByte Orca 3 TB join the existing drives.
 
@@ -44,7 +47,7 @@ The ATM now shows a 3% withdrawal fee instead of the old 25% markup. Review the 
 
 ## What's new in 0.68.1
 
-Place the mat and right-click it with the other two parts in either order. The complete kit occupies one block and drops as one item. Use it on a monitor with no desk accessories to attach all three at once. A webcam can stay attached.
+Place the mat and right-click it with the other two parts in either order. The three items share one block and drop separately. A webcam can stay attached.
 
 ## What's new in 0.68.0
 
@@ -156,7 +159,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.72.1.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.73.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -205,12 +208,12 @@ Craft an ATM and a PC assembly bench. These are the only two Mine-OS recipes. Bo
 | ATM | Iron ingot, glass pane, iron ingot | Redstone, emerald, redstone | Iron ingot, hopper, iron ingot |
 | Assembly bench | Iron ingot, copper ingot, iron ingot | Redstone, crafting table, redstone | Iron ingot, empty, iron ingot |
 
-Sign in or register at the ATM. Sell resources for Emers, then open **Mine-OS**. A retro computer costs 125 Ɛ. For a modular workstation, buy the following for 730 Ɛ in total.
+Sign in or register at the ATM. Sell resources for Emers, then open **Mine-OS**. A retro computer costs 125 Ɛ. For a modular workstation, buy the following for 768 Ɛ in total.
 
-- Tower, Mini board, M1, 8 GB RAM, G4 and 128 GB HDD for 330 Ɛ
-- Mine-OS Display, desk kit with mat, chair and three desk sections for 400 Ɛ
+- Tower, Mini board, M1, 8 GB RAM, G4, Frostik P12 and 500 GB HDD for 368 Ɛ
+- Mine-OS Display, EN keyboard, Mouse X2, mat, chair and three desk sections for 400 Ɛ
 
-Open the bench and drag the tower, Mini board, M1, RAM and G4 into place in that order. Select **Take PC**. Insert the HDD after placement with the power off. This build supports Lite and Standard. After installing Lite, restart and check that the OS selection persists.
+Open the bench and drag the tower, Mini board, M1, CPU fan, RAM and G4 into place in that order. Select **Take PC**. Insert the HDD after placement with the power off. This build supports Lite and Standard. After installing Lite, restart and check that the OS selection persists.
 
 For a modular workstation, place three desk sections in a row, a monitor in the middle and a tower immediately to its right. Right-click the monitor with each accessory. Place the chair in front, leave room for the backrest and right-click to sit. Right-click the tower to toggle power, then right-click the monitor. Press Shift to stand up.
 
@@ -229,10 +232,10 @@ For a modular workstation, place three desk sections in a row, a monitor in the 
 
 ### Hardware and operating systems
 
-Right-click the assembly bench to open the 3D view. Start with the tower, add a Mini or Pro motherboard, an M1, M2 or M3 CPU, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Select **Take PC** to collect the finished build. Drag an assembled PC back onto the empty bench to upgrade it. Use **Undo** to recover parts in reverse order.
+Right-click the assembly bench to open the 3D view. Start with the tower, add a Mini, Plus or Pro motherboard, an M1, M2 or M3 CPU, a CPU fan, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Select **Take PC** to collect the finished build. Drag an assembled PC back onto the empty bench to upgrade it. Use **Undo** to recover parts in reverse order.
 
-- Mini accepts one 8 or 16 GB module. Pro accepts one or two 8, 16 or 32 GB modules.
-- The drive bay accepts one HDD (128 GB, 500 GB, 512 GB or 3 TB) or SSD (256 GB or 1 TB). Power down before changing drives. Right-click the powered-off machine with the drive to insert it.
+- Mini accepts one 8 or 16 GB module. Plus accepts two modules up to 16 GB each. Pro accepts one or two 8, 16 or 32 GB modules.
+- The drive bay accepts one HDD (500 GB or 3 TB, plus legacy 128 and 512 GB drives) or SSD (256 GB or 1 TB). Power down before changing drives. Right-click the powered-off machine with the drive to insert it.
 - CPU, RAM, GPU and disk affect performance and app compatibility. An SSD speeds up startup and file copies. The launch indicator shows the slowest stage. Press Esc to cancel a pending launch.
 
 | Edition | Hardware requirements |
@@ -412,7 +415,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.72.1.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.73.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 
