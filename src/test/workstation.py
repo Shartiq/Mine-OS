@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.71.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.71.1.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):

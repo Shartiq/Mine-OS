@@ -184,6 +184,13 @@ public class DriveBayTest implements ModInitializer {
             var actual=stacks.stream().map(stack->BuiltInRegistries.ITEM.getKey(stack.getItem())).toList();
             if (actual.size()!=expected.size() || !expected.equals(new java.util.HashSet<>(actual)))
                 throw new AssertionError("Creative tab mismatch: "+actual);
+            var paths=actual.stream().map(Identifier::getPath).toList();
+            for (var group:java.util.List.of(
+                    java.util.List.of("monitor_basic","monitor_pro","monitor"),
+                    java.util.List.of("mouse_basic","mouse_pro","mouse"),
+                    java.util.List.of("hdd_128","hdd_500","hdd_512","hdd_3072","ssd_256","ssd_1024")))
+                if (java.util.Collections.indexOfSubList(paths,group)<0)
+                    throw new AssertionError("Creative tier order: "+paths);
         }
         var storeItems=new java.util.HashSet<>(AtmPrices.HARDWARE.keySet());
         storeItems.add("pixelpc:atm");

@@ -92,11 +92,14 @@ public final class PixelPC implements ModInitializer {
             .icon(()->new ItemStack(computer)).build());
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output->{
             for (String name:java.util.List.of("computer","minebook_go","minebook_one","minebook_pro",
-                    "desk","chair","monitor_basic","monitor","monitor_pro","keyboard_basic","keyboard","keyboard_pro",
-                    "mouse_basic","mouse","mouse_pro","desk_mat","desk_kit","tower_basic","tower","tower_pro","assembly_bench"))
+                    "desk","chair","monitor_basic","monitor_pro","monitor","keyboard_basic","keyboard","keyboard_pro",
+                    "mouse_basic","mouse_pro","mouse","desk_mat","desk_kit","tower_basic","tower","tower_pro","assembly_bench"))
                 output.accept(tabItem(name));
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));
-            for (var drive:Medium.values()) output.accept(tabItem(drive.name()));
+            // Keep Medium ordinals stable for saved disks and network packets.
+            java.util.Arrays.stream(Medium.values())
+                .sorted(java.util.Comparator.comparing((Medium drive)->drive.type).thenComparingInt(drive->drive.capacity))
+                .forEach(drive->output.accept(tabItem(drive.name())));
             for (String name:java.util.List.of("webcam","microphone_basic","microphone","microphone_pro","speaker","console","arcpad","disc","atm"))
                 output.accept(tabItem(name));
         });
