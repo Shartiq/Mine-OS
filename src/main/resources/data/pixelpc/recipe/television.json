@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IGI",
+    "GRG",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:black_stained_glass",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "pixelpc:television",
+    "count": 1
+  }
+}

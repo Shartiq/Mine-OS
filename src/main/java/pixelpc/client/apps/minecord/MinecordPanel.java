@@ -41,7 +41,8 @@ final class MinecordPanel {
     private final net.minecraft.core.BlockPos monitor;
     private final CameraFeeds feeds;
     private MonitorCamera camera;
-    private boolean chromaKey;
+    private boolean chromaKey,liveTv;
+    private net.minecraft.core.BlockPos tvTarget;
     private CameraRaster.Quality quality=CameraRaster.Quality.STANDARD;
     private final CallHardware.Camera builtIn;
     private CallHardware.Mic mic=CallHardware.Mic.NONE;
@@ -60,7 +61,7 @@ final class MinecordPanel {
     private final ProfileCard card;
     void dispose() {
         active=visible=backgroundVideo=false;
-        camera=null;
+        camera=null; liveTv=false; tvTarget=null;
         cameraWait=0;
         voice="";
         stopInput();
@@ -125,6 +126,7 @@ final class MinecordPanel {
 
     void focus(boolean show) {
         visible=show;
+        tvTarget=null;
         backgroundVideo=!show && active && !voice.isEmpty() && (camera!=null || feeds.showing());
         if (show) { newMessage=false; return; }
         // Never start a pending capture in the background. A held key is not consent for Auto.
@@ -158,7 +160,7 @@ final class MinecordPanel {
         int light=controls.blocked()?0xffff7979:automatic?GREEN:GREY;
         g.fill(x+5,bar+3,x+10,bar+8,light);
         String state=controls.deaf()?"Deaf":controls.muted()?"Mute":automatic?"Auto":"PTT";
-        g.text(font,"Minecord",x+13,bar+1,WHITE,false);
+        g.text(font,liveTv?"TV LIVE":"Minecord",x+13,bar+1,liveTv?0xffff7979:WHITE,false);
         g.text(font,state,x+box.width()-font.width(state)-5,bar+1,light,false);
     }
 
@@ -239,10 +241,24 @@ final class MinecordPanel {
             && Hardware.hasWebcam(mc.level.getBlockState(monitor))
             && ClientPlayNetworking.canSend(VideoFrame.TYPE);
     }
+    private void selectTv() {
+        if (liveTv) { command("tvStop","",""); return; }
+        if (camera==null) { notice("tvNeedCamera"); return; }
+        double best=37;
+        for (var pos:net.minecraft.core.BlockPos.betweenClosed(monitor.offset(-6,-6,-6),monitor.offset(6,6,6))) {
+            double distance=monitor.distSqr(pos);
+            if (distance<best && mc.level.getBlockState(pos).getBlock() instanceof TelevisionBlock) {
+                best=distance;
+                tvTarget=pos.immutable();
+            }
+        }
+        if (tvTarget==null) notice("tvMissing");
+    }
+
     private void stopCamera() {
         if (camera!=null || cameraWait>0) command("camera","off","");
         cameraWait=0;
-        camera=null;
+        camera=null; liveTv=false; tvTarget=null;
         if (mc.player!=null) feeds.remove(mc.player.getUUID());
     }
     private void toggleCamera() {
@@ -353,6 +369,11 @@ final class MinecordPanel {
                 try { if (!mc.isBlocked(owner(UUID.fromString(id)))) { unread.add("@"+id); notifyMessage.run(); } }
                 catch (IllegalArgumentException ignored) {}
             }
+            case "tvState" -> {
+                if (id.equals("on")) liveTv=camera!=null;
+                else if (id.equals("off")) liveTv=false;
+                else notice(id);
+            }
             case "camera" -> {
                 boolean requested=cameraWait>0;
                 cameraWait=0;
@@ -362,7 +383,7 @@ final class MinecordPanel {
                         camera=new MonitorCamera(mc,monitor);
                     } else command("camera","off","");
                 } else {
-                    camera=null;
+                    camera=null; liveTv=false; tvTarget=null;
                     if (mc.player!=null) feeds.remove(mc.player.getUUID());
                     if (id.equals("missing")) notice("camMissing");
                     if (id.equals("full")) notice("camFull");
@@ -729,8 +750,10 @@ final class MinecordPanel {
         String heading=heading();
         g.fill(SIDE,21,420,HEADER,0xff272d41);
         boolean cameraSettings=!voice.isEmpty() && cameraAvailable();
-        label(g,heading,161,29,cameraSettings?76:feeds.any()?189:248,WHITE);
+        label(g,heading,161,29,cameraSettings?47:feeds.any()?189:248,WHITE);
         if (cameraSettings) {
+            g.fill(212,24,238,41,liveTv?0xffbe354b:0xff414965);
+            centered(g,"TV",212,238,29,WHITE);
             g.fill(241,24,272,41,chromaKey?0xff127449:0xff414965);
             centered(g,"OBS",241,272,29,WHITE);
             if (chromaKey) g.fill(241,39,272,41,0xff65ff95);
@@ -759,12 +782,21 @@ final class MinecordPanel {
             g.fill(155,47,416,65,0xff394571);
             label(g,ticks<errorUntil?error:tr("new"+create),162,52,249,WHITE);
         }
-        if (cameraSettings && !consent && !card.open() && my>=24 && my<41
-                && (mx>=241 && mx<272 || mx>=275 && mx<354)) {
+        if (cameraSettings && !consent && tvTarget==null && !card.open() && my>=24 && my<41
+                && (mx>=212 && mx<238 || mx>=241 && mx<272 || mx>=275 && mx<354)) {
             g.fill(155,44,417,61,0xff080b15);
-            String hint=mx<272?tr(chromaKey?"camRoom":"camGreen"):
+            String hint=mx<238?tr(liveTv?"tvStop":"tvStart"):mx<272?tr(chromaKey?"camRoom":"camGreen"):
                 builtIn==null?tr(quality.key+"Hint"):tr("camInternal")+" · "+tr(quality.key);
             label(g,hint,160,49,252,WHITE);
+        }
+        if (tvTarget!=null) {
+            g.fill(155,65,418,128,0xff111728);
+            label(g,tr("tvPublic"),161,71,251,WHITE);
+            label(g,"TV   "+tvTarget.toShortString()+"   /   "+tr("tvSilent"),161,85,251,GREY);
+            g.fill(161,101,282,122,0xffbe354b);
+            g.fill(286,101,411,122,0xff414965);
+            centered(g,tr("tvStart"),161,282,107,WHITE);
+            centered(g,tr("tvCancel"),286,411,107,WHITE);
         }
         if (consent) {
             g.fill(155,65,418,128,0xff111728);
@@ -796,6 +828,13 @@ final class MinecordPanel {
     void click(double x,double y) {
         if (!available()) return;
         if (card.open()) { card.click(x-PROFILE_X,y-PROFILE_Y); return; }
+        if (tvTarget!=null) {
+            if (visible && camera!=null && cameraAvailable() && mc.isWindowActive()
+                    && x>=161 && x<282 && y>=101 && y<122)
+                command("tvStart",Long.toString(tvTarget.asLong()),voice);
+            tvTarget=null;
+            return;
+        }
         if (consent) {
             consent=false;
             if (visible && !voice.isEmpty() && !controls.blocked() && mc.isWindowActive()
@@ -810,6 +849,7 @@ final class MinecordPanel {
             card.show(self,mc.player.getGameProfile().name(),profile(self),true);
             return;
         }
+        if (x>=212 && x<238 && y>=24 && y<41 && cameraAvailable()) { selectTv(); return; }
         if (!voice.isEmpty() && x>=241 && x<272 && y>=24 && y<41 && cameraAvailable()) {
             chromaKey=!chromaKey;
             return;
@@ -941,6 +981,7 @@ final class MinecordPanel {
     }
 
     boolean cancel() {
+        if (tvTarget!=null) { tvTarget=null; return true; }
         if (consent) { consent=false; return true; }
         if (card.open()) { card.close(); return true; }
         if (create.isEmpty()) return false;

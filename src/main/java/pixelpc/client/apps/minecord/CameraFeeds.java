@@ -63,6 +63,11 @@ final class CameraFeeds {
     void toggle() { hidden=!hidden; }
     void reveal() { hidden=false; pinned=null; }
 
+    void drawTv(GuiGraphicsExtractor g,UUID show,int x,int y,int width,int height) {
+        var feed=streams.get(show);
+        if (feed!=null) feed.draw(g,x,y,width,height);
+    }
+
     void corner(GuiGraphicsExtractor g,UUID self,int x,int y) {
         if (streams.isEmpty()) return;
         UUID primary=pinned;

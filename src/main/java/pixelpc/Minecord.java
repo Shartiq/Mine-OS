@@ -250,8 +250,9 @@ public final class Minecord {
         ServerPlayNetworking.registerGlobalReceiver(Control.TYPE,(packet,ctx) -> control(ctx.player(),packet));
         ServerPlayNetworking.registerGlobalReceiver(Voice.TYPE,(packet,ctx) -> voice(ctx.player(),packet));
         ServerPlayConnectionEvents.JOIN.register((handler,sender,server)->announce(current.getOrDefault(handler.player.getUUID(),handler.player.getUUID())));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { close(handler.player); broadcasts.remove(handler.player); });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { LiveTv.disconnect(handler.player); close(handler.player); broadcasts.remove(handler.player); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            LiveTv.tick();
             if (identities!=null && server.getTickCount()%10==0)
                 identities.pokerTick().exceptionally(error->{
                     LOG.log(System.Logger.Level.WARNING,"Poker table update failed",error);
@@ -306,6 +307,7 @@ public final class Minecord {
             profileDir=null;
             directoryFile=null;
             rooms=new Rooms();
+            LiveTv.clear();
             sessions.clear();
             terminals.clear();
             broadcasts.clear();
@@ -805,6 +807,8 @@ public final class Minecord {
     }
 
     private static void control(ServerPlayer p,Control cmd) {
+        if (cmd.action().equals("tvLeave")) { LiveTv.leave(p,cmd.target()); return; }
+        if (cmd.action().equals("tvStop")) { LiveTv.stop(p); return; }
         if (cmd.action().equals("atmSell")) {
             var atm=terminals.get(p);
             if (atm!=null) atm.sell(cmd,identities,settings.allows("purchases"));
@@ -929,6 +933,12 @@ public final class Minecord {
             return;
         }
         if (!s.joined || !chat(p,s)) return;
+        if (cmd.action().equals("tvStart")) {
+            if (s.video && s.watching && s.cameraReady() && s.voice.equals(cmd.value())
+                    && settings.allows("camera") && settings.allows("voice"))
+                LiveTv.start(p,s.pos,id);
+            return;
+        }
         if (cmd.action().equals("camera")) {
             if (!id.equals("on") || !s.voice.equals(cmd.value())) return;
             if (!settings.allows("camera")) { reply(p,"camera","off",""); reply(p,"restricted","camera",""); return; }
@@ -1011,6 +1021,7 @@ public final class Minecord {
     }
 
     private static void stopVideo(ServerPlayer p,Session s) {
+        LiveTv.stop(p);
         if (!s.video) return;
         s.video=false;
         if (sessions.containsKey(p)) reply(p,"camera","off",s.voice);
@@ -1028,6 +1039,7 @@ public final class Minecord {
         var camera=CallHardware.camera(s.level.getBlockState(s.pos));
         s.nextFrame=s.level.getGameTime()+(camera==null?2:camera.interval);
         var verified=new VideoFrame(p.getUUID(),s.voice,camera==null?frame.pixels():camera.frame(frame.pixels()));
+        LiveTv.frame(p,verified);
         sessions.forEach((viewer,target)->{
             if (viewer!=p && target.present && (target.watching || target.pip) && s.voice.equals(target.voice) && chat(viewer,target)
                     && ServerPlayNetworking.canSend(viewer,VideoFrame.TYPE)) ServerPlayNetworking.send(viewer,verified);

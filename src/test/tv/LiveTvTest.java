@@ -1,0 +1,77 @@
+package pixelpc;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.*;
+
+final class TelevisionBlock {}
+
+public final class LiveTvTest {
+    private static String last(ServerPlayer p) { return ((Control)p.packets.getLast()).target(); }
+    public static void main(String[] args) {
+        var world=new ServerLevel();
+        world.block=new TelevisionBlock();
+        var host=new ServerPlayer(world);
+        var a=new ServerPlayer(world);
+        var b=new ServerPlayer(world);
+        var outsider=new ServerPlayer(new ServerLevel());
+        var pos=new BlockPos(-8,66,2);
+        var target=Long.toString(pos.asLong());
+        var frame=new VideoFrame(host.getUUID(),"call",new byte[VideoFrame.SIZE]);
+        LiveTv.watch(a,pos);
+        LiveTv.frame(host,frame);
+        assert a.packets.isEmpty();
+        LiveTv.start(host,pos.offset(6,1,0),target);
+        assert last(host).equals("tvMissing");
+        LiveTv.start(host,pos.offset(6,0,0),target);
+        assert last(host).equals("on");
+        LiveTv.start(b,pos,target);
+        assert last(b).equals("tvBusy");
+        LiveTv.stop(b);
+        LiveTv.watch(a,pos);
+        LiveTv.watch(b,pos);
+        LiveTv.watch(outsider,pos);
+        var first=last(a);
+        assert last(b).equals(first);
+        LiveTv.frame(host,frame);
+        assert outsider.packets.isEmpty();
+        for (var viewer:new ServerPlayer[]{a,b}) {
+            var sent=(VideoFrame)viewer.packets.getLast();
+            assert sent.sender().toString().equals(first) && sent.channel().equals("!tv");
+            assert sent.pixels()==frame.pixels();
+        }
+        LiveTv.leave(a,first);
+        int before=a.packets.size();
+        b.near=false;
+        LiveTv.tick();
+        assert ((Control)b.packets.getLast()).action().equals("tvEnd");
+        b.near=true;
+        LiveTv.frame(host,frame);
+        assert a.packets.size()==before;
+        LiveTv.watch(b,pos);
+        LiveTv.stop(host);
+        assert ((Control)b.packets.getLast()).action().equals("tvEnd");
+        before=b.packets.size();
+        LiveTv.start(host,pos,target);
+        LiveTv.frame(host,frame);
+        assert b.packets.size()==before;
+        LiveTv.watch(b,pos);
+        assert !last(b).equals(first);
+        LiveTv.leave(b,first);
+        LiveTv.frame(host,frame);
+        assert b.packets.getLast() instanceof VideoFrame;
+        world.block=null;
+        LiveTv.tick();
+        assert last(host).equals("off");
+        world.block=new TelevisionBlock();
+        LiveTv.start(host,pos,target);
+        world.time+=60;
+        LiveTv.tick();
+        assert last(host).equals("off");
+        LiveTv.start(host,pos,target);
+        LiveTv.watch(a,pos);
+        LiveTv.disconnect(host);
+        assert ((Control)a.packets.getLast()).action().equals("tvEnd");
+        LiveTv.clear();
+        System.out.println("TV relay passed: range, two viewers, exclusive host, stop, timeout and disconnect");
+    }
+}

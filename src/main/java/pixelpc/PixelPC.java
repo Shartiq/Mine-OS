@@ -36,6 +36,7 @@ public final class PixelPC implements ModInitializer {
             part.bind(item);
         }
         register("atm",AtmBlock::new);
+        register("television",TelevisionBlock::new);
         register("speaker",AccessoryBlock.Speaker::new);
         register("microphone",AccessoryBlock.Microphone::new);
         register("console",AccessoryBlock.Console::new);
@@ -69,7 +70,7 @@ public final class PixelPC implements ModInitializer {
                 output.accept(tabItem(name));
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));
             for (var drive:Medium.values()) output.accept(tabItem(drive.name()));
-            for (String name:java.util.List.of("webcam","microphone","speaker","console","disc","atm"))
+            for (String name:java.util.List.of("webcam","microphone","speaker","console","disc","atm","television"))
                 output.accept(tabItem(name));
         });
     }

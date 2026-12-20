@@ -1,5 +1,7 @@
 package pixelpc.client;
 
+import pixelpc.client.apps.minecord.TvScreen;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import pixelpc.OpenComputer;
@@ -43,6 +45,11 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
+            if (packet.action().equals("tvOpen")) { TvScreen.open(context.client(),packet); return; }
+            if (packet.action().equals("tvEnd")) {
+                if (context.client().screen instanceof TvScreen tv) tv.end(packet.target());
+                return;
+            }
             if (packet.action().equals("power")) {
                 power.receive(context.client(),packet);
                 return;
@@ -61,6 +68,10 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.VideoFrame.TYPE, (packet, context) -> {
+            if (packet.channel().equals("!tv")) {
+                if (context.client().screen instanceof TvScreen tv) tv.receive(packet);
+                return;
+            }
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.SteaminePacket.TYPE, (packet, context) -> {
