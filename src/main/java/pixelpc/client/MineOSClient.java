@@ -45,7 +45,7 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
-            if (packet.action().equals("tvOpen")) { TvScreen.open(context.client(),packet); return; }
+            if (packet.action().equals("tvOpen") || packet.action().equals("tvIdle")) { TvScreen.open(context.client(),packet); return; }
             if (packet.action().equals("tvEnd")) {
                 if (context.client().screen instanceof TvScreen tv) tv.end(packet.target());
                 return;

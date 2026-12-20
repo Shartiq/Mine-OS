@@ -3,7 +3,12 @@ package pixelpc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 
-final class TelevisionBlock {}
+final class TelevisionBlock {
+    boolean on=true;
+    static boolean isOn(ServerLevel level) {
+        return level.block instanceof TelevisionBlock tv && tv.on;
+    }
+}
 
 public final class LiveTvTest {
     private static String last(ServerPlayer p) { return ((Control)p.packets.getLast()).target(); }
@@ -19,7 +24,7 @@ public final class LiveTvTest {
         var frame=new VideoFrame(host.getUUID(),"call",new byte[VideoFrame.SIZE]);
         LiveTv.watch(a,pos);
         LiveTv.frame(host,frame);
-        assert a.packets.isEmpty();
+        assert a.packets.size()==1 && ((Control)a.packets.getFirst()).action().equals("tvIdle");
         LiveTv.start(host,pos.offset(6,1,0),target);
         assert last(host).equals("tvMissing");
         LiveTv.start(host,pos.offset(6,0,0),target);
@@ -59,6 +64,23 @@ public final class LiveTvTest {
         LiveTv.leave(b,first);
         LiveTv.frame(host,frame);
         assert b.packets.getLast() instanceof VideoFrame;
+        var tv=(TelevisionBlock)world.block;
+        tv.on=false;
+        LiveTv.powerOff(world,pos);
+        assert last(host).equals("off");
+        assert ((Control)b.packets.getLast()).action().equals("tvEnd");
+        before=b.packets.size();
+        LiveTv.start(host,pos,target);
+        assert last(host).equals("tvMissing");
+        LiveTv.watch(b,pos);
+        tv.on=true;
+        LiveTv.frame(host,frame);
+        assert b.packets.size()==before;
+        LiveTv.start(host,pos,target);
+        LiveTv.powerOff(world,pos.above());
+        LiveTv.frame(host,frame);
+        assert last(host).equals("on");
+        assert b.packets.size()==before;
         world.block=null;
         LiveTv.tick();
         assert last(host).equals("off");

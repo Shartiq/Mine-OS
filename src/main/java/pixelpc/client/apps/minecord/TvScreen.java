@@ -15,7 +15,8 @@ public final class TvScreen extends Screen {
     private final UUID show,host;
     private final BlockPos pos;
     private final CameraFeeds feeds;
-    private int tick,deadline=60;
+    private final TvSignal signal=new TvSignal();
+    private int tick;
 
     private TvScreen(Minecraft mc,UUID show,UUID host,BlockPos pos) {
         super(Component.translatable("block.pixelpc.television"));
@@ -23,35 +24,52 @@ public final class TvScreen extends Screen {
         this.host=host;
         this.pos=pos;
         feeds=new CameraFeeds(mc);
+        staticFrame();
+    }
+    private void staticFrame() {
+        feeds.add(new VideoFrame(show,"!tv",signal.noise()),tick);
     }
     public static void open(Minecraft mc,Control packet) {
         if (mc.level==null || mc.player==null) return;
         try {
+            if (packet.action().equals("tvIdle")) {
+                var pos=BlockPos.of(Long.parseLong(packet.value()));
+                if (mc.player.isWithinBlockInteractionRange(pos,1.0) && TelevisionBlock.isOn(mc.level.getBlockState(pos)))
+                    mc.setScreen(new TvScreen(mc,UUID.randomUUID(),null,pos));
+                return;
+            }
             var fields=packet.value().split(" ",2);
             if (fields.length!=2) return;
             var pos=BlockPos.of(Long.parseLong(fields[0]));
             var host=UUID.fromString(fields[1]);
             if (!mc.isBlocked(host) && mc.player.isWithinBlockInteractionRange(pos,1.0)
-                    && mc.level.getBlockState(pos).getBlock() instanceof TelevisionBlock)
+                    && TelevisionBlock.isOn(mc.level.getBlockState(pos)))
                 mc.setScreen(new TvScreen(mc,UUID.fromString(packet.target()),host,pos));
             else ClientPlayNetworking.send(new Control("tvLeave",packet.target(),""));
         } catch (IllegalArgumentException ignored) {}
     }
     public void end(String id) { if (show.toString().equals(id)) onClose(); }
     public void receive(VideoFrame frame) {
-        if (!frame.sender().equals(show) || !frame.channel().equals("!tv") || frame.pixels().length!=VideoFrame.SIZE) return;
+        if (host==null || !frame.sender().equals(show) || !frame.channel().equals("!tv") || frame.pixels().length!=VideoFrame.SIZE) return;
         feeds.add(frame,tick);
-        deadline=tick+60;
+        signal.received();
     }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void tick() {
-        if (++tick>=deadline || minecraft.player==null || minecraft.level==null || minecraft.isBlocked(host)
+        tick++;
+        boolean wasLost=signal.lost();
+        signal.tick();
+        if (minecraft.player==null || minecraft.level==null || host!=null && (signal.expired() || minecraft.isBlocked(host))
                 || !minecraft.player.isWithinBlockInteractionRange(pos,1.0)
-                || !(minecraft.level.getBlockState(pos).getBlock() instanceof TelevisionBlock)) onClose();
+                || !TelevisionBlock.isOn(minecraft.level.getBlockState(pos))) {
+            onClose();
+            return;
+        }
+        if (signal.lost() && (!wasLost || tick%2==0)) staticFrame();
     }
     @Override public void removed() {
         feeds.clear();
-        if (minecraft.getConnection()!=null && ClientPlayNetworking.canSend(Control.TYPE))
+        if (host!=null && minecraft.getConnection()!=null && ClientPlayNetworking.canSend(Control.TYPE))
             ClientPlayNetworking.send(new Control("tvLeave",show.toString(),""));
         super.removed();
     }
@@ -63,8 +81,14 @@ public final class TvScreen extends Screen {
         g.fill(x,y,x+w,y+h,0xff000000);
         if (feeds.any()) feeds.drawTv(g,show,x,y,w,h);
         else g.text(font,title.getString(),x+8,y+8,0xffffffff,false);
-        g.fill(x,y-13,x+5,y-8,0xffff526c);
-        g.text(font,"LIVE   /   Minecord",x+10,y-14,0xffffffff,false);
+        if (signal.lost()) {
+            String label=Component.translatable("gui.pixelpc.tvIdle").getString();
+            int left=(width-font.width(label))/2;
+            g.fill(left-8,height/2-9,width-left+8,height/2+9,0xee0b1220);
+            g.text(font,label,left,height/2-4,0xffe1e9fa,false);
+        }
+        g.fill(x,y-13,x+5,y-8,signal.lost()?0xffdcb16b:0xffff526c);
+        g.text(font,signal.lost()?title.getString():"LIVE   /   Minecord",x+10,y-14,0xffffffff,false);
         g.text(font,"Esc",x+w-18,y-14,0xffb3bfdc,false);
     }
 }

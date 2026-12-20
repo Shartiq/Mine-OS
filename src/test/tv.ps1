@@ -14,6 +14,8 @@ try {
     if ($LASTEXITCODE) { throw 'TV test compilation failed' }
     java -ea:pixelpc... -cp "build/tv-tests;$cp" pixelpc.LiveTvTest
     if ($LASTEXITCODE) { throw 'TV checks failed' }
+    java -ea:pixelpc... -cp "build/tv-tests;$cp" pixelpc.client.apps.minecord.TvSignalTest
+    if ($LASTEXITCODE) { throw 'TV signal checks failed' }
 } finally {
     Pop-Location
 }

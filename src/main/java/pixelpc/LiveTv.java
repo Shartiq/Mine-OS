@@ -5,13 +5,12 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.network.chat.Component;
 
 // Server thread only. No cached frames or automatic subscriptions to a later broadcast.
 final class LiveTv {
     private record Screen(ServerLevel level,BlockPos pos) {
         boolean valid() {
-            return level.hasChunkAt(pos) && level.getBlockState(pos).getBlock() instanceof TelevisionBlock;
+            return level.hasChunkAt(pos) && TelevisionBlock.isOn(level.getBlockState(pos));
         }
         boolean near(ServerPlayer player) {
             return player.level()==level && player.isAlive() && !player.isRemoved() && !player.isSpectator()
@@ -50,7 +49,7 @@ final class LiveTv {
     }
     static void watch(ServerPlayer player,BlockPos pos) {
         var screen=new Screen(player.level(),pos.immutable());
-        if (!screen.near(player) || !ServerPlayNetworking.canSend(player,VideoFrame.TYPE)
+        if (!screen.valid() || !screen.near(player) || !ServerPlayNetworking.canSend(player,VideoFrame.TYPE)
                 || !ServerPlayNetworking.canSend(player,Control.TYPE)) return;
         for (var entry:shows.entrySet()) {
             var show=entry.getValue();
@@ -59,11 +58,15 @@ final class LiveTv {
             send(player,"tvOpen",show.id.toString(),pos.asLong()+" "+entry.getKey().getUUID());
             return;
         }
-        player.sendSystemMessage(Component.translatable("gui.pixelpc.tvIdle"),true);
+        send(player,"tvIdle","",Long.toString(pos.asLong()));
     }
     static void leave(ServerPlayer player,String id) {
         var show=viewers.get(player);
         if (show!=null && show.id.toString().equals(id)) viewers.remove(player);
+    }
+    static void powerOff(ServerLevel level,BlockPos pos) {
+        var screen=new Screen(level,pos);
+        for (var host:List.copyOf(shows.keySet())) if (shows.get(host).screen.equals(screen)) stop(host);
     }
     static void stop(ServerPlayer host) {
         var show=shows.remove(host);
