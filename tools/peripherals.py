@@ -545,7 +545,7 @@ state("assembly_bench",layers)
 
 tag = resources/"data/minecraft/tags/block/mineable/pickaxe.json"
 values = read(tag)
-for block in blocks:
+for block in blocks+["pixelpc:television"]:
     if block not in values["values"]:
         values["values"].append(block)
 save(tag,values)

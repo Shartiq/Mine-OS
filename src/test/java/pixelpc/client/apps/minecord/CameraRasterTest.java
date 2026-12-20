@@ -33,7 +33,7 @@ public final class CameraRasterTest {
                 int index=y*WIDTH+x;
                 background.sampleRoom(index,step,index,index+.5);
             }
-            background.begin();
+            background.begin(false);
             for (int i=0;i<WIDTH*HEIGHT;i++) {
                 int origin=i/WIDTH/step*step*WIDTH+i%WIDTH/step*step;
                 check(background.color[i]==origin && background.depth[i]==origin+.5);
@@ -49,27 +49,42 @@ public final class CameraRasterTest {
             double yaw=d*Math.PI/2;
             int fx=(int)Math.round(Math.sin(yaw)),fz=(int)Math.round(-Math.cos(yaw));
             var camera=new CameraRaster(fx,fz,0);
-            camera.begin();
+            camera.begin(false);
             camera.part(skin,0,0,8,8,8,0,fx,-.25,fz,yaw,0,0,4);
             check(camera.color[center]==0xff0000);
             var bytes=camera.frame();
             check(bytes.length==SIZE && ProfileImages.argb(bytes,center)==0xffff0000);
-            camera.begin();
+            camera.begin(true);
+            camera.part(skin,0,0,8,8,8,0,fx,-.25,fz,yaw,0,0,4);
+            var keyed=camera.frame();
+            for (int i=0;i<WIDTH*HEIGHT;i++) {
+                int original=ProfileImages.argb(bytes,i);
+                check(ProfileImages.argb(keyed,i)==(camera.depth[i]<camera.wall[i]?original:0xff00ff00));
+            }
+            check(ProfileImages.argb(keyed,center)==0xffff0000);
+            check(ProfileImages.argb(keyed,0)==0xff00ff00);
+            camera.begin(false);
+            camera.part(skin,0,0,8,8,8,0,fx,-.25,fz,yaw,0,0,4);
+            check(Arrays.equals(bytes,camera.frame()));
+            camera.begin(false);
             camera.part(skin,0,0,8,8,8,0,fx,-.25,fz,yaw+Math.PI,0,0,4);
             check((camera.color[center]&255)>0 && camera.color[center]>>16==0);
             Arrays.fill(camera.wall,.2);
-            camera.begin();
+            camera.begin(false);
             camera.part(skin,0,0,8,8,8,0,fx,-.25,fz,yaw,0,0,4);
             check(Arrays.equals(camera.room,camera.color));
+            camera.begin(true);
+            camera.part(skin,0,0,8,8,8,0,fx,-.25,fz,yaw,0,0,4);
+            for (int pixel:camera.color) check(pixel==0x00ff00);
             var seated=new CameraRaster(fx,fz,Math.atan2(.5,.92));
-            seated.begin();
+            seated.begin(false);
             seated.part(skin,0,0,8,8,8,0,fx*.92,-.67,fz*.92,yaw,-.12,0,4);
             check(seated.color[center]==0xff0000);
             for (int i=0;i<50;i++) {
-                seated.begin();
+                seated.begin(false);
                 seated.part(skin,48,48,4,12,4,.25,fx,-.5,fz,i*.25,i*.15,6,-4);
             }
         }
-        System.out.println("Camera faces, rotation, occlusion, seated view and RGB565 passed");
+        System.out.println("Camera faces, rotation, occlusion, chroma key, seated view and RGB565 passed");
     }
 }

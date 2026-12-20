@@ -83,6 +83,9 @@ public final class SnakeGame {
         return true;
     }
 
+    public int foodX() { return foodX; }
+    public int foodY() { return foodY; }
+    public int foodKind() { return foodKind; }
     public int score() { return score; }
     public int length() { return body.size(); }
     public State state() { return state; }

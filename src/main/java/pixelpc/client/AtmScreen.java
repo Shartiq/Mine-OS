@@ -242,6 +242,7 @@ final class AtmScreen extends Screen {
     }
     @Override public boolean keyPressed(KeyEvent e) {
         if (e.key()==256) {
+            if (account.isEmpty() && login.closeNotice()) return true;
             if (confirm && waiting==0 && !timeout) confirm=false;
             else onClose();
         } else if (account.isEmpty()) login.key(e);

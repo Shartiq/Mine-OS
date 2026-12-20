@@ -36,6 +36,8 @@ public final class PixelPC implements ModInitializer {
         Seat.register();
         var cameraKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","webcam"));
         webcam=Registry.register(BuiltInRegistries.ITEM,cameraKey,new Item(new Item.Properties().setId(cameraKey)));
+        var remoteKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","tv_remote"));
+        Registry.register(BuiltInRegistries.ITEM,remoteKey,new TvRemote(new Item.Properties().setId(remoteKey).stacksTo(1)));
         for (var part:PcPart.values()) {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",part.name()));
             var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
@@ -46,6 +48,7 @@ public final class PixelPC implements ModInitializer {
             fan.item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
         }
         register("atm",AtmBlock::new);
+        TvDisplay.register(register("television",TelevisionBlock::new));
         register("speaker",AccessoryBlock.Speaker::new);
         register("microphone_basic",p->new AccessoryBlock.Microphone(p,Hardware.Grade.BASIC));
         register("microphone",AccessoryBlock.Microphone::new);
@@ -106,7 +109,7 @@ public final class PixelPC implements ModInitializer {
             java.util.Arrays.stream(Medium.values()).filter(d->d!=Medium.hdd_128 && d!=Medium.hdd_512)
                 .sorted(java.util.Comparator.comparing((Medium drive)->drive.type).thenComparingInt(drive->drive.capacity))
                 .forEach(drive->output.accept(tabItem(drive.name())));
-            for (String name:java.util.List.of("webcam","microphone_basic","microphone","microphone_pro","speaker","console","arcpad","disc","atm"))
+            for (String name:java.util.List.of("webcam","microphone_basic","microphone","microphone_pro","speaker","console","arcpad","disc","television","tv_remote","atm"))
                 output.accept(tabItem(name));
         });
     }

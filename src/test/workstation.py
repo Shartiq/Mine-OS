@@ -73,6 +73,8 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
         assert strings["gui.pixelpc.meadow"] and strings["block.pixelpc.computer"]
     print("Verified retro shell, wallpaper, monitor texture and names.")
     data = {key: json.loads(jar.read(key)) for key in jar.namelist() if key.endswith(".json")}
+    with ZipFile(".tools/client.jar") as client:
+        vanilla = set(client.namelist())
     for key, model in data.items():
         if not key.startswith(prefix+"models/block/"):
             continue
@@ -81,8 +83,9 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
             model={**parent, **model, "textures":{**parent["textures"], **model["textures"]}}
         for element in model["elements"]:
             for face in element["faces"].values():
-                texture = model["textures"][face["texture"][1:]].split(":")[1]
-                assert prefix+"textures/"+texture+".png" in jar.namelist()
+                namespace, texture = model["textures"][face["texture"][1:]].split(":")
+                path = f"assets/{namespace}/textures/{texture}.png"
+                assert path in (vanilla if namespace=="minecraft" else jar.NameToInfo), path
     for tier in ("go","one","pro"):
         name="minebook_"+tier
         laptop=data[prefix+"blockstates/"+name+".json"]["variants"]

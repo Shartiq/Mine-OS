@@ -41,9 +41,11 @@ final class CameraRaster {
         }
     }
 
-    void begin() {
+    void begin(boolean chromaKey) {
         System.arraycopy(wall,0,depth,0,wall.length);
-        System.arraycopy(room,0,color,0,room.length);
+        // Preserve occlusion and the live room cache when replacing the backdrop.
+        if (chromaKey) Arrays.fill(color,0x00ff00);
+        else System.arraycopy(room,0,color,0,room.length);
     }
 
     // Pose a skin cuboid around a joint. Offsets and dimensions use skin pixels.

@@ -66,7 +66,7 @@ public final class AtmPrices {
                 "board_mini:60","board_plus:110","board_pro:175","cpu_m1:75","cpu_m2:225","cpu_m3:550",
                 "ram_8:30","ram_16:75","ram_32:175","gpu_4:90","gpu_8:275","gpu_16:700",
                 "hdd_500:55","hdd_3072:210","ssd_256:110","ssd_1024:300",
-                "webcam:40","microphone_basic:20","microphone:50","microphone_pro:140","speaker:35","console:175","arcpad:30","disc:15")) {
+                "webcam:40","microphone_basic:20","microphone:50","microphone_pro:140","speaker:35","console:175","arcpad:30","disc:15","television:225","tv_remote:15")) {
             String[] pair=entry.split(":");
             equipment.put("pixelpc:"+pair[0],100*Integer.parseInt(pair[1]));
         }

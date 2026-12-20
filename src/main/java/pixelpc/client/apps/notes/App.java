@@ -40,7 +40,7 @@ public final class App implements DesktopApp {
         mc=c.mc();
         font=mc.font;
         editor=new Editor(font::width,331);
-        notes=guest?new Notes():new Notes(FabricLoader.getInstance().getConfigDir(),c.device());
+        notes=guest?new Notes():new Notes(FabricLoader.getInstance().getConfigDir(),c.device(),c.account());
     }
 
     public boolean key(net.minecraft.client.input.KeyEvent event) {

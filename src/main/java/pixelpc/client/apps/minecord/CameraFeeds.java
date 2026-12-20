@@ -63,6 +63,28 @@ final class CameraFeeds {
     void toggle() { hidden=!hidden; }
     void reveal() { hidden=false; pinned=null; }
 
+    void drawTv(GuiGraphicsExtractor g,UUID show,int x,int y,int width,int height) {
+        var feed=streams.get(show);
+        if (feed!=null) feed.draw(g,x,y,width,height);
+    }
+
+    void corner(GuiGraphicsExtractor g,UUID self,int x,int y) {
+        if (streams.isEmpty()) return;
+        UUID primary=pinned;
+        if (primary==null) {
+            for (var id:streams.keySet()) if (!id.equals(self)) { primary=id; break; }
+            if (primary==null) primary=self;
+        }
+        streams.get(primary).draw(g,x,y,96,54);
+        if (streams.containsKey(self)) {
+            if (!self.equals(primary)) {
+                g.fill(x+61,y+33,x+95,y+53,0xff121929);
+                streams.get(self).draw(g,x+62,y+34,32,18);
+            }
+            g.fill(x+3,y+3,x+8,y+8,0xffff526c);
+        }
+    }
+
     private record Tile(int x,int y,int w,int h) {}
     private Tile tile(int n) {
         if (pinned!=null || streams.size()==1) return new Tile(171,45,228,129);

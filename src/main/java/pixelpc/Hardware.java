@@ -285,8 +285,7 @@ public class Hardware extends HorizontalDirectionalBlock {
                     user.sendSystemMessage(Component.translatable("gui.pixelpc.pc.bench"),true);
                     return InteractionResult.SUCCESS;
                 }
-                level.setBlockAndUpdate(pos,bay.visualState().cycle(LIT));
-                level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,state.getValue(LIT)?0.6F:1.2F);
+                ComputerBlock.setPower(level,pos,!state.getValue(LIT));
             } else if (user.isShiftKeyDown() && user.getMainHandItem().isEmpty()
                     && (state.getValue(DOCKED)!=Grade.NONE || state.getValue(CAMERA) || state.getValue(PAD) || state.getValue(MOUSE)!=Grade.NONE)) {
                 var slot=attachmentAt(state,pos,hit);

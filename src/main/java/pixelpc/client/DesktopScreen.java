@@ -8,11 +8,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvents;
 import java.util.UUID;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import pixelpc.Control;
@@ -157,17 +155,7 @@ final class DesktopScreen extends Screen {
                 new Control("load",login.token.toString(),Integer.toString(load)));
         }
         if (setup!=null) setup.tick();
-        if (age < READY) {
-            int previous=age;
-            age=Math.min(READY,++bootElapsed*READY/specs.bootTicks());
-            float pitch = previous<9 && age>=9?1.8F:
-                previous<71 && age>=71?0.75F:
-                previous<75 && age>=75?1.0F:
-                previous<79 && age>=79?1.25F:
-                previous<85 && age>=85?1.5F:0;
-            if (pitch > 0 && !DesktopAudio.muted()) minecraft.getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), pitch, 0.32F*DesktopAudio.gain()));
-        }
+        if (age<READY) age=Math.min(READY,++bootElapsed*READY/specs.bootTicks());
     }
 
     private float scale() { return Math.min(width / (W+12f), height / (H+12f)); }
@@ -329,7 +317,9 @@ final class DesktopScreen extends Screen {
     private void drawDesktop(GuiGraphicsExtractor g,int mx,int my) {
         boolean overlay=welcome!=null || setup!=null || menu || about || settings || profile.open || tools.active();
         overlay|=apps.tasks.open;
-        apps.render(g,overlay?-1:mx,overlay?-1:my);
+        boolean covered=overlay || apps.previewHit(mx,my);
+        apps.render(g,covered?-1:mx,covered?-1:my);
+        if (!overlay) apps.drawPreview(g,mx,my);
         if (welcome!=null) { drawWelcome(g,mx,my); return; }
         if (apps.tasks.open) { g.nextStratum(); apps.tasks.draw(g,mx,my); return; }
         tools.tray.draw(g,mx,my,!overlay,language);
@@ -709,6 +699,10 @@ final class DesktopScreen extends Screen {
             if (event.button()==0) tools.click(x,y); else tools.close();
             return true;
         }
+        if (!menu && !about && apps.previewHit(x,y)) {
+            if (event.button()==0) apps.restorePreview();
+            return true;
+        }
         if (event.button()!=0) {
             if (menu || about) return false;
             if (event.button()==1 && y>=BAR && y<H && x>=0 && x<W) {
@@ -863,7 +857,8 @@ final class DesktopScreen extends Screen {
         if (tools.active()) { tools.scroll(vertical); return true; }
         if (profile.open) { profile.scroll(vertical); return true; }
         if (menu) return apps.pageScroll(vertical);
-        return !about && !settings && apps.scroll((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120,vertical);
+        double dx=(x-width/2.0)/scale()+W/2.0,dy=(y-height/2.0)/scale()+120;
+        return !about && !settings && (apps.previewHit(dx,dy) || apps.scroll(dx,dy,vertical));
     }
 
     @Override

@@ -18,6 +18,7 @@ final class LoginPanel {
     private final Font font;
     final UUID token;
     private int ticks,selected;
+    private int noticePage;
     private boolean quick,remember,started;
     private final boolean terminal;
     private record Saved(String name,String avatar,boolean remembered) {}
@@ -47,7 +48,14 @@ final class LoginPanel {
     }
 
     void dispose() { textures.trim(0); form.clearSecrets(); }
+    boolean closeNotice() {
+        if (noticePage==0) return false;
+        noticePage=0;
+        return true;
+    }
+
     boolean escape() {
+        if (closeNotice()) return true;
         if (!quick || form.pending) return false;
         other();
         return true;
@@ -94,8 +102,20 @@ final class LoginPanel {
         if (form.valid()) send(form.register?"register":"login");
     }
 
+    private static boolean noticeLink(double x,double y) {
+        return x>=6 && x<100 && y>=199 && y<222;
+    }
+
     void click(double x,double y) {
         if (form.pending) return;
+        if (noticePage!=0) {
+            if (y>=194 && y<216) {
+                if (x>=40 && x<150) closeNotice();
+                else if (x>=274 && x<384) noticePage=3-noticePage;
+            }
+            return;
+        }
+        if (noticeLink(x,y)) { noticePage=1; return; }
         started=true;
         if (quick) {
             if (saved.size()>1 && y>=88 && y<112 && x>=142 && x<166) select(selected-1);
@@ -116,9 +136,19 @@ final class LoginPanel {
         }
     }
 
-    void type(String value) { started=true; form.type(value); }
+    void type(String value) { if (noticePage!=0) return; started=true; form.type(value); }
     void key(KeyEvent event) {
         if (form.pending) return;
+        if (event.key()==290) { noticePage=1; return; }
+        if (noticePage!=0) {
+            if (event.key()==263) noticePage=1;
+            if (event.key()==262) noticePage=2;
+            if (event.key()==257 || event.key()==335) {
+                if (noticePage==1) noticePage=2;
+                else closeNotice();
+            }
+            return;
+        }
         started=true;
         if (quick && saved.size()>1 && (event.key()==263 || event.key()==262)) {
             select(selected+(event.key()==263?-1:1));
@@ -135,7 +165,40 @@ final class LoginPanel {
         }
     }
 
+    private void noticeSection(GuiGraphicsExtractor g,String key,int y) {
+        g.text(font,tr(key),40,y,MINT,false);
+        for (var line:font.split(Component.literal(tr(key+"Body")),344)) {
+            y+=11;
+            g.text(font,line,40,y,WHITE,false);
+        }
+    }
+
+    private void drawNotice(GuiGraphicsExtractor g,int mx,int my) {
+        g.fill(0,0,424,240,0xa0060a1b);
+        g.fill(24,12,400,228,0xff12182a);
+        g.fill(24,12,400,14,MINT);
+        g.text(font,tr("noticeTitle"),40,26,WHITE,false);
+        g.text(font,noticePage+" / 2",350,26,MUTED,false);
+        g.fill(40,41,384,42,0xff354276);
+        noticeSection(g,noticePage==1?"noticeStorage":"noticeVoice",51);
+        noticeSection(g,noticePage==1?"noticeDelete":"noticeWeb",121);
+        boolean hover=my>=194 && my<216;
+        g.fill(40,194,150,216,hover && mx>=40 && mx<150?0xff354276:0xff20283f);
+        center(g,tr("noticeClose"),95,201,WHITE);
+        g.fill(274,194,384,216,hover && mx>=274 && mx<384?0xff727cf5:0xff555fcb);
+        center(g,tr(noticePage==1?"noticeNext":"noticeBack"),329,201,WHITE);
+    }
+
     void render(GuiGraphicsExtractor g,int mx,int my) {
+        if (noticePage!=0) { drawNotice(g,mx,my); return; }
+        drawLogin(g,mx,my);
+        if (!form.pending) {
+            g.fill(6,199,100,222,noticeLink(mx,my)?0xff354276:0xff12182a);
+            center(g,tr("noticeLink")+"  F1",53,206,MINT);
+        }
+    }
+
+    private void drawLogin(GuiGraphicsExtractor g,int mx,int my) {
         if (quick) { lockScreen(g,mx,my); return; }
         g.fill(0,0,424,240,0x70060a1b);
         g.fill(108,17,322,230,0x55040a1c);

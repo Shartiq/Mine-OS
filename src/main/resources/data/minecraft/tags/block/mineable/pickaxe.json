@@ -29,6 +29,7 @@
     "pixelpc:monitor_basic",
     "pixelpc:monitor_pro",
     "pixelpc:tower_basic",
-    "pixelpc:tower_pro"
+    "pixelpc:tower_pro",
+    "pixelpc:television"
   ]
 }

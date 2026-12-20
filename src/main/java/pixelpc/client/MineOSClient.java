@@ -1,5 +1,7 @@
 package pixelpc.client;
 
+import pixelpc.client.apps.minecord.TvScreen;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import pixelpc.OpenComputer;
@@ -23,6 +25,8 @@ public final class MineOSClient implements ClientModInitializer {
         DesktopAudio.set(new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
             .getConfigDir().resolve("mine-os-desktop.properties")).output());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(Minetify.INSTANCE::tick);
+        var power=new PowerSounds();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(power::tick);
         // Background screenshot tour, only with -Dpixelpc.preview=<folder>.
         if (pixelpc.client.apps.steamine.Preview.enabled())
             net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc->{
@@ -33,8 +37,14 @@ public final class MineOSClient implements ClientModInitializer {
                     mc.setScreen(new pixelpc.client.apps.steamine.Preview());
             });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-            (handler,mc)->Minetify.INSTANCE.disconnect());
+            (handler,mc)->{
+                power.clear();
+                VoiceAudio.disconnect();
+                Minetify.INSTANCE.disconnect();
+            });
         EntityRendererRegistry.register(Seat.TYPE,NoopRenderer::new);
+        net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry.register(
+            pixelpc.TvDisplay.type,context->new TvGlowRenderer());
         ClientPlayNetworking.registerGlobalReceiver(Minecord.Message.TYPE, (line, context) -> {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(line);
         });
@@ -46,6 +56,31 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
+            if (packet.action().equals("tvGlow")) {
+                TvGlowRenderer.receive(context.client(),packet);
+                return;
+            }
+            if (packet.action().equals("tvGames")) {
+                ConsoleScreen.open(context.client(),packet);
+                return;
+            }
+            if (packet.action().equals("tvReport")) {
+                if (context.client().screen instanceof TvRemoteScreen tv) tv.receive(packet);
+                return;
+            }
+            if (packet.action().equals("tvPanel") || packet.action().equals("tvMusic")) {
+                TvRemoteScreen.open(context.client(),packet);
+                return;
+            }
+            if (packet.action().equals("tvOpen") || packet.action().equals("tvIdle")) { TvScreen.open(context.client(),packet); return; }
+            if (packet.action().equals("tvEnd")) {
+                if (context.client().screen instanceof TvScreen tv) tv.end(packet.target());
+                return;
+            }
+            if (packet.action().equals("power")) {
+                power.receive(context.client(),packet);
+                return;
+            }
             if (packet.action().equals("atmOpen")) {
                 try {
                     context.client().setScreen(new AtmScreen(java.util.UUID.fromString(packet.target()),
@@ -60,6 +95,10 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.VideoFrame.TYPE, (packet, context) -> {
+            if (packet.channel().equals("!tv")) {
+                if (context.client().screen instanceof TvScreen tv) tv.receive(packet);
+                return;
+            }
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.SteaminePacket.TYPE, (packet, context) -> {

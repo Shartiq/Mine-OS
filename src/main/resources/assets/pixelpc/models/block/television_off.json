@@ -1,0 +1,6 @@
+{
+  "parent": "pixelpc:block/television",
+  "textures": {
+    "led": "minecraft:block/red_concrete"
+  }
+}

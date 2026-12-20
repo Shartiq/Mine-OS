@@ -20,6 +20,13 @@ public final class App extends TextApp {
     }
 
     public void onMessage(Runnable callback) { panel.notifyMessage=callback; }
+    public boolean backgroundVideo() { return panel.pip(); }
+    public void drawPreview(GuiGraphicsExtractor g,int x,int y) { panel.drawPreview(g,x,y); }
+    public boolean previewHit(double x,double y) {
+        var box=panel.preview();
+        return box!=null && box.hit(x,y);
+    }
+    public void restoreVideo() { panel.restoreVideo(); }
     public void open() { panel.open(true); }
     public void focus(boolean visible) { panel.focus(visible); }
     public void close() { panel.open(false); }
