@@ -10,11 +10,11 @@ import net.minecraft.server.level.ServerPlayer;
 final class LiveTv {
     private record Screen(ServerLevel level,BlockPos pos) {
         boolean valid() {
-            return level.hasChunkAt(pos) && TelevisionBlock.isOn(level.getBlockState(pos));
+            return level.hasChunkAt(pos) && TelevisionBlock.acceptsCamera(level.getBlockState(pos));
         }
         boolean near(ServerPlayer player) {
             return player.level()==level && player.isAlive() && !player.isRemoved() && !player.isSpectator()
-                && player.isWithinBlockInteractionRange(pos,1.0);
+                && (player.isWithinBlockInteractionRange(pos,1.0) || TvRemote.aimed(player,pos));
         }
     }
     private static final class Show {
@@ -63,6 +63,10 @@ final class LiveTv {
     static void leave(ServerPlayer player,String id) {
         var show=viewers.get(player);
         if (show!=null && show.id.toString().equals(id)) viewers.remove(player);
+    }
+    static boolean broadcasting(ServerLevel level,BlockPos pos) {
+        var screen=new Screen(level,pos);
+        return shows.values().stream().anyMatch(show->show.screen.equals(screen));
     }
     static void powerOff(ServerLevel level,BlockPos pos) {
         var screen=new Screen(level,pos);

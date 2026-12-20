@@ -2,6 +2,9 @@ package pixelpc;
 
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.redstone.Orientation;
@@ -25,16 +28,19 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 
 public final class TelevisionBlock extends HorizontalDirectionalBlock {
+    public static final BooleanProperty MUSIC=BooleanProperty.create("music");
+    public static final IntegerProperty VOLUME=IntegerProperty.create("volume",0,10);
     private static final MapCodec<TelevisionBlock> CODEC=simpleCodec(TelevisionBlock::new);
     private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(Shapes.or(
         box(0,3,7,16,13,9),box(4,0,5,12,1,11),box(7,1,7,9,3,9)));
     TelevisionBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,true).setValue(POWERED,false));
+        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,true).setValue(POWERED,false)
+            .setValue(MUSIC,false).setValue(VOLUME,5));
     }
     protected MapCodec<TelevisionBlock> codec() { return CODEC; }
     protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> builder) {
-        builder.add(FACING,LIT,POWERED);
+        builder.add(FACING,LIT,POWERED,MUSIC,VOLUME);
     }
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING,context.getHorizontalDirection().getOpposite())
@@ -45,8 +51,25 @@ public final class TelevisionBlock extends HorizontalDirectionalBlock {
         return state.getBlock() instanceof TelevisionBlock && state.getValue(LIT);
     }
 
+    public static boolean acceptsCamera(BlockState state) {
+        return isOn(state) && !state.getValue(MUSIC);
+    }
+
+    static void watch(ServerPlayer player,BlockPos pos,BlockState state) {
+        if (!state.getValue(MUSIC)) LiveTv.watch(player,pos);
+        else if (ServerPlayNetworking.canSend(player,Control.TYPE))
+            ServerPlayNetworking.send(player,new Control("tvMusic",Long.toString(pos.asLong()),""));
+    }
+
+    void press(ServerLevel level,BlockPos pos,BlockState state,String button) {
+        var current=new TvDial(isOn(state),state.getValue(MUSIC),state.getValue(VOLUME));
+        var next=current.press(button);
+        if (!next.equals(current)) update(level,pos,state.setValue(LIT,next.on())
+            .setValue(MUSIC,next.music()).setValue(VOLUME,next.volume()));
+    }
+
     private void update(ServerLevel level,BlockPos pos,BlockState next) {
-        if (level.setBlockAndUpdate(pos,next) && !next.getValue(LIT)) LiveTv.powerOff(level,pos);
+        if (level.setBlockAndUpdate(pos,next) && !acceptsCamera(next)) LiveTv.powerOff(level,pos);
     }
 
     @Override protected void neighborChanged(BlockState state,Level level,BlockPos pos,Block block,
@@ -66,13 +89,14 @@ public final class TelevisionBlock extends HorizontalDirectionalBlock {
     }
     @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
             Player player,InteractionHand hand,BlockHitResult hit) {
+        if (stack.getItem() instanceof TvRemote remote) return remote.use(level,player,hand);
         return useWithoutItem(state,level,pos,player,hit);
     }
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
             Player player,BlockHitResult hit) {
         if (player instanceof ServerPlayer user && !user.isSpectator()) {
             if (user.isShiftKeyDown() && user.mayBuild()) update(user.level(),pos,state.cycle(LIT));
-            else if (isOn(state)) LiveTv.watch(user,pos);
+            else if (isOn(state)) watch(user,pos,state);
             else user.sendSystemMessage(Component.translatable("gui.pixelpc.tvOff"),true);
         }
         return InteractionResult.SUCCESS;

@@ -7,6 +7,7 @@ public final class ServerPlayer {
     private final UUID id=UUID.randomUUID();
     private final ServerLevel level;
     public final List<Object> packets=new ArrayList<>();
+    public BlockPos aim;
     public boolean near=true;
     public ServerPlayer(ServerLevel level) { this.level=level; }
     public ServerLevel level() { return level; }

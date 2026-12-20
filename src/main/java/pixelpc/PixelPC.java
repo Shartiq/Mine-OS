@@ -30,6 +30,8 @@ public final class PixelPC implements ModInitializer {
         Seat.register();
         var cameraKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","webcam"));
         webcam=Registry.register(BuiltInRegistries.ITEM,cameraKey,new Item(new Item.Properties().setId(cameraKey)));
+        var remoteKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","tv_remote"));
+        var remote=Registry.register(BuiltInRegistries.ITEM,remoteKey,new TvRemote(new Item.Properties().setId(remoteKey).stacksTo(1)));
         for (var part:PcPart.values()) {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",part.name()));
             var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
@@ -68,6 +70,7 @@ public final class PixelPC implements ModInitializer {
             for (String name:java.util.List.of("computer","minebook_go","minebook_one","minebook_pro",
                     "desk","chair","monitor","keyboard","tower","assembly_bench"))
                 output.accept(tabItem(name));
+            output.accept(remote);
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));
             for (var drive:Medium.values()) output.accept(tabItem(drive.name()));
             for (String name:java.util.List.of("webcam","microphone","speaker","console","disc","atm","television"))

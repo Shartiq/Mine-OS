@@ -4,10 +4,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 
 final class TelevisionBlock {
-    boolean on=true;
-    static boolean isOn(ServerLevel level) {
-        return level.block instanceof TelevisionBlock tv && tv.on;
+    boolean on=true,music;
+    static boolean acceptsCamera(ServerLevel level) {
+        return level.block instanceof TelevisionBlock tv && tv.on && !tv.music;
     }
+}
+
+final class TvRemote {
+    static boolean aimed(ServerPlayer player,BlockPos pos) { return pos.equals(player.aim); }
 }
 
 public final class LiveTvTest {
@@ -29,6 +33,7 @@ public final class LiveTvTest {
         assert last(host).equals("tvMissing");
         LiveTv.start(host,pos.offset(6,0,0),target);
         assert last(host).equals("on");
+        assert LiveTv.broadcasting(world,pos) && !LiveTv.broadcasting(world,pos.above());
         LiveTv.start(b,pos,target);
         assert last(b).equals("tvBusy");
         LiveTv.stop(b);
@@ -47,6 +52,11 @@ public final class LiveTvTest {
         LiveTv.leave(a,first);
         int before=a.packets.size();
         b.near=false;
+        b.aim=pos;
+        LiveTv.tick();
+        LiveTv.frame(host,frame);
+        assert b.packets.getLast() instanceof VideoFrame;
+        b.aim=pos.above();
         LiveTv.tick();
         assert ((Control)b.packets.getLast()).action().equals("tvEnd");
         b.near=true;
@@ -74,6 +84,10 @@ public final class LiveTvTest {
         assert last(host).equals("tvMissing");
         LiveTv.watch(b,pos);
         tv.on=true;
+        tv.music=true;
+        LiveTv.start(host,pos,target);
+        assert last(host).equals("tvMissing") && !LiveTv.broadcasting(world,pos);
+        tv.music=false;
         LiveTv.frame(host,frame);
         assert b.packets.size()==before;
         LiveTv.start(host,pos,target);

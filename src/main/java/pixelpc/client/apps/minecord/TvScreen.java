@@ -34,7 +34,7 @@ public final class TvScreen extends Screen {
         try {
             if (packet.action().equals("tvIdle")) {
                 var pos=BlockPos.of(Long.parseLong(packet.value()));
-                if (mc.player.isWithinBlockInteractionRange(pos,1.0) && TelevisionBlock.isOn(mc.level.getBlockState(pos)))
+                if ((mc.player.isWithinBlockInteractionRange(pos,1.0) || pixelpc.TvRemote.aimed(mc.player,pos)) && TelevisionBlock.acceptsCamera(mc.level.getBlockState(pos)))
                     mc.setScreen(new TvScreen(mc,UUID.randomUUID(),null,pos));
                 return;
             }
@@ -42,8 +42,8 @@ public final class TvScreen extends Screen {
             if (fields.length!=2) return;
             var pos=BlockPos.of(Long.parseLong(fields[0]));
             var host=UUID.fromString(fields[1]);
-            if (!mc.isBlocked(host) && mc.player.isWithinBlockInteractionRange(pos,1.0)
-                    && TelevisionBlock.isOn(mc.level.getBlockState(pos)))
+            if (!mc.isBlocked(host) && (mc.player.isWithinBlockInteractionRange(pos,1.0) || pixelpc.TvRemote.aimed(mc.player,pos))
+                    && TelevisionBlock.acceptsCamera(mc.level.getBlockState(pos)))
                 mc.setScreen(new TvScreen(mc,UUID.fromString(packet.target()),host,pos));
             else ClientPlayNetworking.send(new Control("tvLeave",packet.target(),""));
         } catch (IllegalArgumentException ignored) {}
@@ -60,8 +60,8 @@ public final class TvScreen extends Screen {
         boolean wasLost=signal.lost();
         signal.tick();
         if (minecraft.player==null || minecraft.level==null || host!=null && (signal.expired() || minecraft.isBlocked(host))
-                || !minecraft.player.isWithinBlockInteractionRange(pos,1.0)
-                || !TelevisionBlock.isOn(minecraft.level.getBlockState(pos))) {
+                || !(minecraft.player.isWithinBlockInteractionRange(pos,1.0) || pixelpc.TvRemote.aimed(minecraft.player,pos))
+                || !TelevisionBlock.acceptsCamera(minecraft.level.getBlockState(pos))) {
             onClose();
             return;
         }

@@ -807,6 +807,7 @@ public final class Minecord {
     }
 
     private static void control(ServerPlayer p,Control cmd) {
+        if (cmd.action().equals("tvRemote")) { TvRemote.command(p,cmd); return; }
         if (cmd.action().equals("tvLeave")) { LiveTv.leave(p,cmd.target()); return; }
         if (cmd.action().equals("tvStop")) { LiveTv.stop(p); return; }
         if (cmd.action().equals("atmSell")) {

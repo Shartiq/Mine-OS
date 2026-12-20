@@ -247,7 +247,7 @@ final class MinecordPanel {
         double best=37;
         for (var pos:net.minecraft.core.BlockPos.betweenClosed(monitor.offset(-6,-6,-6),monitor.offset(6,6,6))) {
             double distance=monitor.distSqr(pos);
-            if (distance<best && TelevisionBlock.isOn(mc.level.getBlockState(pos))) {
+            if (distance<best && TelevisionBlock.acceptsCamera(mc.level.getBlockState(pos))) {
                 best=distance;
                 tvTarget=pos.immutable();
             }
