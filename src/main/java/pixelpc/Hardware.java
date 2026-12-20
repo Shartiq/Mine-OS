@@ -2,6 +2,8 @@ package pixelpc;
 
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,8 +36,16 @@ import static pixelpc.ComputerBlock.LIT;
 public class Hardware extends HorizontalDirectionalBlock {
     enum Kind { TOWER, MONITOR, KEYBOARD, MOUSE, DESK_MAT, DESK_KIT }
     static final IntegerProperty VIEW = IntegerProperty.create("view",0,7);
-    private static final BooleanProperty DOCKED=BooleanProperty.create("keyboard");
-    private static final BooleanProperty MOUSE=BooleanProperty.create("mouse");
+    // Keep the previous boolean spellings so existing monitor and mat saves still load.
+    enum Grade implements net.minecraft.util.StringRepresentable {
+        NONE("false"), STANDARD("true"), BASIC("basic"), PRO("pro");
+        private final String code;
+        Grade(String code) { this.code=code; }
+        public String getSerializedName() { return code; }
+    }
+    static final EnumProperty<Grade> DOCKED=EnumProperty.create("keyboard",Grade.class);
+    static final EnumProperty<Grade> MOUSE=EnumProperty.create("mouse",Grade.class);
+    final Grade grade;
     private static final BooleanProperty PAD=BooleanProperty.create("desk_mat");
     private static final BooleanProperty CAMERA=BooleanProperty.create("webcam");
     private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(box(6.5,14.9,6,9.5,16,7.7));
@@ -60,7 +70,7 @@ public class Hardware extends HorizontalDirectionalBlock {
     static final class Mat extends Hardware {
         Mat(Properties properties) {
             super(properties,Kind.DESK_MAT);
-            registerDefaultState(defaultBlockState().setValue(MOUSE,false));
+            registerDefaultState(defaultBlockState().setValue(MOUSE,Grade.NONE));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
             super.createBlockStateDefinition(b);
@@ -71,8 +81,8 @@ public class Hardware extends HorizontalDirectionalBlock {
 
     static final class Monitor extends Hardware {
         Monitor(Properties properties) {
-            super(properties,Kind.MONITOR);
-            registerDefaultState(defaultBlockState().setValue(CAMERA,false).setValue(MOUSE,false).setValue(PAD,false));
+            super(properties.dynamicShape(),Kind.MONITOR);
+            registerDefaultState(defaultBlockState().setValue(CAMERA,false).setValue(MOUSE,Grade.NONE).setValue(PAD,false));
         }
 
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
@@ -84,42 +94,52 @@ public class Hardware extends HorizontalDirectionalBlock {
 
     private static final Map<Direction,VoxelShape> MAT=Shapes.rotateHorizontal(box(0,0,0,16,0.14,5.8));
     private static final Map<Direction,VoxelShape> KEYS=Shapes.rotateHorizontal(box(5,0,0.7,15,0.77,5.1));
-    private static final Map<Direction,VoxelShape> POINTER=Shapes.rotateHorizontal(box(1.6,0,1.28,3.4,0.9,4.52));
+    private static final Map<Direction,VoxelShape> POINTER=Shapes.rotateHorizontal(box(1.6,0,1.28,3.4,1.18,4.52));
     private static final Map<Direction,VoxelShape> MAT_KEYS=Shapes.rotateHorizontal(box(5,0,5.8,15,0.76,10.2));
-    private static final Map<Direction,VoxelShape> MAT_MOUSE=Shapes.rotateHorizontal(box(1.6,0,6.38,3.4,0.89,9.62));
+    private static final Map<Direction,VoxelShape> MAT_MOUSE=Shapes.rotateHorizontal(box(1.6,0,6.38,3.4,1.18,9.62));
+    // Four facings and four attachment flags. All grades and desktop views share these bounds.
+    private static final Map<Integer,VoxelShape> MONITOR_SHAPES=new java.util.concurrent.ConcurrentHashMap<>();
     private final Kind kind;
     private final Map<Direction,VoxelShape> shapes;
 
-    Hardware(Properties properties, Kind kind) {
+    Hardware(Properties properties, Kind kind) { this(properties,kind,Grade.STANDARD); }
+    Hardware(Properties properties, Kind kind,Grade grade) {
         super(properties);
         this.kind=kind;
-        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,false).setValue(VIEW,0).setValue(DOCKED,false));
+        this.grade=grade;
+        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,false).setValue(VIEW,0).setValue(DOCKED,Grade.NONE));
         shapes=Shapes.rotateHorizontal(switch(kind) {
-            case TOWER -> box(4,0,1,12,16,15);
+            case TOWER -> box(4.95,0,0.3,11.05,16,15.75);
             case MONITOR -> Shapes.or(box(3,0,6,13,0.5,12),box(7,0.5,7,9,7,9),
                 box(0,3,6.4,16,15,7.5),box(4,5,7.5,12,12,8.5));
-            case KEYBOARD -> box(3,0,5.8,13,0.65,10.2);
-            case MOUSE -> box(7.1,0,6.38,8.9,0.78,9.62);
+            case KEYBOARD -> grade==Grade.BASIC?box(1.76,0,5.1,14.24,0.55,10.9):box(3,0,5.8,13,0.65,10.2);
+            case MOUSE -> box(7.08,0,6.3,8.92,1.1,9.7);
             case DESK_MAT, DESK_KIT -> box(0,0,4.46,16,0.14,11.54);
         });
     }
 
-    @Override protected MapCodec<Hardware> codec() { return simpleCodec(p -> new Hardware(p,kind)); }
+    @Override protected MapCodec<Hardware> codec() { return simpleCodec(p -> new Hardware(p,kind,grade)); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
         b.add(FACING,LIT,VIEW,DOCKED);
     }
     @Override protected VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c) {
         var facing=s.getValue(FACING);
         var shape=shapes.get(facing);
-        if (kind==Kind.MONITOR && s.getValue(CAMERA)) shape=Shapes.or(shape,LENS.get(facing));
         if (kind==Kind.MONITOR) {
-            if (s.getValue(DOCKED)) shape=Shapes.or(shape,KEYS.get(facing));
-            if (s.getValue(MOUSE)) shape=Shapes.or(shape,POINTER.get(facing));
-            if (s.getValue(PAD)) shape=Shapes.or(shape,MAT.get(facing));
+            int mask=facing.get2DDataValue()*16+(s.getValue(CAMERA)?8:0)+(s.getValue(PAD)?4:0)
+                +(s.getValue(DOCKED)!=Grade.NONE?2:0)+(s.getValue(MOUSE)!=Grade.NONE?1:0);
+            return MONITOR_SHAPES.computeIfAbsent(mask,k->{
+                var bounds=shapes.get(facing);
+                if ((k&8)!=0) bounds=Shapes.or(bounds,LENS.get(facing));
+                if ((k&4)!=0) bounds=Shapes.or(bounds,MAT.get(facing));
+                if ((k&2)!=0) bounds=Shapes.or(bounds,KEYS.get(facing));
+                if ((k&1)!=0) bounds=Shapes.or(bounds,POINTER.get(facing));
+                return bounds;
+            });
         }
-        if (kind==Kind.DESK_KIT || kind==Kind.DESK_MAT && s.getValue(DOCKED))
+        if (kind==Kind.DESK_KIT || kind==Kind.DESK_MAT && s.getValue(DOCKED)!=Grade.NONE)
             shape=Shapes.or(shape,MAT_KEYS.get(facing));
-        if (kind==Kind.DESK_KIT || kind==Kind.DESK_MAT && s.getValue(MOUSE))
+        if (kind==Kind.DESK_KIT || kind==Kind.DESK_MAT && s.getValue(MOUSE)!=Grade.NONE)
             shape=Shapes.or(shape,MAT_MOUSE.get(facing));
         return shape;
     }
@@ -187,35 +207,51 @@ public class Hardware extends HorizontalDirectionalBlock {
 
     // null delegates unrelated items to vanilla. An unchanged state never consumes a part.
     static BlockState fit(BlockState state,ItemStack stack) {
-        var slot=stack.is(PixelPC.keyboard.asItem())?DOCKED:stack.is(PixelPC.mouse.asItem())?MOUSE:null;
-        if (state.is(PixelPC.deskMat) || state.is(PixelPC.kit)) {
-            if (slot==null) return null;
-            if (state.is(PixelPC.kit) || state.getValue(slot)) return state;
-            if (state.getValue(DOCKED) || state.getValue(MOUSE))
+        boolean mat=state.is(PixelPC.deskMat) || state.is(PixelPC.kit);
+        if (Block.byItem(stack.getItem()) instanceof Hardware part &&
+                (part.kind==Kind.KEYBOARD || part.kind==Kind.MOUSE)) {
+            var slot=part.kind==Kind.KEYBOARD?DOCKED:MOUSE;
+            if (state.is(PixelPC.kit) || state.getValue(slot)!=Grade.NONE) return state;
+            var next=state.setValue(slot,part.grade);
+            if (mat && next.getValue(DOCKED)==Grade.STANDARD && next.getValue(MOUSE)==Grade.STANDARD)
                 return PixelPC.kit.defaultBlockState().setValue(FACING,state.getValue(FACING));
-            return state.setValue(slot,true);
+            return next;
         }
+        if (mat) return null;
         if (stack.is(PixelPC.kit.asItem())) {
-            if (state.getValue(DOCKED) || state.getValue(MOUSE) || state.getValue(PAD)) return state;
-            return state.setValue(DOCKED,true).setValue(MOUSE,true).setValue(PAD,true);
+            if (state.getValue(DOCKED)!=Grade.NONE || state.getValue(MOUSE)!=Grade.NONE || state.getValue(PAD)) return state;
+            return state.setValue(DOCKED,Grade.STANDARD).setValue(MOUSE,Grade.STANDARD).setValue(PAD,true);
         }
-        if (stack.is(PixelPC.webcam)) slot=CAMERA;
-        if (stack.is(PixelPC.deskMat.asItem())) slot=PAD;
-        return slot==null?null:state.setValue(slot,true);
+        if (stack.is(PixelPC.webcam)) return state.setValue(CAMERA,true);
+        if (stack.is(PixelPC.deskMat.asItem())) return state.setValue(PAD,true);
+        return null;
     }
 
-    static BooleanProperty attachmentAt(BlockState state,BlockPos pos,BlockHitResult hit) {
+    static BlockState clearSlot(BlockState state,Property<?> slot) {
+        if (slot==DOCKED) return state.setValue(DOCKED,Grade.NONE);
+        if (slot==MOUSE) return state.setValue(MOUSE,Grade.NONE);
+        return state.setValue(slot==CAMERA?CAMERA:PAD,false);
+    }
+
+    static ItemStack detach(BlockState state,Property<?> slot) {
+        if (slot==CAMERA) return new ItemStack(PixelPC.webcam);
+        if (slot==PAD) return new ItemStack(PixelPC.deskMat);
+        var key=slot==MOUSE?MOUSE:DOCKED;
+        return new ItemStack(PixelPC.input(key.getName(),state.getValue(key)));
+    }
+
+    static Property<?> attachmentAt(BlockState state,BlockPos pos,BlockHitResult hit) {
         var point=hit.getLocation().subtract(pos.getX(),pos.getY(),pos.getZ());
         if (state.getValue(CAMERA) && point.y*16>=14.85) return CAMERA;
         Direction axis=state.getValue(FACING).getClockWise();
         double x=8+16*((point.x-0.5)*axis.getStepX()+(point.z-0.5)*axis.getStepZ());
-        if (point.y*16<1) {
-            if (state.getValue(MOUSE) && x>=1.59 && x<=3.41 && point.y*16>0.14) return MOUSE;
-            if (state.getValue(DOCKED) && x>=4.99 && x<=15.01 && point.y*16>0.14) return DOCKED;
+        if (point.y*16<1.21) {
+            if (state.getValue(MOUSE)!=Grade.NONE && x>=1.59 && x<=3.41 && point.y*16>0.14) return MOUSE;
+            if (state.getValue(DOCKED)!=Grade.NONE && x>=4.99 && x<=15.01 && point.y*16>0.14) return DOCKED;
             if (state.getValue(PAD)) return PAD;
         }
-        if (state.getValue(DOCKED)) return DOCKED;
-        if (state.getValue(MOUSE)) return MOUSE;
+        if (state.getValue(DOCKED)!=Grade.NONE) return DOCKED;
+        if (state.getValue(MOUSE)!=Grade.NONE) return MOUSE;
         if (state.getValue(PAD)) return PAD;
         return CAMERA;
     }
@@ -230,13 +266,12 @@ public class Hardware extends HorizontalDirectionalBlock {
                 level.setBlockAndUpdate(pos,state.cycle(LIT));
                 level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,state.getValue(LIT)?0.6F:1.2F);
             } else if (user.isShiftKeyDown() && user.getMainHandItem().isEmpty()
-                    && (state.getValue(DOCKED) || state.getValue(CAMERA) || state.getValue(PAD) || state.getValue(MOUSE))) {
+                    && (state.getValue(DOCKED)!=Grade.NONE || state.getValue(CAMERA) || state.getValue(PAD) || state.getValue(MOUSE)!=Grade.NONE)) {
                 var slot=attachmentAt(state,pos,hit);
-                if (level.setBlockAndUpdate(pos,state.setValue(slot,false))) {
+                if (level.setBlockAndUpdate(pos,clearSlot(state,slot))) {
                     level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.45F,1.0F);
                     if (!user.hasInfiniteMaterials()) {
-                        var part=new ItemStack(slot==CAMERA?PixelPC.webcam:slot==MOUSE?PixelPC.mouse.asItem():
-                            slot==PAD?PixelPC.deskMat.asItem():PixelPC.keyboard.asItem());
+                        var part=detach(state,slot);
                         if (!user.addItem(part)) user.drop(part,false);
                     }
                 }

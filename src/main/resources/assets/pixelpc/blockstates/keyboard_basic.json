@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "pixelpc:block/keyboard_basic",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "pixelpc:block/keyboard_basic",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "pixelpc:block/keyboard_basic",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "pixelpc:block/keyboard_basic",
+      "y": 90
+    }
+  }
+}

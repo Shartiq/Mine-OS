@@ -60,8 +60,11 @@ abstract class AccessoryBlock extends HorizontalDirectionalBlock {
             box(6,3.1,6,7.5,6,7.5),box(8.5,3.1,8.5,10,6,10),
             box(7,3.1,7,9,4,9),box(6.1,3.75,7,9.9,8.75,9),box(7,3.75,6.1,9,8.75,9.9)));
 
-        Microphone(Properties properties) {
+        final Hardware.Grade grade;
+        Microphone(Properties properties) { this(properties,Hardware.Grade.STANDARD); }
+        Microphone(Properties properties,Hardware.Grade grade) {
             super(properties);
+            this.grade=grade;
             registerDefaultState(defaultBlockState().setValue(DIAGONAL,false));
         }
 
@@ -102,10 +105,19 @@ abstract class AccessoryBlock extends HorizontalDirectionalBlock {
         }
     }
 
+    static final class Gamepad extends AccessoryBlock {
+        Gamepad(Properties properties) { super(properties); }
+        @Override protected MapCodec<Gamepad> codec() { return simpleCodec(Gamepad::new); }
+        private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(box(5,0,6,11,1.65,10));
+        @Override protected VoxelShape getShape(BlockState s,BlockGetter level,BlockPos p,CollisionContext ctx) {
+            return SHAPES.get(s.getValue(FACING));
+        }
+    }
+
     static final class Console extends AccessoryBlock {
         private static final MapCodec<Console> CODEC=simpleCodec(Console::new);
         private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(Shapes.or(
-            box(8,0,2,15,1,15),box(9,1,2,14,16,15),box(0.5,0,2,7.5,2.5,7)));
+            box(5,0,3.5,11,1,12.5),box(5.1,1,3.6,10.9,14.7,12.4)));
 
         Console(Properties properties) { super(properties); }
         @Override protected MapCodec<Console> codec() { return CODEC; }

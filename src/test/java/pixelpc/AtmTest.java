@@ -32,7 +32,7 @@ public class AtmTest {
         }
         assert AtmPrices.cost("oak_log",1)==11 && AtmPrices.cost("oak_log",64)==660;
         assert parse("0 buy diamond 1 1000")==null;
-        assert AtmPrices.HARDWARE.size()==32;
+        assert AtmPrices.HARDWARE.size()==45;
         for (var entry:AtmPrices.HARDWARE.entrySet()) {
             String id=entry.getKey();
             assert AtmPrices.quote(id,1).fee()==0;

@@ -14,6 +14,7 @@ import pixelpc.Voice;
 public final class MineOSClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        StudioMeshes.register();
         DesktopAudio.set(new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
             .getConfigDir().resolve("mine-os-desktop.properties")).output());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(Minetify.INSTANCE::tick);

@@ -18,6 +18,17 @@
     "pixelpc:assembly_bench",
     "pixelpc:mouse",
     "pixelpc:desk_mat",
-    "pixelpc:desk_kit"
+    "pixelpc:desk_kit",
+    "pixelpc:arcpad",
+    "pixelpc:microphone_basic",
+    "pixelpc:microphone_pro",
+    "pixelpc:keyboard_basic",
+    "pixelpc:keyboard_pro",
+    "pixelpc:mouse_basic",
+    "pixelpc:mouse_pro",
+    "pixelpc:monitor_basic",
+    "pixelpc:monitor_pro",
+    "pixelpc:tower_basic",
+    "pixelpc:tower_pro"
   ]
 }

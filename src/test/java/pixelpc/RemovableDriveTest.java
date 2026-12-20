@@ -58,7 +58,8 @@ public class RemovableDriveTest {
         assert !mounted.noSpace() && mounted.used()==model.capacity;
         for (var bytes:queue) assert pc2.apply(bytes);
         queue.clear();
-        var oversized=Drive.remote(pc2.snapshot(),queue::add);
+        assert Drive.remote(pc2.snapshot(),null,model).used()==model.capacity;
+        var oversized=Drive.remote(host.snapshot(),queue::add);
         oversized.select(2);
         oversized.edit("z".repeat(1024));
         oversized.save();

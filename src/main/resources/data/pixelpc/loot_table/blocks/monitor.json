@@ -38,6 +38,48 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "name": "pixelpc:desk_mat"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "pixelpc:monitor",
+          "properties": {
+            "desk_mat": "true"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pixelpc:keyboard_basic"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "pixelpc:monitor",
+          "properties": {
+            "keyboard": "basic"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
           "name": "pixelpc:keyboard"
         }
       ],
@@ -50,6 +92,48 @@
           "block": "pixelpc:monitor",
           "properties": {
             "keyboard": "true"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pixelpc:keyboard_pro"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "pixelpc:monitor",
+          "properties": {
+            "keyboard": "pro"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pixelpc:mouse_basic"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "pixelpc:monitor",
+          "properties": {
+            "mouse": "basic"
           }
         }
       ]
@@ -80,7 +164,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "pixelpc:desk_mat"
+          "name": "pixelpc:mouse_pro"
         }
       ],
       "conditions": [
@@ -91,7 +175,7 @@
           "condition": "minecraft:block_state_property",
           "block": "pixelpc:monitor",
           "properties": {
-            "desk_mat": "true"
+            "mouse": "pro"
           }
         }
       ]

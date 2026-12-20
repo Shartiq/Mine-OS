@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "pixelpc:block/arcpad",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "pixelpc:block/arcpad",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "pixelpc:block/arcpad",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "pixelpc:block/arcpad",
+      "y": 90
+    }
+  }
+}

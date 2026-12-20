@@ -34,7 +34,7 @@ final class Rig {
     String insert(ItemStack stack) {
         if (stack.isEmpty()) return hint();
         if (empty()) {
-            if (!stack.is(PixelPC.tower.asItem())) return "case";
+            if (!(net.minecraft.world.level.block.Block.byItem(stack.getItem()) instanceof Hardware.Tower)) return "case";
             var parts=stack.get(DataComponents.CONTAINER);
             if (parts!=null) {
                 var bare=stack.copyWithCount(1);

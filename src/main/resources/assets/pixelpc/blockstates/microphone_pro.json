@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,diagonal=false": {
+      "model": "pixelpc:block/microphone_pro",
+      "y": 0
+    },
+    "facing=north,diagonal=true": {
+      "model": "pixelpc:block/microphone_pro_diagonal",
+      "y": 0
+    },
+    "facing=east,diagonal=false": {
+      "model": "pixelpc:block/microphone_pro",
+      "y": 90
+    },
+    "facing=east,diagonal=true": {
+      "model": "pixelpc:block/microphone_pro_diagonal",
+      "y": 90
+    },
+    "facing=south,diagonal=false": {
+      "model": "pixelpc:block/microphone_pro",
+      "y": 180
+    },
+    "facing=south,diagonal=true": {
+      "model": "pixelpc:block/microphone_pro_diagonal",
+      "y": 180
+    },
+    "facing=west,diagonal=false": {
+      "model": "pixelpc:block/microphone_pro",
+      "y": 270
+    },
+    "facing=west,diagonal=true": {
+      "model": "pixelpc:block/microphone_pro_diagonal",
+      "y": 270
+    }
+  }
+}

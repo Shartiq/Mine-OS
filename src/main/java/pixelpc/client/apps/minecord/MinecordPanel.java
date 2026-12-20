@@ -658,6 +658,8 @@ final class MinecordPanel {
                 case NONE -> "micRange";
                 case BUILTIN -> "micInternal";
                 case STUDIO -> "micStudio";
+                case BASIC -> "micBasic";
+                case PRO -> "micPro";
             }),160,y-44,250,GREEN);
         }
         if (automatic && mx>=159 && mx<279 && my>=y && my<y+20) {

@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.70.0.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -100,7 +100,7 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
         assert drop["name"]=="pixelpc:"+name and drop["functions"]==[
             dict(function="minecraft:copy_components",source="block_entity",include=["minecraft:custom_data"])]
     print("Verified folded and open MineBook orientations, power states and drops.")
-    for disk in ("board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
+    for disk in ("hdd_500","hdd_3072","board_mini","board_pro","gpu_4","gpu_8","gpu_16","ram_8","ram_16","ram_32","cpu_m1","cpu_m2","cpu_m3","hdd_128","hdd_512","ssd_256","ssd_1024"):
         assert data[prefix+"items/"+disk+".json"]["model"]["model"]=="pixelpc:item/"+disk
         shape=data[prefix+"models/item/"+disk+".json"]
         for element in shape["elements"]:
@@ -112,7 +112,7 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
     cpu=data[prefix+"models/item/cpu_m1.json"]
     assert {"gui","firstperson_righthand","thirdperson_righthand","ground"} <= cpu["display"].keys()
     assert all(0<=a<b<=16 for part in cpu["elements"] for a,b in zip(part["from"],part["to"]))
-    assert len(cpu["elements"])>=3
+    assert "pixelpc/meshes/item/cpu_m1.bin" in jar.namelist()
     print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures and translations.")
     for face in directions:
         for step in range(8):
@@ -146,83 +146,53 @@ with ZipFile("dist/pixelpc-0.69.0.jar") as jar:
         assert parts.count("desk_top") == 1
         assert parts.count("desk_trim") == sides.count("false")
         assert parts.count("desk_leg") == sum(sides[i] == sides[i-1] == "false" for i in range(4))
-    accessories = ("keyboard", "mouse", "desk_mat")
-    assert len(data[prefix+"models/block/desk_kit.json"]["elements"]) == 362
-    assert data["data/pixelpc/loot_table/blocks/desk_kit.json"]["pools"][0]["entries"][0]["name"] == "pixelpc:desk_kit"
-    for d, keys, mouse in itertools.product(directions, boolean, boolean):
-        key = f"facing={d},keyboard={keys},mouse={mouse}"
-        block = data[prefix+"blockstates/desk_mat.json"]["variants"][key]["model"]
-        parts = {name for name, flag in (("keyboard",keys), ("mouse",mouse)) if flag == "true"}
-        assert len(data[prefix+"models/"+block.split(":")[1]+".json"]["elements"]) == (
-            8 + (274 if "keyboard" in parts else 0) + (80 if "mouse" in parts else 0))
-        pools = data["data/pixelpc/loot_table/blocks/desk_mat.json"]["pools"]
-        drops = [pool["entries"][0]["name"] for pool in pools
-                 if all(set(cond.get("properties", {})) <= parts for cond in pool["conditions"])]
-        assert sorted(drops) == sorted("pixelpc:"+name for name in parts | {"desk_mat"})
-    pools = data["data/pixelpc/loot_table/blocks/monitor.json"]["pools"][1:]
-    assert len(pools) == 3
-    for name, pool in zip(accessories, pools):
-        assert pool["entries"][0]["name"] == "pixelpc:" + name
-        assert pool["conditions"][-1]["properties"] == {name: "true"}
-    for d, lit, view, keyboard, mouse, desk_mat, webcam in itertools.product(
-            directions, boolean, range(8), boolean, boolean, boolean, boolean):
-        state = dict(facing=d, lit=lit, view=str(view), keyboard=keyboard, mouse=mouse, desk_mat=desk_mat, webcam=webcam)
-        parts = list(models("monitor", state))
-        expected = ["monitor_on"+str(view) if lit == "true" else "monitor"]
-        if webcam == "true":
-            expected.append("webcam_docked")
-        if desk_mat == "true":
-            expected.append("desk_mat_docked")
-        for name in ("keyboard", "mouse"):
-            if state[name] == "true":
-                expected.append(name + ("_raised" if desk_mat == "true" else "_docked"))
-        assert parts == expected, state
-    monitor = data["data/pixelpc/loot_table/blocks/monitor.json"]["pools"][0]["entries"][0]
-    copy = monitor["functions"][0]
-    assert copy["function"] == "minecraft:copy_state" and copy["properties"] == ["webcam"]
-    assert copy["conditions"][0]["properties"] == {"webcam":"true"}
-    assert data[prefix+"items/monitor.json"]["model"]["cases"][0]["model"]["model"].endswith("/monitor_webcam")
-    for name in accessories:
-        variants = data[f"{prefix}blockstates/{name}.json"]["variants"]
-        for i, direction in enumerate(directions):
-            yaw = (i * 90 + 180) % 360
-            rotations = [v["y"] for key, v in variants.items() if key.split(",")[0] == "facing=" + direction]
-            assert rotations == [yaw] * (4 if name == "desk_mat" else 1)
-            for layer in data[prefix+"blockstates/monitor.json"]["multipart"]:
-                if layer["when"].get("facing") == direction and name in layer["when"]:
-                    assert layer["apply"]["y"] == yaw
-        model = data[f"{prefix}models/block/{name}.json"]
-        assert len(model["elements"]) == {"keyboard":274, "mouse":80, "desk_mat":8}[name]
-        for part in model["elements"]:
-            for face in part["faces"].values():
-                assert all(0 <= v <= 16 for v in face["uv"])
-        for suffix in (["_docked"] if name == "desk_mat" else ["_docked", "_raised"]):
-            parts = data[f"{prefix}models/block/{name}{suffix}.json"]["elements"]
-            assert min(part["from"][1] for part in parts) == (0.107 if suffix == "_raised" else 0)
-            assert all(10.2 <= part["from"][2] <= part["to"][2] <= 16 for part in parts)
-            if name == "mouse":
-                assert min(part["from"][0] for part in parts) > 12
-            if name == "keyboard":
-                assert max(part["to"][0] for part in parts) < 12
-    print("Verified independent peripheral models, orientation, drops and 1024 monitor states.")
-    # Faces pointing in the same direction at the same depth compete in the depth buffer.
-    pad = data[prefix+"models/block/console.json"]["elements"]
-    for a, b in itertools.combinations(pad, 2):
-        for axis in range(3):
-            if all(min(a["to"][j], b["to"][j]) > max(a["from"][j], b["from"][j])+1e-6
-                   for j in range(3) if j != axis):
-                for side in ("from", "to"):
-                    assert abs(a[side][axis]-b[side][axis]) > 1e-6, (a["from"], b["from"], side, axis)
-    mic = data[prefix+"models/block/microphone.json"]["elements"]
-    assert max(p["to"][1] for p in mic)==8.75 and min(p["from"][1] for p in mic)==0
-    for i, facing in enumerate(directions):
-        for flag in boolean:
-            variant = data[prefix+"blockstates/microphone.json"]["variants"][f"facing={facing},diagonal={flag}"]
-            assert variant["y"] == i*90
-            model = data[prefix+"models/"+variant["model"].split(":")[1]+".json"]
-            assert len(model["elements"]) == len(mic)
-            for element in model["elements"]:
-                assert element.get("rotation") == (dict(axis="y", angle=-45, origin=[8,0,8]) if flag=="true" else None)
+    # Every mesh has four UV-mapped vertices per face, including triangle padding.
+    import math
+    binaries = [n for n in jar.namelist() if n.startswith("pixelpc/meshes/") and n.endswith(".bin")]
+    assert len(binaries) >= 32
+    for file in binaries:
+        blob = jar.read(file)
+        count, = struct.unpack(">I", blob[:4])
+        assert 0 < count <= 8192 and len(blob) == 4+80*count, file
+        model = data[prefix+"models/"+file[len("pixelpc/meshes/"):-4]+".json"]
+        tex = model["textures"]["mesh"].split(":")[1]
+        assert prefix+"textures/"+tex+".png" in jar.namelist()
+        for x,y,z,u,v in struct.iter_unpack(">fffff", blob[4:]):
+            assert all(math.isfinite(k) and -0.01 <= k <= 1.01 for k in (x,y,z,u,v)), file
+    assert len([n for n in jar.namelist() if n.startswith(prefix+"textures/block/bb_") and n.endswith(".png")]) == 28
+
+    grades = {"false":None,"true":"","basic":"_basic","pro":"_pro"}
+    for d, keys, mouse in itertools.product(directions,grades,grades):
+        state = dict(facing=d,keyboard=keys,mouse=mouse)
+        fitted = [name+grades[state[name]] for name in ("keyboard","mouse") if state[name]!="false"]
+        assert list(models("desk_mat",state)) == ["desk_mat"]+[part+"_mat" for part in fitted]
+        for block in ("desk_mat","monitor","monitor_basic","monitor_pro"):
+            pools = data[f"data/pixelpc/loot_table/blocks/{block}.json"]["pools"]
+            drops = [pool["entries"][0]["name"] for pool in pools if all(
+                all(state.get(k)==v for k,v in cond.get("properties",{}).items()) for cond in pool["conditions"])]
+            assert drops == ["pixelpc:"+part for part in [block]+fitted]
+        for monitor in ("monitor","monitor_basic","monitor_pro"):
+            for lit, view, mat, webcam in itertools.product(boolean,range(8),boolean,boolean):
+                state.update(lit=lit,view=str(view),desk_mat=mat,webcam=webcam)
+                expected = [monitor+("_on"+str(view) if lit=="true" else "")]
+                if mat=="true":
+                    expected.append("desk_mat_docked")
+                expected.extend(name+("_raised" if mat=="true" else "_docked") for name in fitted)
+                if webcam=="true":
+                    expected.append(monitor+"_cam")
+                assert list(models(monitor,state)) == expected, (monitor,state)
+                assert all(prefix+"models/block/"+name+".json" in data for name in expected)
+    for name in ("monitor","monitor_basic","monitor_pro"):
+        copy=data[f"data/pixelpc/loot_table/blocks/{name}.json"]["pools"][0]["entries"][0]["functions"][0]
+        assert copy["properties"]==["webcam"] and copy["block"]=="pixelpc:"+name
+        assert data[prefix+"items/"+name+".json"]["model"]["cases"][0]["model"]["model"].endswith("/"+name+"_webcam")
+    for name in ("microphone","microphone_basic","microphone_pro"):
+        for i, facing in enumerate(directions):
+            for flag in boolean:
+                variant=data[f"{prefix}blockstates/{name}.json"]["variants"][f"facing={facing},diagonal={flag}"]
+                assert variant["y"]==i*90
+                assert "pixelpc/meshes/"+variant["model"].split(":")[1]+".bin" in binaries
+    print("Verified 28 hardware textures, mesh faces, 12288 monitor states and tier-specific drops.")
     discs = data[prefix+"blockstates/disc.json"]["variants"]
     pools = data["data/pixelpc/loot_table/blocks/disc.json"]["pools"]
     for n in range(1, 5):

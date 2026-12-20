@@ -126,11 +126,16 @@ public class DriveBayTest implements ModInitializer {
             var partial=Hardware.fit(state,item("mouse"));
             if (Hardware.fit(partial,item("desk_kit"))!=partial) throw new AssertionError("Occupied monitor");
             var assembled=Hardware.fit(Hardware.fit(state,item("webcam")),item("desk_kit"));
-            for (var slot:java.util.List.of("keyboard","mouse","desk_mat","webcam")) {
-                var property=(net.minecraft.world.level.block.state.properties.BooleanProperty)def.getProperty(slot);
-                if (state.getValue(property)) throw new AssertionError("Unexpected attachment "+slot);
-                state=state.setValue(property,true);
-            }
+            for (String key:java.util.List.of("keyboard","keyboard_pro","keyboard_basic"))
+                for (String mouse:java.util.List.of("mouse","mouse_basic","mouse_pro")) {
+                    var fitted=Hardware.fit(Hardware.fit(state,item(key)),item(mouse));
+                    if (!Hardware.detach(fitted,Hardware.DOCKED).is(item(key).getItem())
+                            || !Hardware.detach(fitted,Hardware.MOUSE).is(item(mouse).getItem())
+                            || Hardware.clearSlot(Hardware.clearSlot(fitted,Hardware.MOUSE),Hardware.DOCKED)!=state)
+                        throw new AssertionError("Lost hardware grade");
+                }
+            for (var id:java.util.List.of("keyboard","mouse","desk_mat","webcam"))
+                state=Hardware.fit(state,item(id));
             for (var slot:java.util.List.of("keyboard","mouse","desk_mat","webcam")) {
                 if (assembled!=state) throw new AssertionError("Kit attachment");
                 var axis=facing.getClockWise();
@@ -172,6 +177,14 @@ public class DriveBayTest implements ModInitializer {
             var stock=new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)));
             if (stock.isEmpty() || AtmPrices.cost(id,stock.getMaxStackSize())<=0) throw new AssertionError(id);
         }
+        for (String id:java.util.List.of("tower_basic","tower","tower_pro")) {
+            var rig=new Rig();
+            add(rig,id,"board_mini","cpu_m1","ram_8","gpu_4");
+            var assembled=rig.finish();
+            var chassis=create(id);
+            if (!assembled.is(item(id).getItem()) || !chassis.rig.insert(assembled).isEmpty()
+                    || !reload(chassis,access).rig.ready()) throw new AssertionError("Lost chassis "+id);
+        }
         verifyPeripherals();
         var starter=create("assembly_bench");
         add(starter.rig,"tower","board_mini","cpu_m1","ram_8","gpu_4");
@@ -205,7 +218,7 @@ public class DriveBayTest implements ModInitializer {
         if (cpu==null || new ItemStack(cpu).isEmpty() || DriveBay.models.containsKey(cpu)
                 || !cpu.getDescriptionId().equals("item.pixelpc.cpu_m1"))
             throw new AssertionError("Missing processor or incorrect translation key");
-        if (DriveBay.models.size()!=4) throw new AssertionError("Missing drive models");
+        if (DriveBay.models.size()!=Medium.values().length) throw new AssertionError("Missing drive models");
         DriveBay.models.forEach((item,model)->{
             var tower=create("tower");
             var stack=new ItemStack(item);

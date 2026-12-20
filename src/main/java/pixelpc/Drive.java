@@ -39,6 +39,9 @@ public class Drive {
     private Medium medium;
     private CloudPlan cloud;
     public CloudPlan plan() { return cloud; }
+    private int maxEntries() {
+        return medium==null?MAX:Math.max(MAX,medium.capacity/4);
+    }
     public int capacity() { return cloud!=null?cloud.capacity:medium!=null?medium.capacity:0; }
     public void upgrade(CloudPlan plan) {
         if (cloud==null || plan.capacity<cloud.capacity) throw new IllegalArgumentException();
@@ -134,7 +137,7 @@ public class Drive {
     private void read(DataInputStream in) throws IOException {
         if (in.readInt()!=MAGIC) throw new IOException();
         int count=in.readInt();
-        if (count<0 || count>MAX) throw new IOException();
+        if (count<0 || count>maxEntries()) throw new IOException();
         for (int i=0;i<count;i++) {
             Entry e=new Entry(in.readInt(),in.readInt(),in.readUTF(),in.readBoolean(),in.readUTF());
             if ((!e.folder && !e.name.endsWith(".txt")) || e.body.length()>LIMIT || (e.folder && !e.body.isEmpty()) || e.id<1 || e.id>=Integer.MAX_VALUE || entries.put(e.id,e)!=null) throw new IOException();
@@ -168,7 +171,7 @@ public class Drive {
         if (current==0) {
             String name="Notes.txt";
             for (int i=2;duplicate(0,0,name);i++) name="Notes "+i+".txt";
-            if (entries.size()>=MAX) { failed=true; return; }
+            if (entries.size()>=maxEntries()) { failed=true; return; }
             current=next++;
             entries.put(current,new Entry(current,0,name,false,""));
         }
@@ -183,7 +186,7 @@ public class Drive {
     private boolean validChain(int id,int parent) {
         for (int i=0;parent>0;i++) {
             Entry p=get(parent);
-            if (p==null || !p.folder || parent==id || i>=MAX) return false;
+            if (p==null || !p.folder || parent==id || i>=maxEntries()) return false;
             parent=p.parent;
         }
         return parent!=Integer.MIN_VALUE;
@@ -219,7 +222,7 @@ public class Drive {
         if (id!=0 && (prev==null || prev.folder!=folder || trashed(id))) return "error";
         if (!validParent(id,parent)) return "cycle";
         if (id==0 && !fits(null,body)) return "noSpace";
-        if (id==0 && entries.size()>=MAX) return "full";
+        if (id==0 && entries.size()>=maxEntries()) return "full";
         String name=raw.strip();
         if (!folder && name.toLowerCase(Locale.ROOT).endsWith(".txt")) name=name.substring(0,name.length()-4).strip();
         if (!validName(name)) return "invalid";
@@ -343,7 +346,7 @@ public class Drive {
                 || (e.folder && !e.body.isEmpty()) || !validName(e.name)
                 || (!e.folder && !e.name.endsWith(".txt")) || !validParent(key,e.parent)
                 || !fits(prev,e.body) || duplicate(key,e.parent,e.name) || (prev!=null && prev.folder!=e.folder)
-                || (prev==null && (entries.size()>=MAX || (!incoming && key!=next)))) return false;
+                || (prev==null && (entries.size()>=maxEntries() || (!incoming && key!=next)))) return false;
             entries.put(key,e);
             if (incoming) {
                 // Snapshots omit purged IDs. Only the writer must allocate sequentially.

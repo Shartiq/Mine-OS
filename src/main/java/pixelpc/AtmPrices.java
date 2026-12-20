@@ -59,11 +59,12 @@ public final class AtmPrices {
         var equipment=new LinkedHashMap<String,Integer>();
         // Fixed prices in whole Emers, grouped in display order.
         for (String entry:List.of("computer:25","minebook_go:125","minebook_one:275","minebook_pro:550",
-                "desk:4","chair:8","monitor:15","keyboard:4","mouse:3","desk_mat:2","desk_kit:9",
-                "tower:10","board_mini:12","board_pro:35","cpu_m1:15","cpu_m2:45","cpu_m3:110",
+                "desk:4","chair:8","monitor_basic:9","monitor:15","monitor_pro:42",
+                "keyboard_basic:2","keyboard:4","keyboard_pro:14","mouse_basic:1","mouse:3","mouse_pro:12","desk_mat:2","desk_kit:9",
+                "tower_basic:6","tower:10","tower_pro:32","board_mini:12","board_pro:35","cpu_m1:15","cpu_m2:45","cpu_m3:110",
                 "ram_8:6","ram_16:15","ram_32:35","gpu_4:18","gpu_8:55","gpu_16:140",
-                "hdd_128:5","hdd_512:12","ssd_256:22","ssd_1024:60",
-                "webcam:8","microphone:10","speaker:7","console:35","disc:3")) {
+                "hdd_128:5","hdd_500:11","hdd_512:12","hdd_3072:42","ssd_256:22","ssd_1024:60",
+                "webcam:8","microphone_basic:4","microphone:10","microphone_pro:28","speaker:7","console:35","arcpad:6","disc:3")) {
             String[] pair=entry.split(":");
             equipment.put("pixelpc:"+pair[0],100*Integer.parseInt(pair[1]));
         }

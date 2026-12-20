@@ -20,6 +20,27 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "name": "pixelpc:keyboard_basic"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "pixelpc:desk_mat",
+          "properties": {
+            "keyboard": "basic"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
           "name": "pixelpc:keyboard"
         }
       ],
@@ -41,6 +62,48 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "name": "pixelpc:keyboard_pro"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "pixelpc:desk_mat",
+          "properties": {
+            "keyboard": "pro"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pixelpc:mouse_basic"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "pixelpc:desk_mat",
+          "properties": {
+            "mouse": "basic"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
           "name": "pixelpc:mouse"
         }
       ],
@@ -53,6 +116,27 @@
           "block": "pixelpc:desk_mat",
           "properties": {
             "mouse": "true"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pixelpc:mouse_pro"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "pixelpc:desk_mat",
+          "properties": {
+            "mouse": "pro"
           }
         }
       ]

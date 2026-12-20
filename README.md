@@ -1,10 +1,26 @@
-# Mine-OS · Pixel PC 0.69.0
+# Mine-OS · Pixel PC 0.70.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
 ![Mine-OS desktop preview](docs/desktop.png)
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
+
+## What's new in 0.70.0
+
+Malyxon's 28 Blockbench models are now part of Mine-OS. The ATM stocks 45 items. Prices below are in Emers.
+
+| Hardware | Basic | Standard | Pro |
+| --- | --- | --- | --- |
+| Keyboard | XP · 2 | EN · 4 | Black Gold 75 · 14 |
+| Mouse | Wired · 1 | X2 · 3 | HyperBlock · 12 |
+| Microphone | Desk Mic · 4 | VoxBlock Desk · 10 | VoxBlock RGB · 28 |
+| Case | Classic Tower · 6 | Shadow Glass · 10 | Prism V10 · 32 |
+| Monitor | CraftJitsu LCD · 9 | Mine-OS Display · 15 | MG Display · 42 |
+
+Mix keyboards and mice on any monitor or mat. Breaking a mixed setup returns the exact parts. The standard keyboard and mouse still form the original desk kit. Existing saves keep standard attachments. Cases fit the same components and preserve the assembled hardware. Performance depends on the installed parts.
+
+Minecord uses the best microphone within three blocks. Desk Mic simulates low fidelity, VoxBlock Desk uses 12-bit audio and VoxBlock RGB passes through the original 16-bit voice signal. ArcPad is a decorative controller. BlockVault Blue 500 GB and DeepByte Orca 3 TB join the existing drives.
 
 ## What's new in 0.69.0
 
@@ -126,7 +142,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.69.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.70.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -199,10 +215,10 @@ For a modular workstation, place three desk sections in a row, a monitor in the 
 
 ### Hardware and operating systems
 
-Right-click the assembly bench with each part in order. Start with the tower, add a Mini or Pro motherboard, an M1, M2 or M3 CPU, Pulse RAM and a Prism G4, G8 or G16 GPU. Collect the finished PC with an empty hand. Shift-right-click with an empty hand to take the last component back.
+Right-click the assembly bench with each part in order. Start with the tower, add a Mini or Pro motherboard, an M1, M2 or M3 CPU, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Collect the finished PC with an empty hand. Shift-right-click with an empty hand to take the last component back.
 
 - Mini accepts one 8 or 16 GB module. Pro accepts one or two 8, 16 or 32 GB modules.
-- The drive bay accepts one HDD (128 or 512 GB) or SSD (256 GB or 1 TB). Power down before changing drives. Right-click the powered-off machine with the drive to insert it.
+- The drive bay accepts one HDD (128 GB, 500 GB, 512 GB or 3 TB) or SSD (256 GB or 1 TB). Power down before changing drives. Right-click the powered-off machine with the drive to insert it.
 - CPU, RAM, GPU and disk affect performance and app compatibility. An SSD speeds up startup and file copies. The launch indicator shows the slowest stage. Press Esc to cancel a pending launch.
 
 | Edition | Hardware requirements |
@@ -382,7 +398,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.69.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.70.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

@@ -21,6 +21,11 @@ public final class PixelPC implements ModInitializer {
     static Block keyboard,mouse,deskMat,kit,tower;
     static Item webcam;
 
+    private static final java.util.Map<String,Block> inputs=new java.util.LinkedHashMap<>();
+    static Block input(String key,Hardware.Grade grade) {
+        return inputs.get(grade==Hardware.Grade.STANDARD?key:key+"_"+grade.getSerializedName());
+    }
+
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(OpenComputer.TYPE, OpenComputer.CODEC);
@@ -37,7 +42,10 @@ public final class PixelPC implements ModInitializer {
         }
         register("atm",AtmBlock::new);
         register("speaker",AccessoryBlock.Speaker::new);
+        register("microphone_basic",p->new AccessoryBlock.Microphone(p,Hardware.Grade.BASIC));
         register("microphone",AccessoryBlock.Microphone::new);
+        register("microphone_pro",p->new AccessoryBlock.Microphone(p,Hardware.Grade.PRO));
+        register("arcpad",AccessoryBlock.Gamepad::new);
         register("console",AccessoryBlock.Console::new);
         register("disc",AccessoryBlock.Discs::new);
         register("chair",ChairBlock::new);
@@ -47,7 +55,11 @@ public final class PixelPC implements ModInitializer {
         var go=register("minebook_go",p -> new ComputerBlock.Laptop(p,MineBook.GO));
         var one=register("minebook_one",p -> new ComputerBlock.Laptop(p,MineBook.ONE));
         var pro=register("minebook_pro",p -> new ComputerBlock.Laptop(p,MineBook.PRO));
-        DriveBay.register(computer,tower,bench,go,one,pro);
+        var classic=register("tower_basic",Hardware.Tower::new);
+        var prism=register("tower_pro",Hardware.Tower::new);
+        DriveBay.register(computer,tower,bench,go,one,pro,classic,prism);
+        register("monitor_basic",Hardware.Monitor::new);
+        register("monitor_pro",Hardware.Monitor::new);
         for (var model:Medium.values()) {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",model.name()));
             var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key).stacksTo(1)));
@@ -66,17 +78,26 @@ public final class PixelPC implements ModInitializer {
             if (kind==Hardware.Kind.DESK_MAT) deskMat=hardware;
             if (kind==Hardware.Kind.DESK_KIT) kit=hardware;
         }
+        inputs.put("keyboard",keyboard);
+        inputs.put("mouse",mouse);
+        for (var grade:java.util.List.of(Hardware.Grade.BASIC,Hardware.Grade.PRO)) {
+            for (var kind:java.util.List.of(Hardware.Kind.KEYBOARD,Hardware.Kind.MOUSE)) {
+                String id=kind.name().toLowerCase(java.util.Locale.ROOT)+"_"+grade.getSerializedName();
+                inputs.put(id,register(id,p->new Hardware(p,kind,grade)));
+            }
+        }
         var tab=ResourceKey.create(Registries.CREATIVE_MODE_TAB,Identifier.fromNamespaceAndPath("pixelpc","mine_os"));
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,tab,FabricCreativeModeTab.builder()
             .title(Component.translatable("itemGroup.pixelpc.mine_os"))
             .icon(()->new ItemStack(computer)).build());
         CreativeModeTabEvents.modifyOutputEvent(tab).register(output->{
             for (String name:java.util.List.of("computer","minebook_go","minebook_one","minebook_pro",
-                    "desk","chair","monitor","keyboard","mouse","desk_mat","desk_kit","tower","assembly_bench"))
+                    "desk","chair","monitor_basic","monitor","monitor_pro","keyboard_basic","keyboard","keyboard_pro",
+                    "mouse_basic","mouse","mouse_pro","desk_mat","desk_kit","tower_basic","tower","tower_pro","assembly_bench"))
                 output.accept(tabItem(name));
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));
             for (var drive:Medium.values()) output.accept(tabItem(drive.name()));
-            for (String name:java.util.List.of("webcam","microphone","speaker","console","disc","atm"))
+            for (String name:java.util.List.of("webcam","microphone_basic","microphone","microphone_pro","speaker","console","arcpad","disc","atm"))
                 output.accept(tabItem(name));
         });
     }

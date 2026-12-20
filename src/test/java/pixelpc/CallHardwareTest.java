@@ -23,7 +23,11 @@ public final class CallHardwareTest {
             pcm[i+3]=-64;
         }
         assert CallHardware.transmit(NONE,pcm)==null;
-        assert CallHardware.transmit(STUDIO,pcm)==pcm;
+        assert CallHardware.transmit(PRO,pcm)==pcm;
+        assert Arrays.equals(CallHardware.transmit(STUDIO,pcm),pcm);
+        assert CallHardware.best(false,p->p.equals(origin)?PRO:BASIC,origin)==PRO;
+        assert CallHardware.best(true,p->BASIC,origin)==BASIC;
+        assert CallHardware.best(true,p->p.equals(origin)?STUDIO:BASIC,origin)==STUDIO;
         assert Arrays.equals(CallHardware.transmit(BUILTIN,pcm),new byte[pcm.length]);
         for (int i=0;i<pcm.length;i+=4) pcm[i+3]=64;
         var filtered=CallHardware.transmit(BUILTIN,pcm);

@@ -26,7 +26,8 @@ public final class RecoveryFixture {
         assert profile.installed(device) && !profile.installed(id);
         check(new Drive(config,device),"local note",create);
         check(Drive.server(world.resolve("mine-os-files").resolve(device+".vfs")),"shared",create);
-        for (var model:Medium.values())
+        // Only drives present in the 0.61 fixture.
+        for (var model:java.util.List.of(Medium.hdd_128,Medium.hdd_512,Medium.ssd_256,Medium.ssd_1024))
             check(Drive.mounted(world,new Medium.Disk(model,id)),model.name(),create);
         System.out.println("Wallet, apps, notes and all removable drives OK");
     }

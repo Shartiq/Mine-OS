@@ -36,7 +36,7 @@ public record PcSpecs(int cpu,int ram,int gpu,Medium disk,Edition installed) {
     private int cpuCost() { return retro()?16:switch(cpu) { case 3 -> 2; case 2 -> 4; case 1 -> 7; default -> 10; }; }
     private int ioCost() {
         if (disk==null) return retro()?16:12;
-        return (retro()?3:0)+switch(disk) { case hdd_128 -> 10; case hdd_512 -> 8; case ssd_256 -> 4; case ssd_1024 -> 2; };
+        return (retro()?3:0)+switch(disk) { case hdd_128 -> 10; case hdd_512,hdd_500 -> 8; case hdd_3072 -> 7; case ssd_256 -> 4; case ssd_1024 -> 2; };
     }
     public int bootTicks() { return 12+4*cpuCost()+3*ioCost()-(system()==Edition.LITE?10:0); }
     public int installTicks() { return 10+3*cpuCost()+5*ioCost()-(system()==Edition.PRO?6:0); }
