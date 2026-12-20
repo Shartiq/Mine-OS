@@ -108,7 +108,7 @@ public final class TvRemoteScreen extends Screen {
         boolean hit(double px,double py) { return px>=x && px<x+w && py>=y && py<y+23; }
     }
     private static final Key[] KEYS={new Key("power",146,10,42),new Key("prev",12,84,86),new Key("channel",102,84,86),
-        new Key("down",12,124,32),new Key("up",156,124,32),new Key("watch",12,156,176)};
+        new Key("down",12,124,32),new Key("up",156,124,32),new Key("watch",12,156,86),new Key("games",102,156,86)};
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent key) {
         if ((key.key()>=262 && key.key()<=265) && valid(minecraft) && TvRemote.aimed(minecraft.player,pos)
                 && ClientPlayNetworking.canSend(Control.TYPE)) {
@@ -162,6 +162,7 @@ public final class TvRemoteScreen extends Screen {
                 case "channel" -> name(channel%5+1)+"  >";
                 case "down" -> "-";
                 case "up" -> "+";
+                case "games" -> tr("arcade.games");
                 default -> tr("remoteWatch");
             };
             int bg=power?(on?0xffb73653:0xff177660):!on?0xff202939:key.action.equals("watch")?0xff505ed4:0xff35405b;

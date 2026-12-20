@@ -48,7 +48,9 @@ public final class TvRemote extends Item {
         if (pos==null || !Long.toString(pos.asLong()).equals(cmd.target())) return;
         var level=player.level();
         var state=level.getBlockState(pos);
-        if (cmd.value().equals("watch")) {
+        if (cmd.value().equals("games")) {
+            if (TelevisionBlock.isOn(state)) TvConsole.open(player,pos,true);
+        } else if (cmd.value().equals("watch")) {
             if (TelevisionBlock.isOn(state)) TelevisionBlock.watch(player,pos,state);
         } else if (player.mayBuild() && player.mayInteract(level,pos)
                 && state.getBlock() instanceof TelevisionBlock tv) {

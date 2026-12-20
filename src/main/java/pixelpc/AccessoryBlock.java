@@ -108,6 +108,12 @@ abstract class AccessoryBlock extends HorizontalDirectionalBlock {
             box(8,0,2,15,1,15),box(9,1,2,14,16,15),box(0.5,0,2,7.5,2.5,7)));
 
         Console(Properties properties) { super(properties); }
+        @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
+                Player player,BlockHitResult hit) {
+            if (player instanceof net.minecraft.server.level.ServerPlayer user && !user.isSpectator())
+                TvConsole.open(user,pos,false);
+            return InteractionResult.SUCCESS;
+        }
         @Override protected MapCodec<Console> codec() { return CODEC; }
         @Override protected VoxelShape getShape(BlockState s,BlockGetter level,BlockPos p,CollisionContext ctx) {
             return SHAPES.get(s.getValue(FACING));
