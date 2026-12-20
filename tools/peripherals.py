@@ -173,13 +173,17 @@ def mounted(name,pair):
     emit("bench_"+name,laid_flat(pair))
 
 
-def hardware_layer(name, boxes):
+def cuboids(boxes):
     obj = {"parent":"minecraft:block/block","textures":{"particle":"pixelpc:block/metal"},"elements":[]}
-    for tex,lo,hi in boxes:
+    for tex,lo,hi,*limit in boxes:
         obj["textures"][tex]="pixelpc:block/"+tex
         obj["elements"].append({"from":lo,"to":hi,"faces":{
-            side:{"texture":"#"+tex,"uv":[0,0,16,16]} for side in directions+("up","down")}})
-    mounted(name,(obj,[]))
+            side:{"texture":"#"+tex,"uv":[0,0,16,16]} for side in (limit[0] if limit else directions+("up","down"))}})
+    return obj,[]
+
+
+def hardware_layer(name,boxes):
+    mounted(name,cuboids(boxes))
 
 
 hardware_layer("pc_board",[
@@ -191,6 +195,56 @@ for i,z in enumerate((7.25,8.23)):
     hardware_layer("pc_ram"+str(i),[
         ("graphite",[5.85,8.71,z],[7.61,12.63,z+0.54]),
         ("pc_trim0",[7.61,8.71,z],[7.75,12.63,z+0.54])])
+
+
+# Prism V10: looking through the +X window, the rear of the PC is on the left (+Z).
+# Recessed fan frames leave a visible edge around each rotor.
+def fan(frame,lo,hi,faces):
+    frame.append(("graphite",lo,hi))
+    axis = {"east":0,"up":1,"south":2}[faces[0]]
+    start,end = list(lo),list(hi)
+    for i in range(3):
+        inset = -0.025 if i==axis else 0.14
+        start[i] += inset
+        end[i] -= inset
+    frame.append(("pc_fan",start,end,faces))
+
+
+prism_frame = [
+    ("carbon",[5.51,4.91,5.6],[5.83,12.74,7.32]),
+    ("graphite",[5.83,8.14,5.89],[6.51,12.2,7.16]),
+    ("metal",[6.51,8.34,6.02],[6.63,11.99,7.03]),
+    ("carbon",[6.63,8.68,6.13],[6.69,11.86,6.92]),
+    ("pc_trim0",[6.63,8.45,6.15],[6.71,8.57,6.91]),
+    ("rubber",[6.02,5.29,6.42],[6.29,8.14,6.7]),
+    ("rubber",[6.02,5.28,6.7],[6.29,5.55,7.54]),
+    ("graphite",[5.52,4.81,5.38],[10.39,5.14,14.69]),
+    ("pc_trim1",[10.39,4.93,5.65],[10.43,5.03,14.46])]
+for z in (6.88,11.02):
+    fan(prism_frame,[6.17,13.62,z],[9.91,14.12,z+3.74],("up","down"))
+    prism_frame.append(("pc_trim0",[9.91,13.78,z+0.15],[9.95,13.91,z+3.59]))
+fan(prism_frame,[6.31,9.67,14.22],[9.81,13.17,14.73],("south","north"))
+prism_frame.append(("pc_trim1",[9.81,9.83,14.37],[9.85,13.01,14.5]))
+
+hardware_layer("prism_board",[
+    ("graphite",[5.51,5.21,7.45],[5.8,13.47,14.55]),
+    ("cpu_board",[5.8,5.29,7.53],[5.97,13.39,14.47]),
+    ("metal",[5.97,9.43,10.44],[6.12,12.55,13.56]),
+    ("graphite",[5.97,6.48,8.15],[6.32,6.93,14.36]),
+    ("graphite",[5.97,5.69,10.42],[6.18,6.02,14.17]),
+    ("carbon",[5.97,8.46,7.62],[6.16,12.98,8.37]),
+    ("graphite",[5.97,12.69,10.38],[6.38,13.23,13.7])])
+for i,z in enumerate((9.56,8.87)):
+    hardware_layer("prism_ram"+str(i),[
+        ("graphite",[5.97,9.02,z],[7.55,12.72,z+0.38]),
+        ("silver",[7.55,9.15,z],[7.65,12.59,z+0.38]),
+        ("pc_trim0",[7.65,9.33,z+0.07],[7.72,12.41,z+0.31])])
+
+cooler = [("metal",[6.49,9.7,10.71],[7.11,12.28,13.29])]
+for i in range(7):
+    y = 9.6+i*0.44
+    cooler.append(("silver",[6.55,y,10.59],[7.31,y+0.15,13.41]))
+fan(cooler,[7.31,9.51,10.52],[7.79,12.47,13.48],("east",))
 
 
 # Free meshes use local vertices around an element origin. Fit inventory models
@@ -222,12 +276,23 @@ for name, source, title in [
             return [6.38+(z-8+dims[2]/2)*scale, 5+y*scale, 13.43-(x-8+dims[0]/2)*scale]
         panel_id = "pc_graphics" + str(["gpu_4","gpu_8","gpu_16"].index(name))
         mounted(panel_id,model(panel_id,doc,skin,panel,display))
+        # The I/O bracket meets the rear plate, with the rotors facing down.
+        scale = min(8.14/dims[0],3.92/dims[1])
+        def horizontal(vertex):
+            x,y,z = transform(vertex)
+            return [6.23+y*scale,6.72-(z-8)*scale,14.76-(x-8+dims[0]/2)*scale]
+        mounted("prism_"+panel_id[3:],model(panel_id,doc,skin,horizontal,display))
     elif name.startswith("cpu_"):
         def socket(vertex):
             x,y,z = transform(vertex)
             return [6.07+y*0.42/dims[1],10.66-(x-8)*3.31/dims[2],11.08+(z-8)*3.31/dims[2]]
         chip_id = "pc_chip"+str(int(name[-1])-1)
         mounted(chip_id,model(chip_id,doc,skin,socket,display))
+        def prism_socket(vertex):
+            x,y,z = transform(vertex)
+            return [6.12+y*0.37/dims[1],10.99-(x-8)*2.75/dims[2],12+(z-8)*2.75/dims[2]]
+        chip = model(chip_id,doc,skin,prism_socket,display)
+        mounted("prism_"+chip_id[3:],combine(chip,cuboids(cooler)))
 
 for name, source, title, size in [
     ("console","voxel_arc_slim_digital","Voxel Arc Slim Digital",1.55),
@@ -351,6 +416,9 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     # The original closed shell remains the inventory model and the empty block.
     doc["elements"] = [e for e in doc["elements"] if e["name"] not in ("Vented cover","Smoke","Tempered glass","Fastener")]
     shell = model(name,doc,skin,point,base[0]["display"])
+    prefix = "prism_" if name=="tower_pro" else "pc_"
+    if name=="tower_pro":
+        shell = combine(shell,cuboids(prism_frame))
     mounted(name+"_open",shell)
     on = copy.deepcopy(shell)
     on[0]["textures"]["running"]="pixelpc:block/aqua"
@@ -362,21 +430,24 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
         ready = {"view":"1|2|3"}
         layers.extend([layer(name,d,view="0|4|5|6|7"),
             layer(name+"_open",d,lit="false",**ready),layer(name+"_on0",d,lit="true",**ready),
-            layer("pc_board",d,**ready),layer("pc_ram0",d,**ready),
-            layer("pc_ram1",d,layout="3|4|5",**ready)])
+            layer(prefix+"board",d,**ready),layer(prefix+"ram0",d,**ready),
+            layer(prefix+"ram1",d,layout="3|4|5",**ready)])
         for i in range(3):
-            layers.append(layer("pc_chip"+str(i),d,layout=f"{i}|{i+3}",**ready))
-            layers.append(layer("pc_graphics"+str(i),d,view=str(i+1)))
+            layers.append(layer(prefix+"chip"+str(i),d,layout=f"{i}|{i+3}",**ready))
+            layers.append(layer(prefix+"graphics"+str(i),d,view=str(i+1)))
     state(name,layers)
 
 layers = []
 for d in directions:
-    layers.extend([layer("assembly_bench",d),layer("bench_pc_board",d,step="2|3|4|5|6|7"),
-        layer("bench_pc_ram0",d,step="4|5|6|7"),layer("bench_pc_ram1",d,step="5|7")])
+    layers.append(layer("assembly_bench",d))
     for i,case in enumerate(("tower","tower_basic","tower_pro")):
         layers.append(layer("bench_"+case+"_open",d,chassis=str(i),step="1|2|3|4|5|6|7"))
-        layers.append(layer("bench_pc_chip"+str(i),d,cpu=str(i),step="3|4|5|6|7"))
-        layers.append(layer("bench_pc_graphics"+str(i),d,gpu=str(i),step="6|7"))
+    for cases,prefix in (("0|1","bench_pc_"),("2","bench_prism_")):
+        layers.extend([layer(prefix+"board",d,chassis=cases,step="2|3|4|5|6|7"),
+            layer(prefix+"ram0",d,chassis=cases,step="4|5|6|7"),layer(prefix+"ram1",d,chassis=cases,step="5|7")])
+        for i in range(3):
+            layers.append(layer(prefix+"chip"+str(i),d,chassis=cases,cpu=str(i),step="3|4|5|6|7"))
+            layers.append(layer(prefix+"graphics"+str(i),d,chassis=cases,gpu=str(i),step="6|7"))
 state("assembly_bench",layers)
 
 tag = resources/"data/minecraft/tags/block/mineable/pickaxe.json"

@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.71.1.jar") as jar:
+with ZipFile("dist/pixelpc-0.71.2.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -116,19 +116,20 @@ with ZipFile("dist/pixelpc-0.71.1.jar") as jar:
     print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures and translations.")
     for face in directions:
         for case,chassis in enumerate(("tower","tower_basic","tower_pro")):
+            part = "prism_" if case==2 else "pc_"
             for step,cpu,gpu in itertools.product(range(8),range(3),range(3)):
                 layers=list(models("assembly_bench",dict(facing=face,step=str(step),chassis=str(case),cpu=str(cpu),gpu=str(gpu))))
                 assert len(layers)==[1,2,3,4,5,6,6,7][step]
                 assert ("bench_"+chassis+"_open" in layers)==(step>0)
-                assert ("bench_pc_chip"+str(cpu) in layers)==(step>=3)
-                assert ("bench_pc_ram1" in layers)==(step in (5,7))
-                assert ("bench_pc_graphics"+str(gpu) in layers)==(step>=6)
+                assert ("bench_"+part+"chip"+str(cpu) in layers)==(step>=3)
+                assert ("bench_"+part+"ram1" in layers)==(step in (5,7))
+                assert ("bench_"+part+"graphics"+str(gpu) in layers)==(step>=6)
                 assert all(prefix+"models/block/"+name+".json" in data for name in layers)
             for view,lit,layout in itertools.product(range(8),boolean,range(6)):
                 layers=list(models(chassis,dict(facing=face,view=str(view),lit=lit,layout=str(layout))))
                 if 1<=view<=3:
-                    assert sorted(layers)==sorted([chassis+("_on0" if lit=="true" else "_open"),"pc_board","pc_ram0"]+(
-                        ["pc_ram1"] if layout>=3 else [])+["pc_chip"+str(layout%3),"pc_graphics"+str(view-1)])
+                    assert sorted(layers)==sorted([chassis+("_on0" if lit=="true" else "_open"),part+"board",part+"ram0"]+(
+                        [part+"ram1"] if layout>=3 else [])+[part+"chip"+str(layout%3),part+"graphics"+str(view-1)])
                 else:
                     assert layers==[chassis]
                 assert all(prefix+"models/block/"+name+".json" in data for name in layers)
@@ -166,7 +167,23 @@ with ZipFile("dist/pixelpc-0.71.1.jar") as jar:
         assert prefix+"textures/"+tex+".png" in jar.namelist()
         for x,y,z,u,v in struct.iter_unpack(">fffff", blob[4:]):
             assert all(math.isfinite(k) and -0.01 <= k <= 1.01 for k in (x,y,z,u,v)), file
-    # Cards and chips must stay inside the opening shared by all three cases.
+    # Prism V10 has a rear-mounted horizontal card and a separate CPU fan.
+    for form in ("tower_pro_open","tower_pro_on0","bench_tower_pro_open"):
+        elements = data[prefix+"models/block/"+form+".json"]["elements"]
+        fans = [e for e in elements if any(f["texture"]=="#pc_fan" for f in e["faces"].values())]
+        assert len(fans)==3
+        if not form.startswith("bench"):
+            assert sum(e["from"][1]>13 for e in fans)==2
+            assert sum(e["from"][2]>14 for e in fans)==1
+    for i in range(3):
+        chip = data[prefix+f"models/block/prism_chip{i}.json"]["elements"]
+        assert sum(e["faces"].get("east",{}).get("texture")=="#pc_fan" for e in chip)==1
+        blob = jar.read(f"pixelpc/meshes/block/prism_graphics{i}.bin")
+        points = list(struct.iter_unpack(">fffff",blob[4:]))
+        assert all(6.1<x*16<10.4 and 5.2<y*16<8 and 6.5<z*16<14.8 for x,y,z,u,v in points)
+        assert max(p[2] for p in points)*16>14.7
+    # Compact cases share the same window.
+
     widths = []
     for part in ("pc_graphics","pc_chip"):
         for index in range(3):
