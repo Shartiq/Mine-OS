@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundSource;
 import pixelpc.Control;
 import pixelpc.TelevisionBlock;
 import pixelpc.TvRemote;
+import pixelpc.TvBulletin;
 
 public final class TvRemoteScreen extends Screen {
     private static final int[] MELODY={0,7,12,16,14,7,4,7, -3,4,9,12,11,7,4,2,
@@ -23,6 +24,26 @@ public final class TvRemoteScreen extends Screen {
     private SimpleSoundInstance note;
     private long beat=-1;
     private int lastVolume=-1;
+    private TvBulletin report;
+    private int station,age;
+    private long receivedAt;
+
+    void receive(Control packet) {
+        if (!playback || !packet.target().equals(Long.toString(pos.asLong()))) return;
+        var data=TvBulletin.parse(packet.value());
+        if (data!=null && data.channel()==station && minecraft.level!=null) {
+            report=data;
+            receivedAt=minecraft.level.getGameTime();
+        }
+    }
+
+    private static String name(int channel) {
+        return switch (channel) {
+            case 1 -> "Minecord";
+            case 2 -> "Pixel FM";
+            default -> tr("tvCh"+channel);
+        };
+    }
 
     private TvRemoteScreen(BlockPos pos,boolean playback) {
         super(Component.translatable("item.pixelpc.tv_remote"));
@@ -43,7 +64,7 @@ public final class TvRemoteScreen extends Screen {
         var state=mc.level.getBlockState(pos);
         if (!(state.getBlock() instanceof TelevisionBlock)) return false;
         if (!playback) return TvRemote.aimed(mc.player,pos);
-        return TelevisionBlock.isOn(state) && state.getValue(TelevisionBlock.MUSIC)
+        return TelevisionBlock.isOn(state) && TelevisionBlock.channel(state)!=1
             && (mc.player.isWithinBlockInteractionRange(pos,1.0) || TvRemote.aimed(mc.player,pos));
     }
     private static String tr(String key) { return Component.translatable("gui.pixelpc."+key).getString(); }
@@ -56,7 +77,15 @@ public final class TvRemoteScreen extends Screen {
     @Override public void tick() {
         if (!valid(minecraft)) { onClose(); return; }
         var state=minecraft.level.getBlockState(pos);
-        if (!TelevisionBlock.isOn(state) || !state.getValue(TelevisionBlock.MUSIC)) {
+        int channel=TelevisionBlock.channel(state);
+        if (channel!=station) { station=channel; age=0; report=null; }
+        if (playback && (station==3 || station==4)) {
+            long elapsed=minecraft.level.getGameTime()-receivedAt;
+            if (elapsed>220) report=null;
+            if (age++%(report==null?20:100)==0 && ClientPlayNetworking.canSend(Control.TYPE))
+                ClientPlayNetworking.send(new Control("tvReport",Long.toString(pos.asLong()),""));
+        }
+        if (!TelevisionBlock.isOn(state) || channel!=2) {
             stopNote();
             return;
         }
@@ -78,12 +107,14 @@ public final class TvRemoteScreen extends Screen {
     private record Key(String action,int x,int y,int w) {
         boolean hit(double px,double py) { return px>=x && px<x+w && py>=y && py<y+23; }
     }
-    private static final Key[] KEYS={new Key("power",146,10,42),new Key("channel",12,84,176),
+    private static final Key[] KEYS={new Key("power",146,10,42),new Key("prev",12,84,86),new Key("channel",102,84,86),
         new Key("down",12,124,32),new Key("up",156,124,32),new Key("watch",12,156,176)};
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent key) {
-        if ((key.key()==265 || key.key()==264) && valid(minecraft) && TvRemote.aimed(minecraft.player,pos)
+        if ((key.key()>=262 && key.key()<=265) && valid(minecraft) && TvRemote.aimed(minecraft.player,pos)
                 && ClientPlayNetworking.canSend(Control.TYPE)) {
-            ClientPlayNetworking.send(new Control("tvRemote",Long.toString(pos.asLong()),key.key()==265?"up":"down"));
+            ClientPlayNetworking.send(new Control("tvRemote",Long.toString(pos.asLong()),switch (key.key()) {
+                case 262 -> "channel"; case 263 -> "prev"; case 265 -> "up"; default -> "down";
+            }));
             return true;
         }
         return super.keyPressed(key);
@@ -105,15 +136,21 @@ public final class TvRemoteScreen extends Screen {
         if (!valid(minecraft)) return;
         var state=minecraft.level.getBlockState(pos);
         int volume=state.getValue(TelevisionBlock.VOLUME);
-        if (playback) { drawMusic(g,volume); return; }
+        int channel=TelevisionBlock.channel(state);
+        if (playback) {
+            if (channel==2) drawMusic(g,volume);
+            else TvPrograms.draw(g,font,width,height,channel,name(channel),minecraft.level.getGameTime(),receivedAt,
+                report!=null && report.channel()==channel?report:null);
+            return;
+        }
         int x=width/2-100,y=height/2-95;
-        boolean on=TelevisionBlock.isOn(state), music=state.getValue(TelevisionBlock.MUSIC);
+        boolean on=TelevisionBlock.isOn(state);
         g.fill(0,0,width,height,0x99050915);
         g.fill(x-1,y-1,x+201,y+191,0xff43526a);
         g.fill(x,y,x+200,y+190,0xff151e31);
         g.text(font,title.getString(),x+12,y+17,0xffe6f1ff,false);
         g.fill(x+12,y+40,x+188,y+77,0xff091021);
-        center(g,on?(music?"02   /   Pixel FM":"01   /   Minecord"):tr("remoteOff"),x+100,y+47,166,0xff78ffd1);
+        center(g,on?"0"+channel+"   /   "+name(channel):tr("remoteOff"),x+100,y+47,166,0xff78ffd1);
         center(g,pos.toShortString(),x+100,y+62,166,0xff9aaac7);
         center(g,tr("remoteVolume")+"  "+volume*10+"%",x+100,y+111,174,0xffb3bfdc);
         for (int i=0;i<10;i++) g.fill(x+51+i*10,y+131,x+59+i*10,y+140,on && i<volume?0xff61e6c1:0xff35405b);
@@ -121,7 +158,8 @@ public final class TvRemoteScreen extends Screen {
             boolean power=key.action.equals("power");
             String label=switch(key.action) {
                 case "power" -> tr(on?"remoteCut":"remoteOn");
-                case "channel" -> music?"<   Minecord":"Pixel FM   >";
+                case "prev" -> "<  "+name(channel==1?5:channel-1);
+                case "channel" -> name(channel%5+1)+"  >";
                 case "down" -> "-";
                 case "up" -> "+";
                 default -> tr("remoteWatch");

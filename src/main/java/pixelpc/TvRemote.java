@@ -52,7 +52,7 @@ public final class TvRemote extends Item {
             if (TelevisionBlock.isOn(state)) TelevisionBlock.watch(player,pos,state);
         } else if (player.mayBuild() && player.mayInteract(level,pos)
                 && state.getBlock() instanceof TelevisionBlock tv) {
-            if (cmd.value().equals("channel") && LiveTv.broadcasting(level,pos)) {
+            if ((cmd.value().equals("channel") || cmd.value().equals("prev")) && LiveTv.broadcasting(level,pos)) {
                 player.sendSystemMessage(Component.translatable("gui.pixelpc.tvBusy"),true);
                 return;
             }

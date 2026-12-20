@@ -28,7 +28,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 
 public final class TelevisionBlock extends HorizontalDirectionalBlock {
-    public static final BooleanProperty MUSIC=BooleanProperty.create("music");
+    // Retain the old music bit so existing TVs keep their station on upgrade.
+    private static final IntegerProperty PROGRAM=IntegerProperty.create("program",0,3);
+    private static final BooleanProperty MUSIC=BooleanProperty.create("music");
     public static final IntegerProperty VOLUME=IntegerProperty.create("volume",0,10);
     private static final MapCodec<TelevisionBlock> CODEC=simpleCodec(TelevisionBlock::new);
     private static final Map<Direction,VoxelShape> SHAPES=Shapes.rotateHorizontal(Shapes.or(
@@ -36,11 +38,11 @@ public final class TelevisionBlock extends HorizontalDirectionalBlock {
     TelevisionBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,true).setValue(POWERED,false)
-            .setValue(MUSIC,false).setValue(VOLUME,5));
+            .setValue(PROGRAM,0).setValue(MUSIC,false).setValue(VOLUME,5));
     }
     protected MapCodec<TelevisionBlock> codec() { return CODEC; }
     protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> builder) {
-        builder.add(FACING,LIT,POWERED,MUSIC,VOLUME);
+        builder.add(FACING,LIT,POWERED,MUSIC,VOLUME,PROGRAM);
     }
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING,context.getHorizontalDirection().getOpposite())
@@ -51,21 +53,26 @@ public final class TelevisionBlock extends HorizontalDirectionalBlock {
         return state.getBlock() instanceof TelevisionBlock && state.getValue(LIT);
     }
 
+    public static int channel(BlockState state) {
+        int program=state.getValue(PROGRAM);
+        return program==0?(state.getValue(MUSIC)?2:1):program+2;
+    }
+
     public static boolean acceptsCamera(BlockState state) {
-        return isOn(state) && !state.getValue(MUSIC);
+        return isOn(state) && channel(state)==1;
     }
 
     static void watch(ServerPlayer player,BlockPos pos,BlockState state) {
-        if (!state.getValue(MUSIC)) LiveTv.watch(player,pos);
+        if (channel(state)==1) LiveTv.watch(player,pos);
         else if (ServerPlayNetworking.canSend(player,Control.TYPE))
             ServerPlayNetworking.send(player,new Control("tvMusic",Long.toString(pos.asLong()),""));
     }
 
     void press(ServerLevel level,BlockPos pos,BlockState state,String button) {
-        var current=new TvDial(isOn(state),state.getValue(MUSIC),state.getValue(VOLUME));
+        var current=new TvDial(isOn(state),channel(state),state.getValue(VOLUME));
         var next=current.press(button);
         if (!next.equals(current)) update(level,pos,state.setValue(LIT,next.on())
-            .setValue(MUSIC,next.music()).setValue(VOLUME,next.volume()));
+            .setValue(PROGRAM,Math.max(0,next.channel()-2)).setValue(MUSIC,next.channel()==2).setValue(VOLUME,next.volume()));
     }
 
     private void update(ServerLevel level,BlockPos pos,BlockState next) {
