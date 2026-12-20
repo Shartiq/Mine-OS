@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 
-public final class TelevisionBlock extends HorizontalDirectionalBlock {
+public final class TelevisionBlock extends HorizontalDirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
     // Retain the old music bit so existing TVs keep their station on upgrade.
     private static final IntegerProperty PROGRAM=IntegerProperty.create("program",0,3);
     private static final BooleanProperty MUSIC=BooleanProperty.create("music");
@@ -40,6 +40,7 @@ public final class TelevisionBlock extends HorizontalDirectionalBlock {
         registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,true).setValue(POWERED,false)
             .setValue(PROGRAM,0).setValue(MUSIC,false).setValue(VOLUME,5));
     }
+    @Override public TvDisplay newBlockEntity(BlockPos pos,BlockState state) { return new TvDisplay(pos,state); }
     protected MapCodec<TelevisionBlock> codec() { return CODEC; }
     protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> builder) {
         builder.add(FACING,LIT,POWERED,MUSIC,VOLUME,PROGRAM);

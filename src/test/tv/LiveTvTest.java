@@ -42,8 +42,23 @@ public final class LiveTvTest {
         LiveTv.watch(outsider,pos);
         var first=last(a);
         assert last(b).equals(first);
+        var nearby=new ServerPlayer(world);
+        var distant=new ServerPlayer(world);
+        nearby.location=pos.getCenter().add(15,0,0);
+        distant.location=pos.getCenter().add(17,0,0);
+        world.nearby.add(nearby);
+        world.nearby.add(distant);
         LiveTv.frame(host,frame);
         assert outsider.packets.isEmpty();
+        assert distant.packets.isEmpty();
+        assert nearby.packets.size()==1 && nearby.packets.getFirst().equals(new Control("tvGlow",target,"0"));
+        world.time+=4;
+        LiveTv.frame(host,frame);
+        assert nearby.packets.size()==1;
+        world.time++;
+        LiveTv.frame(host,frame);
+        assert nearby.packets.size()==2;
+        assert nearby.packets.stream().allMatch(packet->packet instanceof Control);
         for (var viewer:new ServerPlayer[]{a,b}) {
             var sent=(VideoFrame)viewer.packets.getLast();
             assert sent.sender().toString().equals(first) && sent.channel().equals("!tv");
@@ -64,6 +79,7 @@ public final class LiveTvTest {
         assert a.packets.size()==before;
         LiveTv.watch(b,pos);
         LiveTv.stop(host);
+        assert nearby.packets.getLast().equals(new Control("tvGlow",target,Integer.toString(TvTint.STATIC)));
         assert ((Control)b.packets.getLast()).action().equals("tvEnd");
         before=b.packets.size();
         LiveTv.start(host,pos,target);

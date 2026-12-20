@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import pixelpc.Control;
 import pixelpc.TelevisionBlock;
 import pixelpc.VideoFrame;
+import pixelpc.TvTint;
 
 public final class TvScreen extends Screen {
     private final UUID show,host;
@@ -17,6 +18,7 @@ public final class TvScreen extends Screen {
     private final CameraFeeds feeds;
     private final TvSignal signal=new TvSignal();
     private int tick;
+    private final TvTint.Fade tint=new TvTint.Fade();
 
     private TvScreen(Minecraft mc,UUID show,UUID host,BlockPos pos) {
         super(Component.translatable("block.pixelpc.television"));
@@ -52,6 +54,7 @@ public final class TvScreen extends Screen {
     public void receive(VideoFrame frame) {
         if (host==null || !frame.sender().equals(show) || !frame.channel().equals("!tv") || frame.pixels().length!=VideoFrame.SIZE) return;
         feeds.add(frame,tick);
+        tint.accept(TvTint.average(frame.pixels()),tick);
         signal.received();
     }
     @Override public boolean isPauseScreen() { return false; }
@@ -77,7 +80,15 @@ public final class TvScreen extends Screen {
         int scale=Math.max(1,Math.min((width-20)/16,(height-44)/9));
         int w=16*scale,h=9*scale,x=(width-w)/2,y=(height-h)/2;
         g.fill(0,0,width,height,0xff080c16);
-        g.fill(x-2,y-2,x+w+2,y+h+2,0xff273044);
+        int rgb=tint.value(tick);
+        for (int i=10;i>1;i--) {
+            int color=(11-i)*10<<24|rgb;
+            g.fill(x-i,y-i,x+w+i,y-i+1,color);
+            g.fill(x-i,y+h+i-1,x+w+i,y+h+i,color);
+            g.fill(x-i,y-i+1,x-i+1,y+h+i-1,color);
+            g.fill(x+w+i-1,y-i+1,x+w+i,y+h+i-1,color);
+        }
+        g.fill(x-2,y-2,x+w+2,y+h+2,0xff000000|TvTint.mix(0x273044,rgb,.72));
         g.fill(x,y,x+w,y+h,0xff000000);
         if (feeds.any()) feeds.drawTv(g,show,x,y,w,h);
         else g.text(font,title.getString(),x+8,y+8,0xffffffff,false);

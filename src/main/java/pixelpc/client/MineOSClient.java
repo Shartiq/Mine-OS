@@ -34,6 +34,8 @@ public final class MineOSClient implements ClientModInitializer {
                 Minetify.INSTANCE.disconnect();
             });
         EntityRendererRegistry.register(Seat.TYPE,NoopRenderer::new);
+        net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry.register(
+            pixelpc.TvDisplay.type,context->new TvGlowRenderer());
         ClientPlayNetworking.registerGlobalReceiver(Minecord.Message.TYPE, (line, context) -> {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(line);
         });
@@ -45,6 +47,10 @@ public final class MineOSClient implements ClientModInitializer {
             if (context.client().screen instanceof DesktopScreen desktop) desktop.receive(packet);
         });
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
+            if (packet.action().equals("tvGlow")) {
+                TvGlowRenderer.receive(context.client(),packet);
+                return;
+            }
             if (packet.action().equals("tvGames")) {
                 ConsoleScreen.open(context.client(),packet);
                 return;

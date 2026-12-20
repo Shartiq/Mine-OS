@@ -38,7 +38,7 @@ public final class PixelPC implements ModInitializer {
             part.bind(item);
         }
         register("atm",AtmBlock::new);
-        register("television",TelevisionBlock::new);
+        TvDisplay.register(register("television",TelevisionBlock::new));
         register("speaker",AccessoryBlock.Speaker::new);
         register("microphone",AccessoryBlock.Microphone::new);
         register("console",AccessoryBlock.Console::new);

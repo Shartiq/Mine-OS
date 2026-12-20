@@ -23,6 +23,8 @@ try {
     if ($LASTEXITCODE) { throw 'TV remote checks failed' }
     java -ea:pixelpc... -cp "build/tv-tests;$cp" pixelpc.TvBulletinTest
     if ($LASTEXITCODE) { throw 'TV bulletin checks failed' }
+    java -ea:pixelpc... -cp "build/tv-tests;$cp" pixelpc.TvTintTest
+    if ($LASTEXITCODE) { throw 'TV tint checks failed' }
     java -ea:pixelpc... -cp "build/tv-tests;$cp" pixelpc.LiveTvTest
     if ($LASTEXITCODE) { throw 'TV checks failed' }
     java -ea:pixelpc... -cp "build/tv-tests;$cp" pixelpc.client.apps.minecord.TvSignalTest

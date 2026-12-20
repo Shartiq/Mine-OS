@@ -20,7 +20,7 @@ final class LiveTv {
     private static final class Show {
         final Screen screen;
         final UUID id=UUID.randomUUID();
-        long last;
+        long last,nextTint;
         Show(Screen screen) { this.screen=screen; last=screen.level.getGameTime(); }
         boolean live() { return screen.valid() && screen.level.getGameTime()-last<60; }
     }
@@ -72,9 +72,16 @@ final class LiveTv {
         var screen=new Screen(level,pos);
         for (var host:List.copyOf(shows.keySet())) if (shows.get(host).screen.equals(screen)) stop(host);
     }
+    private static void tint(Screen screen,int rgb) {
+        String target=Long.toString(screen.pos.asLong()),value=Integer.toString(rgb);
+        for (var player:screen.level.players()) {
+            if (screen.pos.closerToCenterThan(player.position(),16)) send(player,"tvGlow",target,value);
+        }
+    }
     static void stop(ServerPlayer host) {
         var show=shows.remove(host);
         if (show==null) return;
+        tint(show.screen,TvTint.STATIC);
         send(host,"tvState","off","");
         viewers.entrySet().removeIf(entry->{
             if (entry.getValue()!=show) return false;
@@ -87,6 +94,10 @@ final class LiveTv {
         if (show==null) return;
         if (!show.live()) { stop(host); return; }
         show.last=show.screen.level.getGameTime();
+        if (show.last>=show.nextTint) {
+            show.nextTint=show.last+5;
+            tint(show.screen,TvTint.average(verified.pixels()));
+        }
         var packet=new VideoFrame(show.id,"!tv",verified.pixels());
         viewers.forEach((viewer,sub)->{
             if (sub==show && show.screen.near(viewer)) ServerPlayNetworking.send(viewer,packet);
