@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.70.0
+# Mine-OS · Pixel PC 0.71.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,19 +6,21 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.70.0
+## What's new in 0.71.0
 
-Malyxon's 28 Blockbench models are now part of Mine-OS. The ATM stocks 45 items. Prices below are in Emers.
+An empty chassis no longer powers monitors. Assemble a motherboard, CPU, RAM and GPU at the bench before switching it on. The open case shows the same components on the bench and after placement. Existing PCs rebuild their previews from saved parts.
+
+Malyxon's 28 Blockbench models are part of Mine-OS. The ATM stocks 45 items. Prices below are in Emers.
 
 | Hardware | Basic | Standard | Pro |
 | --- | --- | --- | --- |
-| Keyboard | XP · 2 | EN · 4 | Black Gold 75 · 14 |
-| Mouse | Wired · 1 | X2 · 3 | HyperBlock · 12 |
-| Microphone | Desk Mic · 4 | VoxBlock Desk · 10 | VoxBlock RGB · 28 |
-| Case | Classic Tower · 6 | Shadow Glass · 10 | Prism V10 · 32 |
-| Monitor | CraftJitsu LCD · 9 | Mine-OS Display · 15 | MG Display · 42 |
+| Keyboard | XP · 10 | EN · 20 | Black Gold 75 · 70 |
+| Mouse | Wired · 5 | HyperBlock · 20 | X2 · 60 |
+| Microphone | Desk Mic · 20 | VoxBlock Desk · 50 | VoxBlock RGB · 140 |
+| Case | Classic Tower · 30 | Shadow Glass · 50 | Prism V10 · 160 |
+| Monitor | CraftJitsu LCD · 45 | MG Display · 95 | Mine-OS Display · 210 |
 
-Mix keyboards and mice on any monitor or mat. Breaking a mixed setup returns the exact parts. The standard keyboard and mouse still form the original desk kit. Existing saves keep standard attachments. Cases fit the same components and preserve the assembled hardware. Performance depends on the installed parts.
+Mix keyboards and mice on any monitor or mat. Breaking a mixed setup returns the exact parts. The EN keyboard and Mouse X2 still form the original desk kit. Existing saves keep standard attachments. Cases fit the same components and preserve the assembled hardware. Performance depends on the installed parts.
 
 Minecord uses the best microphone within three blocks. Desk Mic simulates low fidelity, VoxBlock Desk uses 12-bit audio and VoxBlock RGB passes through the original 16-bit voice signal. ArcPad is a decorative controller. BlockVault Blue 500 GB and DeepByte Orca 3 TB join the existing drives.
 
@@ -142,7 +144,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.70.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.71.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -191,10 +193,10 @@ Craft an ATM and a PC assembly bench. These are the only two Mine-OS recipes. Bo
 | ATM | Iron ingot, glass pane, iron ingot | Redstone, emerald, redstone | Iron ingot, hopper, iron ingot |
 | Assembly bench | Iron ingot, copper ingot, iron ingot | Redstone, crafting table, redstone | Iron ingot, empty, iron ingot |
 
-Sign in or register at the ATM. Sell resources for Emers, then open **Mine-OS**. A retro computer costs 25 Ɛ. For a modular workstation, buy the following for 110 Ɛ in total.
+Sign in or register at the ATM. Sell resources for Emers, then open **Mine-OS**. A retro computer costs 125 Ɛ. For a modular workstation, buy the following for 730 Ɛ in total.
 
-- Tower, Mini board, M1, 8 GB RAM, G4 and 128 GB HDD for 66 Ɛ
-- Monitor, keyboard and mouse kit with mat, chair and three desk sections for 44 Ɛ
+- Tower, Mini board, M1, 8 GB RAM, G4 and 128 GB HDD for 330 Ɛ
+- Mine-OS Display, desk kit with mat, chair and three desk sections for 400 Ɛ
 
 At the bench, insert the tower, Mini board, M1, RAM and G4 in that order. Collect the assembled tower with an empty hand. Insert the HDD after placement with the power off. This build supports Lite and Standard. After installing Lite, restart and check that the OS selection persists.
 
@@ -398,7 +400,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.70.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.71.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

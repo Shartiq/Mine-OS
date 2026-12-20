@@ -29,8 +29,8 @@ public record PcSpecs(int cpu,int ram,int gpu,Medium disk,Edition installed) {
         var pc=new PcSpecs(data&15,(data>>>4)&255,(data>>>12)&255,id==0?null:Medium.values()[id-1]);
         return os==0?pc:pc.withSystem(Edition.values()[os-1]);
     }
-    public String processor() { return retro()?"Pixel 486":cpu==0?"Legacy":"PixelCore M"+cpu; }
-    public String graphics() { return retro()?"VGA 2D":gpu==0?"iGPU":"Prism G"+gpu+" · "+gpu+" GB"; }
+    public String processor() { return retro()?"Pixel 486":cpu==0?"Legacy":switch(cpu) { case 1 -> "i3-12100F"; case 2 -> "i5-12400F"; default -> "i7-12700K"; }; }
+    public String graphics() { return retro()?"VGA 2D":gpu==0?"iGPU":switch(gpu) { case 4 -> "MCI Aero"; case 8 -> "RTX Dual"; default -> "RTX Trio"; }+" · "+gpu+" GB"; }
     public String storage() { return disk==null?(retro()?"IDE":"ROM"):disk.label(); }
 
     private int cpuCost() { return retro()?16:switch(cpu) { case 3 -> 2; case 2 -> 4; case 1 -> 7; default -> 10; }; }

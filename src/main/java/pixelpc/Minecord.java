@@ -56,7 +56,7 @@ public final class Minecord {
             return p.level()==pc.level && p.isAlive() && !p.isRemoved() && p.mayBuild()
                 && p.getChatVisibility()==ChatVisiblity.FULL
                 && pc.level.hasChunkAt(pc.pos) && pc.level.hasChunkAt(speaker)
-                && Hardware.usable(pc.level.getBlockState(pc.pos))
+                && Hardware.usable(pc.level,pc.pos)
                 && pc.level.getBlockState(speaker).getBlock() instanceof AccessoryBlock.Speaker;
         }
     }
@@ -143,7 +143,7 @@ public final class Minecord {
             if (user.level()!=level || !user.isAlive() || user.isRemoved() || !user.mayBuild()
                     || !user.isWithinBlockInteractionRange(pos,1.0)) return false;
             var state = level.getBlockState(pos);
-            return Hardware.usable(state) && (!ComputerBlock.laptop(state) && (machine==null || machine.address()==null)
+            return Hardware.usable(level,pos) && (!ComputerBlock.laptop(state) && (machine==null || machine.address()==null)
                 || level.getBlockEntity(pos)==machine);
         }
     }
@@ -781,23 +781,12 @@ public final class Minecord {
         // Pre-drive saves may have no block entity until the first upgrade.
         if (bay==null) {
             BlockPos location=s.pos;
-            if (Hardware.monitor(s.level.getBlockState(location))) {
-                for (var dir:net.minecraft.core.Direction.values()) {
-                    var candidate=s.pos.relative(dir);
-                    var state=s.level.getBlockState(candidate);
-                    if (state.getBlock() instanceof Hardware.Tower && state.getValue(ComputerBlock.LIT)) {
-                        location=candidate;
-                        break;
-                    }
-                }
-            }
-            var state=s.level.getBlockState(location);
-            if (!(state.getBlock() instanceof ComputerBlock || state.getBlock() instanceof Hardware.Tower)
+            if (!(s.level.getBlockState(location).getBlock() instanceof ComputerBlock)
                     || s.level.getBlockEntity(location)!=null) {
                 reply(user,"osError",s.token.toString(),"changed");
                 return;
             }
-            bay=new DriveBay(location,state);
+            bay=new DriveBay(location,s.level.getBlockState(location));
             s.level.setBlockEntity(bay);
         }
         if (!bay.installSystem(target)) { reply(user,"osError",s.token.toString(),"changed"); return; }

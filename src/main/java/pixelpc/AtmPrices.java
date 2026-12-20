@@ -58,13 +58,13 @@ public final class AtmPrices {
         SHOP=Collections.unmodifiableMap(shop);
         var equipment=new LinkedHashMap<String,Integer>();
         // Fixed prices in whole Emers, grouped in display order.
-        for (String entry:List.of("computer:25","minebook_go:125","minebook_one:275","minebook_pro:550",
-                "desk:4","chair:8","monitor_basic:9","monitor:15","monitor_pro:42",
-                "keyboard_basic:2","keyboard:4","keyboard_pro:14","mouse_basic:1","mouse:3","mouse_pro:12","desk_mat:2","desk_kit:9",
-                "tower_basic:6","tower:10","tower_pro:32","board_mini:12","board_pro:35","cpu_m1:15","cpu_m2:45","cpu_m3:110",
-                "ram_8:6","ram_16:15","ram_32:35","gpu_4:18","gpu_8:55","gpu_16:140",
-                "hdd_128:5","hdd_500:11","hdd_512:12","hdd_3072:42","ssd_256:22","ssd_1024:60",
-                "webcam:8","microphone_basic:4","microphone:10","microphone_pro:28","speaker:7","console:35","arcpad:6","disc:3")) {
+        for (String entry:List.of("computer:125","minebook_go:625","minebook_one:1375","minebook_pro:2750",
+                "desk:20","chair:40","monitor_basic:45","monitor:210","monitor_pro:95",
+                "keyboard_basic:10","keyboard:20","keyboard_pro:70","mouse_basic:5","mouse:60","mouse_pro:20","desk_mat:10","desk_kit:90",
+                "tower_basic:30","tower:50","tower_pro:160","board_mini:60","board_pro:175","cpu_m1:75","cpu_m2:225","cpu_m3:550",
+                "ram_8:30","ram_16:75","ram_32:175","gpu_4:90","gpu_8:275","gpu_16:700",
+                "hdd_128:25","hdd_500:55","hdd_512:60","hdd_3072:210","ssd_256:110","ssd_1024:300",
+                "webcam:40","microphone_basic:20","microphone:50","microphone_pro:140","speaker:35","console:175","arcpad:30","disc:15")) {
             String[] pair=entry.split(":");
             equipment.put("pixelpc:"+pair[0],100*Integer.parseInt(pair[1]));
         }

@@ -36,7 +36,29 @@ final class DriveBay extends BlockEntity {
         type=Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
             Identifier.fromNamespaceAndPath("pixelpc","drive_bay"),
             FabricBlockEntityTypeBuilder.create(DriveBay::new,blocks).build());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((entity,level)->{
+            if (entity instanceof DriveBay bay && bay.visualState()!=bay.getBlockState())
+                level.scheduleTick(bay.getBlockPos(),bay.getBlockState().getBlock(),1);
+        });
     }
+    // Reconstruct block models from saved parts, including worlds predating the layout properties.
+    BlockState visualState() {
+        var state=getBlockState();
+        if (state.getBlock() instanceof AssemblyBlock)
+            return state.setValue(AssemblyBlock.STEP,rig.stage()).setValue(AssemblyBlock.CASE,rig.chassis())
+                .setValue(AssemblyBlock.CPU,rig.chip()).setValue(AssemblyBlock.GPU,rig.card());
+        if (!(state.getBlock() instanceof Hardware.Tower)) return state;
+        return state.setValue(ComputerBlock.LIT,rig.ready() && state.getValue(ComputerBlock.LIT))
+            .setValue(Hardware.VIEW,rig.ready()?rig.card()+1:0)
+            .setValue(Hardware.Tower.LAYOUT,rig.chip()+(rig.stage()==7?3:0));
+    }
+
+    static DriveBay running(net.minecraft.world.level.BlockGetter world,BlockPos pos) {
+        var state=world.getBlockState(pos);
+        return state.getBlock() instanceof Hardware.Tower && state.getValue(ComputerBlock.LIT)
+            && world.getBlockEntity(pos) instanceof DriveBay bay && bay.rig.ready()?bay:null;
+    }
+
     private UUID portableId;
     final MineBook.Heat heat=new MineBook.Heat();
     MineBook model() {
@@ -174,11 +196,10 @@ final class DriveBay extends BlockEntity {
         if (Hardware.monitor(level.getBlockState(pos))) {
             for (var dir:Direction.values()) {
                 var p=pos.relative(dir);
-                if (level.getBlockState(p).getBlock() instanceof Hardware.Tower
-                        && level.getBlockState(p).getValue(ComputerBlock.LIT)
-                        && level.getBlockEntity(p) instanceof DriveBay bay) {
+                var bay=running(level,p);
+                if (bay!=null) {
                     if (!bay.disk.isEmpty()) return bay;
-                    if (fallback==null || !fallback.rig.ready() && bay.rig.ready()) fallback=bay;
+                    if (fallback==null) fallback=bay;
                 }
             }
         }

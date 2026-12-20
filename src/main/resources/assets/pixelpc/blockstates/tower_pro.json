@@ -3,7 +3,7 @@
     {
       "when": {
         "facing": "north",
-        "lit": "false"
+        "view": "0|4|5|6|7"
       },
       "apply": {
         "model": "pixelpc:block/tower_pro",
@@ -13,7 +13,19 @@
     {
       "when": {
         "facing": "north",
-        "lit": "true"
+        "lit": "false",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro_open",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lit": "true",
+        "view": "1|2|3"
       },
       "apply": {
         "model": "pixelpc:block/tower_pro_on0",
@@ -22,62 +34,44 @@
     },
     {
       "when": {
-        "facing": "east",
-        "lit": "false"
+        "facing": "north",
+        "view": "1|2|3"
       },
       "apply": {
-        "model": "pixelpc:block/tower_pro",
-        "y": 90
+        "model": "pixelpc:block/pc_board",
+        "y": 0
       }
     },
     {
       "when": {
-        "facing": "east",
-        "lit": "true"
+        "facing": "north",
+        "view": "1|2|3"
       },
       "apply": {
-        "model": "pixelpc:block/tower_pro_on0",
-        "y": 90
+        "model": "pixelpc:block/pc_ram0",
+        "y": 0
       }
     },
     {
       "when": {
-        "facing": "south",
-        "lit": "false"
+        "facing": "north",
+        "layout": "3|4|5",
+        "view": "1|2|3"
       },
       "apply": {
-        "model": "pixelpc:block/tower_pro",
-        "y": 180
+        "model": "pixelpc:block/pc_ram1",
+        "y": 0
       }
     },
     {
       "when": {
-        "facing": "south",
-        "lit": "true"
+        "facing": "north",
+        "layout": "0|3",
+        "view": "1|2|3"
       },
       "apply": {
-        "model": "pixelpc:block/tower_pro_on0",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "lit": "false"
-      },
-      "apply": {
-        "model": "pixelpc:block/tower_pro",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "lit": "true"
-      },
-      "apply": {
-        "model": "pixelpc:block/tower_pro_on0",
-        "y": 270
+        "model": "pixelpc:block/pc_chip0",
+        "y": 0
       }
     },
     {
@@ -93,10 +87,32 @@
     {
       "when": {
         "facing": "north",
+        "layout": "1|4",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
         "view": "2"
       },
       "apply": {
         "model": "pixelpc:block/pc_graphics1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "layout": "2|5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip2",
         "y": 0
       }
     },
@@ -113,10 +129,95 @@
     {
       "when": {
         "facing": "east",
+        "view": "0|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "false",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "true",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro_on0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_board",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_ram0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "layout": "3|4|5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_ram1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "layout": "0|3",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
         "view": "1"
       },
       "apply": {
         "model": "pixelpc:block/pc_graphics0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "layout": "1|4",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip1",
         "y": 90
       }
     },
@@ -133,6 +234,17 @@
     {
       "when": {
         "facing": "east",
+        "layout": "2|5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
         "view": "3"
       },
       "apply": {
@@ -143,10 +255,95 @@
     {
       "when": {
         "facing": "south",
+        "view": "0|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "false",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "true",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro_on0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_board",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_ram0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "layout": "3|4|5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_ram1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "layout": "0|3",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
         "view": "1"
       },
       "apply": {
         "model": "pixelpc:block/pc_graphics0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "layout": "1|4",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip1",
         "y": 180
       }
     },
@@ -163,11 +360,96 @@
     {
       "when": {
         "facing": "south",
+        "layout": "2|5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
         "view": "3"
       },
       "apply": {
         "model": "pixelpc:block/pc_graphics2",
         "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "view": "0|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "false",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "true",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_pro_on0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_board",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_ram0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "layout": "3|4|5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_ram1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "layout": "0|3",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip0",
+        "y": 270
       }
     },
     {
@@ -183,10 +465,32 @@
     {
       "when": {
         "facing": "west",
+        "layout": "1|4",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
         "view": "2"
       },
       "apply": {
         "model": "pixelpc:block/pc_graphics1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "layout": "2|5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/pc_chip2",
         "y": 270
       }
     },

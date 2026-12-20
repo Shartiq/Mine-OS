@@ -23,13 +23,16 @@ import net.minecraft.world.phys.BlockHitResult;
 
 final class AssemblyBlock extends HorizontalDirectionalBlock implements EntityBlock {
     static final IntegerProperty STEP=IntegerProperty.create("step",0,7);
+    static final IntegerProperty CASE=IntegerProperty.create("chassis",0,2);
+    static final IntegerProperty CPU=IntegerProperty.create("cpu",0,2);
+    static final IntegerProperty GPU=IntegerProperty.create("gpu",0,2);
     AssemblyBlock(Properties props) {
         super(props);
         registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(STEP,0));
     }
     @Override protected MapCodec<AssemblyBlock> codec() { return simpleCodec(AssemblyBlock::new); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
-        b.add(FACING,STEP);
+        b.add(FACING,STEP,CASE,CPU,GPU);
     }
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         return defaultBlockState().setValue(FACING,ctx.getHorizontalDirection().getOpposite());
@@ -44,6 +47,10 @@ final class AssemblyBlock extends HorizontalDirectionalBlock implements EntityBl
             Player player,BlockHitResult hit) {
         interact(level,pos,player,ItemStack.EMPTY);
         return InteractionResult.SUCCESS;
+    }
+    @Override protected void tick(BlockState state,net.minecraft.server.level.ServerLevel level,BlockPos pos,
+                                  net.minecraft.util.RandomSource random) {
+        if (level.getBlockEntity(pos) instanceof DriveBay bay) level.setBlockAndUpdate(pos,bay.visualState());
     }
     private void interact(Level level,BlockPos pos,Player player,ItemStack stack) {
         if (!(player instanceof ServerPlayer user) || !user.mayBuild()
@@ -63,7 +70,7 @@ final class AssemblyBlock extends HorizontalDirectionalBlock implements EntityBl
             if (!user.addItem(item)) user.drop(item,false);
         }
         bay.setChanged();
-        level.setBlockAndUpdate(pos,level.getBlockState(pos).setValue(STEP,rig.stage()));
+        level.setBlockAndUpdate(pos,bay.visualState());
         level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,0.75F+rig.stage()*0.1F);
         hint(user,message);
     }

@@ -2,8 +2,7 @@
   "multipart": [
     {
       "when": {
-        "facing": "north",
-        "step": "0|1|2|3|4|5|6|7"
+        "facing": "north"
       },
       "apply": {
         "model": "pixelpc:block/assembly_bench",
@@ -12,8 +11,136 @@
     },
     {
       "when": {
-        "facing": "east",
-        "step": "0|1|2|3|4|5|6|7"
+        "facing": "north",
+        "step": "2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_board",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "step": "4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_ram0",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "step": "5|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_ram1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "chassis": "0",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_open",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "cpu": "0",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip0",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "gpu": "0",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics0",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "chassis": "1",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_basic_open",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "cpu": "1",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "gpu": "1",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "chassis": "2",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_pro_open",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "cpu": "2",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip2",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "gpu": "2",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics2",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
       },
       "apply": {
         "model": "pixelpc:block/assembly_bench",
@@ -22,8 +149,136 @@
     },
     {
       "when": {
-        "facing": "south",
-        "step": "0|1|2|3|4|5|6|7"
+        "facing": "east",
+        "step": "2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_board",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_ram0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "step": "5|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_ram1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "chassis": "0",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "cpu": "0",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "gpu": "0",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "chassis": "1",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_basic_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "cpu": "1",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "gpu": "1",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "chassis": "2",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_pro_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "cpu": "2",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "gpu": "2",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
       },
       "apply": {
         "model": "pixelpc:block/assembly_bench",
@@ -32,8 +287,136 @@
     },
     {
       "when": {
-        "facing": "west",
-        "step": "0|1|2|3|4|5|6|7"
+        "facing": "south",
+        "step": "2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_board",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_ram0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "step": "5|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_ram1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "chassis": "0",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "cpu": "0",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "gpu": "0",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "chassis": "1",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_basic_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "cpu": "1",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "gpu": "1",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "chassis": "2",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_pro_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "cpu": "2",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "gpu": "2",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
       },
       "apply": {
         "model": "pixelpc:block/assembly_bench",
@@ -42,152 +425,12 @@
     },
     {
       "when": {
-        "facing": "north",
-        "step": "1|2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_case",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "step": "1|2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_case",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "step": "1|2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_case",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "step": "1|2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_case",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
-        "step": "2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_board",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "step": "2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_board",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "step": "2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_board",
-        "y": 180
-      }
-    },
-    {
-      "when": {
         "facing": "west",
         "step": "2|3|4|5|6|7"
       },
       "apply": {
-        "model": "pixelpc:block/assembly_board",
+        "model": "pixelpc:block/bench_pc_board",
         "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
-        "step": "3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_cpu",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "step": "3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_cpu",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "step": "3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_cpu",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "step": "3|4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_cpu",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
-        "step": "4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_ram",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "step": "4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_ram",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "step": "4|5|6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_ram",
-        "y": 180
       }
     },
     {
@@ -196,38 +439,8 @@
         "step": "4|5|6|7"
       },
       "apply": {
-        "model": "pixelpc:block/assembly_ram",
+        "model": "pixelpc:block/bench_pc_ram0",
         "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
-        "step": "5|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_second",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "step": "5|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_second",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "step": "5|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_second",
-        "y": 180
       }
     },
     {
@@ -236,47 +449,106 @@
         "step": "5|7"
       },
       "apply": {
-        "model": "pixelpc:block/assembly_second",
+        "model": "pixelpc:block/bench_pc_ram1",
         "y": 270
       }
     },
     {
       "when": {
-        "facing": "north",
-        "step": "6|7"
+        "facing": "west",
+        "chassis": "0",
+        "step": "1|2|3|4|5|6|7"
       },
       "apply": {
-        "model": "pixelpc:block/assembly_gpu",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "step": "6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_gpu",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "step": "6|7"
-      },
-      "apply": {
-        "model": "pixelpc:block/assembly_gpu",
-        "y": 180
+        "model": "pixelpc:block/bench_tower_open",
+        "y": 270
       }
     },
     {
       "when": {
         "facing": "west",
+        "cpu": "0",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "gpu": "0",
         "step": "6|7"
       },
       "apply": {
-        "model": "pixelpc:block/assembly_gpu",
+        "model": "pixelpc:block/bench_pc_graphics0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "chassis": "1",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_basic_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "cpu": "1",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "gpu": "1",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "chassis": "2",
+        "step": "1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_tower_pro_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "cpu": "2",
+        "step": "3|4|5|6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_chip2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "gpu": "2",
+        "step": "6|7"
+      },
+      "apply": {
+        "model": "pixelpc:block/bench_pc_graphics2",
         "y": 270
       }
     }

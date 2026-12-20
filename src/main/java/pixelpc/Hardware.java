@@ -51,6 +51,7 @@ public class Hardware extends HorizontalDirectionalBlock {
     private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(box(6.5,14.9,6,9.5,16,7.7));
 
     static final class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
+        static final IntegerProperty LAYOUT=IntegerProperty.create("layout",0,5);
         Tower(Properties properties) { super(properties,Kind.TOWER); }
         @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
                                          net.minecraft.world.entity.LivingEntity placer,ItemStack item) {
@@ -59,8 +60,7 @@ public class Hardware extends HorizontalDirectionalBlock {
                     && level.getBlockEntity(pos) instanceof DriveBay bay && bay.rig.empty()
                     && bay.rig.insert(item).isEmpty()) {
                 bay.setChanged();
-                int variant=switch (bay.rig.gpu()) { case 4 -> 1; case 8 -> 2; default -> 3; };
-                level.setBlockAndUpdate(pos,state.setValue(VIEW,variant));
+                level.setBlockAndUpdate(pos,bay.visualState());
             }
         }
         @Override protected MapCodec<Hardware> codec() { return simpleCodec(Tower::new); }
@@ -107,7 +107,7 @@ public class Hardware extends HorizontalDirectionalBlock {
         super(properties);
         this.kind=kind;
         this.grade=grade;
-        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,false).setValue(VIEW,0).setValue(DOCKED,Grade.NONE));
+        registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(LIT,false).setValue(VIEW,0));
         shapes=Shapes.rotateHorizontal(switch(kind) {
             case TOWER -> box(4.95,0,0.3,11.05,16,15.75);
             case MONITOR -> Shapes.or(box(3,0,6,13,0.5,12),box(7,0.5,7,9,7,9),
@@ -120,7 +120,9 @@ public class Hardware extends HorizontalDirectionalBlock {
 
     @Override protected MapCodec<Hardware> codec() { return simpleCodec(p -> new Hardware(p,kind,grade)); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
-        b.add(FACING,LIT,VIEW,DOCKED);
+        b.add(FACING,LIT,VIEW);
+        if (this instanceof Tower) b.add(Tower.LAYOUT);
+        else b.add(DOCKED);
     }
     @Override protected VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c) {
         var facing=s.getValue(FACING);
@@ -156,10 +158,14 @@ public class Hardware extends HorizontalDirectionalBlock {
         return (s.getBlock() instanceof ComputerBlock || monitor(s)) && s.getValue(LIT);
     }
 
-    private boolean powered(BlockGetter world,BlockPos pos) {
+    static boolean usable(Level level,BlockPos pos) {
+        var state=level.getBlockState(pos);
+        return usable(state) && (!monitor(state) || powered(level,pos));
+    }
+
+    private static boolean powered(BlockGetter world,BlockPos pos) {
         for (Direction dir:Direction.values()) {
-            var s=world.getBlockState(pos.relative(dir));
-            if (s.getBlock() instanceof Hardware h && h.kind==Kind.TOWER && s.getValue(LIT)) return true;
+            if (DriveBay.running(world,pos.relative(dir))!=null) return true;
         }
         return false;
     }
@@ -179,7 +185,9 @@ public class Hardware extends HorizontalDirectionalBlock {
     }
 
     @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random) {
-        if (state.getValue(VIEW)==4) level.setBlock(pos,state.setValue(VIEW,0),UPDATE_CLIENTS);
+        if (kind==Kind.TOWER && level.getBlockEntity(pos) instanceof DriveBay bay)
+            level.setBlockAndUpdate(pos,bay.visualState());
+        else if (state.getValue(VIEW)==4) level.setBlock(pos,state.setValue(VIEW,0),UPDATE_CLIENTS);
     }
 
     @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
@@ -187,7 +195,7 @@ public class Hardware extends HorizontalDirectionalBlock {
         if (kind==Kind.TOWER && PcPart.of(stack.getItem())!=null) {
             if (player instanceof ServerPlayer user && level.getBlockEntity(pos) instanceof DriveBay bay)
                 user.sendSystemMessage(bay.rig.ready()
-                    ?Component.literal("PixelCore M"+bay.rig.cpu()+"  /  RAM "+bay.rig.memory()+" GB  /  Prism G"+bay.rig.gpu())
+                    ?Component.literal(bay.specs().processor()+"  /  RAM "+bay.rig.memory()+" GB  /  "+bay.specs().graphics())
                     :Component.translatable("gui.pixelpc.pc.bench"),true);
             return InteractionResult.SUCCESS;
         }
@@ -263,7 +271,12 @@ public class Hardware extends HorizontalDirectionalBlock {
             return DriveBay.eject(level,pos,player);
         if (player instanceof ServerPlayer user && user.mayBuild()) {
             if (kind==Kind.TOWER) {
-                level.setBlockAndUpdate(pos,state.cycle(LIT));
+                if (!(level.getBlockEntity(pos) instanceof DriveBay bay) || !bay.rig.ready()) {
+                    if (state.getValue(LIT)) level.setBlockAndUpdate(pos,state.setValue(LIT,false).setValue(VIEW,0));
+                    user.sendSystemMessage(Component.translatable("gui.pixelpc.pc.bench"),true);
+                    return InteractionResult.SUCCESS;
+                }
+                level.setBlockAndUpdate(pos,bay.visualState().cycle(LIT));
                 level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.6F,state.getValue(LIT)?0.6F:1.2F);
             } else if (user.isShiftKeyDown() && user.getMainHandItem().isEmpty()
                     && (state.getValue(DOCKED)!=Grade.NONE || state.getValue(CAMERA) || state.getValue(PAD) || state.getValue(MOUSE)!=Grade.NONE)) {
@@ -275,7 +288,7 @@ public class Hardware extends HorizontalDirectionalBlock {
                         if (!user.addItem(part)) user.drop(part,false);
                     }
                 }
-            } else if (!state.getValue(LIT)) {
+            } else if (!state.getValue(LIT) || !powered(level,pos)) {
                 user.sendSystemMessage(Component.translatable("gui.pixelpc.connect"),true);
             } else if (ServerPlayNetworking.canSend(user,OpenComputer.TYPE)) {
                 Minecord.open(user,pos,state.getValue(VIEW)==4);

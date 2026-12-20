@@ -144,6 +144,55 @@ def layer(name, facing, angle=0, **when):
     return {"when":{"facing":facing,**when},"apply":apply(name,90*directions.index(facing)+angle)}
 
 
+def laid_flat(pair):
+    # Rotate the open case about Z. The bench and the standing PC share all mount points.
+    obj, mesh = copy.deepcopy(pair)
+    def turn(v):
+        x,y,z = v
+        return [14.8-0.86*y, 13+(x-5)*0.47, 8+(z-8)*0.86]
+    for i in range(0,len(mesh),5):
+        mesh[i:i+3] = [c/16 for c in turn([k*16 for k in mesh[i:i+3]])]
+    sides = {"east":"up","up":"west","west":"down","down":"east","north":"north","south":"south"}
+    for part in obj["elements"]:
+        p,q = turn(part["from"]),turn(part["to"])
+        part["from"],part["to"] = [list(map(op,p,q)) for op in (min,max)]
+        if "rotation" in part:
+            r = part["rotation"]
+            r["origin"] = turn(r["origin"])
+            if r["axis"]=="y":
+                r["angle"] *= -1
+            r["axis"] = {"x":"y","y":"x","z":"z"}[r["axis"]]
+        for side,face in part["faces"].items():
+            face["rotation"] = 90 if side=="north" else 270
+        part["faces"] = {sides[k]:v for k,v in part["faces"].items()}
+    return obj,mesh
+
+
+def mounted(name,pair):
+    emit(name,pair)
+    emit("bench_"+name,laid_flat(pair))
+
+
+def hardware_layer(name, boxes):
+    obj = {"parent":"minecraft:block/block","textures":{"particle":"pixelpc:block/metal"},"elements":[]}
+    for tex,lo,hi in boxes:
+        obj["textures"][tex]="pixelpc:block/"+tex
+        obj["elements"].append({"from":lo,"to":hi,"faces":{
+            side:{"texture":"#"+tex,"uv":[0,0,16,16]} for side in directions+("up","down")}})
+    mounted(name,(obj,[]))
+
+
+hardware_layer("pc_board",[
+    ("graphite",[5.12,4.85,6.87],[5.58,12.95,13.65]),
+    ("cpu_board",[5.58,4.85,6.87],[5.85,12.95,13.65]),
+    ("cpu_contacts",[5.85,8.86,9.28],[6.07,12.46,12.88]),
+    ("graphite",[5.85,5.33,7.2],[6.42,5.78,13.37])])
+for i,z in enumerate((7.25,8.23)):
+    hardware_layer("pc_ram"+str(i),[
+        ("graphite",[5.85,8.71,z],[7.61,12.63,z+0.54]),
+        ("pc_trim0",[7.61,8.71,z],[7.75,12.63,z+0.54])])
+
+
 # Free meshes use local vertices around an element origin. Fit inventory models
 # independently of physical drive capacity and the CPU/GPU performance tiers.
 for name, source, title in [
@@ -164,14 +213,21 @@ for name, source, title in [
     display = view(0.96, 18 if name.startswith("gpu") else 64, 12, 8)
     emit(name, model(name,doc,skin,fitted(doc,size,(8,8-height,8)),display), "item")
     register(name,title,item=True)
+    transform = fitted(doc,1)
     if name.startswith("gpu_"):
-        # Fit the installed GPU against the tower side, with the fan face out.
-        transform = fitted(doc,1)
+        # Fan face points out of the side window. Keep the card inside the narrowest case.
+        scale = min(6.46/dims[0],3.34/dims[1])
         def panel(vertex):
-            x,y,z=transform(vertex)
-            return [10.75+(z-8)*0.6, 3+y*4.5/dims[1], 8.5-(x-8)*10/dims[0]]
+            x,y,z = transform(vertex)
+            return [6.38+(z-8+dims[2]/2)*scale, 5+y*scale, 13.43-(x-8+dims[0]/2)*scale]
         panel_id = "pc_graphics" + str(["gpu_4","gpu_8","gpu_16"].index(name))
-        emit(panel_id,model(panel_id,doc,skin,panel,display))
+        mounted(panel_id,model(panel_id,doc,skin,panel,display))
+    elif name.startswith("cpu_"):
+        def socket(vertex):
+            x,y,z = transform(vertex)
+            return [6.07+y*0.42/dims[1],10.66-(x-8)*3.31/dims[2],11.08+(z-8)*3.31/dims[2]]
+        chip_id = "pc_chip"+str(int(name[-1])-1)
+        mounted(chip_id,model(chip_id,doc,skin,socket,display))
 
 for name, source, title, size in [
     ("console","voxel_arc_slim_digital","Voxel Arc Slim Digital",1.55),
@@ -292,13 +348,36 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     point = fitted(doc,1) if source=="prism_v10" else lambda v:v
     base = model(name,doc,skin,point,view(0.83,22,213,7.5))
     emit(name,base)
-    on = copy.deepcopy(base)
+    # The original closed shell remains the inventory model and the empty block.
+    doc["elements"] = [e for e in doc["elements"] if e["name"] not in ("Vented cover","Smoke","Tempered glass","Fastener")]
+    shell = model(name,doc,skin,point,base[0]["display"])
+    mounted(name+"_open",shell)
+    on = copy.deepcopy(shell)
     on[0]["textures"]["running"]="pixelpc:block/aqua"
     on[0]["elements"].append({"from":[7.35,0.32,0.24],"to":[8.65,0.52,1.6],"light_emission":12,
         "faces":{side:{"texture":"#running","uv":[0,0,16,16]} for side in directions+("up","down")}})
     emit(name+"_on0",on)
-    state(name,[layer(name+suffix,d,lit=lit) for d in directions for lit,suffix in [("false",""),("true","_on0")]]
-          +[layer("pc_graphics"+str(i-1),d,view=str(i)) for d in directions for i in range(1,4)])
+    layers = []
+    for d in directions:
+        ready = {"view":"1|2|3"}
+        layers.extend([layer(name,d,view="0|4|5|6|7"),
+            layer(name+"_open",d,lit="false",**ready),layer(name+"_on0",d,lit="true",**ready),
+            layer("pc_board",d,**ready),layer("pc_ram0",d,**ready),
+            layer("pc_ram1",d,layout="3|4|5",**ready)])
+        for i in range(3):
+            layers.append(layer("pc_chip"+str(i),d,layout=f"{i}|{i+3}",**ready))
+            layers.append(layer("pc_graphics"+str(i),d,view=str(i+1)))
+    state(name,layers)
+
+layers = []
+for d in directions:
+    layers.extend([layer("assembly_bench",d),layer("bench_pc_board",d,step="2|3|4|5|6|7"),
+        layer("bench_pc_ram0",d,step="4|5|6|7"),layer("bench_pc_ram1",d,step="5|7")])
+    for i,case in enumerate(("tower","tower_basic","tower_pro")):
+        layers.append(layer("bench_"+case+"_open",d,chassis=str(i),step="1|2|3|4|5|6|7"))
+        layers.append(layer("bench_pc_chip"+str(i),d,cpu=str(i),step="3|4|5|6|7"))
+        layers.append(layer("bench_pc_graphics"+str(i),d,gpu=str(i),step="6|7"))
+state("assembly_bench",layers)
 
 tag = resources/"data/minecraft/tags/block/mineable/pickaxe.json"
 values = read(tag)

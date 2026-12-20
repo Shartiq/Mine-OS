@@ -84,7 +84,24 @@ public class DriveBayTest implements ModInitializer {
             add(bench.rig,"board_pro","cpu_m"+processor,"ram_32","ram_32","gpu_"+gpu);
             if (bench.rig.stage()!=7 || bench.rig.memory()!=64) throw new AssertionError("Pro limit");
             var tower=create("tower");
+            int card=gpu==4?0:gpu==8?1:2;
+            var preview=bench.visualState();
+            if (preview.getValue(AssemblyBlock.CPU)!=processor-1 || preview.getValue(AssemblyBlock.GPU)!=card
+                    || preview.getValue(AssemblyBlock.STEP)!=7) throw new AssertionError("Bench preview");
+            tower.setBlockState(tower.getBlockState().setValue(ComputerBlock.LIT,true));
+            var type=net.minecraft.world.level.BlockGetter.class;
+            var world=(net.minecraft.world.level.BlockGetter)java.lang.reflect.Proxy.newProxyInstance(
+                type.getClassLoader(),new Class<?>[]{type},(proxy,method,args)->switch (method.getName()) {
+                    case "getBlockState" -> tower.getBlockState();
+                    case "getBlockEntity" -> tower;
+                    default -> throw new AssertionError(method);
+                });
+            if (DriveBay.running(world,BlockPos.ZERO)!=null) throw new AssertionError("Empty tower powered monitor");
+            if (tower.visualState().getValue(ComputerBlock.LIT)) throw new AssertionError("Empty case powered");
             if (!tower.rig.insert(bench.rig.finish()).isEmpty()) throw new AssertionError("Placement");
+            if (!tower.visualState().getValue(ComputerBlock.LIT) || tower.visualState().getValue(Hardware.VIEW)!=card+1
+                    || tower.visualState().getValue(Hardware.Tower.LAYOUT)!=processor+2) throw new AssertionError("Tower layout");
+            if (DriveBay.running(world,BlockPos.ZERO)!=tower) throw new AssertionError("No monitor power");
             tower.install(item("ssd_256"));
             var copy=reload(tower,access);
             var actual=PcSpecs.unpack(copy.specs().pack());

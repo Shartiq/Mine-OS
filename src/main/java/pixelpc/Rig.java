@@ -17,6 +17,16 @@ final class Rig {
     boolean empty() { return slots.isEmpty(); }
     boolean ready() { return last()!=null && last().gpu(); }
     int stage() { return ready()?slots.size()+1:slots.size(); }
+    int chassis() {
+        if (empty()) return 0;
+        return switch (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(slots.getFirst().getItem()).getPath()) {
+            case "tower_basic" -> 1;
+            case "tower_pro" -> 2;
+            default -> 0;
+        };
+    }
+    int chip() { return slots.size()<3?0:part(2).size-1; }
+    int card() { return switch (gpu()) { case 8 -> 1; case 16 -> 2; default -> 0; }; }
     int cpu() { return ready()?part(2).size:0; }
     int gpu() { return ready()?last().size:0; }
     int memory() { return slots.stream().map(s->PcPart.of(s.getItem())).filter(p->p!=null && p.ram()).mapToInt(p->p.size).sum(); }

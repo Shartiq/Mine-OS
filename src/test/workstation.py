@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.70.0.jar") as jar:
+with ZipFile("dist/pixelpc-0.71.0.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -115,16 +115,23 @@ with ZipFile("dist/pixelpc-0.70.0.jar") as jar:
     assert "pixelpc/meshes/item/cpu_m1.bin" in jar.namelist()
     print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures and translations.")
     for face in directions:
-        for step in range(8):
-            layers=list(models("assembly_bench",dict(facing=face,step=str(step))))
-            assert len(layers)==[1,2,3,4,5,6,6,7][step]
-            assert ("assembly_second" in layers)==(step in (5,7))
-            assert ("assembly_gpu" in layers)==(step>=6)
-            assert all(prefix+"models/block/"+name+".json" in data for name in layers)
-        for view,lit in itertools.product(range(8),boolean):
-            layers=list(models("tower",dict(facing=face,view=str(view),lit=lit)))
-            assert layers[0]==("tower_on0" if lit=="true" else "tower")
-            assert layers[1:]==(["pc_graphics"+str(view-1)] if 1<=view<=3 else [])
+        for case,chassis in enumerate(("tower","tower_basic","tower_pro")):
+            for step,cpu,gpu in itertools.product(range(8),range(3),range(3)):
+                layers=list(models("assembly_bench",dict(facing=face,step=str(step),chassis=str(case),cpu=str(cpu),gpu=str(gpu))))
+                assert len(layers)==[1,2,3,4,5,6,6,7][step]
+                assert ("bench_"+chassis+"_open" in layers)==(step>0)
+                assert ("bench_pc_chip"+str(cpu) in layers)==(step>=3)
+                assert ("bench_pc_ram1" in layers)==(step in (5,7))
+                assert ("bench_pc_graphics"+str(gpu) in layers)==(step>=6)
+                assert all(prefix+"models/block/"+name+".json" in data for name in layers)
+            for view,lit,layout in itertools.product(range(8),boolean,range(6)):
+                layers=list(models(chassis,dict(facing=face,view=str(view),lit=lit,layout=str(layout))))
+                if 1<=view<=3:
+                    assert sorted(layers)==sorted([chassis+("_on0" if lit=="true" else "_open"),"pc_board","pc_ram0"]+(
+                        ["pc_ram1"] if layout>=3 else [])+["pc_chip"+str(layout%3),"pc_graphics"+str(view-1)])
+                else:
+                    assert layers==[chassis]
+                assert all(prefix+"models/block/"+name+".json" in data for name in layers)
     assert data["data/pixelpc/recipe/assembly_bench.json"]["result"]["id"]=="pixelpc:assembly_bench"
     assert data["data/pixelpc/loot_table/blocks/assembly_bench.json"]["pools"][0]["entries"][0]["name"]=="pixelpc:assembly_bench"
     assert "pixelpc:assembly_bench" in data["data/minecraft/tags/block/mineable/pickaxe.json"]["values"]
@@ -159,6 +166,22 @@ with ZipFile("dist/pixelpc-0.70.0.jar") as jar:
         assert prefix+"textures/"+tex+".png" in jar.namelist()
         for x,y,z,u,v in struct.iter_unpack(">fffff", blob[4:]):
             assert all(math.isfinite(k) and -0.01 <= k <= 1.01 for k in (x,y,z,u,v)), file
+    # Cards and chips must stay inside the opening shared by all three cases.
+    widths = []
+    for part in ("pc_graphics","pc_chip"):
+        for index in range(3):
+            name = f"pixelpc/meshes/block/{part}{index}.bin"
+            vertices = list(struct.iter_unpack(">fffff", jar.read(name)[4:]))
+            assert all(5.8 <= x*16 <= 10.5 and 4.7 <= y*16 <= 13 and 6.7 <= z*16 <= 13.6
+                       for x,y,z,u,v in vertices), name
+            if part=="pc_graphics":
+                widths.append(max(p[2] for p in vertices)-min(p[2] for p in vertices))
+            flat = jar.read(name.replace("/block/", "/block/bench_"))
+            for placed,bench in zip(vertices,struct.iter_unpack(">fffff",flat[4:]),strict=True):
+                x,y,z,u,v = placed
+                expected = ((14.8-0.86*y*16)/16,(13+(x*16-5)*0.47)/16,(8+(z*16-8)*0.86)/16,u,v)
+                assert all(abs(a-b)<1e-6 for a,b in zip(bench,expected)), name
+    assert widths[0]<widths[1]<widths[2]
     assert len([n for n in jar.namelist() if n.startswith(prefix+"textures/block/bb_") and n.endswith(".png")]) == 28
 
     grades = {"false":None,"true":"","basic":"_basic","pro":"_pro"}
