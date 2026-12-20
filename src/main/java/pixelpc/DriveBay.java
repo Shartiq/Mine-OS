@@ -48,6 +48,10 @@ final class DriveBay extends BlockEntity {
             return state.setValue(AssemblyBlock.STEP,rig.stage()).setValue(AssemblyBlock.CASE,rig.chassis())
                 .setValue(AssemblyBlock.CPU,rig.chip()).setValue(AssemblyBlock.GPU,rig.card());
         if (!(state.getBlock() instanceof Hardware.Tower)) return state;
+        if (state.getBlock() instanceof Hardware.Prism) {
+            var model=models.get(disk.getItem());
+            state=state.setValue(Hardware.Prism.DRIVE,model==null?0:model.ordinal()+1);
+        }
         return state.setValue(ComputerBlock.LIT,rig.ready() && state.getValue(ComputerBlock.LIT))
             .setValue(Hardware.VIEW,rig.ready()?rig.card()+1:0)
             .setValue(Hardware.Tower.LAYOUT,rig.chip()+(rig.stage()==7?3:0));
@@ -205,6 +209,12 @@ final class DriveBay extends BlockEntity {
         }
         return fallback;
     }
+    private void driveChanged() {
+        setChanged();
+        if (getBlockState().getBlock() instanceof Hardware.Prism && getLevel()!=null)
+            getLevel().setBlockAndUpdate(getBlockPos(),visualState());
+    }
+
     static InteractionResult insert(Level level,BlockPos pos,Player player,ItemStack stack) {
         if (player instanceof ServerPlayer user && user.mayBuild()) {
             var state=level.getBlockState(pos);
@@ -220,7 +230,7 @@ final class DriveBay extends BlockEntity {
                     if (!bay.disk.isEmpty()) message(user,"occupied");
                     else {
                         bay.install(stack);
-                        bay.setChanged();
+                        bay.driveChanged();
                         message(user,"inserted");
                     }
                 }
@@ -233,7 +243,7 @@ final class DriveBay extends BlockEntity {
             if (level.getBlockState(pos).getValue(ComputerBlock.LIT)) message(user,"powerOff");
             else if (level.getBlockEntity(pos) instanceof DriveBay bay && !bay.disk.isEmpty()) {
                 var item=bay.take();
-                bay.setChanged();
+                bay.driveChanged();
                 if (!user.addItem(item)) user.drop(item,false);
                 message(user,"ejected");
             } else message(user,"noDrive");

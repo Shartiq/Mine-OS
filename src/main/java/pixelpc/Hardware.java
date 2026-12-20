@@ -50,7 +50,7 @@ public class Hardware extends HorizontalDirectionalBlock {
     private static final BooleanProperty CAMERA=BooleanProperty.create("webcam");
     private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(box(6.5,14.9,6,9.5,16,7.7));
 
-    static final class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
+    static class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
         static final IntegerProperty LAYOUT=IntegerProperty.create("layout",0,5);
         Tower(Properties properties) { super(properties,Kind.TOWER); }
         @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
@@ -65,6 +65,17 @@ public class Hardware extends HorizontalDirectionalBlock {
         }
         @Override protected MapCodec<Hardware> codec() { return simpleCodec(Tower::new); }
         @Override public DriveBay newBlockEntity(BlockPos pos,BlockState state) { return new DriveBay(pos,state); }
+    }
+
+    static final class Prism extends Tower {
+        // Zero is an empty tray. Occupied slots use the same model IDs as PcSpecs.
+        static final IntegerProperty DRIVE=IntegerProperty.create("drive",0,Medium.values().length);
+        Prism(Properties properties) { super(properties); }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
+            super.createBlockStateDefinition(b);
+            b.add(DRIVE);
+        }
+        @Override protected MapCodec<Hardware> codec() { return simpleCodec(Prism::new); }
     }
 
     static final class Mat extends Hardware {

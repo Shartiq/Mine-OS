@@ -56,7 +56,7 @@ public final class PixelPC implements ModInitializer {
         var one=register("minebook_one",p -> new ComputerBlock.Laptop(p,MineBook.ONE));
         var pro=register("minebook_pro",p -> new ComputerBlock.Laptop(p,MineBook.PRO));
         var classic=register("tower_basic",Hardware.Tower::new);
-        var prism=register("tower_pro",Hardware.Tower::new);
+        var prism=register("tower_pro",Hardware.Prism::new);
         DriveBay.register(computer,tower,bench,go,one,pro,classic,prism);
         register("monitor_basic",Hardware.Monitor::new);
         register("monitor_pro",Hardware.Monitor::new);

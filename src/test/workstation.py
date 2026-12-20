@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.71.2.jar") as jar:
+with ZipFile("dist/pixelpc-0.71.3.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -167,6 +167,22 @@ with ZipFile("dist/pixelpc-0.71.2.jar") as jar:
         assert prefix+"textures/"+tex+".png" in jar.namelist()
         for x,y,z,u,v in struct.iter_unpack(">fffff", blob[4:]):
             assert all(math.isfinite(k) and -0.01 <= k <= 1.01 for k in (x,y,z,u,v)), file
+    drives = ("hdd_128","hdd_512","ssd_256","ssd_1024","hdd_500","hdd_3072")
+    for index,name in enumerate(drives,1):
+        drive = "prism_"+name
+        for face,lit,view in itertools.product(directions,boolean,range(4)):
+            state = dict(facing=face,lit=lit,view=str(view),layout="0")
+            empty = list(models("tower_pro",dict(state,drive="0")))
+            assert not any(layer.startswith(("prism_hdd","prism_ssd")) for layer in empty)
+            assert list(models("tower_pro",dict(state,drive=str(index))))==empty+([drive] if view else [])
+        obj = data[prefix+"models/block/"+drive+".json"]
+        if obj["elements"]:
+            points = [e[k] for e in obj["elements"] for k in ("from","to")]
+        else:
+            blob = jar.read("pixelpc/meshes/block/"+drive+".bin")
+            points = [(16*x,16*y,16*z) for x,y,z,u,v in struct.iter_unpack(">fffff",blob[4:])]
+        assert points and all(6.48<=x<=7.3 and 8.2<=y<=11.8 and 5.68<z<8.02 for x,y,z in points), name
+    print("Verified all six Prism V10 drives and empty trays across orientations and power states.")
     # Prism V10 has a rear-mounted horizontal card and a separate CPU fan.
     for form in ("tower_pro_open","tower_pro_on0","bench_tower_pro_open"):
         elements = data[prefix+"models/block/"+form+".json"]["elements"]

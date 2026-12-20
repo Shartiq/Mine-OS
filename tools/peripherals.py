@@ -212,10 +212,10 @@ def fan(frame,lo,hi,faces):
 
 prism_frame = [
     ("carbon",[5.51,4.91,5.6],[5.83,12.74,7.32]),
-    ("graphite",[5.83,8.14,5.89],[6.51,12.2,7.16]),
-    ("metal",[6.51,8.34,6.02],[6.63,11.99,7.03]),
-    ("carbon",[6.63,8.68,6.13],[6.69,11.86,6.92]),
-    ("pc_trim0",[6.63,8.45,6.15],[6.71,8.57,6.91]),
+    ("graphite",[5.83,7.96,5.61],[6.49,11.86,8.09]),
+    ("metal",[6.49,7.96,5.61],[6.79,11.86,5.68]),
+    ("metal",[6.49,7.96,8.02],[6.79,11.86,8.09]),
+    ("rubber",[6.49,8.01,6.33],[6.69,8.21,7.37]),
     ("rubber",[6.02,5.29,6.42],[6.29,8.14,6.7]),
     ("rubber",[6.02,5.28,6.7],[6.29,5.55,7.54]),
     ("graphite",[5.52,4.81,5.38],[10.39,5.14,14.69]),
@@ -247,6 +247,20 @@ for i in range(7):
 fan(cooler,[7.31,9.51,10.52],[7.79,12.47,13.48],("east",))
 
 
+# Keep this list in the same order as Medium, including the two original cuboid drives.
+prism_drives = ("hdd_128","hdd_512","ssd_256","ssd_1024","hdd_500","hdd_3072")
+for name in prism_drives[:2]:
+    drive = read(assets / f"models/item/{name}.json")
+    sides = dict(north="east",east="south",south="west",west="north",up="up",down="down")
+    for element in drive["elements"]:
+        x,y,z = element["from"]
+        X,Y,Z = element["to"]
+        element["from"] = [6.49+(10-Z)*0.16,8.21+(y-1)*0.22,6.85+(x-8)*0.185]
+        element["to"] = [6.49+(10-z)*0.16,8.21+(Y-1)*0.22,6.85+(X-8)*0.185]
+        element["faces"] = {sides[k]:v for k,v in element["faces"].items()}
+    emit("prism_"+name,(drive,[]))
+
+
 # Free meshes use local vertices around an element origin. Fit inventory models
 # independently of physical drive capacity and the CPU/GPU performance tiers.
 for name, source, title in [
@@ -268,6 +282,15 @@ for name, source, title in [
     emit(name, model(name,doc,skin,fitted(doc,size,(8,8-height,8)),display), "item")
     register(name,title,item=True)
     transform = fitted(doc,1)
+    if name in prism_drives:
+        # Face the label out (+X) and the connector down, preserving the drive's aspect ratio.
+        hdd = name.startswith("hdd")
+        scale = (3.25 if hdd else 2.92)/dims[2 if hdd else 0]
+        def tray(vertex):
+            x,y,z = transform(vertex)
+            length,width = (z-8,8-x) if hdd else (x-8,z-8)
+            return [6.49+y*scale,8.21+(dims[2 if hdd else 0]/2-length)*scale,6.85+width*scale]
+        emit("prism_"+name,model(name,doc,skin,tray,display))
     if name.startswith("gpu_"):
         # Fan face points out of the side window. Keep the card inside the narrowest case.
         scale = min(6.46/dims[0],3.34/dims[1])
@@ -435,6 +458,9 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
         for i in range(3):
             layers.append(layer(prefix+"chip"+str(i),d,layout=f"{i}|{i+3}",**ready))
             layers.append(layer(prefix+"graphics"+str(i),d,view=str(i+1)))
+        if name=="tower_pro":
+            layers.extend(layer("prism_"+drive,d,drive=str(i),**ready)
+                          for i,drive in enumerate(prism_drives,1))
     state(name,layers)
 
 layers = []

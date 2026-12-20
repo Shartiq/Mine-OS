@@ -128,6 +128,72 @@
     },
     {
       "when": {
+        "facing": "north",
+        "drive": "1",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_128",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "drive": "2",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_512",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "drive": "3",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_ssd_256",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "drive": "4",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_ssd_1024",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "drive": "5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_500",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "drive": "6",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_3072",
+        "y": 0
+      }
+    },
+    {
+      "when": {
         "facing": "east",
         "view": "0|4|5|6|7"
       },
@@ -254,6 +320,72 @@
     },
     {
       "when": {
+        "facing": "east",
+        "drive": "1",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_128",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "drive": "2",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_512",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "drive": "3",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_ssd_256",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "drive": "4",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_ssd_1024",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "drive": "5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_500",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "drive": "6",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_3072",
+        "y": 90
+      }
+    },
+    {
+      "when": {
         "facing": "south",
         "view": "0|4|5|6|7"
       },
@@ -380,6 +512,72 @@
     },
     {
       "when": {
+        "facing": "south",
+        "drive": "1",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_128",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "drive": "2",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_512",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "drive": "3",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_ssd_256",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "drive": "4",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_ssd_1024",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "drive": "5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_500",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "drive": "6",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_3072",
+        "y": 180
+      }
+    },
+    {
+      "when": {
         "facing": "west",
         "view": "0|4|5|6|7"
       },
@@ -501,6 +699,72 @@
       },
       "apply": {
         "model": "pixelpc:block/prism_graphics2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "drive": "1",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_128",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "drive": "2",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_512",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "drive": "3",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_ssd_256",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "drive": "4",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_ssd_1024",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "drive": "5",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_500",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "drive": "6",
+        "view": "1|2|3"
+      },
+      "apply": {
+        "model": "pixelpc:block/prism_hdd_3072",
         "y": 270
       }
     }
