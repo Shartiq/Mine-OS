@@ -218,8 +218,13 @@ prism_frame = [
     ("rubber",[6.49,8.01,6.33],[6.69,8.21,7.37]),
     ("rubber",[6.02,5.29,6.42],[6.29,8.14,6.7]),
     ("rubber",[6.02,5.28,6.7],[6.29,5.55,7.54]),
-    ("graphite",[5.52,4.81,5.38],[10.39,5.14,14.69]),
+    # Two rails leave the lower intakes open above the vented base.
+    ("graphite",[5.52,4.81,5.38],[6.54,5.14,14.69]),
+    ("graphite",[9.96,4.81,5.38],[10.39,5.14,14.69]),
     ("pc_trim1",[10.39,4.93,5.65],[10.43,5.03,14.46])]
+for z in (6.66,10.66):
+    fan(prism_frame,[6.42,5.14,z],[10.16,5.69,z+3.74],("up","down"))
+    prism_frame.append(("pc_trim0",[10.16,5.31,z+0.15],[10.21,5.46,z+3.59]))
 for z in (6.88,11.02):
     fan(prism_frame,[6.17,13.62,z],[9.91,14.12,z+3.74],("up","down"))
     prism_frame.append(("pc_trim0",[9.91,13.78,z+0.15],[9.95,13.91,z+3.59]))
@@ -366,7 +371,11 @@ for name, source, title in [
             x,y,z = transform(vertex)
             return [6.12+y*0.37/dims[1],10.99-(x-8)*2.75/dims[2],12+(z-8)*2.75/dims[2]]
         chip = model(chip_id,doc,skin,prism_socket,display)
-        windowed_part(chip_id[3:],combine(chip,cuboids(cooler)))
+        # On the bench the rotor follows the CPU. Once assembled its texture follows case power.
+        complete = combine(chip,cuboids(cooler))
+        mounted("shadow_"+chip_id[3:],shifted(complete,-0.55,-0.86))
+        emit("bench_prism_"+chip_id[3:],laid_flat(complete))
+        emit("prism_"+chip_id[3:],combine(chip,cuboids(cooler[:-1])))
 
 for name, source, title, size in [
     ("console","voxel_arc_slim_digital","Voxel Arc Slim Digital",1.55),
@@ -495,8 +504,18 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
         shell = combine(shell,cuboids(prism_frame))
     elif name=="tower":
         shell = combine(shell,cuboids(shadow_frame))
-    mounted(name+"_open",shell)
+    emit("bench_"+name+"_open",laid_flat(shell))
+    if name=="tower_pro":
+        shell = combine(shell,cuboids([cooler[-1]]))
+    emit(name+"_open",shell)
     on = copy.deepcopy(shell)
+    if name=="tower_pro":
+        on[0]["textures"]["pc_fan"]="pixelpc:block/prism_spin"
+        on[0]["textures"]["pc_trim0"]="pixelpc:block/aqua"
+        for part in on[0]["elements"]:
+            if any(face["texture"] in ("#pc_fan","#pc_trim0","#pc_trim1") for face in part["faces"].values()):
+                part["light_emission"]=9
+        save(assets/"textures/block/prism_spin.png.mcmeta",{"animation":{"frametime":1}})
     on[0]["textures"]["running"]="pixelpc:block/aqua"
     on[0]["elements"].append({"from":[7.35,0.32,0.24],"to":[8.65,0.52,1.6],"light_emission":12,
         "faces":{side:{"texture":"#running","uv":[0,0,16,16]} for side in directions+("up","down")}})

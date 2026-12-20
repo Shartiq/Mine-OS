@@ -17,7 +17,7 @@ def models(kind, state):
             yield part["apply"]["model"].split("/")[-1]
 
 
-with ZipFile("dist/pixelpc-0.71.4.jar") as jar:
+with ZipFile("dist/pixelpc-0.71.5.jar") as jar:
     assert jar.testzip() is None
 
     def unique(entries):
@@ -202,16 +202,30 @@ with ZipFile("dist/pixelpc-0.71.4.jar") as jar:
     for form in ("tower_pro_open","tower_pro_on0","bench_tower_pro_open"):
         elements = data[prefix+"models/block/"+form+".json"]["elements"]
         fans = [e for e in elements if any(f["texture"]=="#pc_fan" for f in e["faces"].values())]
-        assert len(fans)==3
-        if not form.startswith("bench"):
+        bench = form.startswith("bench")
+        powered = form=="tower_pro_on0"
+        assert len(fans)==(5 if bench else 6)
+        obj = data[prefix+"models/block/"+form+".json"]
+        assert obj["textures"]["pc_fan"]=="pixelpc:block/"+("prism_spin" if powered else "pc_fan")
+        assert all((e.get("light_emission",0)>0)==powered for e in fans)
+        if not bench:
             assert sum(e["from"][1]>13 for e in fans)==2
-            assert sum(e["from"][2]>14 for e in fans)==1
+            assert sum(e["from"][2]>14 and "south" in e["faces"] for e in fans)==1
+            assert sum("east" in e["faces"] for e in fans)==1
+            intakes = [e for e in fans if e["to"][1]<6]
+            assert len(intakes)==2 and intakes[0]["to"][2]<intakes[1]["from"][2]
+            intake_top=max(e["to"][1] for e in intakes)
+    atlas = prefix+"textures/block/prism_spin.png"
+    assert json.loads(jar.read(atlas+".mcmeta"))["animation"]["frametime"]==1
+    assert struct.unpack(">II",jar.read(atlas)[16:24])==(64,384)
     for i in range(3):
-        chip = data[prefix+f"models/block/prism_chip{i}.json"]["elements"]
-        assert sum(e["faces"].get("east",{}).get("texture")=="#pc_fan" for e in chip)==1
+        chip = data[prefix+f"models/block/bench_prism_chip{i}.json"]["elements"]
+        assert sum(any(face["texture"]=="#pc_fan" for face in e["faces"].values()) for e in chip)==1
+        assert all("#pc_fan"!=f["texture"] for e in data[prefix+f"models/block/prism_chip{i}.json"]["elements"]
+                   for f in e["faces"].values())
         blob = jar.read(f"pixelpc/meshes/block/prism_graphics{i}.bin")
         points = list(struct.iter_unpack(">fffff",blob[4:]))
-        assert all(6.1<x*16<10.4 and 5.2<y*16<8 and 6.5<z*16<14.8 for x,y,z,u,v in points)
+        assert all(6.1<x*16<10.4 and intake_top+0.3<y*16<8 and 6.5<z*16<14.8 for x,y,z,u,v in points)
         assert max(p[2] for p in points)*16>14.7
     # Compact cases share the same window.
 

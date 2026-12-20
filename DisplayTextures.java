@@ -10,7 +10,29 @@ class DisplayTextures {
         g.setColor(new Color(color));
         g.fillRect(x,y,w,h);
     }
+    // A single blade pitch loops seamlessly. All powered Prism V10 fans share this atlas sprite.
+    static void prismFans() throws Exception {
+        int size=64, frames=6;
+        var strip=new BufferedImage(size,size*frames,BufferedImage.TYPE_INT_RGB);
+        for (int f=0;f<frames;f++) for (int y=0;y<size;y++) for (int x=0;x<size;x++) {
+            double dx=x-31.5, dy=y-31.5, r=Math.hypot(dx,dy);
+            double angle=Math.atan2(dy,dx)/(2*Math.PI);
+            double phase=angle*9+r*0.019-(double)f/frames;
+            phase-=Math.floor(phase);
+            int color=0x0a1020;
+            if (r<26 && phase<0.64)
+                color=phase<0.09?0x93c5ec:phase<0.35?0x536d99:0x324969;
+            if (r>=26 && r<30)
+                color=Color.HSBtoRGB((float)(0.62+0.14*Math.sin(angle*2*Math.PI)),0.84f,1f);
+            if (r<8) color=r>6?0x77f6ff:0x1d3354;
+            if (r<2) color=0xe8fdff;
+            strip.setRGB(x,y+f*size,color);
+        }
+        ImageIO.write(strip,"png",new File(root,"block/prism_spin.png"));
+    }
     public static void main(String[] args) throws Exception {
+        prismFans();
+        if (args.length==1 && args[0].equals("--fans")) return;
         var wall=ImageIO.read(new File(root,"gui/aurora.png"));
         for (int view=0;view<=7;view++) {
             var img=new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
