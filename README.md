@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.75.0
+# Mine-OS · Pixel PC 0.75.1
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,9 +6,9 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.75.0
+## What's new in 0.75.1
 
-PC Assembly now opens on the workbench with a brief zoom. Choose components on the left and drag them to the highlighted sockets on the right. The workshop uses JetBrains Mono Medium under the SIL Open Font License (see JetBrainsMono-OFL.txt).
+PC Assembly now opens on the workbench with a brief zoom. Choose a compatible card on the left and click Install or drag it to a highlighted socket. Select Fans to access case cooling during assembly. The workshop uses JetBrains Mono Medium and Bold under the SIL Open Font License (see JetBrainsMono-OFL.txt).
 
 ## What's new in 0.74.0
 
@@ -169,7 +169,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.75.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.75.1.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -425,7 +425,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.75.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.75.1.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

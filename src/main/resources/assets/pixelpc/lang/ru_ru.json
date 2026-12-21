@@ -1457,5 +1457,21 @@
   "gui.pixelpc.pc.installed": "В корпусе",
   "item.pixelpc.board_plus": "Плата Orbit Plus · 2×16 ГБ",
   "gui.pixelpc.pc.cooler": "Установи вентилятор CPU",
-  "gui.pixelpc.pc.plus": "Plus · до 16 ГБ на слот"
+  "gui.pixelpc.pc.plus": "Plus · до 16 ГБ на слот",
+  "gui.pixelpc.pc.workshop.title": "Сборка ПК",
+  "gui.pixelpc.pc.workshop.chassis": "Корпус",
+  "gui.pixelpc.pc.workshop.motherboard": "Материнская плата",
+  "gui.pixelpc.pc.workshop.processor": "Процессор",
+  "gui.pixelpc.pc.workshop.memory": "Оперативная память",
+  "gui.pixelpc.pc.workshop.choice": "ОЗУ или видеокарта",
+  "gui.pixelpc.pc.workshop.graphics": "Видеокарта",
+  "gui.pixelpc.pc.workshop.cpuFan": "Вентилятор CPU",
+  "gui.pixelpc.pc.workshop.plate": "Плата",
+  "gui.pixelpc.pc.workshop.dimm": "ОЗУ",
+  "gui.pixelpc.pc.workshop.gb": "ГБ",
+  "gui.pixelpc.pc.workshop.units": "шт.",
+  "gui.pixelpc.pc.workshop.install": "Установить",
+  "gui.pixelpc.pc.workshop.last": "Осталось установить вентилятор CPU",
+  "gui.pixelpc.pc.workshop.mm": "мм",
+  "gui.pixelpc.pc.workshop.build": "Сборка"
 }

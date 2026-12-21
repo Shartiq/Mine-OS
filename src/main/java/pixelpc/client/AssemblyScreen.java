@@ -17,22 +17,28 @@ import pixelpc.mixin.AssemblyGuiAccess;
 class AssemblyScreen extends Screen {
     private static final int W=492,H=280,BG=0xff101216,CARD=0xff1c1f24,INK=0xffeceef0,
         DIM=0xffa6adb6,AMBER=0xffff9c44,LINE=0xff383c42,RED=0xffff917e;
-    private static final int LEFT=177,TOP=30,VW=W-LEFT,VH=195,ROW=26,FIRST=56;
+    private static final int LEFT=146,TOP=30,VW=W-LEFT,VH=195,ROW=37,FIRST=75;
     private static final net.minecraft.network.chat.FontDescription FACE=
         new net.minecraft.network.chat.FontDescription.Resource(Identifier.fromNamespaceAndPath("pixelpc","workshop"));
+    private static final net.minecraft.network.chat.FontDescription HEAVY=
+        new net.minecraft.network.chat.FontDescription.Resource(Identifier.fromNamespaceAndPath("pixelpc","workshop_bold"));
     private long opened;
     private float approach;
     private final BlockPos pos;
     private UUID revision;
     protected Rig rig;
-    private record Row(int slot,ItemStack stack,boolean compatible) {}
+    private record Row(int slot,ItemStack stack) {}
     private final List<Row> rows=new ArrayList<>();
-    private Row dragged;
+    private Row dragged,selected;
+    private boolean fansOnly;
+    private int chosen=-1;
+    private String category;
+    private static String ui(String name) { return tr("workshop."+name); }
     private int offset,ticks,waiting;
     private boolean rotate,installed,showBuild;
     private float yaw=-1.29f,pitch=.24f,zoom=1;
     private String notice="";
-    private static final int VISIBLE=6;
+    private static final int VISIBLE=3;
     AssemblyScreen(Assembly.View view) {
         super(Component.literal("PC Assembly"));
         pos=view.pos();
@@ -49,20 +55,39 @@ class AssemblyScreen extends Screen {
         waiting=0;
         dragged=null;
         offset=0;
+        chosen=-1;
+        fansOnly=false;
         if (rig.empty()) installed=false;
     }
     protected ItemStack inventory(int i) { return minecraft.player.getInventory().getItem(i); }
     private void refresh() {
         rows.clear();
+        boolean fans=fansOnly || rig.ready();
         for (int i=0;i<36;i++) {
             var stack=inventory(i);
-            if (!stack.isEmpty() && Rig.supported(stack)) rows.add(new Row(i,stack.copy(),rig.fits(stack)));
+            if (!stack.isEmpty() && (Fan.model(stack)>0)==fans && Rig.supported(stack) && rig.fits(stack))
+                rows.add(new Row(i,stack.copy()));
         }
-        rows.sort(Comparator.comparing(Row::compatible).reversed());
-        showBuild=installed || rows.isEmpty() && !rig.empty();
+        showBuild=installed || rig.canFinish() && rows.isEmpty() && !fansOnly;
         if (showBuild) {
             rows.clear();
-            for (int i=0;i<rig.size();i++) rows.add(new Row(i,rig.component(i),true));
+            for (int i=0;i<rig.size();i++) rows.add(new Row(i,rig.component(i)));
+            for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i) && !rig.fan(i).isEmpty())
+                rows.add(new Row(6+i,rig.fan(i)));
+        }
+        category=showBuild?tr("installed"):fans?(!rig.fan(Fan.CPU).isEmpty() || !rig.mountAvailable(Fan.CPU)
+            ?tr("fans"):ui("cpuFan")):ui(switch(rig.stage()) {
+                case 0 -> "chassis";
+                case 1 -> "motherboard";
+                case 2 -> "processor";
+                case 3 -> "memory";
+                case 4 -> rig.hint().equals("more")?"choice":"graphics";
+                default -> "graphics";
+            });
+        selected=null;
+        if (!showBuild && !rows.isEmpty()) {
+            for (Row r:rows) if (r.slot==chosen) selected=r;
+            if (selected==null) selected=rows.getFirst();
         }
         offset=Math.clamp(offset,0,Math.max(0,rows.size()-VISIBLE));
     }
@@ -101,17 +126,80 @@ class AssemblyScreen extends Screen {
         text(g,str,x,y,max,color,false);
     }
     private void centered(GuiGraphicsExtractor g,String str,int x,int y,int w,int color) {
-        text(g,str,x+2,y,w-4,color,true);
-    }
-    private void partName(GuiGraphicsExtractor g,ItemStack stack,int x,int y,int max,int color) {
-        String name=stack.getHoverName().getString().replace("Mine Core ","");
-        int orbit=name.indexOf("Orbit ");
-        if (orbit>0) name=name.substring(orbit);
-        float ratio=Math.clamp((float)max/Math.max(1,font.width(type(name))),.77f,.92f);
+        float factor=.81f;
         g.pose().pushMatrix();
-        g.pose().translate(x,y+4*(1-ratio)).scale(ratio,ratio);
-        label(g,name,0,0,(int)Math.ceil(max/ratio),color);
+        g.pose().translate(x,y+1).scale(factor,factor);
+        text(g,str,2,0,Math.round(w/factor)-4,color,true);
         g.pose().popMatrix();
+    }
+    private void caption(GuiGraphicsExtractor g,String value,int x,int y,int width,float size,int color,boolean bold,boolean right) {
+        var line=Component.literal(value).withStyle(style->style.withFont(bold?HEAVY:FACE));
+        int length=font.width(line);
+        float factor=Math.min(size,(float)width/Math.max(1,length));
+        g.pose().pushMatrix();
+        g.pose().translate(right?x+width-length*factor:x,y).scale(factor,factor);
+        g.text(font,line,0,0,color,false);
+        g.pose().popMatrix();
+    }
+    private String title(ItemStack stack) {
+        String name=stack.getHoverName().getString().split(" · ",2)[0];
+        for (String prefix:List.of("Orbit ","Classic Tower","Shadow Glass","Prism V10")) {
+            int index=name.indexOf(prefix);
+            if (index>=0) return name.substring(index);
+        }
+        return name.replace("Mine Core ","").replace("MCI ","");
+    }
+    private void spec(GuiGraphicsExtractor g,int y,String key,String value) {
+        caption(g,key,8,y,38,.66f,DIM,false,false);
+        caption(g,value,45,y,92,.66f,INK,true,true);
+    }
+    private String memory() {
+        if (rig.memory()==0) return "—";
+        int count=rig.size()-3-(rig.ready()?1:0);
+        if (count==2 && rig.component(3).is(rig.component(4).getItem()))
+            return "2 × "+rig.memory()/2+" "+ui("gb");
+        return rig.memory()+" "+ui("gb");
+    }
+    private void sidebar(GuiGraphicsExtractor g,Row focus,int x,int y) {
+        String source=showBuild?ui("build"):tr("inventory");
+        String count=(rows.size()<10?"0":"")+rows.size();
+        caption(g,source.toUpperCase(Locale.ROOT)+" / "+count,7,41,89,.56f,DIM,true,false);
+        if (!rig.empty()) caption(g,showBuild || fansOnly?tr("inventory"):tr("installed"),94,41,43,.54f,
+            hit(x,y,5,32,135,20)?AMBER:DIM,false,true);
+        caption(g,category,7,57,132,1.02f,INK,true,false);
+        for (int i=0;i<VISIBLE && offset+i<rows.size();i++) {
+            var row=rows.get(offset+i);
+            int top=FIRST+i*ROW;
+            boolean active=row==selected,hover=focus!=null && focus.slot==row.slot;
+            int edge=active?AMBER:hover?DIM:LINE;
+            g.fill(6,top+1,137,top+32,edge);
+            g.fill(7,top,136,top+33,edge);
+            g.fill(7,top+1,136,top+32,active?0xff2b2018:BG);
+            g.pose().pushMatrix();
+            g.pose().translate(11,top+5).scale(1.4f,1.4f);
+            g.item(row.stack,0,0);
+            g.pose().popMatrix();
+            String[] name=row.stack.getHoverName().getString().split(" · ",2);
+            String detail=name.length>1?name[1].replace("mm",ui("mm"))+" · ":"";
+            detail+=row.stack.getCount()+" "+ui("units");
+            if (showBuild && row.slot>=6) detail=(row.slot==6+Fan.CPU?"CPU":"F"+(row.slot-5))+" · "+detail;
+            caption(g,title(row.stack),39,top+7,82,.73f,INK,true,false);
+            caption(g,detail,39,top+19,83,.61f,DIM,false,false);
+            if (active) for (int d=0;d<7;d++) {
+                int py=top+16+(d<2?d:4-d);
+                g.fill(125+d,py,126+d,py+2,AMBER);
+            }
+        }
+        if (rows.isEmpty()) caption(g,tr("stock"),9,118,124,.72f,DIM,false,false);
+        if (rows.size()>VISIBLE) {
+            int top=FIRST+83*offset/(rows.size()-VISIBLE);
+            g.fill(140,top,141,top+24,AMBER);
+        }
+        g.fill(6,190,137,191,LINE);
+        spec(g,198,ui("plate"),rig.size()>=2?title(rig.component(1)):"—");
+        spec(g,211,"CPU",rig.size()>=3?"Mine Core M"+(rig.chip()+1):"—");
+        spec(g,224,ui("dimm"),memory());
+        spec(g,237,"GPU",rig.ready()?title(rig.component(rig.size()-1)):"—");
     }
     private void outline(GuiGraphicsExtractor g,int x,int y,int w,int h,int c) {
         g.fill(x,y,x+w,y+1,c); g.fill(x,y+h-1,x+w,y+h,c);
@@ -125,7 +213,7 @@ class AssemblyScreen extends Screen {
         return new Target(Math.round(LEFT+VW*.5f+p.x),Math.round(TOP+VH*.5f-p.y-pixels()*lift()),fan);
     }
     private List<Target> targets(Row row) {
-        if (row==null || !row.compatible) return List.of();
+        if (row==null) return List.of();
         int c=rig.chassis();
         if (Fan.model(row.stack)!=0) {
             var result=new ArrayList<Target>();
@@ -157,7 +245,7 @@ class AssemblyScreen extends Screen {
         return found;
     }
     private Row rowAt(int x,int y) {
-        if (showBuild || !hit(x,y,7,FIRST,162,VISIBLE*ROW)) return null;
+        if (showBuild || !hit(x,y,6,FIRST,131,VISIBLE*ROW)) return null;
         int i=offset+(y-FIRST)/ROW;
         return i<rows.size()?rows.get(i):null;
     }
@@ -169,7 +257,7 @@ class AssemblyScreen extends Screen {
     private void preview(GuiGraphicsExtractor g,float s) {
         int x=Math.round((width-W*s)/2+LEFT*s),y=Math.round((height-H*s)/2+TOP*s);
         Rig show=rig;
-        if (rig.empty() && dragged!=null && dragged.compatible) {
+        if (rig.empty() && dragged!=null) {
             show=new Rig();
             show.insert(dragged.stack);
         }
@@ -194,43 +282,17 @@ class AssemblyScreen extends Screen {
         for (int i=LEFT+6;i<W;i+=10) for (int j=TOP+6;j<TOP+VH;j+=10)
             g.fill(i,j,i+1,j+1,0xff30343a);
         preview(g,s);
-        for (int i=0;i<3;i++) g.fill(10+6*i,i==1?7:i==0?12:10,14+6*i,22,AMBER);
-        label(g,"PC ASSEMBLY",35,10,88,INK);
-        g.fill(114,8,115,21,LINE);
-        label(g,rig.empty()?Component.translatable("block.pixelpc.assembly_bench").getString():rig.component(0).getHoverName().getString(),126,10,206,DIM);
+        for (int i=0;i<3;i++) g.fill(8+5*i,i==1?8:i==0?12:10,11+5*i,21,AMBER);
+        caption(g,ui("title"),29,10,56,.89f,INK,true,false);
+        g.fill(87,10,88,20,LINE);
+        caption(g,rig.empty()?Component.translatable("block.pixelpc.assembly_bench").getString():title(rig.component(0)),98,11,206,.73f,DIM,false,false);
         int progress=Math.min(4,rig.size())+(rig.ready()?1:0)+(rig.fan(Fan.CPU).isEmpty()?0:1);
-        label(g,progress+" / 6",344,10,42,DIM);
+        caption(g,progress+" / 6",344,11,35,.75f,DIM,false,true);
         for (int i=0;i<6;i++) g.fill(382+i*12,13,391+i*12,16,i<progress?AMBER:LINE);
         centered(g,"×",460,10,22,hit(x,y,460,5,22,21)?RED:INK);
         g.fill(0,29,W,30,LINE);
         g.fill(LEFT-1,30,LEFT,250,LINE);
-        centered(g,tr("inventory"),5,38,83,showBuild?DIM:INK);
-        centered(g,tr("installed"),88,38,83,showBuild?INK:DIM);
-        int tab=showBuild?88:5;
-        g.fill(tab,50,tab+83,52,AMBER);
-        for (int i=0;i<VISIBLE && offset+i<rows.size();i++) {
-            var row=rows.get(offset+i);
-            int top=FIRST+i*ROW;
-            boolean hover=focus!=null && focus.slot==row.slot;
-            g.fill(7,top,169,top+23,hover?0xff35291f:BG);
-            outline(g,7,top,162,23,hover?(row.compatible?AMBER:RED):LINE);
-            g.item(row.stack,11,top+3);
-            partName(g,row.stack,31,top+7,117,row.compatible?INK:DIM);
-            centered(g,showBuild?"#"+(offset+i+1):""+row.stack.getCount(),148,top+7,22,showBuild?AMBER:DIM);
-        }
-        if (rows.isEmpty()) centered(g,tr("stock"),4,115,168,DIM);
-        if (rows.size()>VISIBLE) {
-            int top=FIRST+130*offset/(rows.size()-VISIBLE);
-            g.fill(171,top,173,top+23,AMBER);
-        }
-        g.fill(8,214,168,215,LINE);
-        label(g,"CPU",11,220,28,DIM);
-        label(g,rig.size()>=3?"M"+(rig.chip()+1):"—",43,220,38,INK);
-        label(g,"RAM",88,220,26,DIM);
-        label(g,rig.memory()>0?rig.memory()+" GB":"—",121,220,48,INK);
-        label(g,"GPU",11,234,28,DIM);
-        if (rig.ready()) partName(g,rig.component(rig.size()-1),43,234,126,INK);
-        else label(g,"—",43,234,126,INK);
+        sidebar(g,focus,x,y);
         centered(g,tr("reset"),183,39,51,hit(x,y,183,32,51,21)?AMBER:DIM);
         g.fill(406,34,485,52,CARD);
         outline(g,406,34,79,18,LINE);
@@ -248,8 +310,8 @@ class AssemblyScreen extends Screen {
             centered(g,t.fan<0?"+":t.fan==Fan.CPU?"CPU":"F"+(t.fan+1),t.x-12,t.y-4,25,near?BG:AMBER);
         }
         g.fill(LEFT,224,W,225,LINE);
-        if (!rig.empty()) label(g,tr("fans"),188,233,105,DIM);
-        else centered(g,tr("stock"),LEFT,233,VW,DIM);
+        if (!rig.empty()) caption(g,fansOnly?"‹ "+tr("inventory"):tr("fans")+" ›",157,234,115,.76f,hit(x,y,LEFT,225,120,25)?AMBER:DIM,false,false);
+        else centered(g,tr("controls"),LEFT,233,VW,DIM);
         int m=mountAt(x,y);
         for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i)) {
             int l=mountLeft(i);
@@ -260,19 +322,32 @@ class AssemblyScreen extends Screen {
             outline(g,l,227,27,20,i==m || focus!=null && Fan.model(focus.stack)>0?AMBER:LINE);
         }
         String status=waiting>0?"...":!notice.isEmpty()?tr(notice):rig.canFinish()?tr("complete"):tr(rig.hint());
-        if (rig.empty() && notice.isEmpty() && waiting==0) status=tr("controls");
-        if (focus!=null) status=focus.compatible?tr("drop"):tr("incompatible");
+        if (rig.empty() && notice.isEmpty() && waiting==0) status=tr("case");
+        if (rig.ready() && !rig.canFinish() && waiting==0 && notice.isEmpty()) status=ui("last");
+        if (dragged!=null) status=tr("drop");
         if (m>=0 && !rig.fan(m).isEmpty()) status=tr("remove");
         g.fill(0,250,W,251,LINE);
-        g.fill(10,263,15,268,focus!=null && !focus.compatible?RED:AMBER);
-        label(g,status,23,261,270,INK);
+        g.fill(10,263,15,268,AMBER);
+        caption(g,status,20,262,270,.72f,INK,true,false);
         g.fill(301,255,372,276,hit(x,y,301,255,71,21)?LINE:BG);
         centered(g,tr("undo"),301,261,71,rig.empty()?DIM:INK);
-        g.fill(377,255,484,276,rig.canFinish()?AMBER:LINE);
-        centered(g,tr("take"),377,261,107,rig.canFinish()?BG:DIM);
+        boolean enabled=rig.canFinish() || installable();
+        g.fill(377,255,484,276,enabled?AMBER:LINE);
+        centered(g,rig.canFinish()?tr("take"):ui("install"),377,261,107,enabled?BG:DIM);
         outline(g,0,0,W,H,LINE);
         if (dragged!=null) g.item(dragged.stack,x+5,y+4);
         g.pose().popMatrix();
+    }
+    private boolean installable() {
+        return selected!=null && (Fan.model(selected.stack)==0 ||
+            rig.mountAvailable(Fan.CPU) && rig.fan(Fan.CPU).isEmpty());
+    }
+    private void panel(boolean build,boolean fans) {
+        installed=build;
+        fansOnly=fans;
+        chosen=-1;
+        offset=0;
+        refresh();
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
         int x=sx(e.x()),y=sy(e.y());
@@ -283,21 +358,24 @@ class AssemblyScreen extends Screen {
         else if (hit(x,y,406,34,79,18)) {
             zoom=x<424?Math.max(.55f,zoom/1.14f):x>=467?Math.min(2.4f,zoom*1.14f):1;
         }
-        else if (hit(x,y,5,32,166,21)) {
-            installed=x>=88 && !rig.empty();
-            offset=0;
-            refresh();
-        }
+        else if (hit(x,y,5,32,135,20) && !rig.empty()) panel(!showBuild && !fansOnly,false);
+        else if (hit(x,y,LEFT,225,120,25) && !rig.empty()) panel(false,!fansOnly);
         else if (viewport(x,y)) rotate=true;
         else if (waiting==0) {
             int m=mountAt(x,y);
             if (m>=0 && !rig.fan(m).isEmpty()) send(Assembly.REMOVE,m,ItemStack.EMPTY);
             else if (!rig.empty() && hit(x,y,301,255,71,21)) send(Assembly.UNDO,-1,ItemStack.EMPTY);
-            else if (rig.canFinish() && hit(x,y,377,255,107,21)) send(Assembly.FINISH,-1,ItemStack.EMPTY);
+            else if (m>=0) {
+                if (selected!=null && Fan.model(selected.stack)>0 && chosen==selected.slot)
+                    send(selected.slot,m,selected.stack);
+                else panel(false,true);
+            } else if (hit(x,y,377,255,107,21)) {
+                if (rig.canFinish()) send(Assembly.FINISH,-1,ItemStack.EMPTY);
+                else if (installable()) send(selected.slot,Fan.model(selected.stack)>0?Fan.CPU:-1,selected.stack);
+            }
             else {
                 Row row=rowAt(x,y);
-                if (row!=null && row.compatible) dragged=row;
-                else if (row!=null) notice="incompatible";
+                if (row!=null) { dragged=row; chosen=row.slot; }
             }
         }
         return true;
@@ -324,7 +402,11 @@ class AssemblyScreen extends Screen {
     }
     @Override public boolean mouseScrolled(double x,double y,double h,double v) {
         if (viewport(sx(x),sy(y))) zoom=Math.clamp((float)(zoom*Math.pow(1.14,v)),.55f,2.4f);
-        else offset=Math.clamp(offset-(int)Math.signum(v),0,Math.max(0,rows.size()-VISIBLE));
+        else {
+            offset=Math.clamp(offset-(int)Math.signum(v),0,Math.max(0,rows.size()-VISIBLE));
+            if (selected!=null && !rows.subList(offset,Math.min(offset+VISIBLE,rows.size())).contains(selected))
+                chosen=rows.get(offset).slot;
+        }
         return true;
     }
 }

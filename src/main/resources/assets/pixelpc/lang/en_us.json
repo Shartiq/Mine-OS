@@ -1457,5 +1457,21 @@
   "gui.pixelpc.pc.installed": "Installed",
   "item.pixelpc.board_plus": "Orbit Plus · 2×16 GB",
   "gui.pixelpc.pc.cooler": "Fit a CPU fan",
-  "gui.pixelpc.pc.plus": "Plus · max 16 GB per slot"
+  "gui.pixelpc.pc.plus": "Plus · max 16 GB per slot",
+  "gui.pixelpc.pc.workshop.title": "PC Assembly",
+  "gui.pixelpc.pc.workshop.chassis": "Case",
+  "gui.pixelpc.pc.workshop.motherboard": "Motherboard",
+  "gui.pixelpc.pc.workshop.processor": "Processor",
+  "gui.pixelpc.pc.workshop.memory": "Memory",
+  "gui.pixelpc.pc.workshop.choice": "RAM or graphics card",
+  "gui.pixelpc.pc.workshop.graphics": "Graphics card",
+  "gui.pixelpc.pc.workshop.cpuFan": "CPU fan",
+  "gui.pixelpc.pc.workshop.plate": "Board",
+  "gui.pixelpc.pc.workshop.dimm": "RAM",
+  "gui.pixelpc.pc.workshop.gb": "GB",
+  "gui.pixelpc.pc.workshop.units": "pcs",
+  "gui.pixelpc.pc.workshop.install": "Install",
+  "gui.pixelpc.pc.workshop.last": "Install the CPU fan to finish",
+  "gui.pixelpc.pc.workshop.mm": "mm",
+  "gui.pixelpc.pc.workshop.build": "Build"
 }
