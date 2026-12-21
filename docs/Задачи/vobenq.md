@@ -4,6 +4,16 @@
 
 Вова · Minecord, Minetify и мультимедиа.
 
+## PERF-04 · P0 · Critical · TV and camera rendering
+
+**Personal instruction from Shartiq**
+
+> Shartiq personally requires in-game Minecraft testing for vobenq’s model optimization work. If you cannot or will not run these checks, leave the task untouched. Builds and automated unit tests alone do not count.
+
+Profile TvGlowRenderer.java and Minecord CameraRaster.java with 1 and 8 TVs, off, on and broadcasting. Compare front, back and distant views. Reduce unnecessary glow and camera work. Verify live playback with two clients, signal loss, power, consent and call continuity in Minecraft.
+
+Planned · BETA-04 · Record before and after results using [[Доска задач#P0 · Critical · Model performance]].
+
 ## TV-08 · Свечение телевизора
 
 Ветка `vobenq/tv-08-screen-glow` от `fcfebe8`. На включённом ТВ отображается цветная подсветка экрана и рамки. Сила обычного света остаётся 6. Для встроенных программ оттенки заданы по палитре канала, погоде и времени сцены. При эфире Minecord сервер усредняет RGB565 после обработки камерой и отправляет один цвет игрокам в пределах 16 блоков с интервалом от 5 тиков. Для открытого окна просмотра цвет рамки вычисляется локально. Оттенки не сохраняются в мире.

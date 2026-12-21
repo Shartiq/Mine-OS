@@ -4,6 +4,12 @@
 
 Саня · Комплектующие, сборка ПК, освещение и 3D-модели.
 
+## PERF-02 · P0 · Critical · Blockbench geometry
+
+Start with the fan rotors in tools/fans.mjs and models/blockbench/components/fans. Inspect microphone and mouse meshes next. Remove hidden faces and reduce excess segments. Re-export with tools/peripherals.py. Report face counts and compare close-up screenshots, rotor alignment and FPS on the same bench.
+
+Planned · BETA-04 · Record before and after results using [[Доска задач#P0 · Critical · Model performance]].
+
 ## PC-01 · Первый процессор
 
 Для [[marmello]] постоянный ID предмета PixelCore M1 — `pixelpc:cpu_m1`. Выдача — `/give @s pixelpc:cpu_m1`. В творческом режиме он находится в разделе функциональных блоков. Рецепт по рядам — золотой самородок, красная пыль, золотой самородок / медный слиток, кварц Нижнего мира, медный слиток / повтор первого ряда.

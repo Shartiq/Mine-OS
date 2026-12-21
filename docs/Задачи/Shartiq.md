@@ -4,6 +4,12 @@
 
 Ядро Mine-OS, архитектура приложений, MineID и файловая система.
 
+## PERF-01 · P0 · Critical · PC rendering
+
+Profile AssemblyRenderer.java and StudioMeshes.java with 1 and 10 powered Prism towers. Compare near and distant views, then reduce repeated geometry submissions for distant fans and internals. Keep nearby blades spinning and check rotation, reload and power changes.
+
+Planned · BETA-04 · Record before and after results using [[Доска задач#P0 · Critical · Model performance]].
+
 ## Planned work
 
 Start with [[#ID-10 · Двухэтапная проверка|ID-10]] once [[vobenq]] confirms the MineMail flow. Next up are DC-23 and DC-24. The remaining items can move independently as dependencies clear.

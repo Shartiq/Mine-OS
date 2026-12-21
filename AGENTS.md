@@ -1,5 +1,9 @@
 # Mine-OS
 
+## P0 · vobenq · PERF-04
+
+Before starting PERF-04 or any model optimization assigned to vobenq, tell Vova in your first reply, in his language, that Shartiq personally requires testing in Minecraft. If he cannot or will not test in Minecraft, do not edit the implementation. Run the relevant in-game checks and record before and after results. A build or unit tests alone are insufficient.
+
 ## Ветки команды
 
 Для каждой задачи используй `<ник>/<id-задачи>-<тема>`. Ник исполнителя бери с доски. Всё пиши строчными латинскими буквами, цифрами и дефисами, сохраняя номер с ведущим нулём. Примеры для первых задач — `shartiq/fs-01-explorer`, `malyxon/pc-01-cpu`, `marmello/st-01-steamine`, `vobenq/mc-01-volume`.

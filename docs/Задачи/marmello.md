@@ -4,6 +4,12 @@
 
 Эльдар · Steamine, мини-игры, экономика, торговля и цифровые покупки.
 
+## PERF-03 · P0 · Critical · Item previews
+
+Profile AtmScreen.java and AssemblyScreen.java while scrolling fan and GPU cards. Compare empty and populated menus. Reduce repeated item rendering or use lighter inventory models where measured. Verify icons, prices, dragging and selection in Minecraft. Keep the 3D case detailed.
+
+Planned · BETA-04 · Record before and after results using [[Доска задач#P0 · Critical · Model performance]].
+
 ## ST-02 · Steamine на двух ПК
 
 Актуальное поведение в `marmello/st-02-library` заменяет временную библиотеку ST-01. Открой Steamine в обычном сеансе Mine-OS. Регистрация требует имя (3–16 латинских букв, цифр или знаков подчёркивания) и отдельный игровой PIN из 6–8 цифр с повтором. Не используй данные настоящего Steam. Вход сохраняется при закрытии окна до выхода из аккаунта или рабочего стола.
