@@ -1,9 +1,9 @@
 package pixelpc;
 
 public enum PhoneModel {
-    SPARK("Luma Spark",1,8,4,Medium.hdd_128,CallHardware.Camera.GO,0xff51ddc1),
-    WAVE("Orbi Wave",2,16,8,Medium.ssd_256,CallHardware.Camera.ONE,0xff86afff),
-    APEX("Vela Apex",3,32,16,Medium.ssd_1024,CallHardware.Camera.PRO,0xffffb36a);
+    SPARK("MinePhone SE",1,8,4,Medium.hdd_128,CallHardware.Camera.GO,0xff51ddc1),
+    WAVE("MinePhone 12",2,16,8,Medium.ssd_256,CallHardware.Camera.ONE,0xff86afff),
+    APEX("MinePhone 17 Pro",3,32,16,Medium.ssd_1024,CallHardware.Camera.PRO,0xffffb36a);
 
     public final String title;
     public final PcSpecs specs;
