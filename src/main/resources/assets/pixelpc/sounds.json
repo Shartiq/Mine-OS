@@ -13,5 +13,13 @@
     "sounds": [
       "pixelpc:post"
     ]
+  },
+  "fan_loop": {
+    "sounds": [
+      {
+        "name": "pixelpc:fan_loop",
+        "attenuation_distance": 10
+      }
+    ]
   }
 }

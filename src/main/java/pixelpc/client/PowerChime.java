@@ -36,7 +36,7 @@ final class PowerChime {
             int age=phrase.age++;
             if (age==0 || (age==22 && phrase.on)) {
                 String clip=age==22?"post":phrase.on?"power_on":"power_off";
-                phrase.stops.add(output.play(entry.getKey(),clip,.85f*DesktopAudio.gain()));
+                phrase.stops.add(output.play(entry.getKey(),clip,(age==22?.85f:.4f)*DesktopAudio.gain()));
             }
             return age>=150;
         });

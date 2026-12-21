@@ -7,10 +7,10 @@ public final class PowerChimeTest implements PowerChime.Output {
     private final PowerChime chime=new PowerChime();
     private final List<String> notes=new ArrayList<>();
     private final List<Long> stopped=new ArrayList<>();
-    private float expected=.85f;
+
 
     public Runnable play(long position,String clip,float volume) {
-        assert volume==expected;
+        assert volume==(clip.equals("post")?.85f:.4f)*DesktopAudio.gain();
         notes.add(clip);
         return ()->stopped.add(position);
     }
@@ -24,7 +24,6 @@ public final class PowerChimeTest implements PowerChime.Output {
         ticks(2);
         chime.start(1,true);
         DesktopAudio.set(50);
-        expected=.425f;
         ticks(160);
         assert notes.equals(List.of("power_on","post"));
         notes.clear();

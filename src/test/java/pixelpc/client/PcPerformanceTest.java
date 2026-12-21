@@ -110,6 +110,7 @@ public final class PcPerformanceTest implements ClientModInitializer {
             screen.height/2f+(y-120)*scale,new net.minecraft.client.input.MouseButtonInfo(0,0)),false);
     }
     private final java.util.List<String> sounds=new java.util.concurrent.CopyOnWriteArrayList<>();
+    private net.minecraft.client.resources.sounds.SoundInstance loop;
     private void bios(Minecraft mc) {
         if (base==null) {
             if (mc.screen!=null) return;
@@ -117,6 +118,7 @@ public final class PcPerformanceTest implements ClientModInitializer {
                 String id=sound.getIdentifier().toString();
                 if (id.startsWith("pixelpc:") || id.contains("note_block")) {
                     System.out.println("Power check "+id);
+                    if (id.equals("pixelpc:fan_loop")) loop=sound;
                     sounds.add(id);
                 }
             });
@@ -193,6 +195,9 @@ public final class PcPerformanceTest implements ClientModInitializer {
             case 7 -> {
                 if(screen==null) throw new AssertionError("Auto cooling failed");
                 if (++check==400) {
+                    if (loop==null || !loop.isLooping() || !mc.getSoundManager().isActive(loop)
+                            || loop.getVolume()>.17f) throw new AssertionError("Fan loop not running quietly");
+                    System.out.println("Fan still running after multiple cycles at "+loop.getVolume());
                     var auto=sensors(screen);
                     if (auto.cpuSetting()!=0 || auto.caseSetting()!=0 || auto.peak()>=85 ||
                         auto.seconds()==0 || auto.cpuDuty()<=30) throw new AssertionError(auto);
@@ -212,14 +217,15 @@ public final class PcPerformanceTest implements ClientModInitializer {
             }
             case 9 -> {
                 if (++check==15) use(mc,tower);
+                if (check==40 && mc.getSoundManager().isActive(loop)) throw new AssertionError("Fan still running after shutdown");
                 if (check==50) use(mc,tower);
                 if (check==78) use(mc,base);
                 if (check==130) shot(mc,"unattended");
                 if (check==255) shot(mc,"autoLogin");
                 if (check==265) {
                     if(screen==null) throw new AssertionError("No unattended login");
-                    var expected=java.util.List.of("pixelpc:power_on","pixelpc:post","pixelpc:power_off",
-                        "pixelpc:power_on","pixelpc:post","pixelpc:power_off","pixelpc:power_on","pixelpc:post");
+                    var expected=java.util.List.of("pixelpc:power_on","pixelpc:post","pixelpc:fan_loop","pixelpc:power_off",
+                        "pixelpc:power_on","pixelpc:post","pixelpc:fan_loop","pixelpc:power_off","pixelpc:power_on","pixelpc:post","pixelpc:fan_loop");
                     if (!sounds.equals(expected)) throw new AssertionError(sounds);
                     try { Files.writeString(out.resolve("done.txt"),"POST, Delete, F6, normal boot, thermal trip and power audio passed "+sounds); }
                     catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
