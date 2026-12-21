@@ -1500,6 +1500,7 @@
   "gui.pixelpc.bios.case": "Вентиляторы корпуса",
   "gui.pixelpc.bios.missing": "Не установлено",
   "gui.pixelpc.bios.hot": "ПЕРЕГРЕВ",
+  "gui.pixelpc.bios.fans": "УПРАВЛЕНИЕ ВЕНТИЛЯТОРАМИ",
   "gui.pixelpc.bios.sensors": "ТЕМПЕРАТУРЫ",
   "gui.pixelpc.bios.alert": "Перегрев! Запуск программ замедлен. Отключение при 100 °C.",
   "gui.pixelpc.bios.limits": "85 °C  Замедление    100 °C  Отключение    60 °C  Перезапуск",

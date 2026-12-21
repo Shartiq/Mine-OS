@@ -1500,6 +1500,7 @@
   "gui.pixelpc.bios.case": "Case fans",
   "gui.pixelpc.bios.missing": "Not installed",
   "gui.pixelpc.bios.hot": "THROTTLE",
+  "gui.pixelpc.bios.fans": "FAN CONTROL",
   "gui.pixelpc.bios.sensors": "TEMPERATURES",
   "gui.pixelpc.bios.alert": "High heat! Slower launches. Shutdown at 100 °C.",
   "gui.pixelpc.bios.limits": "85 °C  Throttle     100 °C  Shutdown     60 °C  Restart",

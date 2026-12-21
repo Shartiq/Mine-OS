@@ -8,8 +8,17 @@ import pixelpc.TowerCooling;
 import java.util.function.Consumer;
 
 final class TowerBios {
-    private static final int INK=0xff0b1220,PANEL=0xff162337,TEXT=0xffeff6ff,MUTED=0xffa1b6ce,
-        GREEN=0xff59e6c4,GOLD=0xffffbd55,RED=0xffff726e;
+    private static final int INK=0xff101216,PANEL=0xff1c1f24,TEXT=0xffeceef0,MUTED=0xffa6adb6,
+        LINE=0xff383c42,GREEN=0xff76d5ab,GOLD=0xffff9c44,RED=0xffff8171,BLUE=0xff81bded;
+    private final int[] cpuHistory=new int[60],gpuHistory=new int[60];
+    private int samples,hoverX,hoverY;
+    private int selected=-1;
+    void update(TowerCooling.Status next) {
+        status=next;
+        cpuHistory[samples%60]=next.cpu();
+        gpuHistory[samples%60]=next.gpu();
+        samples++;
+    }
     private static final String[] FANS={"—","Frostik P12","Hush Wings 3","Noctis N12","Lumi Li SL Arc","Cosair Pearl"};
     private final Consumer<String> send;
     private final Font font;
@@ -40,14 +49,26 @@ final class TowerBios {
             return true;
         }
         if (!open) return false;
+        if (key>=262 && key<=265) {
+            countdown=0;
+            if (key==264 || key==265) selected=selected==0?1:0;
+            else {
+                if (selected<0) selected=0;
+                boolean cpu=selected==0;
+                int current=cpu?status.cpuSetting():status.caseSetting();
+                if ((cpu?status.model(5):firstCase())!=0)
+                    send.accept((cpu?"c":"f")+Math.clamp(current+(key==262?25:-25),0,100));
+            }
+            return true;
+        }
         if (key==256 || key==257 || key==335 || key==299) close();
         return true;
     }
     void click(int x,int y) {
         countdown=0;
-        if (y>=207 && y<231) {
+        if (y>=213 && y<234) {
             if (x>=268 && x<414) close();
-            else if (x>=10 && x<152) {
+            else if (x>=10 && x<149) {
                 testing=status.seconds()==0;
                 send.accept(testing?"test":"stop");
             }
@@ -56,27 +77,50 @@ final class TowerBios {
         if (x<211 || x>=411) return;
         boolean cpu=y>=81 && y<100;
         if (!cpu && !(y>=142 && y<161)) return;
+        selected=cpu?0:1;
         if ((cpu?status.model(5):firstCase())!=0) send.accept((cpu?"c":"f")+((x-211)/40*25));
     }
     private int firstCase() {
         for(int i=0;i<5;i++) if(status.model(i)>0) return status.model(i);
         return 0;
     }
-    private void label(GuiGraphicsExtractor g,String text,int x,int y,int width,int color) {
-        g.text(font,font.plainSubstrByWidth(text,width),x,y,color,false);
+    private void text(GuiGraphicsExtractor g,String value,int x,int y,int width,float size,int color,boolean bold,int align) {
+        var line=Component.literal(value).withStyle(style->style.withFont(bold?AssemblyScreen.HEAVY:AssemblyScreen.FACE));
+        int length=font.width(line);
+        float factor=Math.min(size,(float)width/Math.max(1,length));
+        g.pose().pushMatrix();
+        g.pose().translate(x+align*(width-length*factor)/2,y).scale(factor,factor);
+        g.text(font,line,0,0,color,false);
+        g.pose().popMatrix();
     }
-    private void button(GuiGraphicsExtractor g,String title,int x,int y,int w,int h,int bg,int fg) {
-        g.fill(x,y,x+w,y+h,bg);
-        String s=font.plainSubstrByWidth(title,w-4);
-        g.text(font,s,x+(w-font.width(s))/2,y+(h-8)/2,fg,false);
+    private void button(GuiGraphicsExtractor g,String title,int x,int y,int w,int h,int accent) {
+        boolean hover=hoverX>=x && hoverX<x+w && hoverY>=y && hoverY<y+h;
+        int edge=hover?TEXT:accent==0?LINE:accent;
+        g.fill(x,y,x+w,y+h,edge);
+        g.fill(x+1,y+1,x+w-1,y+h-1,accent!=0?accent:hover?LINE:INK);
+        text(g,title,x+3,y+(h-8)/2,w-6,.77f,accent==0?TEXT:INK,true,1);
     }
-    private void sensor(GuiGraphicsExtractor g,int y,String caption,String model,int temp) {
-        int color=temp>=85?RED:temp>=70?GOLD:GREEN;
-        label(g,caption,17,y,52,MUTED);
-        label(g,model,56,y,92,TEXT);
-        label(g,temp<0?"—":temp+" °C",151,y,39,color);
-        g.fill(17,y+14,186,y+17,0xff314159);
-        if(temp>0)g.fill(17,y+14,17+169*temp/100,y+17,color);
+    private void sensor(GuiGraphicsExtractor g,int y,String name,String model,int temp) {
+        int c=temp>=TowerCooling.THROTTLE?RED:temp>=70?GOLD:TEXT;
+        text(g,name,14,y,32,.74f,MUTED,true,0);
+        text(g,model,47,y,98,.8f,TEXT,true,0);
+        text(g,temp<0?"—":temp+" °C",146,y,44,.86f,c,true,2);
+        for(int i=0;i<25;i++) {
+            int x=15+i*7;
+            g.fill(x,y+14,x+6,y+17,i*4<temp?(i>=21?RED:GOLD):LINE);
+        }
+    }
+    private void graph(GuiGraphicsExtractor g,int[] history,int color) {
+        int prev=0;
+        for (int i=0;i<Math.min(60,samples);i++) {
+            int x=190-i*3,y=199-history[(samples-1-i)%60]*29/100;
+            if (i>0) {
+                g.fill(x+1,Math.min(prev,y),x+2,Math.max(prev,y)+1,color);
+                g.fill(x+2,prev,x+3,prev+1,color);
+            }
+            g.fill(x,y,x+2,y+1,color);
+            prev=y;
+        }
     }
     private void fans(GuiGraphicsExtractor g,int y,boolean cpu) {
         int model=cpu?status.model(5):firstCase();
@@ -90,44 +134,65 @@ final class TowerBios {
             min=Math.min(min,rpm);
             max=Math.max(max,rpm);
         }
-        label(g,cpu?tr("cpu"):tr("case"),212,y,128,TEXT);
-        label(g,count==0?"—":duty+"%",374,y,38,GREEN);
+        boolean focus=selected==(cpu?0:1);
+        if(focus) g.fill(204,y-2,206,y+47,GOLD);
+        text(g,cpu?tr("cpu"):tr("case"),211,y,151,.91f,focus?GOLD:TEXT,true,0);
+        text(g,count==0?"—":duty+"%",365,y,44,.95f,GOLD,true,2);
         if (model==0) {
-            label(g,tr("missing"),212,y+17,193,GOLD);
+            text(g,tr("missing"),211,y+18,193,.8f,MUTED,false,0);
             return;
         }
         String speed=(min==max?"":min+"–")+max+" RPM";
-        label(g,cpu?FANS[model]:count+" × 120 mm",212,y+14,99,MUTED);
-        label(g,speed,310,y+14,99,MUTED);
-        for(int i=0;i<5;i++) {
-            boolean chosen=setting==i*25;
-            button(g,i==0?"AUTO":i*25+"%",211+i*40,y+28,38,19,
-                chosen?GREEN:0xff273b55,chosen?INK:TEXT);
-        }
+        text(g,cpu?FANS[model]:count+" × 120 mm",211,y+14,100,.74f,MUTED,false,0);
+        text(g,speed,312,y+14,97,.74f,TEXT,false,2);
+        for(int i=0;i<5;i++)
+            button(g,i==0?"AUTO":i*25+"%",211+i*40,y+28,38,19,setting==i*25?GOLD:0);
     }
-    void draw(GuiGraphicsExtractor g) {
-        g.fill(0,0,424,240,INK);
-        g.fill(10,10,13,24,GREEN);
-        label(g,"MINE-OS  /  BIOS",20,13,135,TEXT);
-        label(g,pc.system().name()+"  ·  "+pc.storage(),157,13,179,MUTED);
+    void draw(GuiGraphicsExtractor g,int mx,int my) {
+        hoverX=mx;
+        hoverY=my;
         boolean hot=status.peak()>=TowerCooling.THROTTLE;
-        label(g,hot?tr("hot"):"POST  OK",337,13,80,hot?RED:GREEN);
-        g.fill(10,32,194,173,PANEL);
-        g.fill(202,32,414,173,PANEL);
-        label(g,tr("sensors"),17,40,165,GREEN);
-        sensor(g,60,"CPU",pc.processor(),status.cpu());
-        sensor(g,88,"GPU",pc.graphics(),status.gpu());
-        sensor(g,116,"RAM",pc.ram()+" GB",status.ram());
-        sensor(g,144,"DISK",pc.storage(),pc.disk()==null?-1:status.disk());
-        fans(g,53,true);
-        g.fill(212,107,405,108,0xff314159);
-        fans(g,114,false);
-        label(g,hot?tr("alert"):tr("limits"),11,182,405,hot?RED:MUTED);
-        label(g,countdown>0?tr("hold"):tr("saved"),11,194,405,MUTED);
         boolean running=status.seconds()>0;
-        button(g,running?tr("stop")+" "+status.seconds()+"s":tr("test"),10,207,142,24,
-            running?RED:0xff33445b,running?INK:TEXT);
-        label(g,"F6 / DEL",181,215,80,MUTED);
-        button(g,tr("boot")+(countdown>0?"  "+Math.ceilDiv(countdown,20):"  [Enter]"),268,207,146,24,GREEN,INK);
+        g.fill(0,0,424,240,INK);
+        g.fill(0,0,424,25,PANEL);
+        g.fill(0,24,424,25,LINE);
+        g.fill(9,10,12,18,GOLD);
+        g.fill(14,5,17,18,GOLD);
+        g.fill(19,8,22,18,GOLD);
+        text(g,"Mine-OS  UEFI BIOS",29,7,116,1f,TEXT,true,0);
+        g.fill(150,6,151,18,LINE);
+        text(g,pc.system().name()+"  /  "+pc.storage(),159,8,158,.76f,MUTED,false,0);
+        int flag=hot?RED:GREEN;
+        text(g,hot?tr("hot"):"POST OK",325,8,77,.79f,flag,true,2);
+        g.fill(408,10,413,15,flag);
+        g.fill(7,30,197,161,PANEL);
+        g.fill(203,30,417,161,PANEL);
+        text(g,"01   "+tr("sensors"),14,35,174,.74f,GOLD,true,0);
+        text(g,"02   "+tr("fans"),211,35,192,.74f,GOLD,true,0);
+        g.fill(7,47,197,48,LINE);
+        g.fill(203,47,417,48,LINE);
+        sensor(g,55,"CPU",pc.processor(),status.cpu());
+        sensor(g,82,"GPU",pc.graphics(),status.gpu());
+        sensor(g,109,"RAM",pc.ram()+" GB",status.ram());
+        sensor(g,136,"DISK",pc.storage(),pc.disk()==null?-1:status.disk());
+        fans(g,53,true);
+        g.fill(211,106,409,107,LINE);
+        fans(g,114,false);
+        g.fill(7,166,197,203,PANEL);
+        for(int y=170;y<=200;y+=10) g.fill(13,y,191,y+1,LINE);
+        for(int x=13;x<=191;x+=15) g.fill(x,170,x+1,201,LINE);
+        graph(g,gpuHistory,BLUE);
+        graph(g,cpuHistory,GOLD);
+        text(g,"CPU",211,168,26,.75f,GOLD,true,0);
+        text(g,"GPU",240,168,26,.75f,BLUE,true,0);
+        text(g,"60 s   /   °C",270,168,139,.7f,MUTED,false,2);
+        text(g,hot?tr("alert"):tr("limits"),211,180,198,.7f,hot?RED:TEXT,false,0);
+        text(g,countdown>0?tr("hold"):tr("saved"),211,192,198,.71f,MUTED,false,0);
+        g.fill(0,207,424,240,PANEL);
+        g.fill(0,207,424,208,LINE);
+        button(g,running?tr("stop")+"  "+status.seconds()+" s":tr("test"),10,213,139,21,running?RED:0);
+        text(g,"F6 / DEL    •    ESC",152,220,111,.69f,MUTED,true,1);
+        button(g,tr("boot")+(countdown>0?"   "+Math.ceilDiv(countdown,20):"   [Enter]"),268,213,146,21,GOLD);
+        if (countdown>0) g.fill(268,236,268+146*countdown/60,237,GOLD);
     }
 }

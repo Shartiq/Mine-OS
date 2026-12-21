@@ -101,7 +101,7 @@ final class DesktopScreen extends Screen {
                 try {
                     var status=pixelpc.TowerCooling.Status.read(data.value());
                     if (bios==null) bios=new TowerBios(minecraft.font,specs,age<READY,v->towerCommand("cooling",v));
-                    bios.status=status;
+                    bios.update(status);
                     temperature=status.peak();
                 } catch (IllegalArgumentException ignored) {}
             }
@@ -228,7 +228,7 @@ final class DesktopScreen extends Screen {
         }
         g.fill(-2,-2,W+2,H+2,0xff111521);
         g.fill(W-21, H+3, W-14, H+4, MINT);
-        if (bios!=null && bios.open) bios.draw(g);
+        if (bios!=null && bios.open) bios.draw(g,(int)((mx-width/2.0)/scale()+W/2.0),(int)((my-height/2.0)/scale()+120));
         else if (age < READY) {
             g.fill(0,0,W,H,0xff030913);
             g.pose().pushMatrix();

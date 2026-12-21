@@ -18,9 +18,9 @@ class AssemblyScreen extends Screen {
     private static final int W=492,H=280,BG=0xff101216,CARD=0xff1c1f24,INK=0xffeceef0,
         DIM=0xffa6adb6,AMBER=0xffff9c44,LINE=0xff383c42,RED=0xffff917e;
     private static final int LEFT=146,TOP=30,VW=W-LEFT,VH=195,ROW=37,FIRST=75;
-    private static final net.minecraft.network.chat.FontDescription FACE=
+    static final net.minecraft.network.chat.FontDescription FACE=
         new net.minecraft.network.chat.FontDescription.Resource(Identifier.fromNamespaceAndPath("pixelpc","workshop"));
-    private static final net.minecraft.network.chat.FontDescription HEAVY=
+    static final net.minecraft.network.chat.FontDescription HEAVY=
         new net.minecraft.network.chat.FontDescription.Resource(Identifier.fromNamespaceAndPath("pixelpc","workshop_bold"));
     private long opened;
     private float approach;
