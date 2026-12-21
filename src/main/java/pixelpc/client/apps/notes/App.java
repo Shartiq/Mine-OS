@@ -32,6 +32,7 @@ public final class App implements DesktopApp {
     private final Font font;
     private final Minecraft mc;
     private final Editor editor;
+    private final boolean phone;
     private int ticks,saveDelay;
     private static final int LEFT=73, TOP=46, STEP=11;
 
@@ -39,7 +40,8 @@ public final class App implements DesktopApp {
     public App(Context c,boolean guest) {
         mc=c.mc();
         font=mc.font;
-        editor=new Editor(font::width,331);
+        phone=c.phone()!=null;
+        editor=new Editor(font::width,phone?171:331,phone?16:13);
         notes=guest?new Notes():new Notes(FabricLoader.getInstance().getConfigDir(),c.device(),c.account());
     }
 
@@ -88,17 +90,17 @@ public final class App implements DesktopApp {
         return true;
     }
     private void point(double x,double y,boolean extend) {
-        int row=editor.top+Math.clamp((int)((y-TOP+1)/STEP),0,Editor.VISIBLE-1);
+        int row=editor.top+Math.clamp((int)((y-TOP+1)/STEP),0,editor.visible-1);
         editor.point(row,(int)Math.round(x-LEFT),extend);
     }
     public void click(double x,double y) {
         editor.sync(notes);
-        if (y>=23 && y<41 && x>=68 && x<273) {
+        if (y>=23 && y<41 && x>=68 && x<(phone?251:273)) {
             if (x<129) editor.history(false);
             else if (x<191) editor.history(true);
             else editor.all();
             changed();
-        } else if (y>=42 && y<190) {
+        } else if (y>=42 && y<(phone?223:190)) {
             point(x,y,false);
             editor.dragging=true;
             ticks=0;
@@ -122,21 +124,22 @@ public final class App implements DesktopApp {
     }
     public void render(GuiGraphicsExtractor g,int mx,int my) {
         editor.sync(notes);
-        g.fill(64,21,416,190,0xfffffce8);
-        g.fill(64,21,416,43,0xfff4f7fc);
+        int right=phone?256:416, bottom=phone?223:190;
+        g.fill(64,21,right,bottom,0xfffffce8);
+        g.fill(64,21,right,43,0xfff4f7fc);
         action(g,68,59,"undo",editor.canUndo(),mx,my);
         action(g,130,59,"redo",editor.canRedo(),mx,my);
-        action(g,192,81,"selectAll",!notes.text.isEmpty(),mx,my);
+        action(g,192,phone?59:81,"selectAll",!notes.text.isEmpty(),mx,my);
         int row=editor.row();
         int selected=editor.end()-editor.start();
         String location=selected>0?tr("editor.selected")+" "+selected:
             (row+1)+" : "+(1+editor.caret-editor.lines.get(row).start());
-        g.text(font,location,408-font.width(location),28,INK,false);
+        if (!phone) g.text(font,location,408-font.width(location),28,INK,false);
         int size=editor.lines.size();
-        for (int i=editor.top;i<Math.min(size,editor.top+Editor.VISIBLE);i++) {
+        for (int i=editor.top;i<Math.min(size,editor.top+editor.visible);i++) {
             int y=TOP+(i-editor.top)*STEP;
             var line=editor.lines.get(i);
-            g.fill(69,y+9,407,y+10,0xffe4e0cd);
+            g.fill(69,y+9,right-9,y+10,0xffe4e0cd);
             if (editor.start()<=line.end() && editor.end()>line.start() && selected>0) {
                 int a=LEFT+editor.x(line,editor.start()),b=LEFT+editor.x(line,editor.end());
                 g.fill(a,y-1,b+(editor.end()>line.end()?3:0),y+9,0xffb7d8ff);
@@ -147,15 +150,15 @@ public final class App implements DesktopApp {
                 g.fill(x,y-1,x+1,y+9,0xff2352bc);
             }
         }
-        if (size>Editor.VISIBLE) {
-            int h=Math.max(7,140*Editor.VISIBLE/size);
-            int y=TOP+(140-h)*editor.top/(size-Editor.VISIBLE);
-            g.fill(410,y,413,y+h,0xff789ac2);
+        if (size>editor.visible) {
+            int h=Math.max(7,(bottom-50)*editor.visible/size);
+            int y=TOP+(bottom-50-h)*editor.top/(size-editor.visible);
+            g.fill(right-6,y,right-3,y+h,0xff789ac2);
         }
         String status=notes.noSpace()?"fs.noSpace":notes.failed?"error":notes.temporary()?"id.temporary":notes.readOnly()?"fs.readonly":
             notes.dirty || notes.pending()?"saving":notes.shared()?"fs.shared":"local";
-        g.text(font,font.plainSubstrByWidth(tr(status),270),70,196,notes.failed || notes.noSpace() ? 0xffb22723 : INK,false);
-        g.text(font,notes.text.length()+"/1024",353,196,INK,false);
+        g.text(font,font.plainSubstrByWidth(tr(status),phone?109:270),70,bottom+6,notes.failed || notes.noSpace() ? 0xffb22723 : INK,false);
+        g.text(font,notes.text.length()+"/1024",right-63,bottom+6,INK,false);
     }
 
     public void icon(GuiGraphicsExtractor g) {

@@ -20,6 +20,8 @@ public final class App extends TextApp {
     }
 
     public void onMessage(Runnable callback) { panel.notifyMessage=callback; }
+    public boolean profileOpen() { return panel.profileOpen(); }
+    public boolean chatRequested() { return panel.chatRequested(); }
     public String captureStatus() { return panel.captureStatus(); }
     public boolean backgroundVideo() { return panel.pip(); }
     public void drawPreview(GuiGraphicsExtractor g,int x,int y) { panel.drawPreview(g,x,y); }

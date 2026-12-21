@@ -48,6 +48,7 @@ final class LoginPanel {
     }
 
     void dispose() { textures.trim(0); form.clearSecrets(); }
+    boolean showingNotice() { return noticePage!=0; }
     boolean closeNotice() {
         if (noticePage==0) return false;
         noticePage=0;

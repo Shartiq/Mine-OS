@@ -252,6 +252,16 @@ final class Apps {
                 find(pixelpc.client.apps.minebank.App.class));
         for (DesktopApp app:catalog) app.receive(packet);
     }
+    DesktopApp current() { return tabs.selected; }
+    DesktopApp loading() { return session.loading(); }
+    int progress() { return session.progress(); }
+    void closeMobile() {
+        session.cancelLaunch();
+        if (tabs.selected!=null) session.close(tabs.selected);
+    }
+    String[] fileActions(double x,double y) { return files.context(x,y); }
+    void fileAction(String action) { files.invokeContext(action); }
+    String fileLabel(String action) { return tr(action); }
     String captureStatus() { return cord==null?"":cord.captureStatus(); }
     List<DesktopApp> mobileApps() { return session.available(); }
     void installations(java.util.function.Predicate<DesktopApp> filter) { session.installations(filter); }

@@ -4,6 +4,16 @@ import pixelpc.Drive;
 
 public final class EditorTest {
     public static void main(String[] args) throws Exception {
+        var phoneDrive=new Drive();
+        phoneDrive.load();
+        var phone=new Editor(s->s.length()*6,171,16);
+        phone.sync(phoneDrive);
+        phone.insert("a".repeat(28*17));
+        assert phone.lines.size()==17 && phone.top==1;
+        phone.scroll(-1);
+        assert phone.top==0;
+        phone.point(15,0,false);
+        assert phone.caret==15*28;
         var drive=new Drive();
         drive.load();
         var e=new Editor(String::length,5);

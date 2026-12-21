@@ -140,6 +140,8 @@ final class MinecordPanel {
         if (!backgroundVideo) feeds.clear();
     }
 
+    boolean profileOpen() { return card.open(); }
+    boolean chatRequested() { return !create.isEmpty() || consent || tvTarget!=null; }
     String captureStatus() {
         boolean mic=audio.talking() && !controls.blocked();
         return camera!=null?(mic?"MIC CAM":"CAM"):(mic?"MIC":"");

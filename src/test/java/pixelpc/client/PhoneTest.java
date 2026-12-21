@@ -11,6 +11,23 @@ public final class PhoneTest {
     }
 
     public static void main(String[] args) {
+        for (int w:new int[]{147,192,218,247,269,352,376,412}) {
+            for (int z=1;z<=3;z++) for (float pan:new float[]{0,.5f,1}) {
+                var v=new PhoneViewport(6,21,w,193,z,pan);
+                assert !v.inside(-1,150) && !v.inside(192,150);
+                assert !v.inside(96,43) && !v.inside(96,271);
+                assert v.inside(96,157);
+                if (pan==0) assert Math.abs(v.localX(Math.max(0,v.x()))-6)<.001;
+                if (pan==1) assert Math.abs(v.localX(Math.min(192,v.x()+w*v.scale()))-6-w)<.001;
+                for (int x=1;x<192;x+=7) {
+                    if (!v.inside(x,157)) continue;
+                    double local=v.localX(x);
+                    assert local>=6 && local<6+w;
+                    assert Math.abs(v.x()+(local-6)*v.scale()-x)<.001;
+                }
+                assert Math.abs(v.localY(157)-117.5)<.001;
+            }
+        }
         assert calc("20*5=").equals("100");
         assert calc("6*7=").equals("42");
         assert calc("1.2+3.45=").equals("4.65");
