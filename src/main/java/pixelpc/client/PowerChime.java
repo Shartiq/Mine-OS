@@ -4,18 +4,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
-// One short phrase per workstation. No deferred playback when the user unmutes.
+// One power sequence per workstation. No deferred playback when the user unmutes.
 final class PowerChime {
     interface Output {
-        Runnable play(long position,float pitch,float volume);
+        Runnable play(long position,String clip,float volume);
     }
-    private static final float[] UP={.75f,1f,1.25f,1.5f}, DOWN={1.25f,1f,.75f};
     private static final class Phrase {
         final boolean on;
-        final float[] pitches;
         final ArrayList<Runnable> stops=new ArrayList<>();
         int age;
-        Phrase(boolean on) { this.on=on; pitches=on?UP:DOWN; }
+        Phrase(boolean on) { this.on=on; }
         void stop() { stops.forEach(Runnable::run); }
     }
     private final Map<Long,Phrase> playing=new HashMap<>();
@@ -36,11 +34,11 @@ final class PowerChime {
         playing.entrySet().removeIf(entry->{
             var phrase=entry.getValue();
             int age=phrase.age++;
-            if (age%3==0 && age/3<phrase.pitches.length) {
-                phrase.stops.add(output.play(entry.getKey(),phrase.pitches[age/3],.32f*DesktopAudio.gain()));
+            if (age==0 || (age==22 && phrase.on)) {
+                String clip=age==22?"post":phrase.on?"power_on":"power_off";
+                phrase.stops.add(output.play(entry.getKey(),clip,.85f*DesktopAudio.gain()));
             }
-            // Retain stop handles while the final note decays.
-            return age>=3*phrase.pitches.length+40;
+            return age>=150;
         });
     }
 

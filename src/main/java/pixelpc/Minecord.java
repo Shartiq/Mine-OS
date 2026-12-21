@@ -363,6 +363,7 @@ public final class Minecord {
                 phone.model().name()+" "+phone.hand().name()+" "+phone.serial()+" "+login.device());
             else ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,session.hardware.pack()));
             if (tower) {
+                if (coldBoot) reply(user,"postBoard",session.token.toString(),Integer.toString(bay.rig.boardTier()));
                 reply(user,"sensors",session.token.toString(),bay.cooling.wire(bay.rig.fanMask(),0));
                 session.level.scheduleTick(bay.getBlockPos(),bay.getBlockState().getBlock(),20);
             }

@@ -86,6 +86,7 @@ final class DesktopScreen extends Screen {
     }
 
     private TowerBios bios;
+    private int postBoard;
     private int temperature=-1, nextLoad;
     private void towerCommand(String action,String value) {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
@@ -96,11 +97,16 @@ final class DesktopScreen extends Screen {
             apps.notifications.post("Mine-OS",ui("blocked_"+restriction.target()),null);
             return;
         }
+        if (packet instanceof Control board && board.action().equals("postBoard")) {
+            if (login.token.toString().equals(board.target()) && board.value().matches("[0-3]"))
+                postBoard=board.value().charAt(0)-'0';
+            return;
+        }
         if (packet instanceof Control data && data.action().equals("sensors")) {
             if (phone==null && login.token.toString().equals(data.target())) {
                 try {
                     var status=pixelpc.TowerCooling.Status.read(data.value());
-                    if (bios==null) bios=new TowerBios(minecraft.font,specs,age<READY,v->towerCommand("cooling",v));
+                    if (bios==null) bios=new TowerBios(minecraft.font,specs,age<READY,postBoard,v->towerCommand("cooling",v));
                     bios.update(status);
                     temperature=status.peak();
                 } catch (IllegalArgumentException ignored) {}

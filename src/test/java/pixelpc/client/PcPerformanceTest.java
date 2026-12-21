@@ -109,9 +109,17 @@ public final class PcPerformanceTest implements ClientModInitializer {
         screen.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(screen.width/2f+(x-212)*scale,
             screen.height/2f+(y-120)*scale,new net.minecraft.client.input.MouseButtonInfo(0,0)),false);
     }
+    private final java.util.List<String> sounds=new java.util.concurrent.CopyOnWriteArrayList<>();
     private void bios(Minecraft mc) {
         if (base==null) {
             if (mc.screen!=null) return;
+            mc.getSoundManager().addListener((sound,event,range)->{
+                String id=sound.getIdentifier().toString();
+                if (id.startsWith("pixelpc:") || id.contains("note_block")) {
+                    System.out.println("Power check "+id);
+                    sounds.add(id);
+                }
+            });
             base=mc.player.blockPosition().offset(0,0,2);
             var server=mc.getSingleplayerServer();
             var id=mc.player.getUUID();
@@ -126,15 +134,18 @@ public final class PcPerformanceTest implements ClientModInitializer {
             return;
         }
         var tower=base.east();
-        if (++warm>1600) throw new AssertionError("BIOS timeout "+scene+" "+mc.screen);
+        if (++warm>2100) throw new AssertionError("BIOS timeout "+scene+" "+mc.screen);
         var screen=mc.screen instanceof DesktopScreen desktop?desktop:null;
         switch (scene) {
             case 0 -> { if (warm==35) {use(mc,tower);scene++;} }
             case 1 -> { if (warm==60) {use(mc,base);scene++;} }
             case 2 -> {
                 if (screen==null) return;
-                if (++check==18) {
-                    shot(mc,"post");
+                if (++check==10) shot(mc,"black");
+                if (check==49) shot(mc,"post");
+                if (check==55) screen.keyPressed(new net.minecraft.client.input.KeyEvent(261,0,0));
+                if (check==70) {
+                    shot(mc,"delete");
                     biosClick(screen,258,90);
                     biosClick(screen,258,148);
                     scene++;check=0;
@@ -170,7 +181,8 @@ public final class PcPerformanceTest implements ClientModInitializer {
             }
             case 6 -> {
                 if(screen==null) return;
-                if (++check==18) {
+                if (++check==45) screen.keyPressed(new net.minecraft.client.input.KeyEvent(295,0,0));
+                if (check==60) {
                     shot(mc,"restart");
                     biosClick(screen,219,90);
                     biosClick(screen,219,148);
@@ -194,7 +206,22 @@ public final class PcPerformanceTest implements ClientModInitializer {
                 if (++check==95) shot(mc,"login");
                 if(check==110) {
                     if (screen==null) throw new AssertionError("Missing login");
-                    try { Files.writeString(out.resolve("done.txt"),"BIOS power, trip, cooldown, restart and auto cooling passed"); }
+                    screen.onClose();
+                    scene++;check=0;
+                }
+            }
+            case 9 -> {
+                if (++check==15) use(mc,tower);
+                if (check==50) use(mc,tower);
+                if (check==78) use(mc,base);
+                if (check==130) shot(mc,"unattended");
+                if (check==255) shot(mc,"autoLogin");
+                if (check==265) {
+                    if(screen==null) throw new AssertionError("No unattended login");
+                    var expected=java.util.List.of("pixelpc:power_on","pixelpc:post","pixelpc:power_off",
+                        "pixelpc:power_on","pixelpc:post","pixelpc:power_off","pixelpc:power_on","pixelpc:post");
+                    if (!sounds.equals(expected)) throw new AssertionError(sounds);
+                    try { Files.writeString(out.resolve("done.txt"),"POST, Delete, F6, normal boot, thermal trip and power audio passed "+sounds); }
                     catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
                     mc.stop();
                 }

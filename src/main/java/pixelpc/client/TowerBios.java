@@ -25,18 +25,23 @@ final class TowerBios {
     private final PcSpecs pc;
     TowerCooling.Status status;
     boolean open;
-    private int countdown;
+    private final int board;
+    private int countdown,fade;
     private boolean testing;
 
-    TowerBios(Font font,PcSpecs pc,boolean boot,Consumer<String> send) {
+    TowerBios(Font font,PcSpecs pc,boolean boot,int board,Consumer<String> send) {
         this.font=font;
         this.pc=pc;
         this.send=send;
         open=boot;
-        countdown=boot?60:0;
+        this.board=board;
+        countdown=boot?80:0;
     }
     private String tr(String key) { return Component.translatable("gui.pixelpc.bios."+key).getString(); }
-    void tick() { if (countdown>0 && --countdown==0) open=false; }
+    void tick() {
+        if (countdown>0 && --countdown==0) open=false;
+        if (fade>0) fade--;
+    }
     private void close() {
         if (testing) send.accept("stop");
         open=testing=false;
@@ -45,10 +50,11 @@ final class TowerBios {
     boolean key(int key) {
         if (key==295 || key==261) {
             if (open && countdown==0) close();
-            else { open=true; countdown=0; }
+            else { open=true; countdown=0; fade=4; }
             return true;
         }
         if (!open) return false;
+        if (countdown>0) { if (key==257 || key==256) close(); return true; }
         if (key>=262 && key<=265) {
             countdown=0;
             if (key==264 || key==265) selected=selected==0?1:0;
@@ -65,7 +71,7 @@ final class TowerBios {
         return true;
     }
     void click(int x,int y) {
-        countdown=0;
+        if (countdown>0) return;
         if (y>=213 && y<234) {
             if (x>=268 && x<414) close();
             else if (x>=10 && x<149) {
@@ -148,7 +154,30 @@ final class TowerBios {
         for(int i=0;i<5;i++)
             button(g,i==0?"AUTO":i*25+"%",211+i*40,y+28,38,19,setting==i*25?GOLD:0);
     }
+    private void post(GuiGraphicsExtractor g) {
+        g.fill(0,0,424,240,0xff000000);
+        if (countdown>60) return;
+        int accent=switch(board) { case 1 -> GREEN; case 2 -> BLUE; default -> GOLD; };
+        // Crossed orbital paths and a central die, drawn at monitor resolution.
+        for (int i=-27;i<=27;i++) {
+            int dy=(int)Math.round(10*Math.sqrt(1-i*i/729.0));
+            for (int sign:new int[]{-1,1}) {
+                int y=87+i/2+sign*dy;
+                g.fill(211+i,y,213+i,y+2,accent);
+                g.fill(211-i,y,213-i,y+2,TEXT);
+            }
+        }
+        g.fill(207,83,217,93,accent);
+        g.fill(230,71,235,76,accent);
+        String model=switch(board) { case 1 -> "MINI"; case 2 -> "PLUS"; case 3 -> "PRO"; default -> ""; };
+        text(g,"O R B I T",112,114,200,1.8f,TEXT,true,1);
+        text(g,model,112,138,200,.92f,accent,true,1);
+        if (countdown<=44) text(g,tr("hold"),12,215,400,.85f,MUTED,false,1);
+        int darkness=Math.max(countdown-55,5-countdown);
+        if (darkness>0) g.fill(0,0,424,240,(darkness*51)<<24);
+    }
     void draw(GuiGraphicsExtractor g,int mx,int my) {
+        if (countdown>0) { post(g); return; }
         hoverX=mx;
         hoverY=my;
         boolean hot=status.peak()>=TowerCooling.THROTTLE;
@@ -187,12 +216,12 @@ final class TowerBios {
         text(g,"GPU",240,168,26,.75f,BLUE,true,0);
         text(g,"60 s   /   °C",270,168,139,.7f,MUTED,false,2);
         text(g,hot?tr("alert"):tr("limits"),211,180,198,.7f,hot?RED:TEXT,false,0);
-        text(g,countdown>0?tr("hold"):tr("saved"),211,192,198,.71f,MUTED,false,0);
+        text(g,tr("saved"),211,192,198,.71f,MUTED,false,0);
         g.fill(0,207,424,240,PANEL);
         g.fill(0,207,424,208,LINE);
         button(g,running?tr("stop")+"  "+status.seconds()+" s":tr("test"),10,213,139,21,running?RED:0);
         text(g,"F6 / DEL    •    ESC",152,220,111,.69f,MUTED,true,1);
-        button(g,tr("boot")+(countdown>0?"   "+Math.ceilDiv(countdown,20):"   [Enter]"),268,213,146,21,GOLD);
-        if (countdown>0) g.fill(268,236,268+146*countdown/60,237,GOLD);
+        button(g,tr("boot")+"   [Enter]",268,213,146,21,GOLD);
+        if (fade>0) g.fill(0,0,424,240,(fade*60)<<24);
     }
 }

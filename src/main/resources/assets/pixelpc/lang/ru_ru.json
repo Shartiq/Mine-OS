@@ -1504,7 +1504,7 @@
   "gui.pixelpc.bios.sensors": "ТЕМПЕРАТУРЫ",
   "gui.pixelpc.bios.alert": "Перегрев! Запуск программ замедлен. Отключение при 100 °C.",
   "gui.pixelpc.bios.limits": "85 °C  Замедление    100 °C  Отключение    60 °C  Перезапуск",
-  "gui.pixelpc.bios.hold": "F6 или Del — остаться в BIOS",
+  "gui.pixelpc.bios.hold": "Нажмите DEL или F6 для входа в BIOS",
   "gui.pixelpc.bios.saved": "Настройки охлаждения сохраняются на этом ПК.",
   "gui.pixelpc.bios.test": "Стресс-тест · 60 с",
   "gui.pixelpc.bios.stop": "Остановить",

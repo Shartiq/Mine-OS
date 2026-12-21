@@ -1504,7 +1504,7 @@
   "gui.pixelpc.bios.sensors": "TEMPERATURES",
   "gui.pixelpc.bios.alert": "High heat! Slower launches. Shutdown at 100 °C.",
   "gui.pixelpc.bios.limits": "85 °C  Throttle     100 °C  Shutdown     60 °C  Restart",
-  "gui.pixelpc.bios.hold": "Press F6 or Del to stay in BIOS",
+  "gui.pixelpc.bios.hold": "Press DEL or F6 to enter BIOS",
   "gui.pixelpc.bios.saved": "Fan settings apply automatically to this PC.",
   "gui.pixelpc.bios.test": "Stress test · 60s",
   "gui.pixelpc.bios.stop": "Stop",

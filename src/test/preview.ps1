@@ -1,5 +1,5 @@
 # Run after ./build.ps1. Starts Minecraft hidden, takes Steamine screenshots and exits.
-# The window is never shown (see PreviewWindowMixin), sound is off and a separate game folder is used.
+# The window is never shown (see PreviewWindowMixin), sound is off except for the low-volume BIOS sound check and a separate game folder is used.
 #   ./src/test/preview.ps1 -Minecraft D:\path\to\.minecraft
 # Screenshots: build/preview/*.png, list and errors: build/preview/done.txt, log: build/preview/game.log
 param(
@@ -68,7 +68,7 @@ try {
     Get-ChildItem (Join-Path $game 'mods') -Filter *.jar | Remove-Item
     Copy-Item $jar (Join-Path $game 'mods')
     Copy-Item .tools/api.jar (Join-Path $game 'mods/fabric-api.jar')
-    @("lang:$Language",'soundCategory_master:0.0','inactivityFpsLimit:minimized','maxFps:60','pauseOnLostFocus:false','onboardAccessibility:false','narrator:0',
+    @("lang:$Language",$(if ($Bios) {"soundCategory_master:0.08"} else {"soundCategory_master:0.0"}),'inactivityFpsLimit:minimized','maxFps:60','pauseOnLostFocus:false','onboardAccessibility:false','narrator:0',
       'guiScale:0','tutorialStep:none','skipMultiplayerWarning:true','joinedFirstServer:true') |
         Set-Content (Join-Path $game 'options.txt') -Encoding ascii
     Remove-Item (Join-Path $Out '*.png'),(Join-Path $Out 'done.txt') -ErrorAction SilentlyContinue

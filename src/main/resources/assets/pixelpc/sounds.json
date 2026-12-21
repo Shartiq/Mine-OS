@@ -1,0 +1,17 @@
+{
+  "power_on": {
+    "sounds": [
+      "pixelpc:power_on"
+    ]
+  },
+  "power_off": {
+    "sounds": [
+      "pixelpc:power_off"
+    ]
+  },
+  "post": {
+    "sounds": [
+      "pixelpc:post"
+    ]
+  }
+}

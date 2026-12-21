@@ -5,13 +5,13 @@ import java.util.List;
 
 public final class PowerChimeTest implements PowerChime.Output {
     private final PowerChime chime=new PowerChime();
-    private final List<Float> notes=new ArrayList<>();
+    private final List<String> notes=new ArrayList<>();
     private final List<Long> stopped=new ArrayList<>();
-    private float expected=.32f;
+    private float expected=.85f;
 
-    public Runnable play(long position,float pitch,float volume) {
+    public Runnable play(long position,String clip,float volume) {
         assert volume==expected;
-        notes.add(pitch);
+        notes.add(clip);
         return ()->stopped.add(position);
     }
 
@@ -24,13 +24,13 @@ public final class PowerChimeTest implements PowerChime.Output {
         ticks(2);
         chime.start(1,true);
         DesktopAudio.set(50);
-        expected=.16f;
-        ticks(60);
-        assert notes.equals(List.of(.75f,1f,1.25f,1.5f));
+        expected=.425f;
+        ticks(160);
+        assert notes.equals(List.of("power_on","post"));
         notes.clear();
         chime.start(1,false);
-        ticks(60);
-        assert notes.equals(List.of(1.25f,1f,.75f));
+        ticks(160);
+        assert notes.equals(List.of("power_off"));
         notes.clear();
 
         DesktopAudio.set(0);
@@ -45,19 +45,19 @@ public final class PowerChimeTest implements PowerChime.Output {
         chime.start(1,false);
         assert stopped.equals(List.of(1L));
         ticks(4);
-        assert notes.size()==5 && notes.contains(1.25f);
+        assert notes.equals(List.of("power_on","power_on","power_off"));
         DesktopAudio.set(0);
         ticks(1);
-        assert stopped.size()==5;
+        assert stopped.size()==3;
         DesktopAudio.set(50);
         ticks(30);
-        assert notes.size()==5;
+        assert notes.size()==3;
 
         chime.start(1,true);
         ticks(1);
         chime.clear();
         ticks(20);
-        assert notes.size()==6 && stopped.size()==6;
+        assert notes.size()==4 && stopped.size()==4;
     }
 
     public static void main(String[] args) {

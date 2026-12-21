@@ -16,9 +16,12 @@ public final class Rig {
         return i==Fan.CPU?size()>=3:i>=0 && i<fanCount();
     }
     public boolean canFinish() { return ready() && !fans[Fan.CPU].isEmpty(); }
+    int boardTier() {
+        return size()<2?0:part(1)==PcPart.board_mini?1:part(1)==PcPart.board_plus?2:3;
+    }
     public int visuals() {
         int bits=fanMask();
-        if (size()>1) bits|=(part(1)==PcPart.board_mini?1:part(1)==PcPart.board_plus?2:3)<<18;
+        bits|=boardTier()<<18;
         for(int i=3;i<size() && part(i).ram();i++)
             bits|=(part(i).size==8?1:part(i).size==16?2:3)<<(20+2*(i-3));
         return bits;
