@@ -21,7 +21,8 @@ public enum Fan {
     private static final Mount[][] MOUNTS={
         {new Mount(7.98f,11.4f,14.02f,3.92f,0,0),
          new Mount(8.01f,11.34f,2.50f,4.04f,0,180),new Mount(8.01f,6.2f,2.50f,4.04f,0,180)},
-        {new Mount(8.05f,10.96f,13.70f,3.65f,0,0)},
+        {new Mount(8.05f,10.96f,13.97f,3.65f,0,0),
+         new Mount(8.01f,5.92f,2.42f,3.92f,0,180)},
         {new Mount(8.06f,11.42f,14.46f,3.63f,0,0),
          new Mount(8.04f,13.83f,7.30f,3.84f,-90,0),new Mount(8.04f,13.83f,11.44f,3.84f,-90,0),
          new Mount(8.29f,5.45f,8.53f,3.84f,90,0),new Mount(8.29f,5.45f,12.53f,3.84f,90,0)}
@@ -29,7 +30,7 @@ public enum Fan {
     public static final int CPU=5;
     private static final Mount[] COOLERS={
         new Mount(7.64f,10.44f,11.14f,2.96f,0,-90),
-        new Mount(6.82f,10.66f,11.08f,3.18f,0,-90),
+        new Mount(7.64f,10.44f,11.14f,2.96f,0,-90),
         new Mount(7.64f,10.99f,12f,2.96f,0,-90)
     };
     public static Mount mount(int chassis,int slot) { return slot==CPU?COOLERS[chassis]:MOUNTS[chassis][slot]; }

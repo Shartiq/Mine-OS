@@ -30,9 +30,9 @@ final class AssemblyPreview extends AssemblyScreen {
     @Override public void tick() {
         ++ticks;
         Path out=Path.of(System.getProperty("pixelpc.preview"));
-        if (ticks==14 || ticks==30 || ticks==46) {
+        if (ticks==14 || ticks==30 || ticks==46 || ticks==62) {
             var parts=new java.util.ArrayList<ItemStack>();
-            for (var id:new String[]{ticks==46?"tower":"tower_pro","board_pro","cpu_m3","ram_16","ram_16","gpu_16"})
+            for (var id:new String[]{ticks==62?"tower_basic":ticks==46?"tower":"tower_pro","board_pro","cpu_m3","ram_16","ram_16","gpu_16"})
                 parts.add(item(id));
             parts.add(Fan.stack(4));
             parts.add(Fan.stack(5));
@@ -42,14 +42,14 @@ final class AssemblyPreview extends AssemblyScreen {
             if (ticks==14) rig=new Rig();
             if (ticks==30) mouseScrolled(width*2/3,height/2,0,1);
         }
-        if (ticks==12 || ticks==26 || ticks==42 || ticks==58) {
+        if (ticks==12 || ticks==26 || ticks==42 || ticks==58 || ticks==78) {
             var file=out.resolve("assembly-"+ticks+".png");
             Screenshot.takeScreenshot(minecraft.getMainRenderTarget(),img->{
                 try (img) { img.writeToFile(file); }
                 catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
             });
         }
-        if (ticks==66) {
+        if (ticks==86) {
             try { Files.writeString(out.resolve("done.txt"),"Assembly preview complete"); }
             catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
             minecraft.stop();

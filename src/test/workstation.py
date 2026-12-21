@@ -130,7 +130,7 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
         assert len(powered["elements"])==len(shell["elements"]), chassis
     for face in directions:
         for case,chassis in enumerate(("tower","tower_basic","tower_pro")):
-            part = ("shadow_","pc_","prism_")[case]
+            part = ("shadow_","shadow_","prism_")[case]
             for step,cpu,gpu in itertools.product(range(8),range(3),range(3)):
                 layers=list(models("assembly_bench",dict(facing=face,step=str(step),chassis=str(case),cpu=str(cpu),gpu=str(gpu))))
                 assert len(layers)==[1,2,2,3,3,3,4,4][step]
@@ -195,7 +195,7 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
                 assert all(math.hypot(face[k]-.5,face[k+1]-.5)<5.45/16 for k in range(0,20,5)), fan
     print("Verified fan geometry budgets, face normals and rotor bounds.")
     drives = ("hdd_128","hdd_512","ssd_256","ssd_1024","hdd_500","hdd_3072")
-    for chassis,kind,dy,dz in (("tower_pro","prism_",0,0),("tower","shadow_",0.47,-2.06)):
+    for chassis,kind,dy,dz in (("tower_pro","prism_",0,0),("tower","shadow_",0.47,-2.06),("tower_basic","shadow_",0.47,-2.06)):
         for index,name in enumerate(drives,1):
             drive = kind+name
             for face,lit,view in itertools.product(directions,boolean,range(4)):
@@ -210,7 +210,7 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
                 blob = jar.read("pixelpc/meshes/block/"+drive+".bin")
                 points = [(16*x,16*y,16*z) for x,y,z,u,v in struct.iter_unpack(">fffff",blob[4:])]
             assert points and all(6.48<=x<=7.3 and 8.2<=y-dy<=11.8 and 5.68<z-dz<8.02 for x,y,z in points), name
-    print("Verified all six drives and empty trays in Prism V10 and Shadow Glass.")
+    print("Verified all six drives and empty trays in Prism V10, Shadow Glass and Classic Tower.")
     for form in ("tower_open","tower_on0","bench_tower_open"):
         elements = data[prefix+"models/block/"+form+".json"]["elements"]
         fans = [e for e in elements if any(f["texture"]=="#pc_fan" for f in e["faces"].values())]

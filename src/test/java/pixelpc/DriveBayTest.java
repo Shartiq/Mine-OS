@@ -70,7 +70,7 @@ public class DriveBayTest implements ModInitializer {
             var bench=create("assembly_bench");
             add(bench.rig,chassis);
             int count=bench.rig.fanCount();
-            if (count!=(chassis.equals("tower")?3:chassis.equals("tower_basic")?1:5))
+            if (count!=(chassis.equals("tower")?3:chassis.equals("tower_basic")?2:5))
                 throw new AssertionError("Case fan count");
             for (int i=count-1;i>=0;i--) {
                 if (!bench.rig.swapFan(i,Fan.stack(i+1)).isEmpty()) throw new AssertionError("Stock fan returned");

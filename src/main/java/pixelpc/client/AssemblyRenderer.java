@@ -117,17 +117,16 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         return tier==0?0:(socket==6?5:8)+tier;
     }
     private static void position(PoseStack pose,int chassis,int socket) {
-        boolean classic=chassis==1;
-        float dy=chassis==0?-.55f:0,dz=chassis==0?-.86f:0;
+        float dy=chassis!=2?-.55f:0,dz=chassis!=2?-.86f:0;
         if (socket==6) {
-            pose.translate((classic?5.85f:5.97f)/16,(classic?9.1f:9.48f+dy)/16,(classic?10.25f:11.15f+dz)/16);
+            pose.translate(5.97f/16,(9.48f+dy)/16,(11.15f+dz)/16);
             pose.mulPose(Axis.YP.rotationDegrees(90));
             pose.scale(.56f,.59f,.32f);
             return;
         }
         if (socket>6) {
-            float z=classic?(socket==7?7.52f:8.5f):(socket==7?9.75f:9.06f)+dz;
-            pose.translate(6.82f/16,(classic?10.67f:10.87f+dy)/16,z/16);
+            float z=(socket==7?9.75f:9.06f)+dz;
+            pose.translate(6.82f/16,(10.87f+dy)/16,z/16);
             pose.scale(.346f,.266f,.248f);
             return;
         }

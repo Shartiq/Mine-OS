@@ -223,15 +223,14 @@ class AssemblyScreen extends Screen {
             }
             return result;
         }
-        boolean classic=c==1;
-        float dy=c==0?-.55f:0,dz=c==0?-.86f:0;
+        float dy=c!=2?-.55f:0,dz=c!=2?-.86f:0;
         return List.of(switch(rig.stage()) {
             case 0 -> project(8,8,8,-1);
             case 1 -> project(6,9,10,-1);
-            case 2 -> project(6.4f,classic?10.66f:10.99f+dy,classic?11.08f:12+dz,-1);
+            case 2 -> project(6.4f,10.99f+dy,12+dz,-1);
             default -> rig.graphics(row.stack)
-                ?project(8,classic?6.5f:6.72f+dy,11,-1)
-                :project(7.65f,10.8f+dy,classic?(rig.stage()==3?7.52f:8.5f):(rig.stage()==3?9.75f:9.06f)+dz,-1);
+                ?project(8,6.72f+dy,11,-1)
+                :project(7.65f,10.8f+dy,(rig.stage()==3?9.75f:9.06f)+dz,-1);
         });
     }
     private Target nearest(Row row,int x,int y) {

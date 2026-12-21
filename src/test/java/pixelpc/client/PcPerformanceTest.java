@@ -54,6 +54,10 @@ public final class PcPerformanceTest implements ClientModInitializer {
             return;
         }
         if (mc.screen!=null || !mc.player.onGround() || mc.getOverlay()!=null) return;
+        if (Boolean.getBoolean("pixelpc.classic")) {
+            classic(mc);
+            return;
+        }
         if (Boolean.getBoolean("pixelpc.monitors")) {
             monitors(mc);
             return;
@@ -89,6 +93,46 @@ public final class PcPerformanceTest implements ClientModInitializer {
         if (warm>180) {
             reading=true;
             begin=last=0;
+        }
+    }
+    private void classic(Minecraft mc) {
+        if (base==null) {
+            base=mc.player.blockPosition().offset(0,1,2);
+            var server=mc.getSingleplayerServer();
+            var id=mc.player.getUUID();
+            server.execute(()->{
+                var level=server.overworld();
+                var player=server.getPlayerList().getPlayer(id);
+                var tower=AssemblyScreen.item("tower_basic");
+                var parts=new java.util.ArrayList<>(java.util.stream.Stream.of(
+                    "board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_hush","fan_arc")
+                    .map(AssemblyScreen::item).toList());
+                while(parts.size()<10) parts.add(net.minecraft.world.item.ItemStack.EMPTY);
+                parts.add(Fan.stack(1));
+                tower.set(DataComponents.CONTAINER,ItemContainerContents.fromItems(parts));
+                var block=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","tower_basic"));
+                level.setBlockAndUpdate(base,block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.WEST));
+                block.setPlacedBy(level,base,level.getBlockState(base),player,tower);
+                player.getInventory().setItem(0,AssemblyScreen.item("ssd_1024"));
+                player.inventoryMenu.broadcastChanges();
+            });
+        }
+        mc.player.setYRot(0);
+        mc.player.setXRot(4);
+        if (++check==40) use(mc,base);
+        if (check==65) use(mc,base);
+        if (check==100) {
+            if (!(mc.level.getBlockEntity(base) instanceof DriveBay bay) ||
+                bay.visibleFans()!=(2 | (4<<3) | (1<<15)) ||
+                !mc.level.getBlockState(base).getValue(BlockStateProperties.LIT) ||
+                !mc.level.getBlockState(base).toString().contains("drive=4"))
+                throw new AssertionError("Classic mounts or SSD missing: "+mc.level.getBlockState(base));
+            shot(mc,"classic");
+        }
+        if(check==120) {
+            try { Files.writeString(out.resolve("done.txt"),"Classic Tower, two case fans, CPU fan and SSD passed"); }
+            catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
+            mc.stop();
         }
     }
     private void use(Minecraft mc,BlockPos pos) {

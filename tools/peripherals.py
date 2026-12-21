@@ -660,11 +660,21 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     # The original closed shell remains the inventory model and the empty block.
     doc["elements"] = [e for e in doc["elements"] if e["name"] not in ("Vented cover","Smoke","Tempered glass","Fastener")]
     shell = model(name,doc,skin,point,base[0]["display"])
-    prefix = {"tower":"shadow_", "tower_pro":"prism_", "tower_basic":"pc_"}[name]
+    prefix = {"tower":"shadow_", "tower_pro":"prism_", "tower_basic":"shadow_"}[name]
     if name=="tower_pro":
         shell = combine(shell,cuboids(prism_frame))
     elif name=="tower":
         shell = combine(shell,cuboids(shadow_frame))
+    else:
+        # The Classic uses the same ATX mounting plane, with a shorter PSU bay and single intake.
+        shell = combine(shell,cuboids(shadow_frame+[
+            ("graphite",[5.14,0.42,7.22],[10.35,3.31,14.32]),
+            ("metal",[5.14,3.31,7.22],[10.35,3.49,14.32]),
+            ("carbon",[10.35,0.78,7.62],[10.44,2.97,13.94]),
+            ("graphite",[5.14,0.42,2.18],[10.35,3.03,7.21]),
+            ("metal",[5.14,3.03,2.18],[10.35,3.21,7.21]),
+            ("carbon",[5.14,3.21,3.42],[5.51,3.56,7.21]),
+            ("metal",[5.55,8.15,1.83],[10.45,8.36,3.35])]))
     emit("bench_"+name+"_open",laid_flat(shell))
     emit(name+"_open",shell)
     on = copy.deepcopy(shell)
@@ -684,8 +694,7 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
         for i in range(3):
             layers.append(layer(prefix+"chip"+str(i),d,layout=f"{i}|{i+3}",**ready))
             layers.append(layer(prefix+"graphics"+str(i),d,view=str(i+1)))
-        if name!="tower_basic":
-            layers.extend(layer(prefix+drive,d,drive=str(i),**ready)
+        layers.extend(layer(prefix+drive,d,drive=str(i),**ready)
                           for i,drive in enumerate(windowed_drives,1))
     state(name,layers)
 
@@ -694,7 +703,7 @@ for d in directions:
     layers.append(layer("assembly_bench",d))
     for i,case in enumerate(("tower","tower_basic","tower_pro")):
         layers.append(layer("bench_"+case+"_open",d,chassis=str(i),step="1|2|3|4|5|6|7"))
-    for cases,prefix in (("0","bench_shadow_"),("1","bench_pc_"),("2","bench_prism_")):
+    for cases,prefix in (("0","bench_shadow_"),("1","bench_shadow_"),("2","bench_prism_")):
         for i in range(3):
             layers.append(layer(prefix+"chip"+str(i),d,chassis=cases,cpu=str(i),step="3|4|5|6|7"))
             layers.append(layer(prefix+"graphics"+str(i),d,chassis=cases,gpu=str(i),step="6|7"))
