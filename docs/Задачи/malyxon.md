@@ -52,7 +52,7 @@
 
 ## PC-06 · PC Assembly 2.0
 
-In review on malyxon/pc-06-assembly-2. See Rig, Assembly, AssemblyScreen and AssemblyRenderer. Right-click the bench and drag compatible parts onto the rotating case. Check mandatory CPU cooling, mixed RAM, fan exchange, undo, reloading an unfinished build and two players editing one bench. Run workstation.py, apps.ps1 and preview.ps1 -AssemblyWorld.
+In review on malyxon/pc-06-workshop. See Rig, Assembly, AssemblyScreen and AssemblyRenderer. Right-click the bench and drag compatible parts onto the rotating case. Check mandatory CPU cooling, mixed RAM, fan exchange, undo, reloading an unfinished build and two players editing one bench. Run workstation.py, apps.ps1 and preview.ps1 -AssemblyWorld.
 
 ## MAP-01 · MineMap · карта мира
 

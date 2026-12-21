@@ -30,7 +30,7 @@ import pixelpc.*;
 
 final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.Frame> {
     record Frame(int x0,int y0,int x1,int y1,float scale,float yaw,float pitch,
-                 BlockState model,int chassis,int fans) implements PictureInPictureRenderState {
+                 BlockState model,int chassis,int fans,float lift) implements PictureInPictureRenderState {
         public ScreenRectangle scissorArea() { return null; }
         public ScreenRectangle bounds() { return new ScreenRectangle(x0,y0,x1-x0,y1-y0); }
     }
@@ -61,17 +61,30 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         mc.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
         pose.pushPose();
         pose.scale(1,-1,-1);
+        pose.translate(0,frame.lift,0);
         pose.mulPose(Axis.XP.rotation(frame.pitch));
-        pose.mulPose(Axis.YP.rotation(frame.yaw));
-        pose.translate(-.5f,-.5f,-.5f);
         var parts=new ArrayList<BlockStateModelPart>();
         mc.getModelManager().getBlockStateModelSet().get(frame.model).collectParts(RandomSource.create(42),parts);
+        var full=light(0xf000f0);
+        // Keep the table facing the user. Drop it out of view for underside inspection.
+        if (!parts.isEmpty() && frame.pitch>-.18f) {
+            pose.pushPose();
+            pose.translate(0,-.5f+Math.min(0,frame.pitch)*4,0);
+            pose.mulPose(Axis.YP.rotation((float)Math.PI-.12f));
+            pose.scale(1.78f,.78f,1.56f);
+            pose.translate(-.5f,-13f/16,-.5f);
+            var bench=parts.getFirst();
+            draw(pose,bench.getQuads(null),full);
+            for (Direction side:Direction.values()) draw(pose,bench.getQuads(side),full);
+            pose.popPose();
+        }
+        pose.mulPose(Axis.YP.rotation(frame.yaw));
+        pose.translate(-.5f,-.5f,-.5f);
         // Undo laid_flat() from the Blockbench exporter. Layer zero is the workbench.
         pose.pushPose();
         pose.scale(1/.47f,1/.86f,1/.86f);
         pose.mulPose(Axis.ZP.rotationDegrees(-90));
         pose.translate(-14.8f/16,-10.65f/16,-1.12f/16);
-        var full=light(0xf000f0);
         for (int i=1;i<parts.size();i++) {
             var part=parts.get(i);
             draw(pose,part.getQuads(null),full);

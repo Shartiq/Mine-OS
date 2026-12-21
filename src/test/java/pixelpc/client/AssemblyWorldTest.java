@@ -70,7 +70,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         if (++ticks>500) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
         if (step==10 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
             shot(mc,"mounts");
-            s.mouseReleased(mouse(s,128,238));
+            s.mouseReleased(mouse(s,315,238));
         }
         if (ticks%9!=0) return;
         if (step==0) {
@@ -81,18 +81,18 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             if (step==1) shot(mc,"empty");
             if (step==4) shot(mc,"cpu");
             if (step<=9) {
-                int[][] targets={{150,129},{126,120},{110,102},{131,103},{137,103},{122,143},{186,238},{215,238},{128,238}};
+                int[][] targets={{334,121},{310,112},{295,96},{318,96},{324,96},{307,134},{375,238},{405,238},{315,238}};
                 var p=targets[step-1];
-                s.mouseClicked(mouse(s,345,68),false);
+                s.mouseClicked(mouse(s,53,68),false);
                 s.mouseDragged(mouse(s,p[0],p[1]),-100,35);
                 if (step!=9) s.mouseReleased(mouse(s,p[0],p[1]));
             } else if (step==10) {
                 shot(mc,"assembled");
                 if (!s.rig.canFinish() || s.rig.memory()!=32 || s.rig.fanMask()!=(352 | 2<<15)) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());
-                s.mouseClicked(mouse(s,150,115),false);
-                s.mouseDragged(mouse(s,135,70),-30,-75);
-                s.mouseReleased(mouse(s,135,70));
-                s.mouseScrolled(s.width/3,s.height/2,0,1);
+                s.mouseClicked(mouse(s,334,115),false);
+                s.mouseDragged(mouse(s,319,70),-30,-75);
+                s.mouseReleased(mouse(s,319,70));
+                s.mouseScrolled(s.width*2/3,s.height/2,0,1);
             } else if (step==11) {
                 shot(mc,"rotated");
             } else if (step==12) {

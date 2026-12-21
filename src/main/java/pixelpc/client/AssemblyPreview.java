@@ -40,7 +40,7 @@ final class AssemblyPreview extends AssemblyScreen {
             parts.add(Fan.stack(2));
             rig=Rig.load(ItemContainerContents.fromItems(parts));
             if (ticks==14) rig=new Rig();
-            if (ticks==30) mouseScrolled(width/3,height/2,0,1);
+            if (ticks==30) mouseScrolled(width*2/3,height/2,0,1);
         }
         if (ticks==12 || ticks==26 || ticks==42 || ticks==58) {
             var file=out.resolve("assembly-"+ticks+".png");
