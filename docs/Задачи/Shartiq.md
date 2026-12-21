@@ -8,7 +8,57 @@
 
 Profile AssemblyRenderer.java and StudioMeshes.java with 1 and 10 powered Prism towers. Compare near and distant views, then reduce repeated geometry submissions for distant fans and internals. Keep nearby blades spinning and check rotation, reload and power changes.
 
-Planned · BETA-04 · Record before and after results using [[Доска задач#P0 · Critical · Model performance]].
+Done · BETA-04 · 0.75.2 · `shartiq/perf-01-pc-rendering`
+
+Minecraft Fabric 26.1.2, i7-12700KF, GTX 1080 Ti, 1600×900, VSync off, view/simulation 6/5 chunks. Fresh identical flat worlds (seed 42), peaceful, no mob spawning. Each Prism V10 used six Arc fans, a Pro board and two 16 GB DIMMs. The ten towers form two rows of five. Distances are along the camera's forward axis.
+
+Each cell shows mean FPS / mean 1% low over three 60 s runs after 180 warmup ticks. The low uses the mean duration of the slowest 1% of frames per run. Frame intervals are sampled at the HUD callback. The single-tower baseline varied considerably. The ten-tower results were more consistent.
+
+| Scene | 0.75.1 | 0.75.2 |
+| --- | ---: | ---: |
+| Empty | 807.7 / 378.7 | 789.3 / 356.6 |
+| 1 PC, 4 blocks | 542.1 / 285.8 | 763.0 / 364.9 |
+| 1 PC, 16 blocks | 418.5 / 296.1 | 757.4 / 357.9 |
+| 10 PCs, 4 blocks | 81.7 / 72.3 | 399.3 / 275.6 |
+| 10 PCs, 16 blocks | 81.9 / 68.9 | 522.3 / 328.5 |
+
+StudioMeshes bakes at model load. AssemblyRenderer previously resubmitted all 14,862 dynamic quads per tower per frame. Cached distance levels reduce this to 1,476 from 2.5 blocks and 744 from 8 blocks. The editor and closer views retain full geometry. The simplified fans have less blade curvature and thinner light rails. Checked the power cycle, spinning blades, resource reload, orientation and Survival assembly in Minecraft.
+
+Reproduce with `./src/test/preview.ps1 -Performance -BenchmarkJar dist/pixelpc-0.75.2.jar -Out build/perf-new` using the launcher path and Fabric version for your machine. Use a fresh output folder for each JAR. The runner saves screenshots and fps.csv.
+
+```csv
+version,scene,run,frames,fps,low1
+0.75.1,empty,1,48145,802.40,361.15
+0.75.1,empty,2,48964,816.05,395.35
+0.75.1,empty,3,48271,804.51,379.53
+0.75.1,one-near,1,36085,601.41,292.80
+0.75.1,one-near,2,36350,605.83,283.04
+0.75.1,one-near,3,25150,419.16,281.60
+0.75.1,one-far,1,25247,420.77,294.51
+0.75.1,one-far,2,24970,416.16,294.97
+0.75.1,one-far,3,25122,418.69,298.85
+0.75.1,ten-near,1,4858,80.96,71.97
+0.75.1,ten-near,2,4858,80.95,70.94
+0.75.1,ten-near,3,4997,83.27,74.02
+0.75.1,ten-far,1,4897,81.60,72.46
+0.75.1,ten-far,2,4975,82.90,62.37
+0.75.1,ten-far,3,4877,81.28,71.99
+0.75.2,empty,1,46494,774.88,325.69
+0.75.2,empty,2,48284,804.72,368.77
+0.75.2,empty,3,47291,788.17,375.43
+0.75.2,one-near,1,46274,771.23,360.64
+0.75.2,one-near,2,45225,753.74,360.20
+0.75.2,one-near,3,45849,764.14,373.95
+0.75.2,one-far,1,45454,757.56,350.07
+0.75.2,one-far,2,45354,755.88,371.15
+0.75.2,one-far,3,45523,758.71,352.48
+0.75.2,ten-near,1,23810,396.83,267.74
+0.75.2,ten-near,2,23985,399.74,276.96
+0.75.2,ten-near,3,24072,401.19,282.16
+0.75.2,ten-far,1,31891,531.51,304.87
+0.75.2,ten-far,2,30910,515.17,338.24
+0.75.2,ten-far,3,31215,520.24,342.43
+```
 
 ## Planned work
 

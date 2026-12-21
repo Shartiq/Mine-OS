@@ -139,7 +139,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         // Keep the installed depth inside the chassis rails.
         pose.scale(s,s,s*.68f);
     }
-    private record Mesh(List<BakedQuad> frame,List<BakedQuad> rotor) {}
+    record Mesh(List<BakedQuad> frame,List<BakedQuad> rotor) {}
     private static final Map<Integer,Mesh> MESHES=new HashMap<>();
     private static Object models;
     private static Mesh mesh(int id) {
@@ -162,6 +162,12 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             } catch (IOException e) { throw new UncheckedIOException(e); }
         });
     }
+    // Resolve the original first so an atlas reload invalidates every detail level together.
+    private static Mesh installedMesh(int id,int detail) {
+        Mesh original=mesh(id);
+        if (detail==0 || original.frame.isEmpty()) return original;
+        return MESHES.computeIfAbsent(id+16*detail,key->InstalledDetail.reduce(id,original,detail==2));
+    }
     static final class Fans extends BlockEntityRenderState {
         Mesh[] installed=new Mesh[PARTS];
         int chassis,rotation;
@@ -183,9 +189,11 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             };
             out.angle=!out.bench && block.getValue(BlockStateProperties.LIT)
                 ?((bay.getLevel().getGameTime()%60)+dt)*12:0;
+            double distanceSq=camera.distanceToSqr(Vec3.atCenterOf(bay.getBlockPos()));
+            int detail=distanceSq<2.5*2.5?0:distanceSq<8*8?1:2;
             for (int i=0;i<PARTS;i++) {
                 int id=i<Fan.CPU && i>=Fan.count(out.chassis)?0:model(bay.visuals(),i);
-                out.installed[i]=id==0?null:mesh(id);
+                out.installed[i]=id==0?null:installedMesh(id,detail);
             }
         }
         public void submit(Fans s,PoseStack pose,SubmitNodeCollector sink,CameraRenderState camera) {
@@ -204,8 +212,10 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 pose.pushPose();
                 position(pose,s.chassis,i);
                 submitPart(pose,sink,mesh.frame,s.lightCoords);
-                pose.mulPose(Axis.ZP.rotationDegrees(s.angle));
-                submitPart(pose,sink,mesh.rotor,s.lightCoords);
+                if (!mesh.rotor.isEmpty()) {
+                    pose.mulPose(Axis.ZP.rotationDegrees(s.angle));
+                    submitPart(pose,sink,mesh.rotor,s.lightCoords);
+                }
                 pose.popPose();
             }
             pose.popPose();

@@ -9,7 +9,10 @@ param(
     [int]$Timeout = 300,
     [string]$Language = 'ru_ru',
     [switch]$Assembly,
-    [switch]$AssemblyWorld
+    [switch]$AssemblyWorld,
+    [switch]$Performance,
+    [ValidateRange(1,120)][int]$Seconds=60,
+    [string]$BenchmarkJar
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '../..')
@@ -17,7 +20,7 @@ try {
     $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
     if (!(Test-Path $java)) { throw 'Set JAVA_HOME to JDK 25' }
     $modVersion = (Get-Content src/main/resources/fabric.mod.json -Raw | ConvertFrom-Json).version
-    $jar = Resolve-Path "dist/pixelpc-$modVersion.jar"
+    $jar = if ($Performance -and $BenchmarkJar) {Resolve-Path $BenchmarkJar} else {Resolve-Path "dist/pixelpc-$modVersion.jar"}
     $versions = Join-Path $Minecraft 'versions'
     if (!$Version) {
         $Version = (Get-ChildItem $versions -Directory | Where-Object Name -match '26\.1\.2' |
@@ -56,6 +59,7 @@ try {
     $Out = [IO.Path]::GetFullPath((Join-Path (Get-Location) $Out))
     $game = Join-Path $Out 'game'
     New-Item -ItemType Directory -Force (Join-Path $game 'mods') | Out-Null
+    if ($Performance -and (Test-Path (Join-Path $game 'options.txt'))) {throw 'Use a new output directory for each benchmark'}
     Get-ChildItem (Join-Path $game 'mods') -Filter *.jar | Remove-Item
     Copy-Item $jar (Join-Path $game 'mods')
     Copy-Item .tools/api.jar (Join-Path $game 'mods/fabric-api.jar')
@@ -65,21 +69,28 @@ try {
     Remove-Item (Join-Path $Out '*.png'),(Join-Path $Out 'done.txt') -ErrorAction SilentlyContinue
 
     $preview="-Dpixelpc.preview=$Out"
-    if ($AssemblyWorld) {
+    if ($Performance) {
+        $Timeout=[Math]::Max($Timeout,15*$Seconds+240)
+        $options=Join-Path $game 'options.txt'
+        (Get-Content $options) -replace 'maxFps:60','maxFps:260' | Set-Content $options -Encoding ascii
+        @('enableVsync:false','renderDistance:6','simulationDistance:5','fov:0.0') | Add-Content $options -Encoding ascii
+    }
+    if ($AssemblyWorld -or $Performance) {
         $preview="-Dpixelpc.testAssembly=$Out"
         $classes=Join-Path $Out 'assembly-test'
         New-Item -ItemType Directory -Force $classes | Out-Null
         $cp="$jar;.tools/client.jar;.tools/loader.jar;"+((Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';')
-        & "$env:JAVA_HOME/bin/javac.exe" -proc:none -cp $cp -d $classes src/test/java/pixelpc/client/AssemblyWorldTest.java
+        $test=if ($Performance) {'PcPerformanceTest'} else {'AssemblyWorldTest'}
+        & "$env:JAVA_HOME/bin/javac.exe" -proc:none -cp $cp -d $classes "src/test/java/pixelpc/client/$test.java"
         if ($LASTEXITCODE) {throw "Assembly test compilation failed"}
-        '{"schemaVersion":1,"id":"pixelpc_world_test","version":"1.0.0","environment":"client","depends":{"pixelpc":"*"},"entrypoints":{"client":["pixelpc.client.AssemblyWorldTest"]}}' | Set-Content (Join-Path $classes 'fabric.mod.json') -Encoding ascii
+        '{"schemaVersion":1,"id":"pixelpc_world_test","version":"1.0.0","environment":"client","depends":{"pixelpc":"*"},"entrypoints":{"client":["pixelpc.client.AssemblyWorldTest"]}}'.Replace('AssemblyWorldTest',$test) | Set-Content (Join-Path $classes 'fabric.mod.json') -Encoding ascii
         [IO.Compression.ZipFile]::CreateFromDirectory($classes,(Join-Path $game 'mods/assembly-test.jar'))
     }
     $natives = Join-Path $dir 'natives'
     $arguments = @(
         '-Xmx2G','-Xss1M','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',
         "-Djava.library.path=$natives","-Dorg.lwjgl.system.SharedLibraryExtractPath=$natives",
-        $preview,"-Dpixelpc.assembly=$($Assembly.IsPresent)",
+        $preview,"-Dpixelpc.seconds=$Seconds","-Dpixelpc.assembly=$($Assembly.IsPresent)",
         '-cp',($classpath -join ';'),$profile.mainClass,
         '--username','Preview','--version',$Version,'--gameDir',$game,
         '--assetsDir',(Join-Path $Minecraft 'assets'),'--assetIndex',$profile.assetIndex.id,

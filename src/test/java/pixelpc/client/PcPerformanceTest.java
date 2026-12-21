@@ -1,0 +1,210 @@
+package pixelpc.client;
+
+import java.nio.file.*;
+import java.util.UUID;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.block.Blocks;
+import pixelpc.*;
+
+// Only loaded from the preview runner's separate test mod and fresh game directory.
+public final class PcPerformanceTest implements ClientModInitializer {
+    private static final int ARC_FANS=0b100_100_100_100_100_100;
+    private Path out;
+
+    private boolean started;
+    public void onInitializeClient() {
+        if (System.getProperty("pixelpc.testAssembly")==null) return;
+        out=Path.of(System.getProperty("pixelpc.testAssembly"));
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("pixelpc","benchmark"),(g,t)->frame());
+    }
+    private void shot(Minecraft mc,String name) {
+        Screenshot.takeScreenshot(mc.getMainRenderTarget(),img->{
+            try(img) { img.writeToFile(out.resolve(name+".png")); }
+            catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
+        });
+    }
+    private void tick(Minecraft mc) {
+        if (!started && mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
+            started=true;
+            String name="Bench-"+UUID.randomUUID();
+            var settings=new LevelSettings(name,GameType.SURVIVAL,new LevelSettings.DifficultySettings(net.minecraft.world.Difficulty.PEACEFUL,false,true),false,WorldDataConfiguration.DEFAULT);
+            mc.createWorldOpenFlows().createFreshLevel(name,settings,new WorldOptions(42L,false,false),
+                WorldPresets::createFlatWorldDimensions,mc.screen);
+            return;
+        }
+        if (!started || mc.player==null || mc.level==null || mc.getSingleplayerServer()==null) return;
+        if (mc.screen!=null || !mc.player.onGround() || mc.getOverlay()!=null) return;
+        if (base==null) {
+            base=mc.player.blockPosition();
+            log("scene,run,frames,fps,low1");
+            setup(mc);
+        }
+        if (!ready || reading) return;
+        if (scene==NAMES.length) {
+            if (!visualChecks(mc)) return;
+            try { Files.writeString(out.resolve("done.txt"),"PC benchmark finished"); }
+            catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
+            mc.stop();
+            return;
+        }
+        if (warm++==60) {
+            if (scene!=0) {
+                for(int i=0;i<count();i++) {
+                    var pos=location(i);
+                    if (!(mc.level.getBlockEntity(pos) instanceof DriveBay bay) || bay.visibleFans()!=ARC_FANS
+                        || !mc.level.getBlockState(pos).getValue(BlockStateProperties.LIT))
+                        throw new AssertionError("Incomplete tower "+pos);
+                }
+            }
+            shot(mc,NAMES[scene]);
+        }
+        if (warm>180) {
+            reading=true;
+            begin=last=0;
+        }
+    }
+    private static final String[] NAMES={"empty","one-near","one-far","ten-near","ten-far"};
+    private BlockPos base;
+    private int scene,run,warm,frames;
+    private volatile boolean ready;
+    private boolean reading;
+    private long begin,last;
+    private final long period=Integer.getInteger("pixelpc.seconds",60)*1_000_000_000L;
+    private long[] times=new long[65536];
+    private int count(){return scene==0?0:scene<3?1:10;}
+    private BlockPos location(int i){
+        return base.offset(count()==1?0:i%5-2,i/5,scene%2==1?4:16);
+    }
+    private void setup(Minecraft mc) {
+        ready=false;
+        warm=run=0;
+        var server=mc.getSingleplayerServer();
+        var id=mc.player.getUUID();
+        server.execute(()->{
+            var player=server.getPlayerList().getPlayer(id);
+            var level=player.level();
+            level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS,false,server);
+            level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                new net.minecraft.world.phys.AABB(base).inflate(128)).forEach(net.minecraft.world.entity.Entity::discard);
+            player.setYRot(0);
+            player.setXRot(4);
+            for (int z:new int[]{4,16}) for(int x=-2;x<=2;x++) for(int y=0;y<2;y++)
+                level.setBlockAndUpdate(base.offset(x,y,z),Blocks.AIR.defaultBlockState());
+            // Removing the last scene ejects its components as expensive item entities.
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(base).inflate(24)).forEach(net.minecraft.world.entity.Entity::discard);
+            for(int i=0;i<count();i++){
+                var pos=location(i);
+                place(level,pos,player);
+            }
+            ready=true;
+        });
+        mc.player.setYRot(0);
+        mc.player.setXRot(4);
+    }
+    private void place(net.minecraft.server.level.ServerLevel level,BlockPos pos,net.minecraft.server.level.ServerPlayer player) {
+        var tower=AssemblyScreen.item("tower_pro");
+        tower.set(DataComponents.CONTAINER,ItemContainerContents.fromItems(java.util.stream.Stream.of(
+            "board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_arc","fan_arc","fan_arc","fan_arc","fan_arc","fan_arc")
+            .map(AssemblyScreen::item).toList()));
+        var block=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","tower_pro"));
+        level.setBlockAndUpdate(pos,block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.WEST));
+        block.setPlacedBy(level,pos,level.getBlockState(pos),player,tower);
+        level.setBlockAndUpdate(pos,level.getBlockState(pos).setValue(BlockStateProperties.LIT,true));
+    }
+    // Follow the same physical tower through a power cycle and an atlas reload.
+    private java.util.concurrent.CompletableFuture<Void> reload;
+    private int check;
+    private boolean visualChecks(Minecraft mc) {
+        if (reload!=null) {
+            if (!reload.isDone()) return false;
+            reload.join();
+            reload=null;
+        }
+        var pos=base.offset(0,1,4);
+        switch (++check) {
+            case 1 -> {
+                var server=mc.getSingleplayerServer();
+                var id=mc.player.getUUID();
+                server.execute(()->place(server.overworld(),pos,server.getPlayerList().getPlayer(id)));
+            }
+            case 40,44,85,89,130,180 -> {
+                boolean powered=check<45 || check>=130;
+                if (!(mc.level.getBlockEntity(pos) instanceof DriveBay bay) || bay.visibleFans()!=ARC_FANS
+                    || mc.level.getBlockState(pos).getValue(BlockStateProperties.LIT)!=powered)
+                    throw new AssertionError("Power cycle failed at "+check);
+                shot(mc,"power-"+check);
+            }
+            case 45,90 -> {
+                var server=mc.getSingleplayerServer();
+                server.execute(()->{
+                    var level=server.overworld();
+                    level.setBlockAndUpdate(pos,level.getBlockState(pos).cycle(BlockStateProperties.LIT));
+                });
+            }
+            case 131 -> reload=mc.reloadResourcePacks();
+            case 181 -> {
+                var server=mc.getSingleplayerServer();
+                var id=mc.player.getUUID();
+                server.execute(()->place(server.overworld(),pos.north(2),server.getPlayerList().getPlayer(id)));
+            }
+            case 220,224,265 -> {
+                if (!(mc.level.getBlockEntity(pos.north(2)) instanceof DriveBay bay) || bay.visibleFans()!=ARC_FANS)
+                    throw new AssertionError("Missing close-up fans");
+                shot(mc,"close-"+check);
+            }
+            case 225 -> {
+                var server=mc.getSingleplayerServer();
+                server.execute(()->{
+                    var level=server.overworld();
+                    level.setBlockAndUpdate(pos.north(2),level.getBlockState(pos.north(2))
+                        .setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH));
+                });
+            }
+        }
+        return check>275;
+    }
+    private void log(String line) {
+        System.out.println(line);
+        try { Files.writeString(out.resolve("fps.csv"),line+System.lineSeparator(),StandardOpenOption.CREATE,StandardOpenOption.APPEND); }
+        catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
+    }
+    private void frame(){
+        if(!reading)return;
+        long now=System.nanoTime();
+        if(begin==0){begin=last=now;return;}
+        if(frames==times.length) times=java.util.Arrays.copyOf(times,frames*2);
+        times[frames++]=now-last;
+        last=now;
+        if(now-begin<period)return;
+        java.util.Arrays.sort(times,0,frames);
+        int slow=Math.ceilDiv(frames,100);
+        long sum=0;
+        for(int i=frames-slow;i<frames;i++)sum+=times[i];
+        log(String.format(java.util.Locale.ROOT,"%s,%d,%d,%.2f,%.2f",NAMES[scene],++run,frames,
+            frames*1e9/(now-begin),slow*1e9/sum));
+        frames=0;
+        begin=0;
+        if(run==3){
+            reading=false;
+            scene++;
+            if(scene<NAMES.length)setup(Minecraft.getInstance());
+        }
+    }
+}
