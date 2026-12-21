@@ -148,7 +148,9 @@ public final class PcPerformanceTest implements ClientModInitializer {
         String name=DEVICES[scene/2];
         boolean mic=name.startsWith("microphone"), angle=scene%2==1;
         var block=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc",name));
-        var state=block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,angle?Direction.EAST:Direction.NORTH);
+        // The HyperBlock thumb buttons are on the opposite side of the source model.
+        var side=name.equals("mouse_pro")?Direction.WEST:Direction.EAST;
+        var state=block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,angle?side:Direction.NORTH);
         var expected=mic?state.setValue((net.minecraft.world.level.block.state.properties.BooleanProperty)block.getStateDefinition().getProperty("diagonal"),angle):state;
         if (++warm==1) {
             mc.player.setXRot(mic?19:30);

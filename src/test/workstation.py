@@ -296,15 +296,20 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
         assert copy["properties"]==["webcam"] and copy["block"]=="pixelpc:"+name
         assert data[prefix+"items/"+name+".json"]["model"]["cases"][0]["model"]["model"].endswith("/"+name+"_webcam")
     # Docking and rotation should not bring the full-detail source geometry back.
-    for name,budget in (("mouse_basic",1170),("mouse",938),("microphone_basic",790),
+    for name,budget in (("mouse_basic",1170),("mouse",938),("mouse_pro",938),("microphone_basic",790),
                         ("microphone",1342),("microphone_pro",1182)):
         variants=("", "_diagonal") if name.startswith("mic") else ("","_docked","_raised","_mat")
         for suffix in variants:
             blob=jar.read("pixelpc/meshes/block/"+name+suffix+".bin")
             assert 0 < struct.unpack(">I",blob[:4])[0] <= budget, (name,suffix)
     for suffix in ("","_docked","_raised","_mat"):
-        cubes=data[prefix+"models/block/mouse_pro"+suffix+".json"]["elements"]
-        assert 0 < sum(len(cube["faces"]) for cube in cubes) <= 1291
+        model=data[prefix+"models/block/mouse_pro"+suffix+".json"]
+        assert not model["elements"] and model["textures"]["mesh"]=="pixelpc:block/bb_hyperblock_mouse"
+        blob=jar.read("pixelpc/meshes/block/mouse_pro"+suffix+".bin")
+        verts=list(struct.iter_unpack(">fffff",blob[4:]))
+        assert min(v[1] for v in verts)>=0 and max(v[1] for v in verts)<1.1/16
+        assert any(534<u*1024<566 and 134<v*1024<166 for _,_,_,u,v in verts)
+        assert all(0<=x<=1 and 0<=z<=1 for x,y,z,u,v in verts)
     for name in ("microphone","microphone_basic","microphone_pro"):
         for i, facing in enumerate(directions):
             for flag in boolean:

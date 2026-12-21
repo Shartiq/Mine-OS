@@ -421,44 +421,6 @@ for name, source, title in [
         mounted("shadow_"+chip_id[3:],shifted(complete,-0.55,-0.86))
         mounted("prism_"+chip_id[3:],complete)
 
-def trim_mouse_cubes(doc):
-    """A face inside another solid cuboid is invisible in every orientation."""
-    from itertools import product
-
-    def rotate(point, box, sign):
-        x, y, z = box["rotation"]
-        if not (x or y or z):
-            return point
-        axis = next(i for i, a in enumerate((x, y, z)) if a)
-        i, j = (axis+1)%3, (axis+2)%3
-        a = math.radians(box["rotation"][axis]*sign)
-        o = box["origin"]
-        u, v = point[i]-o[i], point[j]-o[j]
-        p = list(point)
-        p[i] = o[i]+u*math.cos(a)-v*math.sin(a)
-        p[j] = o[j]+u*math.sin(a)+v*math.cos(a)
-        return p
-
-    boxes = doc["elements"]
-    for box in boxes:
-        corners = list(zip(box["from"],box["to"]))
-        for index, side in enumerate(("west","east","down","up","north","south")):
-            if box["faces"][side]["texture"] is None:
-                continue
-            # Probe just outside to avoid removing both coincident outer surfaces.
-            axis, high = divmod(index,2)
-            ranges = corners.copy()
-            ranges[axis] = [corners[axis][high]+(.00002 if high else -.00002)]
-            points = [rotate(p,box,1) for p in product(*ranges)]
-            for other in boxes:
-                if other is box:
-                    continue
-                if all(all(lo-1e-8 <= v <= hi+1e-8 for lo,v,hi in
-                           zip(other["from"],rotate(p,other,-1),other["to"])) for p in points):
-                    box["faces"][side]["texture"] = None
-                    break
-
-
 def simplify_rings(doc, tolerance):
     """Join adjacent strips only when the entire profile stays within tolerance."""
     for part in doc["elements"]:
@@ -576,9 +538,7 @@ parts = {}
 for name,source,title,grade in devices+[("desk_mat","desk_mat","Desk mat","true")]:
     doc,skin = load(source)
     register(name,title,180)
-    if name=="mouse_pro":
-        trim_mouse_cubes(doc)
-    elif name.startswith("mouse"):
+    if name in ("mouse_basic","mouse"):
         simplify_rings(doc,.014)
     keys = name.startswith("keyboard")
     mat = name=="desk_mat"
@@ -587,7 +547,8 @@ for name,source,title,grade in devices+[("desk_mat","desk_mat","Desk mat","true"
         y = 0.107 if suffix in ("_raised","_mat") else 0
         z = 13.1 if suffix in ("_docked","_raised") else 8
         x = (6 if keys else 8 if mat else 13.5) if suffix else 8
-        if doc["elements"][0]["type"]=="mesh":
+        # HyperBlock uses block coordinates so the side buttons do not shift the centre.
+        if doc["elements"][0]["type"]=="mesh" and name!="mouse_pro":
             width,height,depth = (b-a for a,b in bounds(doc))
             point = fitted(doc,min(1.8/width,3.22/depth,1.05/height),(x,y,z))
         else:
