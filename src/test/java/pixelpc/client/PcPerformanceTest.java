@@ -50,6 +50,10 @@ public final class PcPerformanceTest implements ClientModInitializer {
         }
         if (!started || mc.player==null || mc.level==null || mc.getSingleplayerServer()==null) return;
         if (mc.screen!=null || !mc.player.onGround() || mc.getOverlay()!=null) return;
+        if (Boolean.getBoolean("pixelpc.peripherals")) {
+            peripherals(mc);
+            return;
+        }
         if (base==null) {
             base=mc.player.blockPosition();
             log("scene,run,frames,fps,low1");
@@ -79,6 +83,43 @@ public final class PcPerformanceTest implements ClientModInitializer {
             begin=last=0;
         }
     }
+    private static final String[] DEVICES={"mouse_basic","mouse","mouse_pro","microphone_basic","microphone","microphone_pro"};
+    private void peripherals(Minecraft mc) {
+        if (base==null) {
+            base=mc.player.blockPosition().offset(0,1,1);
+            mc.options.hideGui=true;
+            mc.options.fov().set(35);
+            mc.player.setYRot(0);
+        }
+        if (scene>=DEVICES.length*2) {
+            if (++warm<10) return;
+            try { Files.writeString(out.resolve("done.txt"),"Peripheral views captured"); }
+            catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
+            mc.stop();
+            return;
+        }
+        String name=DEVICES[scene/2];
+        boolean mic=name.startsWith("microphone"), angle=scene%2==1;
+        var block=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc",name));
+        var state=block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,angle?Direction.EAST:Direction.NORTH);
+        var expected=mic?state.setValue((net.minecraft.world.level.block.state.properties.BooleanProperty)block.getStateDefinition().getProperty("diagonal"),angle):state;
+        if (++warm==1) {
+            mc.player.setXRot(mic?19:30);
+            var server=mc.getSingleplayerServer();
+            server.execute(()->{
+                var level=server.overworld();
+                level.setBlockAndUpdate(base.below(),Blocks.SMOOTH_STONE.defaultBlockState());
+                level.setBlockAndUpdate(base,expected);
+            });
+        }
+        if (warm==40) {
+            if (mc.level.getBlockState(base)!=expected) throw new AssertionError("Unexpected device "+mc.level.getBlockState(base));
+            shot(mc,name+(angle?"-side":"-front"));
+            scene++;
+            warm=0;
+        }
+    }
+
     private static final boolean CLOSE=Boolean.getBoolean("pixelpc.closeUp");
     private static final String[] NAMES=CLOSE?new String[]{"three-close"}:new String[]{"empty","one-near","one-far","ten-near","ten-far"};
     private BlockPos base;

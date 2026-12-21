@@ -421,6 +421,131 @@ for name, source, title in [
         mounted("shadow_"+chip_id[3:],shifted(complete,-0.55,-0.86))
         mounted("prism_"+chip_id[3:],complete)
 
+def trim_mouse_cubes(doc):
+    """A face inside another solid cuboid is invisible in every orientation."""
+    from itertools import product
+
+    def rotate(point, box, sign):
+        x, y, z = box["rotation"]
+        if not (x or y or z):
+            return point
+        axis = next(i for i, a in enumerate((x, y, z)) if a)
+        i, j = (axis+1)%3, (axis+2)%3
+        a = math.radians(box["rotation"][axis]*sign)
+        o = box["origin"]
+        u, v = point[i]-o[i], point[j]-o[j]
+        p = list(point)
+        p[i] = o[i]+u*math.cos(a)-v*math.sin(a)
+        p[j] = o[j]+u*math.sin(a)+v*math.cos(a)
+        return p
+
+    boxes = doc["elements"]
+    for box in boxes:
+        corners = list(zip(box["from"],box["to"]))
+        for index, side in enumerate(("west","east","down","up","north","south")):
+            if box["faces"][side]["texture"] is None:
+                continue
+            # Probe just outside to avoid removing both coincident outer surfaces.
+            axis, high = divmod(index,2)
+            ranges = corners.copy()
+            ranges[axis] = [corners[axis][high]+(.00002 if high else -.00002)]
+            points = [rotate(p,box,1) for p in product(*ranges)]
+            for other in boxes:
+                if other is box:
+                    continue
+                if all(all(lo-1e-8 <= v <= hi+1e-8 for lo,v,hi in
+                           zip(other["from"],rotate(p,other,-1),other["to"])) for p in points):
+                    box["faces"][side]["texture"] = None
+                    break
+
+
+def simplify_rings(doc, tolerance):
+    """Join adjacent strips only when the entire profile stays within tolerance."""
+    for part in doc["elements"]:
+        if part["name"] in ("Hinge","Lock","Dial","Thumb lock","Bearing","Axle"):
+            continue
+        faces = list(part["faces"].values())
+        # Closed extrusions end in two triangle fans. Leave arbitrary meshes alone.
+        caps = sum(len(f["vertices"])==3 for f in faces)
+        n = caps//2
+        if not n or caps%2 or (len(faces)-caps)%n or not faces[-1]["vertices"][0].startswith("end"):
+            continue
+        rows = [faces[i:i+n] for i in range(0,len(faces)-caps,n)]
+        if not rows or any(len(f["vertices"])!=4 or f["vertices"][1:3]!=row[(i+1)%n]["vertices"][::3]
+                           for row in rows for i,f in enumerate(row)):
+            continue
+        vertices = part["vertices"]
+        rings = [[f["vertices"][0] for f in row] for row in rows]
+        rings.append([f["vertices"][3] for f in rows[-1]])
+
+        def smooth(a,b,c):
+            p,q,r = (vertices[v] for v in (a,b,c))
+            # Bound deviation from the chord, including asymmetric profiles.
+            length = math.dist(p,r)
+            if length < 1e-8:
+                return False
+            t = (math.dist(p,q)**2 + length**2 - math.dist(q,r)**2)/(2*length**2)
+            return .1<t<.9 and math.dist(q,[x+t*(y-x) for x,y in zip(p,r)]) <= tolerance
+
+        def compatible(left,right):
+            # Constant palette swatches or a continuous UV seam.
+            a,b = left["uv"],right["uv"]
+            shared = a.keys() & b.keys()
+            return (len(shared)==2 and all(a[k]==b[k] for k in shared)) or sorted(a.values())==sorted(b.values())
+
+        # Drop complete columns, never individual faces that would open a crack.
+        skip = set()
+        for i in range(1,n):
+            if i-1 in skip or n-len(skip)<=8:
+                continue
+            if all(smooth(r[i-1],r[i],r[(i+1)%n]) for r in rings) and all(
+                    compatible(row[i-1],row[i]) for row in rows):
+                skip.add(i)
+        drop = set()
+        if not skip:
+            for i in range(1,len(rows)):
+                if i-1 not in drop and all(smooth(a,b,c) for a,b,c in zip(*rings[i-1:i+2])) and all(
+                        compatible(a,b) for a,b in zip(rows[i-1],rows[i])):
+                    drop.add(i)
+
+        def face(keys,uv):
+            return {"vertices":keys,"uv":dict(zip(keys,uv)),"texture":0}
+
+        result = []
+        for j,row in enumerate(rows):
+            if j in drop:
+                continue
+            for i,f in enumerate(row):
+                if i in skip:
+                    continue
+                sources = [f]*4
+                if (i+1)%n in skip:
+                    sources[1] = sources[2] = row[i+1]
+                elif j+1 in drop:
+                    sources[2] = sources[3] = rows[j+1][i]
+                keys = [src["vertices"][k] for k,src in enumerate(sources)]
+                result.append(face(keys,[src["uv"][v] for v,src in zip(keys,sources)]))
+
+        # Preserve the cap boundary. Two coplanar triangles sharing a radial edge
+        # fit in one Minecraft quad, with the same diagonal and winding.
+        for ring,cap in [(rings[0],faces[-caps:-n]),(rings[-1],faces[-n:])]:
+            removed = {ring[i]:ring[i-1] for i in skip}
+            triangles = []
+            for f in cap:
+                keys = [removed.get(v,v) for v in f["vertices"]]
+                if len(set(keys))==3:
+                    triangles.append(face(keys,[f["uv"][v] for v in f["vertices"]]))
+            while triangles:
+                f = triangles.pop(0)
+                a,b,c = f["vertices"]
+                if triangles and triangles[0]["vertices"][:2]==[a,c] and compatible(f,triangles[0]):
+                    g = triangles.pop(0)
+                    d = g["vertices"][2]
+                    f = face([a,b,c,d],[f["uv"][a],f["uv"][b],f["uv"][c],g["uv"][d]])
+                result.append(f)
+        part["faces"] = dict(enumerate(result))
+
+
 for name, source, title, size in [
     ("console","voxel_arc_slim_digital","Voxel Arc Slim Digital",1.55),
     ("arcpad","arcpad","ArcPad",1.46),
@@ -429,6 +554,8 @@ for name, source, title, size in [
     ("microphone_pro","voxblock_rgb","VoxBlock RGB",1.52)]:
     doc,skin = load(source)
     mic = name.startswith("mic")
+    if mic:
+        simplify_rings(doc,.016)
     display = view(1.38,20,210,4.3) if mic else view(2.15,48,12,0.8) if name=="arcpad" else view(0.9,20,210,7)
     register(name,title,180 if name=="arcpad" else 0)
     emit(name,model(name,doc,skin,fitted(doc,size),display))
@@ -449,6 +576,10 @@ parts = {}
 for name,source,title,grade in devices+[("desk_mat","desk_mat","Desk mat","true")]:
     doc,skin = load(source)
     register(name,title,180)
+    if name=="mouse_pro":
+        trim_mouse_cubes(doc)
+    elif name.startswith("mouse"):
+        simplify_rings(doc,.014)
     keys = name.startswith("keyboard")
     mat = name=="desk_mat"
     display = view(0.88 if mat else 1.08 if keys else 3.3,54,12,0.4)

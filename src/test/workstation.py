@@ -282,6 +282,16 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
         copy=data[f"data/pixelpc/loot_table/blocks/{name}.json"]["pools"][0]["entries"][0]["functions"][0]
         assert copy["properties"]==["webcam"] and copy["block"]=="pixelpc:"+name
         assert data[prefix+"items/"+name+".json"]["model"]["cases"][0]["model"]["model"].endswith("/"+name+"_webcam")
+    # Docking and rotation should not bring the full-detail source geometry back.
+    for name,budget in (("mouse_basic",1170),("mouse",938),("microphone_basic",790),
+                        ("microphone",1342),("microphone_pro",1182)):
+        variants=("", "_diagonal") if name.startswith("mic") else ("","_docked","_raised","_mat")
+        for suffix in variants:
+            blob=jar.read("pixelpc/meshes/block/"+name+suffix+".bin")
+            assert 0 < struct.unpack(">I",blob[:4])[0] <= budget, (name,suffix)
+    for suffix in ("","_docked","_raised","_mat"):
+        cubes=data[prefix+"models/block/mouse_pro"+suffix+".json"]["elements"]
+        assert 0 < sum(len(cube["faces"]) for cube in cubes) <= 1291
     for name in ("microphone","microphone_basic","microphone_pro"):
         for i, facing in enumerate(directions):
             for flag in boolean:
