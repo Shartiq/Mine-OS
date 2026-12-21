@@ -286,12 +286,56 @@ for name in windowed_drives[:2]:
     drive_models(name,(drive,[]))
 
 
+def compact_fan(doc):
+    """Decimate small concentric rings without changing the Blockbench originals."""
+    for part in doc["elements"]:
+        label = part["name"]
+        verts = part["vertices"]
+        faces = part["faces"]
+        if label.startswith("Quarter frame "):
+            # In fans.mjs all four bolt sleeves are concentric at (+/-5.25, +/-5.25).
+            # Restrict the change to the bore, leaving the square and duct untouched.
+            x, y, _ = map(sum, zip(*verts.values()))
+            cx, cy = math.copysign(5.25, x), math.copysign(5.25, y)
+            limit, steps = .62, 12
+        elif label in ("Motor bell", "Rear hub"):
+            cx = cy = 0
+            limit, steps = 2, 18 if label == "Motor bell" else 16
+        else:
+            continue
+
+        # Map matching near/far rings to exactly the same angular grid. Weld only
+        # within a single radius and depth so the bevel and through-hole stay open.
+        welded, remap = {}, {}
+        for key, (x, y, z) in verts.items():
+            radius = math.hypot(x-cx, y-cy)
+            if not 0 < radius < limit:
+                continue
+            angle = math.atan2(y-cy, x-cx) * steps / math.tau
+            sector = math.floor(angle + .5001) % steps
+            radius = round(radius, 4)
+            target = welded.setdefault((radius, z, sector), key)
+            remap[key] = target
+            a = sector * math.tau / steps
+            verts[target] = [cx+radius*math.cos(a), cy+radius*math.sin(a), z]
+
+        for key, face in list(faces.items()):
+            uv = {}
+            for vertex in face["vertices"]:
+                uv.setdefault(remap.get(vertex, vertex), face["uv"][vertex])
+            if len(uv) < 3:
+                del faces[key]
+            else:
+                face.update(vertices=list(uv), uv=uv)
+
+
 # The rotor is the last group in each source. Keep its quads contiguous for the world renderer.
 for name,source,title in [
     ("fan_frostik","frostik_p12","Frostik P12"), ("fan_hush","hush_wings_3","Hush Wings 3"),
     ("fan_noctis","noctis_n12","Noctis N12"), ("fan_arc","lumi_li_sl_arc","Lumi Li SL Arc"),
     ("fan_pearl","cosair_ql_pearl","Cosair QL Pearl")]:
     doc,skin=load(source)
+    compact_fan(doc)
     rotor=next(g["children"] for g in doc["outliner"] if g["name"]=="Rotor")
     doc["elements"].sort(key=lambda e:e["uuid"] in rotor)
     start=sum(len(e["faces"]) for e in doc["elements"] if e["uuid"] not in rotor)

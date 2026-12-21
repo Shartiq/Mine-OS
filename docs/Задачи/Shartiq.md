@@ -60,6 +60,17 @@ version,scene,run,frames,fps,low1
 0.75.2,ten-far,3,31215,520.24,342.43
 ```
 
+### PERF-01 follow-up · Full-detail fan exports · 0.75.4
+
+The exporter simplifies only the mounting holes and motor rings. Original Blockbench files and blade profiles are unchanged. Exported faces per fan fell from 1774 to 1288 (Frostik), 2118 to 1632 (Hush), 2054 to 1568 (Noctis), 2250 to 1674 (Arc) and 2166 to 1680 (Pearl).
+
+Ran `-Performance -CloseUp` on the same machine and settings as above. Three powered Prism V10 towers at two blocks, six Arc fans each, full detail. The close-up screenshots showed no visible gaps or shifted rotors.
+
+| Version | FPS, three 60 s runs | 1% low, same runs |
+| --- | --- | --- |
+| 0.75.3 | 240.98 / 269.29 / 273.56 | 122.84 / 137.34 / 140.29 |
+| 0.75.4 | 303.44 / 337.52 / 355.32 | 133.01 / 161.41 / 174.15 |
+
 ## Planned work
 
 Start with [[#ID-10 · Двухэтапная проверка|ID-10]] once [[vobenq]] confirms the MineMail flow. Next up are DC-23 and DC-24. The remaining items can move independently as dependencies clear.

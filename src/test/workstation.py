@@ -178,6 +178,20 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
         assert prefix+"textures/"+tex+".png" in jar.namelist()
         for x,y,z,u,v in struct.iter_unpack(">fffff", blob[4:]):
             assert all(math.isfinite(k) and -0.01 <= k <= 1.01 for k in (x,y,z,u,v)), file
+    for fan, original in zip(("frostik","hush","noctis","arc","pearl"),(1774,2118,2054,2250,2166)):
+        stem="pixelpc/meshes/item/fan_"+fan
+        blob=jar.read(stem+".bin")
+        count,=struct.unpack(">I",blob[:4])
+        split,=struct.unpack(">I",jar.read(stem+".rotor"))
+        assert 0 < split < count <= original*.8, fan
+        for index, face in enumerate(struct.iter_unpack(">20f",blob[4:])):
+            a,b,c=face[:3],face[5:8],face[10:13]
+            x,y,z=[i-j for i,j in zip(b,a)]
+            u,v,w=[i-j for i,j in zip(c,a)]
+            assert math.hypot(y*w-z*v,z*u-x*w,x*v-y*u)>1e-10, (fan,index)
+            if index>=split:
+                assert all(math.hypot(face[k]-.5,face[k+1]-.5)<5.45/16 for k in range(0,20,5)), fan
+    print("Verified fan geometry budgets, face normals and rotor bounds.")
     drives = ("hdd_128","hdd_512","ssd_256","ssd_1024","hdd_500","hdd_3072")
     for chassis,kind,dy,dz in (("tower_pro","prism_",0,0),("tower","shadow_",0.47,-2.06)):
         for index,name in enumerate(drives,1):

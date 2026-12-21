@@ -11,6 +11,7 @@ param(
     [switch]$Assembly,
     [switch]$AssemblyWorld,
     [switch]$Performance,
+    [switch]$CloseUp,
     [ValidateRange(1,120)][int]$Seconds=60,
     [string]$BenchmarkJar
 )
@@ -90,7 +91,7 @@ try {
     $arguments = @(
         '-Xmx2G','-Xss1M','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',
         "-Djava.library.path=$natives","-Dorg.lwjgl.system.SharedLibraryExtractPath=$natives",
-        $preview,"-Dpixelpc.seconds=$Seconds","-Dpixelpc.assembly=$($Assembly.IsPresent)",
+        $preview,"-Dpixelpc.closeUp=$($CloseUp.IsPresent)","-Dpixelpc.seconds=$Seconds","-Dpixelpc.assembly=$($Assembly.IsPresent)",
         '-cp',($classpath -join ';'),$profile.mainClass,
         '--username','Preview','--version',$Version,'--gameDir',$game,
         '--assetsDir',(Join-Path $Minecraft 'assets'),'--assetIndex',$profile.assetIndex.id,

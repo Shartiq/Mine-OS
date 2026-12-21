@@ -57,14 +57,14 @@ public final class PcPerformanceTest implements ClientModInitializer {
         }
         if (!ready || reading) return;
         if (scene==NAMES.length) {
-            if (!visualChecks(mc)) return;
+            if (!CLOSE && !visualChecks(mc)) return;
             try { Files.writeString(out.resolve("done.txt"),"PC benchmark finished"); }
             catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
             mc.stop();
             return;
         }
         if (warm++==60) {
-            if (scene!=0) {
+            if (count()>0) {
                 for(int i=0;i<count();i++) {
                     var pos=location(i);
                     if (!(mc.level.getBlockEntity(pos) instanceof DriveBay bay) || bay.visibleFans()!=ARC_FANS
@@ -79,7 +79,8 @@ public final class PcPerformanceTest implements ClientModInitializer {
             begin=last=0;
         }
     }
-    private static final String[] NAMES={"empty","one-near","one-far","ten-near","ten-far"};
+    private static final boolean CLOSE=Boolean.getBoolean("pixelpc.closeUp");
+    private static final String[] NAMES=CLOSE?new String[]{"three-close"}:new String[]{"empty","one-near","one-far","ten-near","ten-far"};
     private BlockPos base;
     private int scene,run,warm,frames;
     private volatile boolean ready;
@@ -87,8 +88,10 @@ public final class PcPerformanceTest implements ClientModInitializer {
     private long begin,last;
     private final long period=Integer.getInteger("pixelpc.seconds",60)*1_000_000_000L;
     private long[] times=new long[65536];
-    private int count(){return scene==0?0:scene<3?1:10;}
+    private int count(){return CLOSE?3:scene==0?0:scene<3?1:10;}
     private BlockPos location(int i){
+        // All three centres stay within the full-detail distance of 2.5 blocks.
+        if (CLOSE) return base.offset(i-1,1,2);
         return base.offset(count()==1?0:i%5-2,i/5,scene%2==1?4:16);
     }
     private void setup(Minecraft mc) {
