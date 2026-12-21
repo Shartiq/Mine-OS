@@ -31,18 +31,20 @@ class DisplayTextures {
         ImageIO.write(strip,"png",new File(root,"block/prism_spin.png"));
     }
     public static void main(String[] args) throws Exception {
-        prismFans();
+        if (args.length==0 || !args[0].equals("--wide")) prismFans();
         if (args.length==1 && args[0].equals("--fans")) return;
         var wall=ImageIO.read(new File(root,"gui/aurora.png"));
-        for (int view=0;view<=7;view++) {
-            var img=new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
+        for (boolean wide:new boolean[]{false,true}) for (int view=0;view<=7;view++) {
+            if (!wide && args.length==1 && args[0].equals("--wide")) continue;
+            int width=wide?427:320, size=wide?512:256;
+            var img=new BufferedImage(size,size,BufferedImage.TYPE_INT_RGB);
             var g=img.createGraphics();
-            g.scale(0.8,256.0/240);
+            g.scale((double)size/width,(double)size/240);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(wall,0,0,320,240,null);
-            box(g,0x12182a,0,220,320,20);
+            g.drawImage(wall,0,0,width,240,null);
+            box(g,0x12182a,0,220,width,20);
             box(g,0x262f52,0,220,44,20);
-            box(g,0x1e263b,284,220,36,20);
+            box(g,0x1e263b,width-36,220,36,20);
             g.setColor(Color.WHITE);
             g.drawString("Start",6,234);
             for (int i=0;i<6;i++) {
@@ -51,6 +53,7 @@ class DisplayTextures {
                 box(g,i==1?0xff9530:0xffffff,18,y+3,10,5);
                 box(g,0xffffff,8,y+19,30,3);
             }
+            if (wide) g.translate((width-320)/2,0);
             if (view>0 && view<4) {
                 box(g,0x191e32,62,7,251,206);
                 box(g,0xeb482d,295,10,15,13);
@@ -122,7 +125,7 @@ class DisplayTextures {
                 }
                 box(g,0x8871ff,69,201,155,5);
             } else if (view==4) {
-                box(g,0x030913,0,0,320,240);
+                box(g,0x030913,-(width-320)/2,0,width,240);
                 box(g,0xbd7751,144,76,32,32);
                 box(g,0x85d34d,144,76,32,12);
                 g.setColor(Color.WHITE);
@@ -130,7 +133,7 @@ class DisplayTextures {
                 for(int i=0;i<16;i++) box(g,i<9?0x78ffd1:0x293849,105+i*7,152,5,5);
             }
             g.dispose();
-            ImageIO.write(img,"png",new File(root,"block/view"+view+".png"));
+            ImageIO.write(img,"png",new File(root,(wide?"block/wide_view":"block/view")+view+".png"));
         }
     }
 }

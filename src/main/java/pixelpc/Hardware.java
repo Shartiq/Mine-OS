@@ -48,7 +48,9 @@ public class Hardware extends HorizontalDirectionalBlock {
     final Grade grade;
     private static final BooleanProperty PAD=BooleanProperty.create("desk_mat");
     private static final BooleanProperty CAMERA=BooleanProperty.create("webcam");
-    private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(box(6.5,14.9,6,9.5,16,7.7));
+    public static final double MONITOR_TOP=12.5;
+    private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(
+        box(6.5,MONITOR_TOP-.1,6.2,9.5,MONITOR_TOP+1,7.9));
 
     static class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
         static final IntegerProperty LAYOUT=IntegerProperty.create("layout",0,5);
@@ -122,7 +124,7 @@ public class Hardware extends HorizontalDirectionalBlock {
         shapes=Shapes.rotateHorizontal(switch(kind) {
             case TOWER -> box(4.95,0,0.3,11.05,16,15.75);
             case MONITOR -> Shapes.or(box(3,0,6,13,0.5,12),box(7,0.5,7,9,7,9),
-                box(0,3,6.4,16,15,7.5),box(4,5,7.5,12,12,8.5));
+                box(.1,3,6.4,15.9,MONITOR_TOP,7.5),box(4,5,7.5,12,11,8.5));
             case KEYBOARD -> grade==Grade.BASIC?box(1.76,0,5.1,14.24,0.55,10.9):box(3,0,5.8,13,0.65,10.2);
             case MOUSE -> box(7.08,0,6.3,8.92,1.1,9.7);
             case DESK_MAT, DESK_KIT -> box(0,0,4.46,16,0.14,11.54);
@@ -259,9 +261,9 @@ public class Hardware extends HorizontalDirectionalBlock {
 
     static Property<?> attachmentAt(BlockState state,BlockPos pos,BlockHitResult hit) {
         var point=hit.getLocation().subtract(pos.getX(),pos.getY(),pos.getZ());
-        if (state.getValue(CAMERA) && point.y*16>=14.85) return CAMERA;
         Direction axis=state.getValue(FACING).getClockWise();
         double x=8+16*((point.x-0.5)*axis.getStepX()+(point.z-0.5)*axis.getStepZ());
+        if (state.getValue(CAMERA) && point.y*16>=MONITOR_TOP-.15 && Math.abs(x-8)<=1.51) return CAMERA;
         if (point.y*16<1.21) {
             if (state.getValue(MOUSE)!=Grade.NONE && x>=1.59 && x<=3.41 && point.y*16>0.14) return MOUSE;
             if (state.getValue(DOCKED)!=Grade.NONE && x>=4.99 && x<=15.01 && point.y*16>0.14) return DOCKED;

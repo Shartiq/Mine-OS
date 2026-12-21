@@ -47,7 +47,7 @@ final class MonitorCamera {
         // The laptop lens sits on the tilted lid, just ahead of its collision shape.
         boolean laptop=pixelpc.CallHardware.camera(mc.level.getBlockState(monitor))!=null;
         lens=laptop?monitor.getCenter().add(-fx*.29,2.1/16,-fz*.29)
-            :monitor.getCenter().add(fx*.13,7.6/16,fz*.13);
+            :monitor.getCenter().add(fx*.13,(pixelpc.Hardware.MONITOR_TOP+.6-8)/16,fz*.13);
         double distance=Math.max(.4,(mc.player.getX()-lens.x)*fx+(mc.player.getZ()-lens.z)*fz);
         double tilt=Math.atan2(lens.y-mc.player.getEyeY()+.14,distance);
         raster=new CameraRaster(fx,fz,Math.clamp(tilt,-.25,.95));

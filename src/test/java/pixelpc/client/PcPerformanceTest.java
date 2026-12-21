@@ -50,6 +50,10 @@ public final class PcPerformanceTest implements ClientModInitializer {
         }
         if (!started || mc.player==null || mc.level==null || mc.getSingleplayerServer()==null) return;
         if (mc.screen!=null || !mc.player.onGround() || mc.getOverlay()!=null) return;
+        if (Boolean.getBoolean("pixelpc.monitors")) {
+            monitors(mc);
+            return;
+        }
         if (Boolean.getBoolean("pixelpc.peripherals")) {
             peripherals(mc);
             return;
@@ -81,6 +85,49 @@ public final class PcPerformanceTest implements ClientModInitializer {
         if (warm>180) {
             reading=true;
             begin=last=0;
+        }
+    }
+    private static final String[] DISPLAYS={"monitor_basic","monitor","monitor_pro"};
+    private void monitors(Minecraft mc) {
+        if (base==null) {
+            base=mc.player.blockPosition().offset(0,1,3);
+            mc.options.hideGui=true;
+            mc.options.fov().set(39);
+            mc.player.setYRot(0);
+            mc.player.setXRot(4);
+        }
+        if (scene==3) {
+            if (++warm<12) return;
+            try { Files.writeString(out.resolve("done.txt"),"Monitor views captured"); }
+            catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
+            mc.stop();
+            return;
+        }
+        if (++warm==1) {
+            int mode=scene;
+            var server=mc.getSingleplayerServer();
+            server.execute(()->{
+                var level=server.overworld();
+                for (int i=0;i<3;i++) {
+                    var pos=base.offset(i-1,0,0);
+                    level.setBlockAndUpdate(pos.below(),Blocks.SMOOTH_STONE.defaultBlockState());
+                    var block=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc",DISPLAYS[i]));
+                    var def=block.getStateDefinition();
+                    var state=block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH)
+                        .setValue(BlockStateProperties.LIT,mode!=0)
+                        .setValue((net.minecraft.world.level.block.state.properties.BooleanProperty)def.getProperty("webcam"),mode==2)
+                        .setValue((net.minecraft.world.level.block.state.properties.IntegerProperty)def.getProperty("view"),mode==2?new int[]{1,6,7}[i]:0);
+                    level.setBlock(pos,state,2);
+                }
+            });
+        }
+        if (warm==50) {
+            for (int i=0;i<3;i++) {
+                var state=mc.level.getBlockState(base.offset(i-1,0,0));
+                if (state.getValue(BlockStateProperties.LIT)!=(scene!=0)) throw new AssertionError(state);
+            }
+            shot(mc,"monitors-"+scene++);
+            warm=0;
         }
     }
     private static final String[] DEVICES={"mouse_basic","mouse","mouse_pro","microphone_basic","microphone","microphone_pro"};

@@ -281,6 +281,17 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
                 assert list(models(monitor,state)) == expected, (monitor,state)
                 assert all(prefix+"models/block/"+name+".json" in data for name in expected)
     for name in ("monitor","monitor_basic","monitor_pro"):
+        for view in range(8):
+            panel=data[f"{prefix}models/block/{name}_on{view}.json"]
+            lcd,=[e for e in panel["elements"] if e["faces"].get("north",{}).get("texture")=="#active"]
+            w,h,_=[b-a for a,b in zip(lcd["from"],lcd["to"])]
+            assert abs(w/h-16/9)<.0001, name
+            assert panel["textures"]["active"]==f"pixelpc:block/wide_view{view}"
+            assert prefix+f"textures/block/wide_view{view}.png" in jar.namelist()
+            assert max(e["to"][1] for e in panel["elements"])==12.5
+            assert all(0<=e["from"][0]<e["to"][0]<=16 for e in panel["elements"])
+        camera=data[f"{prefix}models/block/{name}_cam.json"]["elements"]
+        assert min(e["from"][1] for e in camera)==12.4
         copy=data[f"data/pixelpc/loot_table/blocks/{name}.json"]["pools"][0]["entries"][0]["functions"][0]
         assert copy["properties"]==["webcam"] and copy["block"]=="pixelpc:"+name
         assert data[prefix+"items/"+name+".json"]["model"]["cases"][0]["model"]["model"].endswith("/"+name+"_webcam")

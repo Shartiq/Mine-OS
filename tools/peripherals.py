@@ -622,18 +622,42 @@ for name,source,title in [("monitor_basic","craftjitsu_monitor","CraftJitsu LCD"
     top = max(e["to"][1] for e in doc["elements"])
     front = min(e["from"][2] for e in doc["elements"])
 
+    # Restore the LCD aspect independently of stand height. The camera and all
+    # three cases share a mounting plane at y=12.5 (Hardware.MONITOR_TOP).
+    panel_bottom = next(e["from"][1] for e in doc["elements"]
+                        if e["name"] in ("Enclosure","Thin enclosure","Rear housing"))
+    width, bezel = {"monitor_basic":(14.15,.36),"monitor":(15,.2),"monitor_pro":(15.8,.16)}[name]
+    min_x = min(e["from"][0] for e in doc["elements"])
+    left, low, _ = lcd["from"]
+    right, high, _ = lcd["to"]
+    half = width/2-bezel
+    sy = (2*half*9/16)/(high-low)
+    bottom = 12.5-bezel-(high-panel_bottom)*sy
+
     def screen_point(v):
         # Align the screen and webcam with the monitor interaction plane.
         z = v[2]-lcd["from"][2]
         depth = 6.65+z*(min(1,0.55/max(0.001,lcd["from"][2]-front)) if z<0 else 1)
-        return [v[0],round(v[1]*15/top,5),round(depth,5)]
+        x,y = v[:2]
+        if left <= x <= right:
+            x = 8+(x-8)*2*half/(right-left)
+        else:
+            x = 8+math.copysign(half+(abs(x-8)-(right-left)/2)*bezel/(left-min_x),x-8)
+        if y>high:
+            y = 12.5-(top-y)*bezel/(top-high)
+        elif y>=panel_bottom:
+            y = bottom+(y-panel_bottom)*sy
+        elif y>.45:
+            y = .45+(y-.45)*(bottom-.45)/(panel_bottom-.45)
+        return [round(x,5),round(y,5),round(depth,5)]
 
-    base = model(name,doc,skin,screen_point,view(0.82,18,202,7.5))
+    base = model(name,doc,skin,screen_point,view(0.87,16,202,6.25))
     emit(name,base)
     cam = copy.deepcopy(camera)
     dz = screen_point(lcd["from"])[2]-6.45
     for e in cam["elements"]:
         for k in ("from","to"):
+            e[k][1] = round(e[k][1]-2.5,5)
             e[k][2] = round(e[k][2]+dz,5)
     emit(name+"_cam",(cam,[]))
     emit(name+"_webcam",combine(base,(cam,[])))
@@ -647,7 +671,7 @@ for name,source,title in [("monitor_basic","craftjitsu_monitor","CraftJitsu LCD"
         screen["faces"]["north"]={"uv":[0,0,16,16],"texture":"#active"}
         screen["light_emission"]=12
         screen["shade"]=False
-        on[0]["textures"]["active"]="pixelpc:block/view"+str(view_id)
+        on[0]["textures"]["active"]="pixelpc:block/wide_view"+str(view_id)
         emit(name+"_on"+str(view_id),on)
     for d in directions:
         layers.append(layer(name,d,lit="false"))
