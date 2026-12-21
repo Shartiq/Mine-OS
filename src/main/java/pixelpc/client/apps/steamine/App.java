@@ -82,6 +82,10 @@ public final class App implements DesktopApp {
     final java.util.Map<String,Runnable> launchers=new java.util.HashMap<>();
     final java.util.Map<String,String> records=new java.util.HashMap<>();
     private boolean searching, favoritesOnly, menu;
+    private boolean mobileMenu;
+    private boolean portrait;
+    private Catalog.Entry mobileItem;
+    private int mobileOffset;
     GamePage game;
     ProfilePages sub;
     private String query="";
@@ -269,6 +273,9 @@ public final class App implements DesktopApp {
     }
 
     void page(int index) {
+        mobileMenu=false;
+        mobileItem=null;
+        mobileOffset=0;
         soon=null;
         downloads=false;
         notes.page=false;
@@ -863,7 +870,7 @@ public final class App implements DesktopApp {
                 case 256 -> { searching=false; query=""; }
                 case ENTER, KP_ENTER -> {
                     searching=false;
-                    if (matches() && (tab!=LIBRARY_TAB || added)) openGame();
+                    if (!portrait && matches() && (tab!=LIBRARY_TAB || added)) openGame();
                 }
                 default -> { return false; }
             }
@@ -874,7 +881,9 @@ public final class App implements DesktopApp {
         switch (key) {
             case LEFT -> page(tab-1);
             case RIGHT -> page(tab+1);
-            case ENTER, KP_ENTER -> activate();
+            case ENTER, KP_ENTER -> {
+                if (!portrait) activate();
+            }
             default -> { return false; }
         }
         return true;
@@ -891,6 +900,130 @@ public final class App implements DesktopApp {
     }
 
     // ---------------------------------------------------------------- render
+
+    public boolean mobileBack() {
+        if (confirming) { confirming=false; return true; }
+        if (mobileMenu) { mobileMenu=false; return true; }
+        if (mobileItem!=null) { mobileItem=null; error=""; return true; }
+        if (funding!=null) { funding=null; return true; }
+        if (profile!=null && (tab!=STORE_TAB || game!=null || notes.page || downloads || searching || !query.isEmpty())) {
+            page(STORE_TAB);
+            return true;
+        }
+        return false;
+    }
+
+    private void mobileLogin(pixelpc.client.MobileUI ui) {
+        ui.center("S T E A M I N E",96,14,160,1.35f,0xff75cfff);
+        String[] fields={name,"*".repeat(pin.length()),"*".repeat(repeat.length())};
+        String[] titles={"username","pin","repeat"};
+        for (int i=0;i<(register?3:2);i++) {
+            int y=37+i*41,index=i;
+            ui.text(label(titles[i]),12,y,165,LIGHT);
+            ui.card(10,y+11,172,24,field==i?0xff34597d:0xff243344);
+            ui.text(fields[i]+(field==i?"_":""),16,y+19,155,WHITE);
+            ui.hit(10,y+11,172,24,()->field=index);
+        }
+        ui.button(10,165,172,26,pending?"...":label(register?"create":"login"),0xff167bbc,this::submit);
+        ui.button(10,195,172,22,label(register?"login":"register"),0xff263a51,()->{
+            if (!pending) { register=!register; resetForm(); }
+        });
+        String message=cooldown>0?label("wait")+" "+((cooldown+19)/20):label(error.isEmpty()?"warning":error);
+        int y=222;
+        for (var line:font().split(net.minecraft.network.chat.Component.literal(message),171)) {
+            ui.g.text(font(),line,11,y,error.isEmpty()?MUTED:RED,false);
+            y+=10;
+        }
+    }
+
+    public boolean mobile(pixelpc.client.MobileUI ui) {
+        portrait=true;
+        int dark=0xff1a2331, tile=0xff283749, blue=0xff146da1;
+        if (profile!=null && (funding!=null || notes.page || editor!=null || downloads || soon!=null ||
+                game!=null || tab==COMMUNITY_TAB || tab==PROFILE_TAB || panel.open || notes.open)) return false;
+        ui.g.fill(0,0,192,252,0xff121b27);
+        if (profile==null) { mobileLogin(ui); return true; }
+        if (confirming) {
+            var item=buying==null?Catalog.MINE:buying;
+            ui.center(label("purchase"),96,20,174,1.2f,WHITE);
+            Covers.cover(ui.g,item.id(),43,45,.9f);
+            ui.center(item.name(),96,142,176,1.1f,WHITE);
+            ui.center(Catalog.price(item.price()),96,159,165,1,LIGHT);
+            ui.center(label("balance")+" "+money(profile.wallet()),96,173,170,1,MUTED);
+            ui.center(missing(item),96,188,180,.85f,RED);
+            ui.button(6,211,87,28,label("cancel"),tile,()->confirming=false);
+            ui.button(98,211,88,28,label("confirm"),0xff426c27,this::buy);
+            return true;
+        }
+        if (mobileMenu) {
+            ui.text(profile.name(),10,10,89,WHITE);
+            ui.center(money(profile.wallet()),145,10,88,1,LIGHT);
+            String[] keys={"store","library","favorites","notifications","community","chatTab","logout"};
+            for (int i=0;i<keys.length;i++) {
+                int row=i,y=28+i*27;
+                ui.button(6,y,180,25,label(keys[i]),tile,()->{
+                    mobileMenu=false;
+                    switch (row) {
+                        case 0 -> page(STORE_TAB);
+                        case 1 -> page(LIBRARY_TAB);
+                        case 2 -> { page(STORE_TAB); favoritesOnly=true; }
+                        case 3 -> showNotifications();
+                        case 4 -> page(COMMUNITY_TAB);
+                        case 5 -> openCommunity(CommunityPage.CHAT);
+                        default -> logout();
+                    }
+                });
+            }
+        } else if (mobileItem!=null) {
+            var item=mobileItem;
+            ui.button(5,5,28,21,"<",tile,()->mobileItem=null);
+            ui.center(item.name(),96,11,116,1.15f,WHITE);
+            ui.button(158,5,28,21,fav(item)?"★":"☆",tile,()->toggleFavorite(item));
+            Covers.cover(ui.g,item.id(),37,31,1);
+            ui.center(item.developer()+"  /  "+item.release(),96,134,168,.85f,LIGHT);
+            ui.center(!missing(item).isEmpty()?missing(item):label(item.genre()),96,150,180,1,MUTED);
+            boolean busy=download>0 && item.id().equals(loadingGame);
+            String action=busy?installedPercent()+"%":!owns(item)?Catalog.price(item.price()):
+                installedGame(item)?label("play"):pixelpc.client.MobileUI.tr("download");
+            ui.button(8,169,116,28,action,0xff416e26,()->{
+                error="";
+                if (!owns(item)) buyFlow(item);
+                else { page(LIBRARY_TAB); pick=item; mobileItem=item; activate(); }
+            });
+            ui.button(127,169,58,28,label("details"),tile,()->{page(STORE_TAB);openGame(item);});
+        } else {
+            ui.button(5,4,115,23,searching || !query.isEmpty()?query+(searching?"_":""):label("search"),tile,()->searching=true);
+            ui.button(124,4,63,23,money(profile.wallet()),dark,()->menuAction(2));
+            if (tab==STORE_TAB && !favoritesOnly && query.isEmpty()) {
+                pixelpc.client.MobileUI.picture(ui.g,1,0,31,192,56);
+                ui.g.fill(0,31,192,87,0x7700142e);
+                ui.center("S T E A M I N E",96,47,181,1.6f,WHITE);
+                ui.center(label("store"),96,68,155,1,0xff98e8ff);
+            }
+            int top=tab==STORE_TAB && !favoritesOnly && query.isEmpty()?91:36;
+            var rows=new java.util.ArrayList<Catalog.Entry>();
+            for (var entry:Catalog.ALL) if ((tab!=LIBRARY_TAB || owns(entry)) && entry.matches(query)
+                    && (!favoritesOnly || fav(entry))) rows.add(entry);
+            mobileOffset=Math.clamp(mobileOffset,0,Math.max(0,rows.size()-3));
+            ui.wheel=delta->mobileOffset-=(int)Math.signum(delta);
+            if (rows.isEmpty()) ui.center(label(tab==LIBRARY_TAB?"library":"search")+"  ·  0",96,108,170,1,MUTED);
+            for (int i=0;i<3 && i+mobileOffset<rows.size();i++) {
+                var item=rows.get(i+mobileOffset);
+                int y=top+i*39;
+                ui.card(5,y,182,36,tile);
+                Covers.cover(ui.g,item.id(),8,y+2,.32f);
+                ui.text(item.name(),51,y+5,131,WHITE);
+                String sub=installedGame(item)?label("play"):owns(item)?pixelpc.client.MobileUI.tr("download"):Catalog.price(item.price());
+                ui.text(sub,51,y+20,130,0xffa4db78);
+                ui.hit(5,y,182,36,()->{ searching=false; mobileItem=item; error=""; });
+            }
+        }
+        if (!error.isEmpty()) ui.center(label(error),96,214,178,.9f,RED);
+        ui.button(3,227,57,23,label("store"),tab==STORE_TAB && !mobileMenu?blue:dark,()->page(STORE_TAB));
+        ui.button(62,227,76,23,label("library"),tab==LIBRARY_TAB && !mobileMenu?blue:dark,()->page(LIBRARY_TAB));
+        ui.button(140,227,49,23,pixelpc.client.MobileUI.tr("menu"),mobileMenu?blue:dark,()->{searching=false;mobileMenu=!mobileMenu;});
+        return true;
+    }
 
     public void render(GuiGraphicsExtractor g,int mx,int my) {
         if (profile==null) { drawLogin(g,font(),mx,my); return; }

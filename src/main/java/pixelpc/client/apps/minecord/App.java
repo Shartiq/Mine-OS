@@ -20,6 +20,10 @@ public final class App extends TextApp {
     }
 
     public void onMessage(Runnable callback) { panel.notifyMessage=callback; }
+    public boolean mobileChat(pixelpc.client.MobileUI ui) { return panel.mobileChat(ui); }
+    public void dismissDialog() { panel.cancel(); }
+    public boolean enterChat() { return panel.enterChat(); }
+    public boolean mobile(pixelpc.client.MobileUI ui) { return panel.mobile(ui); }
     public boolean profileOpen() { return panel.profileOpen(); }
     public boolean chatRequested() { return panel.chatRequested(); }
     public String captureStatus() { return panel.captureStatus(); }

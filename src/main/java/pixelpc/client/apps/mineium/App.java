@@ -38,6 +38,9 @@ public final class App implements DesktopApp {
     public boolean type(String text) { return web.type(text); }
     public void render(GuiGraphicsExtractor g,int mx,int my) { web.render(g,mx,my); }
 
+    public boolean mobile(pixelpc.client.MobileUI ui) { return web.mobile(ui); }
+    public boolean mobileBack() { return web.mobileBack(); }
+
     public void icon(GuiGraphicsExtractor g) {
         g.fill(1,2,21,19,0xff4369de);
         g.fill(4,0,18,21,0xff4369de);

@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import pixelpc.PhoneItem;
 
 final class PhoneShell {
-    private enum Page { LOCK, HOME, CALC, ALARM, LIBRARY, INSTALL, LOGIN, APP }
+    private enum Page { LOCK, HOME, CALC, ALARM, LIBRARY, INSTALL, LOGIN, WALLS, APP }
     private static final Set<String> SUPPORTED=Set.of("blaster","calculator","files","mine","minebank",
         "minecord","mineium","minestudio","minetify","notes","snake","steamine");
     private static final DateTimeFormatter CLOCK=DateTimeFormatter.ofPattern("HH:mm");
@@ -40,6 +40,13 @@ final class PhoneShell {
     private final Set<String> installed=new java.util.TreeSet<>();
     private DesktopApp installing;
     private int remaining;
+    private MobileUI mobile;
+    private int wallpaper;
+    private void saveSettings() {
+        try {
+            PhoneSettings.save(file,installed,DesktopPreferences.BACKGROUNDS.get(wallpaper));
+        } catch (java.io.IOException error) { warn(error); }
+    }
     private final LoginPanel login;
     private final Runnable switchUser;
     private Apps apps;
@@ -57,8 +64,9 @@ final class PhoneShell {
         file=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
             .resolve("mine-os-mobile").resolve(device+".txt");
         try {
-            if (java.nio.file.Files.exists(file)) installed.addAll(java.nio.file.Files.readAllLines(file));
-            installed.retainAll(OPTIONAL);
+            var saved=PhoneSettings.load(file,OPTIONAL);
+            installed.addAll(saved.apps());
+            wallpaper=Math.max(0,DesktopPreferences.BACKGROUNDS.indexOf(saved.wall()));
         } catch (java.io.IOException error) { warn(error); }
         this.held=held;
         this.mc=mc;
@@ -71,6 +79,7 @@ final class PhoneShell {
             captures[i].release(-1,-1,i);
             captures[i]=null;
         }
+        mobile=null;
         sliding=false;
         actions=new String[0];
         zoom=1;
@@ -123,10 +132,7 @@ final class PhoneShell {
         installing=null;
         if (!apps.mobileApps().contains(app)) { home(); return; }
         installed.add(id(app));
-        try {
-            java.nio.file.Files.createDirectories(file.getParent());
-            java.nio.file.Files.write(file,installed);
-        } catch (java.io.IOException error) { warn(error); }
+        saveSettings();
         apps.installations(this::installed);
         open(apps,app);
     }
@@ -158,7 +164,9 @@ final class PhoneShell {
         }
         if (event.key()==256) {
             if (page==Page.LOGIN && login.escape()) { zoom=1; pan=.5f; return true; }
+            if (active()!=null && active().mobileBack()) return true;
             if (active()!=null && active().key(event)) return true;
+            if (chat && active() instanceof pixelpc.client.apps.minecord.App) { chat=false; zoom=1; return true; }
             if (page==Page.HOME || page==Page.LOCK) return false;
             home();
         } else if (page==Page.LOGIN) login.key(event);
@@ -182,6 +190,11 @@ final class PhoneShell {
             return;
         }
         if (actions.length>0) { actions=new String[0]; return; }
+        if (button==0 && mobile!=null && mobile.click(px,py-44)) {
+            if (shown instanceof pixelpc.client.apps.minecord.App cord && cord.enterChat()) chat=true;
+            mobile=null;
+            return;
+        }
         if (button<0 || button>=captures.length || view==null) return;
         if (button==0 && view.overflow()>0 && py>=272 && py<296 && px>=37 && px<155) {
             sliding=true;
@@ -200,7 +213,7 @@ final class PhoneShell {
             actions=apps.fileActions(ax,ay);
             return;
         }
-        if (button!=0 && app.press(ax,ay,button)) captures[button]=app;
+        if ((button!=0 || mobile!=null && mobile.browser) && app.press(ax,ay,button)) captures[button]=app;
         else if (button==0) {
             captures[0]=app;
             app.click(ax,ay);
@@ -229,6 +242,10 @@ final class PhoneShell {
     }
     void scroll(double x,double y,int w,int h,double delta) {
         double px=(x-w*.5)/scale(w,h)+96, py=(y-h*.5)/scale(w,h)+161;
+        if (mobile!=null && mobile.wheel!=null && px>=0 && px<192 && py>=44 && py<296) {
+            mobile.wheel.accept(delta);
+            return;
+        }
         if (active()!=null && active()==shown && view!=null && actions.length==0 && view.inside(px,py))
             shown.scroll(view.localX(px),view.localY(py),delta);
     }
@@ -304,12 +321,35 @@ final class PhoneShell {
         text(g,mc.font.plainSubstrByWidth(title,125),96,28,1,WHITE);
         button(g,3,22,25,19,"<",()->{
             if (app==null && login.escape()) { zoom=1; pan=.5f; return; }
+            if (app!=null && app.mobileBack()) return;
+            if (app instanceof pixelpc.client.apps.minecord.App cord && (cord.profileOpen() || cord.chatRequested())) {
+                cord.dismissDialog();
+                return;
+            }
+            if (app instanceof pixelpc.client.apps.minecord.App && chat) { chat=false; zoom=1; return; }
             if (app!=null && apps.mobileApps().contains(app)) {
                 home();
                 launch(apps,"library");
             } else home();
         });
         if (app!=null) button(g,164,22,25,19,"x",()->{ apps.closeMobile(); home(); });
+        mobile=null;
+        if (app!=null && (!(app instanceof pixelpc.client.apps.minecord.App cord)
+                || !cord.profileOpen() && !cord.chatRequested())) {
+            var ui=new MobileUI(g,mc.font,mx,my-44);
+            g.pose().pushMatrix();
+            g.pose().translate(0,44);
+            g.enableScissor(0,0,192,252);
+            try {
+                boolean nativePage=chat && app instanceof pixelpc.client.apps.minecord.App messenger
+                    ?messenger.mobileChat(ui):app.mobile(ui);
+                if (nativePage) {
+                    mobile=ui;
+                    view=ui.browser?PhoneViewport.web():null;
+                    return;
+                }
+            } finally { g.disableScissor(); g.pose().popMatrix(); }
+        }
         int sx=(int)Math.max(0,view.x()),sy=(int)view.y();
         int ex=(int)Math.min(192,Math.ceil(view.x()+view.width()*view.scale()));
         int ey=(int)Math.ceil(view.y()+view.height()*view.scale());
@@ -358,6 +398,7 @@ final class PhoneShell {
 
     void draw(GuiGraphicsExtractor g,int w,int h,int x,int y,Apps apps,int progress) {
         buttons.clear();
+        mobile=null;
         float s=scale(w,h);
         mx=(int)((x-w*.5)/s+96);
         my=(int)((y-h*.5)/s+161);
@@ -366,11 +407,9 @@ final class PhoneShell {
         box(g,-6,-6,204,334,accent);
         box(g,-5,-5,202,332,0xff080e19);
         box(g,0,0,192,322,0xff132440);
-        for (int i=0;i<192;i+=3) {
-            int ridge=(int)(19*Math.sin(i*.029));
-            g.fill(i,118+ridge,i+3,318,0xff234367);
-            g.fill(i,170-ridge,i+3,318,0xff30557b);
-            g.fill(i,222+ridge,i+3,318,0xff1d3454);
+        if (page!=Page.APP && page!=Page.LOGIN) {
+            MobileUI.picture(g,wallpaper,0,0,192,322);
+            g.fill(0,0,192,322,0x55050c21);
         }
         String capture=apps==null?"":apps.captureStatus();
         if (capture.isEmpty()) box(g,75,5,42,10,0xff080e19);
@@ -419,18 +458,46 @@ final class PhoneShell {
                     buttons.add(b);
                     if (b.hit(mx,my)) box(g,cx-21,top-2,42,42,accent);
                     box(g,cx-19,top,38,38,colors[i]);
-                    text(g,marks[i],cx,top+11,1.8f,WHITE);
+                    if (i==0) {
+                        box(g,cx-12,top+9,24,17,WHITE);
+                        g.fill(cx-8,top+24,cx-3,top+29,WHITE);
+                        for (int k=-6;k<=6;k+=6) g.fill(cx+k-1,top+16,cx+k+2,top+19,colors[i]);
+                    } else if (i==1) {
+                        box(g,cx-12,top+7,24,24,WHITE);
+                        box(g,cx-9,top+10,18,18,colors[i]);
+                        g.fill(cx-1,top+8,cx+1,top+30,WHITE);
+                        g.fill(cx-11,top+18,cx+11,top+20,WHITE);
+                    } else if (i==4) {
+                        box(g,cx-11,top+8,22,22,WHITE);
+                        box(g,cx-8,top+11,16,16,colors[i]);
+                        g.fill(cx-1,top+13,cx+1,top+20,WHITE);
+                        g.fill(cx,top+18,cx+6,top+20,WHITE);
+                    } else if (i==5) {
+                        for (int k=0;k<4;k++) box(g,cx-11+12*(k%2),top+8+12*(k/2),10,10,WHITE);
+                    } else text(g,marks[i],cx,top+11,1.8f,WHITE);
                     if (OPTIONAL.contains(names[i].toLowerCase(Locale.ROOT)) && !installed.contains(names[i].toLowerCase(Locale.ROOT)))
                         text(g,"+",cx+14,top+2,1,WHITE);
                     text(g,names[i],cx,top+44,Math.min(.9f,55f/mc.font.width(names[i])),WHITE);
                 }
-                if (apps==null) text(g,held.model().title,96,267,1,accent);
-                else button(g,20,255,152,28,"MineID  /  "+LoginPanel.tr("switch"),()->{
+                button(g,8,255,82,28,tr("walls"),()->page=Page.WALLS);
+                if (apps==null) button(g,94,255,90,28,"MineID",()->launch(null,"library"));
+                else button(g,94,255,90,28,LoginPanel.tr("other"),()->{
                     home();
                     this.apps=null;
                     page=Page.LOCK;
                     switchUser.run();
                 });
+            }
+            case WALLS -> {
+                text(g,tr("walls"),96,26,1.2f,WHITE);
+                for (int i=0;i<DesktopPreferences.BACKGROUNDS.size();i++) {
+                    int left=10+i%3*59,top=46+i/3*82,index=i;
+                    var tile=new Button(left,top,54,76,()->{wallpaper=index;saveSettings();home();});
+                    buttons.add(tile);
+                    box(g,left-2,top-2,58,80,i==wallpaper?accent:tile.hit(mx,my)?WHITE:0xff152034);
+                    MobileUI.picture(g,i,left,top,54,76);
+                    if (i==wallpaper) box(g,left+38,top+4,12,12,accent);
+                }
             }
             case CALC -> {
                 box(g,12,35,168,45,0xff0a192d);

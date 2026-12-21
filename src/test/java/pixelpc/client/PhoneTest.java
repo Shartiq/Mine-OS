@@ -10,7 +10,24 @@ public final class PhoneTest {
         return calc.display();
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        var file=java.nio.file.Files.createTempFile("mineos-phone",".txt");
+        try {
+            var allowed=java.util.Set.of("steamine","mineium");
+            java.nio.file.Files.writeString(file,"steamine\nold-app\n");
+            var legacy=PhoneSettings.load(file,allowed);
+            assert legacy.apps().equals(java.util.Set.of("steamine")) && legacy.wall().isEmpty();
+            PhoneSettings.save(file,legacy.apps(),"mesa");
+            var saved=PhoneSettings.load(file,allowed);
+            assert saved.wall().equals("mesa") && saved.apps().equals(legacy.apps());
+            PhoneSettings.save(file,allowed,"aurora");
+            assert PhoneSettings.load(file,allowed).equals(new PhoneSettings(allowed,"aurora"));
+        } finally { java.nio.file.Files.deleteIfExists(file); }
+        var web=PhoneViewport.web();
+        assert web.inside(0,68) && web.inside(191,269);
+        assert !web.inside(0,67) && !web.inside(0,270);
+        assert web.localX(0)==64 && web.localY(68)==53;
+        assert web.localX(192)==256 && web.localY(270)==255;
         for (int w:new int[]{147,192,218,247,269,352,376,412}) {
             for (int z=1;z<=3;z++) for (float pan:new float[]{0,.5f,1}) {
                 var v=new PhoneViewport(6,21,w,193,z,pan);

@@ -530,6 +530,125 @@ final class MinecordPanel {
         g.fill(x+size-4,y+size-4,x+size+1,y+size+1,ProfileCard.DOT[p.presence()]);
     }
 
+    private boolean openConversation;
+    boolean enterChat() {
+        boolean result=openConversation;
+        openConversation=false;
+        return result;
+    }
+
+    boolean mobileChat(pixelpc.client.MobileUI ui) {
+        if (!available() || !voice.isEmpty() || card.open() || chatRequested() || feeds.showing()) return false;
+        var g=ui.g;
+        g.fill(0,0,192,252,0xff1d1d25);
+        g.fill(0,0,192,24,0xff282932);
+        ui.text(heading(),9,8,172,WHITE);
+        if (selected.startsWith("@")) ui.hit(0,0,192,24,()->click(170,28));
+        var lines=new ArrayList<Row>();
+        for (var message:messages) {
+            var author=profile(message.sender());
+            lines.add(new Row(author.display(message.name()),ProfileCard.COLORS[author.color()],message));
+            String rest=message.text();
+            while (!rest.isEmpty()) {
+                String part=font.plainSubstrByWidth(rest,149);
+                if (part.isEmpty()) break;
+                lines.add(new Row(part,WHITE,null));
+                rest=rest.substring(part.length());
+            }
+        }
+        scroll=Math.clamp(scroll,0,Math.max(0,lines.size()-16));
+        int end=lines.size()-scroll, start=Math.max(0,end-16);
+        for (int i=start;i<end;i++) {
+            var row=lines.get(i);
+            int y=30+(i-start)*12;
+            if (row.author!=null) {
+                var msg=row.author;
+                avatar(g,msg.sender(),msg.name(),7,y,16);
+                ui.hit(4,y,182,12,()->card.show(msg.sender(),msg.name(),profile(msg.sender()),accountId.equals(msg.sender())));
+            }
+            ui.text(row.text,31,y,155,row.color);
+        }
+        ui.wheel=delta->scroll+=3*(int)Math.signum(delta);
+        ui.card(5,224,142,24,0xff343540);
+        ui.text(draft.isEmpty()?tr("message"):font.plainSubstrByWidth(draft,130,true),11,232,130,draft.isEmpty()?MUTED:WHITE);
+        ui.button(150,224,38,24,">",0xff5966ef,this::send);
+        if (ticks<errorUntil) { ui.card(4,202,184,19,0xff693443); ui.text(error,9,207,174,WHITE); }
+        return true;
+    }
+
+    boolean mobile(pixelpc.client.MobileUI ui) {
+        if (!available() || card.open() || chatRequested()) return false;
+        int tile=0xff2a2a33, blue=0xff5966ef;
+        var g=ui.g;
+        g.fill(0,0,192,252,0xff121217);
+        g.fill(35,0,192,252,0xff1d1d25);
+        ui.button(4,4,27,27,"DM",guild.isEmpty()?blue:tile,()->chooseGuild(null));
+        rail=Math.clamp(rail,0,Math.max(0,guilds.size()-5));
+        for (int i=0;i<5 && rail+i<guilds.size();i++) {
+            var server=guilds.get(rail+i);
+            int y=38+31*i;
+            ui.button(4,y,27,27,font.plainSubstrByWidth(server.name(),19),
+                guild.equals(server.id())?blue:tile,()->chooseGuild(server));
+        }
+        ui.button(4,194,27,24,"+",tile,()->{ click(18,196); openConversation=true; });
+        var group=group();
+        ui.text(group==null?tr("dm"):group.name(),44,10,109,WHITE);
+        ui.button(157,4,29,21,voice.isEmpty()?">":"MIC",voice.isEmpty()?blue:0xff157556,()->openConversation=true);
+        var options=navigation();
+        list=Math.clamp(list,0,Math.max(0,options.size()-6));
+        ui.wheel=delta->{
+            int step=-(int)Math.signum(delta);
+            if (ui.mouseX()<35) rail+=step;
+            else list+=step;
+        };
+        for (int i=0;i<6 && i+list<options.size();i++) {
+            int y=30+31*i;
+            var item=options.get(list+i);
+            if (item.id.isEmpty()) {
+                ui.text(item.label,45,y+10,100,MUTED);
+                if (group!=null && group.owner()!=null) ui.button(160,y+3,24,22,"+",tile,()->{
+                    create=item.voice?"audio":"text";
+                    draft="";
+                    if (feeds.showing()) feeds.toggle();
+                    openConversation=true;
+                });
+                continue;
+            }
+            boolean active=item.id.equals(selected), inCall=item.id.equals(voice);
+            if (active || inCall) ui.card(39,y,150,29,inCall?0xff194740:0xff343442);
+            if (item.id.startsWith("@")) avatar(g,UUID.fromString(item.id.substring(1)),item.label,45,y+5,18);
+            else {
+                ui.card(44,y+4,21,21,tile);
+                ui.center(item.voice?">":"#",54,y+10,19,1,WHITE);
+            }
+            ui.text(item.label,72,y+4,100,WHITE);
+            String preview=active && !messages.isEmpty()?messages.getLast().text():item.voice?tr("voices"):
+                item.id.startsWith("@")?tr("dm"):tr("texts");
+            ui.text(preview,72,y+16,107,MUTED);
+            if (unread.contains(item.id)) ui.card(176,y+5,9,9,0xffff5e77);
+            ui.hit(39,y,150,29,()->{
+                if (item.voice) joinVoice(item);
+                else if (!item.id.equals(selected)) select(item.id);
+                openConversation=true;
+            });
+        }
+        ui.card(4,222,184,27,tile);
+        String user=mc.player.getGameProfile().name();
+        avatar(g,accountId,user,10,226,18);
+        ui.text(profile(accountId).display(user),36,231,123,WHITE);
+        ui.text(">",171,231,12,MUTED);
+        ui.hit(4,222,184,27,()->card.show(accountId,user,profile(accountId),true));
+        return true;
+    }
+
+    private void joinVoice(Entry entry) {
+        stopCamera();
+        feeds.clear();
+        stopInput();
+        audio.close();
+        command("voice",entry.id.equals(voice)?"":entry.id,"");
+    }
+
     private void sidebar(GuiGraphicsExtractor g,int mx,int my) {
         g.fill(4,21,39,216,0xff101422);
         g.fill(39,21,SIDE,216,0xff181d2d);
@@ -898,13 +1017,8 @@ final class MinecordPanel {
                     draft="";
                     if (feeds.showing()) feeds.toggle();
                 }
-            } else if (entry.voice) {
-                stopCamera();
-                feeds.clear();
-                stopInput();
-                audio.close();
-                command("voice",entry.id.equals(voice)?"":entry.id,"");
-            } else select(entry.id);
+            } else if (entry.voice) joinVoice(entry);
+            else select(entry.id);
             return;
         }
         int yCall=controlsY();
