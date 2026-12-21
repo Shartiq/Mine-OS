@@ -514,9 +514,6 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
             if any(face["texture"] in ("#pc_fan","#pc_trim0","#pc_trim1") for face in part["faces"].values()):
                 part["light_emission"]=9
         save(assets/"textures/block/prism_spin.png.mcmeta",{"animation":{"frametime":1}})
-    on[0]["textures"]["running"]="pixelpc:block/aqua"
-    on[0]["elements"].append({"from":[7.35,0.32,0.24],"to":[8.65,0.52,1.6],"light_emission":12,
-        "faces":{side:{"texture":"#running","uv":[0,0,16,16]} for side in directions+("up","down")}})
     emit(name+"_on0",on)
     layers = []
     for d in directions:

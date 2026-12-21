@@ -120,6 +120,12 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
     for item in ("board_mini","board_plus","board_pro","ram_8","ram_16","ram_32"):
         assert len(jar.read("pixelpc/meshes/item/"+item+".bin"))>1000
     print("Verified boards, RAM, graphics cards, CPU, HDD and SSD models, textures and translations.")
+    for chassis in ("tower","tower_basic","tower_pro"):
+        path=prefix+"models/block/"+chassis
+        powered=json.loads(jar.read(path+"_on0.json"))
+        shell=json.loads(jar.read(path+"_open.json"))
+        assert "running" not in powered["textures"]
+        assert len(powered["elements"])==len(shell["elements"]), chassis
     for face in directions:
         for case,chassis in enumerate(("tower","tower_basic","tower_pro")):
             part = ("shadow_","pc_","prism_")[case]
