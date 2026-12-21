@@ -1,0 +1,105 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/cyan_concrete",
+    "rim": "minecraft:block/cyan_concrete",
+    "glass": "minecraft:block/black_concrete",
+    "sky": "minecraft:block/light_blue_concrete",
+    "white": "minecraft:block/white_concrete"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        8,
+        -18,
+        -12
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.58,
+        0.58,
+        0.58
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        5,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        1
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.58,
+        0.58,
+        0.58
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        5,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        1
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ]
+    }
+  },
+  "elements": [
+    {"from": [4, 1, 7.4], "to": [12, 15, 8.6], "faces": {"up": {"texture": "#rim"}, "down": {"texture": "#rim"}, "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}}},
+    {"from": [4.2, 1.2, 7.3], "to": [11.8, 14.8, 8.7], "faces": {"up": {"texture": "#glass"}, "down": {"texture": "#glass"}, "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}}},
+    {"from": [4.6, 2, 8.7], "to": [11.4, 14, 8.8], "faces": {"up": {"texture": "#sky"}, "down": {"texture": "#sky"}, "north": {"texture": "#sky"}, "south": {"texture": "#sky"}, "east": {"texture": "#sky"}, "west": {"texture": "#sky"}}},
+    {"from": [4.6, 2, 8.8], "to": [11.4, 7, 8.9], "faces": {"up": {"texture": "#rim"}, "down": {"texture": "#rim"}, "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}}},
+    {"from": [7, 13.6, 8.8], "to": [9, 14.1, 8.9], "faces": {"up": {"texture": "#glass"}, "down": {"texture": "#glass"}, "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}}},
+    {"from": [6.7, 2.4, 8.9], "to": [9.3, 2.6, 9], "faces": {"up": {"texture": "#white"}, "down": {"texture": "#white"}, "north": {"texture": "#white"}, "south": {"texture": "#white"}, "east": {"texture": "#white"}, "west": {"texture": "#white"}}},
+    {"from": [5.4, 3.3, 8.9], "to": [6.5, 4.4, 9], "faces": {"up": {"texture": "#white"}, "down": {"texture": "#white"}, "north": {"texture": "#white"}, "south": {"texture": "#white"}, "east": {"texture": "#white"}, "west": {"texture": "#white"}}},
+    {"from": [7.4, 3.3, 8.9], "to": [8.5, 4.4, 9], "faces": {"up": {"texture": "#white"}, "down": {"texture": "#white"}, "north": {"texture": "#white"}, "south": {"texture": "#white"}, "east": {"texture": "#white"}, "west": {"texture": "#white"}}},
+    {"from": [9.4, 3.3, 8.9], "to": [10.5, 4.4, 9], "faces": {"up": {"texture": "#white"}, "down": {"texture": "#white"}, "north": {"texture": "#white"}, "south": {"texture": "#white"}, "east": {"texture": "#white"}, "west": {"texture": "#white"}}},
+    {"from": [9.6, 12.4, 7], "to": [11.0, 13.8, 7.3], "faces": {"up": {"texture": "#rim"}, "down": {"texture": "#rim"}, "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}}},
+    {"from": [9.799999999999999, 12.6, 6.9], "to": [10.799999999999999, 13.6, 7], "faces": {"up": {"texture": "#glass"}, "down": {"texture": "#glass"}, "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}}}
+  ]
+}

@@ -45,6 +45,7 @@ final class MinecordPanel {
     private net.minecraft.core.BlockPos tvTarget;
     private CameraRaster.Quality quality=CameraRaster.Quality.STANDARD;
     private final CallHardware.Camera builtIn;
+    private final boolean phone;
     private CallHardware.Mic mic=CallHardware.Mic.NONE;
     private int lastFrame;
     private int cameraWait;
@@ -83,12 +84,13 @@ final class MinecordPanel {
     private UUID owner(UUID id) { return owners.getOrDefault(id,id); }
     private final Set<UUID> conversations=new HashSet<>();
     private final UUID accountId;
-    MinecordPanel(Minecraft mc,net.minecraft.core.BlockPos pos,UUID account) {
+    MinecordPanel(Minecraft mc,net.minecraft.core.BlockPos pos,UUID account,PhoneModel model) {
+        phone=model!=null;
         accountId=account;
         this.mc=mc;
         this.font=mc.font;
         monitor=pos.immutable();
-        builtIn=mc.level==null?null:CallHardware.camera(mc.level.getBlockState(monitor));
+        builtIn=phone?model.camera:mc.level==null?null:CallHardware.camera(mc.level.getBlockState(monitor));
         if (builtIn!=null) quality=switch(builtIn) {
             case GO -> CameraRaster.Quality.ECO;
             case ONE -> CameraRaster.Quality.STANDARD;
@@ -136,6 +138,11 @@ final class MinecordPanel {
         if (cameraWait>0) stopCamera();
         if (camera!=null) camera.look.cursor(-1,-1);
         if (!backgroundVideo) feeds.clear();
+    }
+
+    String captureStatus() {
+        boolean mic=audio.talking() && !controls.blocked();
+        return camera!=null?(mic?"MIC CAM":"CAM"):(mic?"MIC":"");
     }
 
     boolean pip() { return backgroundVideo && active && !visible && !voice.isEmpty(); }
@@ -226,7 +233,7 @@ final class MinecordPanel {
         errorUntil=ticks+65;
     }
     private boolean checkMic(boolean explain) {
-        mic=CallHardware.microphone(mc.level,monitor);
+        mic=phone?CallHardware.Mic.BUILTIN:CallHardware.microphone(mc.level,monitor);
         if (mic!=CallHardware.Mic.NONE) return true;
         if (automatic || audio.talking() || consent) {
             stopInput();
@@ -238,15 +245,16 @@ final class MinecordPanel {
 
     private boolean cameraAvailable() {
         return (visible || pip() && camera!=null) && active && !voice.isEmpty() && available() && mc.level!=null
-            && Hardware.hasWebcam(mc.level.getBlockState(monitor))
+            && (phone || Hardware.hasWebcam(mc.level.getBlockState(monitor)))
             && ClientPlayNetworking.canSend(VideoFrame.TYPE);
     }
     private void selectTv() {
         if (liveTv) { command("tvStop","",""); return; }
         if (camera==null) { notice("tvNeedCamera"); return; }
+        var origin=phone?mc.player.blockPosition():monitor;
         double best=37;
-        for (var pos:net.minecraft.core.BlockPos.betweenClosed(monitor.offset(-6,-6,-6),monitor.offset(6,6,6))) {
-            double distance=monitor.distSqr(pos);
+        for (var pos:net.minecraft.core.BlockPos.betweenClosed(origin.offset(-6,-6,-6),origin.offset(6,6,6))) {
+            double distance=origin.distSqr(pos);
             if (distance<best && TelevisionBlock.acceptsCamera(mc.level.getBlockState(pos))) {
                 best=distance;
                 tvTarget=pos.immutable();
@@ -380,7 +388,7 @@ final class MinecordPanel {
                 if (id.equals("on")) {
                     if (visible && requested && voice.equals(value) && cameraAvailable()) {
                         feeds.reveal();
-                        camera=new MonitorCamera(mc,monitor);
+                        camera=new MonitorCamera(mc,monitor,phone);
                     } else command("camera","off","");
                 } else {
                     camera=null; liveTv=false; tvTarget=null;

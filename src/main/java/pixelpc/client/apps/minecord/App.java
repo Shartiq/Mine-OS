@@ -16,10 +16,11 @@ public final class App extends TextApp {
 
     public App(Context c) {
         super(c);
-        panel=new MinecordPanel(mc,c.pos(),c.account());
+        panel=new MinecordPanel(mc,c.pos(),c.account(),c.phone());
     }
 
     public void onMessage(Runnable callback) { panel.notifyMessage=callback; }
+    public String captureStatus() { return panel.captureStatus(); }
     public boolean backgroundVideo() { return panel.pip(); }
     public void drawPreview(GuiGraphicsExtractor g,int x,int y) { panel.drawPreview(g,x,y); }
     public boolean previewHit(double x,double y) {

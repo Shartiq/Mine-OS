@@ -64,7 +64,7 @@ public final class Minecord {
 
     private static void output(ServerPlayer p,Session s,boolean enable) {
         broadcasts.remove(p);
-        if (enable) {
+        if (enable && s.phone==null) {
             for (var pos:BlockPos.withinManhattan(s.pos,3,2,3)) {
                 if (pos.distSqr(s.pos)>9 || !s.level.hasChunkAt(pos)) continue;
                 if (s.level.getBlockState(pos).getBlock() instanceof AccessoryBlock.Speaker) {
@@ -90,10 +90,11 @@ public final class Minecord {
     private static final class Session {
         final ServerLevel level;
         final BlockPos pos;
+        PhoneItem.Held phone;
         boolean joined,present,video,watching,pip;
         long nextFrame;
         boolean cameraReady() {
-            return joined && present && (watching || pip && video) && !voice.isEmpty() && Hardware.hasWebcam(level.getBlockState(pos));
+            return joined && present && (watching || pip && video) && !voice.isEmpty() && (phone!=null || Hardware.hasWebcam(level.getBlockState(pos)));
         }
         final Map<UUID,MineProfile> known=new HashMap<>();
         String room="", voice="";
@@ -140,6 +141,8 @@ public final class Minecord {
         }
 
         boolean active(ServerPlayer user) {
+            if (phone!=null) return user.level()==level && user.isAlive() && !user.isRemoved()
+                && !user.isSpectator() && phone.active(user);
             if (user.level()!=level || !user.isAlive() || user.isRemoved() || !user.mayBuild()
                     || !user.isWithinBlockInteractionRange(pos,1.0)) return false;
             var state = level.getBlockState(pos);
@@ -327,18 +330,31 @@ public final class Minecord {
         open(user,pos,coldBoot,null);
     }
 
+    static void openPhone(ServerPlayer user,PhoneItem.Held phone) {
+        if (phone.active(user) && ServerPlayNetworking.canSend(user,Control.TYPE))
+            open(user,user.blockPosition(),true,null,phone);
+    }
+
     private static void open(ServerPlayer user, BlockPos pos,boolean coldBoot,UUID locked) {
+        open(user,pos,coldBoot,locked,null);
+    }
+
+    private static void open(ServerPlayer user, BlockPos pos,boolean coldBoot,UUID locked,PhoneItem.Held phone) {
+        if (phone!=null && !phone.active(user)) { close(user); return; }
         close(user);
         try {
-            var bay=DriveBay.resolve(user.level(),pos);
-            String address=bay!=null && bay.address()!=null?bay.address():user.level().dimension()+"/"+pos.asLong();
+            var bay=phone==null?DriveBay.resolve(user.level(),pos):null;
+            String address=phone!=null?"phone/"+user.getUUID()+"/"+phone.serial():bay!=null && bay.address()!=null?bay.address():user.level().dimension()+"/"+pos.asLong();
             var login=Workstation.resolve(profileDir,user.getUUID(),address);
             var session=new Session(user,pos,login.account(),login.device());
             sessions.put(user,session);
-            session.hardware=DriveBay.specs(user.level(),pos);
+            session.phone=phone;
+            session.hardware=phone==null?DriveBay.specs(user.level(),pos):phone.model().specs;
             session.machine=bay;
             session.diskAddress=address;
-            ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,session.hardware.pack()));
+            if (phone!=null) reply(user,"phoneOpen",session.token.toString(),
+                phone.model().name()+" "+phone.hand().name()+" "+phone.serial()+" "+login.device());
+            else ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,session.hardware.pack()));
             if (bay!=null && bay.model()!=null)
                 reply(user,"temperature",session.token.toString(),Integer.toString(bay.heat.degrees()));
             var server=session.level.getServer();
@@ -367,7 +383,7 @@ public final class Minecord {
         String action=request.action();
         boolean managing=s.account!=null;
         if (managing && (action.equals("switch") || action.equals("lock"))) {
-            open(player,s.pos,false,action.equals("lock")?s.account:null);
+            open(player,s.pos,false,action.equals("lock")?s.account:null,s.phone);
             return;
         }
         String channel=managing?"idProfile":"mineid";
@@ -381,7 +397,7 @@ public final class Minecord {
         if (managing && (s.guest || s.login.isEmpty())) return;
         var server=s.level.getServer();
         s.pending=true;
-        String label="PC-"+station(s.pos)+"  "+s.pos.toShortString();
+        String label=s.phone!=null?s.phone.model().title:"PC-"+station(s.pos)+"  "+s.pos.toShortString();
         identities.request(player.getUUID(),s.account,s.device,label,action,request.name(),request.pin(),request.value())
             .whenComplete((result,error)->server.execute(()->{
                 if (sessions.get(player)!=s || !s.active(player)) return;
@@ -395,7 +411,7 @@ public final class Minecord {
                         var remote=entry.getValue();
                         if (remote!=s && result.account().equals(remote.account)
                                 && remote.device.toString().equals(request.value()))
-                            open(entry.getKey(),remote.pos,false);
+                            open(entry.getKey(),remote.pos,false,null,remote.phone);
                     }
                 }
                 if (!managing) unlock(player,s,result.account(),result.name());
@@ -521,6 +537,7 @@ public final class Minecord {
     }
 
     private static void mount(ServerPlayer player,Session s) {
+        if (s.phone!=null) return;
         var disk=DriveBay.find(s.level,s.pos);
         if (disk==null) return;
         var owner=sessions.values().stream().filter(other->other.mediaWriter!=null
@@ -645,7 +662,7 @@ public final class Minecord {
     }
 
     private static void preview(Session s,int view) {
-        if (!s.level.hasChunkAt(s.pos)) return;
+        if (s.phone!=null || !s.level.hasChunkAt(s.pos)) return;
         var state=s.level.getBlockState(s.pos);
         if (Hardware.monitor(state) && Hardware.usable(state) && state.getValue(Hardware.VIEW)!=view)
             s.level.setBlock(s.pos,state.setValue(Hardware.VIEW,view),2);
@@ -761,10 +778,11 @@ public final class Minecord {
         var s=sessions.get(user);
         if (s==null || s.guest || s.account==null || !s.active(user)) return false;
         var needs=Edition.software(id);
-        return needs.supports(s.hardware) && needs.supports(DriveBay.specs(s.level,s.pos));
+        return needs.supports(s.hardware) && (s.phone!=null || needs.supports(DriveBay.specs(s.level,s.pos)));
     }
 
     private static void installSystem(ServerPlayer user,Session s,String name) {
+        if (s.phone!=null) return;
         var target=Edition.parse(name);
         var bay=DriveBay.resolve(s.level,s.pos);
         var current=DriveBay.specs(s.level,s.pos);
@@ -774,7 +792,7 @@ public final class Minecord {
         }
         for (var entry:sessions.entrySet()) {
             var other=entry.getValue();
-            if (other==s || other.level!=s.level || !other.active(entry.getKey())) continue;
+            if (other==s || other.phone!=null || other.level!=s.level || !other.active(entry.getKey())) continue;
             if (other.pos.equals(s.pos) || bay!=null && DriveBay.resolve(other.level,other.pos)==bay) {
                 reply(user,"osError",s.token.toString(),"busy");
                 return;
@@ -927,7 +945,7 @@ public final class Minecord {
         if (cmd.action().equals("tvStart")) {
             if (s.video && s.watching && s.cameraReady() && s.voice.equals(cmd.value())
                     && settings.allows("camera") && settings.allows("voice"))
-                LiveTv.start(p,s.pos,id);
+                LiveTv.start(p,s.phone==null?s.pos:p.blockPosition(),id);
             return;
         }
         if (cmd.action().equals("camera")) {
@@ -1027,7 +1045,7 @@ public final class Minecord {
         if (s==null || !s.video || frame.pixels().length!=VideoFrame.SIZE
                 || !s.voice.equals(frame.channel()) || s.level.getGameTime()<s.nextFrame) return;
         if (!chat(p,s) || !s.cameraReady()) { stopVideo(p,s); return; }
-        var camera=CallHardware.camera(s.level.getBlockState(s.pos));
+        var camera=s.phone!=null?s.phone.model().camera:CallHardware.camera(s.level.getBlockState(s.pos));
         s.nextFrame=s.level.getGameTime()+(camera==null?2:camera.interval);
         var verified=new VideoFrame(p.getUUID(),s.voice,camera==null?frame.pixels():camera.frame(frame.pixels()));
         LiveTv.frame(p,verified);
@@ -1041,7 +1059,7 @@ public final class Minecord {
         var s=sessions.get(p);
         if (!chat(p,s) || !s.present || s.voice.isEmpty() || !s.voice.equals(packet.channel())
                 || packet.pcm().length!=Voice.SIZE || !s.allow(true)) return;
-        var pcm=CallHardware.transmit(CallHardware.microphone(s.level,s.pos),packet.pcm());
+        var pcm=CallHardware.transmit(s.phone!=null?CallHardware.Mic.BUILTIN:CallHardware.microphone(s.level,s.pos),packet.pcm());
         if (pcm==null) return;
         Voice frame=new Voice(p.getUUID(),s.voice,pcm);
         sessions.forEach((viewer,target)->{

@@ -43,7 +43,7 @@ final class Apps {
     private String[] actions={};
     private static final String BIN="@bin";
 
-    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,boolean signed,UUID token,pixelpc.PcSpecs specs) {
+    Apps(Minecraft mc, BlockPos pos, UUID device, UUID account, DesktopPreferences prefs,boolean guest,boolean signed,UUID token,pixelpc.PcSpecs specs,pixelpc.PhoneModel phone) {
         this.token=token;
         this.account=account;
         var layouts=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mine-os-layout");
@@ -52,9 +52,11 @@ final class Apps {
         this.retro=specs.classic();
         this.prefs=prefs;
         font=mc.font;
-        var context=new DesktopApp.Context(mc,pos,device,account);
-        catalog=guest?List.of(new pixelpc.client.apps.files.App(context),new pixelpc.client.apps.notes.App(context,true),
+        var context=new DesktopApp.Context(mc,pos,device,account,phone);
+        var available=guest?List.of(new pixelpc.client.apps.files.App(context),new pixelpc.client.apps.notes.App(context,true),
             new pixelpc.client.apps.calculator.App(context)):AppCatalog.create(context);
+        catalog=phone==null?List.copyOf(available):available.stream()
+            .filter(app->PhoneShell.supported(app)).map(DesktopApp.class::cast).toList();
         if (signed) {
             find(pixelpc.client.apps.mineium.App.class).bind(token,request->
                 ClientPlayNetworking.send(new Control("bank",token.toString(),request)));
@@ -250,6 +252,9 @@ final class Apps {
                 find(pixelpc.client.apps.minebank.App.class));
         for (DesktopApp app:catalog) app.receive(packet);
     }
+    String captureStatus() { return cord==null?"":cord.captureStatus(); }
+    List<DesktopApp> mobileApps() { return session.available(); }
+    void installations(java.util.function.Predicate<DesktopApp> filter) { session.installations(filter); }
     void openNotification(DesktopApp target) { if (target!=null) session.open(target); }
     void removed() {
         session.dispose();

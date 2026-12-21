@@ -9,7 +9,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 // One instance per desktop. The shell owns tabs, window chrome and keyboard shortcuts.
 public interface DesktopApp {
-    record Context(Minecraft mc, BlockPos pos, UUID device, UUID account) {}
+    record Context(Minecraft mc, BlockPos pos, UUID device, UUID account,pixelpc.PhoneModel phone) {
+        public Context(Minecraft mc,BlockPos pos,UUID device,UUID account) { this(mc,pos,device,account,null); }
+    }
 
     enum Window {
         COMPACT(87,338), WIDE(62,418), FULL(4,420);

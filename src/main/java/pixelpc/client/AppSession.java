@@ -97,7 +97,14 @@ final class AppSession {
         page=Math.min(page,pages()-1);
     }
 
-    private boolean allowed(DesktopApp app) {
+    private java.util.function.Predicate<DesktopApp> installed=app->true;
+    void installations(java.util.function.Predicate<DesktopApp> filter) {
+        installed=filter;
+        refresh();
+    }
+    List<DesktopApp> available() { return catalog.stream().filter(this::licensed).toList(); }
+    private boolean allowed(DesktopApp app) { return installed.test(app) && licensed(app); }
+    private boolean licensed(DesktopApp app) {
         if (app==gated) return steam.canPlay();
         String game=games.get(app);
         return game==null || steam.canPlay(game);
