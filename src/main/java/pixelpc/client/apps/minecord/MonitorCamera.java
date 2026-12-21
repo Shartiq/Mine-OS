@@ -23,15 +23,25 @@ import static pixelpc.VideoFrame.*;
 final class MonitorCamera {
     final CameraLook look=new CameraLook();
     private final CameraRaster raster;
-    private final Vec3 lens;
+    private Vec3 lens;
+    private final Vec3 selfieOffset;
     private final Minecraft mc;
     private final Map<BlockState,int[]> surfaces=new HashMap<>();
     private Identifier skinId;
     private int[] skin;
     private int row;
 
-    MonitorCamera(Minecraft mc,BlockPos monitor) {
+    MonitorCamera(Minecraft mc,BlockPos monitor,boolean phone) {
         this.mc=mc;
+        if (phone) {
+            double yaw=Math.toRadians(mc.player.yBodyRot);
+            double fx=Math.sin(yaw),fz=-Math.cos(yaw);
+            selfieOffset=new Vec3(-fx*.91,.06,-fz*.91);
+            lens=mc.player.getEyePosition().add(selfieOffset);
+            raster=new CameraRaster(fx,fz,.22);
+            return;
+        }
+        selfieOffset=null;
         var facing=mc.level.getBlockState(monitor).getValue(BlockStateProperties.HORIZONTAL_FACING);
         int fx=facing.getStepX(),fz=facing.getStepZ();
         // The laptop lens sits on the tilted lid, just ahead of its collision shape.
@@ -67,6 +77,12 @@ final class MonitorCamera {
     // Spread room sampling across ticks. Only world blocks are sampled, never the framebuffer.
     void scan(CameraRaster.Quality quality) {
         look.tick();
+        if (selfieOffset!=null) {
+            var eye=mc.player.getEyePosition();
+            var hit=mc.level.clip(new ClipContext(eye,eye.add(selfieOffset),
+                ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,mc.player));
+            lens=hit.getType()==HitResult.Type.BLOCK?hit.getLocation().subtract(selfieOffset.scale(.04)):eye.add(selfieOffset);
+        }
         // Fill the initial preview in six ticks, then progressively refine the background.
         boolean warming=row<HEIGHT;
         int step=warming?Math.max(2,quality.step):quality.step;

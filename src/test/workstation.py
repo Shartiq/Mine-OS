@@ -36,8 +36,10 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
         ("SystemSetup", "tr", "os."), ("apps/mineium/Mineium", "tr", "web.")
     ]:
         code = (client / (source + ".java")).read_text(encoding="utf8")
-        for key in re.findall(r'\b' + method + r'\("([\w.]+)"\)', code):
+        for key in re.findall(r'(?<!\.)\b' + method + r'\("([\w.]+)"\)', code):
             required.add("gui.pixelpc." + namespace + key)
+        for key in re.findall(r'\bMobileUI\.tr\("([\w.]+)"\)', code):
+            required.add("phone.pixelpc." + key)
     # Conservative default-font estimate in logical pixels. Resource packs can differ.
     widths = {"settings": 75, "save_failed": 248, "web.retryBrowser": 100,
               "fs.photoError": 248, "fs.wallTitle": 74, "fs.iconsTitle": 96,
@@ -316,12 +318,19 @@ with ZipFile(f"dist/pixelpc-{version}.jar") as jar:
     for d, half in itertools.product(directions, ["lower", "upper"]):
         assert chair[f"facing={d},half={half}"]["model"].endswith("chair_"+half)
 
-    # Only the two starting blocks can be crafted without MineBank.
+    # Only starter blocks and MinePhone devices have vanilla recipes.
     recipes = {key: value for key, value in data.items() if key.startswith("data/pixelpc/recipe/")}
-    assert set(recipes) == {"data/pixelpc/recipe/atm.json", "data/pixelpc/recipe/assembly_bench.json"}
+    phones={"spark":"copper_ingot","wave":"gold_ingot","apex":"diamond"}
+    expected={"atm","assembly_bench"} | {"phone_"+key for key in phones}
+    assert set(recipes)=={"data/pixelpc/recipe/"+name+".json" for name in expected}
+    for key,material in phones.items():
+        recipe=recipes[f"data/pixelpc/recipe/phone_{key}.json"]
+        assert recipe["pattern"]==["IGI","RCR","IMI"]
+        assert recipe["key"]["C"]=="minecraft:"+material
+        assert recipe["result"]=={"id":"pixelpc:phone_"+key,"count":1}
     for recipe in recipes.values():
         assert recipe["type"] == "minecraft:crafting_shaped"
         assert all(item.startswith("minecraft:") for item in recipe["key"].values())
         assert set("".join(recipe["pattern"])) - {" "} == set(recipe["key"])
-    print("Verified vanilla-only starter recipes and absence of hardware crafting recipes.")
+    print("Verified vanilla-only starter recipes and three MinePhone recipes.")
 print("Verified desk joins, webcam and keyboard combinations, eight microphone angles, mouse orientation, speakers, discs and chair halves.")

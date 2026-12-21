@@ -22,7 +22,7 @@ final class CameraRaster {
     final double[] wall=new double[dx.length], depth=new double[dx.length];
     final int[] room=new int[dx.length], color=new int[dx.length];
 
-    CameraRaster(int fx,int fz,double tilt) {
+    CameraRaster(double fx,double fz,double tilt) {
         double c=Math.cos(tilt), s=Math.sin(tilt);
         for (int i=0;i<dx.length;i++) {
             double u=(i%WIDTH+.5-WIDTH*.5)/62, v=(HEIGHT*.5-i/WIDTH-.5)/62;

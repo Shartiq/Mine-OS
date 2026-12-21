@@ -21,7 +21,10 @@ final class Editor {
     int anchor,caret,top;
     boolean dragging;
 
-    Editor(ToIntFunction<String> width,int maxWidth) {
+    final int visible;
+    Editor(ToIntFunction<String> width,int maxWidth) { this(width,maxWidth,VISIBLE); }
+    Editor(ToIntFunction<String> width,int maxWidth,int visible) {
+        this.visible=visible;
         this.width=width;
         this.maxWidth=maxWidth;
     }
@@ -62,10 +65,10 @@ final class Editor {
     }
     private void reveal() {
         int r=row();
-        top=Math.clamp(top,r-VISIBLE+1,r);
+        top=Math.clamp(top,r-visible+1,r);
         scroll(0);
     }
-    void scroll(int amount) { top=Math.clamp(top+amount,0,Math.max(0,lines.size()-VISIBLE)); }
+    void scroll(int amount) { top=Math.clamp(top+amount,0,Math.max(0,lines.size()-visible)); }
     int start() { return Math.min(anchor,caret); }
     int end() { return Math.max(anchor,caret); }
     String selection() { return text.substring(start(),end()); }
@@ -122,7 +125,7 @@ final class Editor {
             case 269 -> { if (ctrl) place(text.length(),shift); else point(r,maxWidth,shift); }
             case 264,265,266,267 -> {
                 int target=goal<0?x(line,caret):goal;
-                int dy=switch(key) { case 264 -> 1; case 265 -> -1; case 266 -> -VISIBLE; default -> VISIBLE; };
+                int dy=switch(key) { case 264 -> 1; case 265 -> -1; case 266 -> -visible; default -> visible; };
                 point(r+dy,target,shift);
                 goal=target;
             }

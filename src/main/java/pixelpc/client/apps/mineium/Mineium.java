@@ -76,6 +76,7 @@ final class Mineium {
 
     Mineium(pixelpc.client.DesktopApp.Context ctx) {
         this.mc=ctx.mc();
+        phone=ctx.phone()!=null;
         dime=new pixelpc.client.apps.dime.DimeSite(ctx);
         profile=new MailProfileEditor(ctx);
         news=new MailNewsView(ctx);
@@ -101,7 +102,7 @@ final class Mineium {
                 muted=value;
             } catch (RuntimeException | LinkageError unsupported) { muted=value; }
         }
-        Tab(String url) { browser=Rinku.createBrowser(url,false,1408,644); }
+        Tab(String url,boolean phone) { browser=Rinku.createBrowser(url,false,phone?384:1408,phone?404:644); }
     }
 
     static boolean http(String s) {
@@ -177,22 +178,23 @@ final class Mineium {
         if (!FabricLoader.getInstance().isModLoaded("rinku")) { unavailable("noRinku"); return; }
         try {
             if (!Rinku.isInitialized()) { unavailable("browserDown"); return; }
-            if (tab==null) tab=new Tab(url);
+            if (tab==null) tab=new Tab(url,phone);
             else tab.browser.loadURL(url);
             tab.browser.setFocus(true);
         } catch (RuntimeException | LinkageError ex) { unavailable("browserDown"); }
     }
 
-    private static int px(double x) { return (int)((x-64)*4); }
-    private static int py(double y) { return (int)((y-53)*4); }
+    private int px(double x) { return (int)((x-64)*(phone?2:4)); }
+    private int py(double y) { return (int)((y-53)*(phone?2:4)); }
     private boolean inside(double x,double y) {
-        return !services.open() && tab!=null && !bookmarks && x>=64 && x<416 && y>=53 && y<214;
+        return !services.open() && tab!=null && !bookmarks && x>=64 && x<(phone?256:416) && y>=53 && y<(phone?255:214);
     }
     void move(double x,double y) {
         if (inside(x,y)) browserAction(()->tab.browser.sendMouseMove(px(x),py(y)));
     }
     boolean press(double x,double y,int button) {
         if (!inside(x,y) || button>2) return false;
+        if (phone) editing=false;
         browserAction(()->{
             tab.browser.setFocus(true);
             pressed|=1<<button;
@@ -254,6 +256,88 @@ final class Mineium {
         editing=false;
         showSite();
     }
+    private final boolean phone;
+    private int linkOffset;
+    boolean mobileBack() {
+        if (editing) { editing=false; focus(true); return true; }
+        if (bookmarks) { bookmarks=false; return true; }
+        if (tab!=null) {
+            browserAction(()->{ if (tab.browser.canGoBack()) tab.browser.goBack(); else { close(); visit(0); } });
+            return true;
+        }
+        if (page!=0 || !problem.isEmpty()) { close(); visit(0); return true; }
+        return false;
+    }
+
+    private void searchMobile() {
+        if (tab!=null) browserAction(()->tab.browser.setFocus(false));
+        editing=true;
+        input="";
+    }
+
+    boolean mobile(pixelpc.client.MobileUI ui) {
+        if (services.open() || tab==null && page!=0 && !bookmarks) return false;
+        int white=0xfff0f3ff, blue=0xff243553, grey=0xff303135;
+        var g=ui.g;
+        g.fill(0,0,192,252,0xff18191c);
+        if (bookmarks) {
+            ui.center(pixelpc.client.MobileUI.tr("saved"),96,10,170,1.3f,white);
+            linkOffset=Math.clamp(linkOffset,0,Math.max(0,links.size()-7));
+            ui.wheel=delta->linkOffset-=(int)Math.signum(delta);
+            for (int i=0;i<7 && i+linkOffset<links.size();i++) {
+                String url=links.get(i+linkOffset);
+                int y=32+i*27;
+                ui.card(6,y,180,24,grey);
+                ui.text(url,12,y+8,168,white);
+                ui.hit(6,y,180,24,()->browse(url));
+            }
+        } else if (tab!=null) {
+            ui.browser=true;
+            browserAction(()->{
+                if (tab.browser.isTextureReady() && tab.browser.getTextureIdentifier()!=null)
+                    g.blit(RenderPipelines.GUI_TEXTURED,tab.browser.getTextureIdentifier(),0,24,0f,0f,192,202,192,202);
+                else ui.center("...",96,116,100,1,white);
+                ui.text(editing?input+"_":java.util.Objects.toString(tab.browser.getURL(),""),7,8,145,white);
+            });
+            ui.hit(0,0,152,24,this::searchMobile);
+            ui.button(154,2,35,20,editing?">":"+",blue,()->{
+                if (editing) navigate(); else if (tab!=null) browserAction(this::saveLink);
+            });
+        } else {
+            ui.center("Mineium",96,24,165,2.4f,white);
+            ui.card(7,61,178,34,blue);
+            String prompt=editing?input+"_":pixelpc.client.MobileUI.tr("search");
+            ui.text(mc.font.plainSubstrByWidth(prompt,134,true),15,74,134,white);
+            ui.hit(7,61,144,34,this::searchMobile);
+            ui.button(152,66,27,24,">",0xff395582,()->{if (editing) navigate(); else searchMobile();});
+            ui.button(7,103,87,23,"MineMail",blue,()->service(0));
+            ui.button(98,103,87,23,"MineMaps",blue,()->service(3));
+            ui.card(7,135,178,45,grey);
+            String[] labels={"Files","Bank","Notes","Chat"};
+            int[] ids={1,6,10,8};
+            for (int i=0;i<4;i++) {
+                int id=ids[i],x=10+43*i;
+                ui.button(x+9,139,23,22,labels[i].substring(0,1),0xff435779,()->service(id));
+                ui.center(labels[i],x+20,165,39,.85f,white);
+                ui.hit(x,139,41,38,()->service(id));
+            }
+            if (!problem.isEmpty()) {
+                ui.text(tr(problem),9,188,175,0xffffac94);
+                ui.button(8,201,176,20,pixelpc.client.MobileUI.tr("retry"),blue,()->browse(lastUrl));
+            } else {
+                ui.card(7,188,178,33,grey);
+                pixelpc.client.MobileUI.picture(g,3,140,191,41,27);
+                ui.text(pixelpc.client.MobileUI.tr("saved"),14,194,122,white);
+                ui.text(links.isEmpty()?"Mine-OS":links.getFirst(),14,207,122,0xff9db7d9);
+                ui.hit(7,188,178,33,()->bookmarks=true);
+            }
+        }
+        ui.button(4,229,40,20,"<",grey,this::mobileBack);
+        ui.button(48,229,48,20,pixelpc.client.MobileUI.tr("home"),grey,()->{close();visit(0);});
+        ui.button(100,229,88,20,pixelpc.client.MobileUI.tr("saved"),blue,()->{editing=false;bookmarks=!bookmarks;});
+        return true;
+    }
+
     private void navigate() {
         String address=input.strip().toLowerCase(Locale.ROOT);
         if (address.startsWith("mine://")) address=address.substring(7);

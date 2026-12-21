@@ -9,7 +9,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 // One instance per desktop. The shell owns tabs, window chrome and keyboard shortcuts.
 public interface DesktopApp {
-    record Context(Minecraft mc, BlockPos pos, UUID device, UUID account) {}
+    record Context(Minecraft mc, BlockPos pos, UUID device, UUID account,pixelpc.PhoneModel phone) {
+        public Context(Minecraft mc,BlockPos pos,UUID device,UUID account) { this(mc,pos,device,account,null); }
+    }
 
     enum Window {
         COMPACT(87,338), WIDE(62,418), FULL(4,420);
@@ -29,6 +31,9 @@ public interface DesktopApp {
     void icon(GuiGraphicsExtractor g);
     // Desktop coordinates, as for mouse events. Content starts at (window.left + 2, 21).
     void render(GuiGraphicsExtractor g,int mx,int my);
+
+    default boolean mobile(MobileUI ui) { return false; }
+    default boolean mobileBack() { return false; }
 
     default void onNotice(java.util.function.Consumer<String> send) {}
     default void open() {}

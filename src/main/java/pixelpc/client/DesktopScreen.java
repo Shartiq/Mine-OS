@@ -46,7 +46,24 @@ final class DesktopScreen extends Screen {
     private int previewTheme=-1;
     private DesktopPreferences.Draft welcome;
     private SystemSetup setup;
+    private PhoneShell phone;
+
+    static void openPhone(net.minecraft.client.Minecraft mc,Control packet) {
+        if (mc.player==null) return;
+        String[] parts=packet.value().split(" ");
+        if (parts.length!=4) return;
+        try {
+            var held=new pixelpc.PhoneItem.Held(pixelpc.PhoneModel.valueOf(parts[0]),
+                net.minecraft.world.InteractionHand.valueOf(parts[1]),UUID.fromString(parts[2]));
+            var screen=new DesktopScreen(mc.player.blockPosition(),true,UUID.fromString(parts[3]),
+                UUID.fromString(packet.target()),held.model().specs);
+            screen.phone=new PhoneShell(held,mc,screen.device,screen.login,()->screen.lock(false));
+            mc.setScreen(screen);
+        } catch (IllegalArgumentException invalid) { return; }
+    }
+
     private void setup() {
+        if (phone!=null) return;
         menu=about=settings=false;
         tools.close();
         apps.cancelDrag();
@@ -111,16 +128,20 @@ final class DesktopScreen extends Screen {
             identity=signed?reply[2]:LoginPanel.tr(guest?"guest":"offline");
             profile.name=identity;
             if (guest) { prefs.shortcuts=true; prefs.wallpaper=0; }
-            if (!guest && prefs.custom) photo.load(prefs,false);
-            apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token,specs);
-            if (!guest) apps.gallery(()->{ settings=true; gallery.open=true; });
+            if (phone==null && !guest && prefs.custom) photo.load(prefs,false);
+            apps=new Apps(minecraft,pos,device,account,prefs,guest,signed,login.token,specs,phone==null?null:phone.held.model());
+            if (phone==null && !guest) apps.gallery(()->{ settings=true; gallery.open=true; });
             apps.personalize=()->settings=true;
             if (!guest && prefs.loadFailed) apps.notifications.post("Mine-OS",ui("prefsRecovery"),null);
-            if (!guest && prefs.firstRun) welcome=prefs.draft();
-            tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
+            if (phone==null && !guest && prefs.firstRun) welcome=prefs.draft();
+            if (phone==null) tools=new DesktopTools(apps,minecraft.font,prefs,guest,()->settings=true);
+            if (phone!=null) {
+                apps.installations(phone::installed);
+                phone.afterLogin(apps);
+            }
         } else if (apps!=null) {
             apps.receive(packet);
-            if (packet instanceof pixelpc.DiskPacket disk && disk.session().equals(login.token)
+            if (tools!=null && packet instanceof pixelpc.DiskPacket disk && disk.session().equals(login.token)
                     && (disk.action().endsWith("change") || disk.action().equals("removed"))) tools.sharedChanged(disk.action());
         }
     }
@@ -131,16 +152,16 @@ final class DesktopScreen extends Screen {
     @Override
     public void tick() {
         if (minecraft.level == null || minecraft.player == null
-                || !minecraft.player.isWithinBlockInteractionRange(pos, 1.0)) {
+                || (phone!=null ? bootElapsed>2 && !phone.held.active(minecraft.player)
+                    : !minecraft.player.isWithinBlockInteractionRange(pos,1.0)
+                      || !Hardware.usable(minecraft.level.getBlockState(pos)))) {
             onClose();
             return;
         }
-        var state = minecraft.level.getBlockState(pos);
-        if (!Hardware.usable(state)) {
-            onClose();
-            return;
-        }
-        if (apps!=null) {
+        if (apps!=null && phone!=null) {
+            apps.tick();
+            phone.tick(apps);
+        } else if (apps!=null) {
             boolean wasLoading=photo.busy();
             photo.tick(prefs);
             if (wasLoading && !photo.busy() && photo.failed) apps.notifications.post("Mine-OS",ui("photoError"),null);
@@ -167,6 +188,11 @@ final class DesktopScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
+        if (phone!=null) {
+            g.fill(0,0,width,height,0x52203656);
+            phone.draw(g,width,height,mx,my,apps,age*100/READY);
+            return;
+        }
         float s = scale();
         g.pose().pushMatrix();
         g.pose().translate((width-W*s)/2, (height-H*s)/2).scale(s, s);
@@ -587,7 +613,7 @@ final class DesktopScreen extends Screen {
         previewTheme=-1;
         gallery.close();
         photo.close();
-        tools.close();
+        if (tools!=null) tools.close();
         apps.removed();
         if (guest) {
             prefs=new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
@@ -627,6 +653,10 @@ final class DesktopScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (age<READY) return false;
+        if (phone!=null) {
+            phone.click(event.x(),event.y(),width,height,event.button());
+            return true;
+        }
         double x=(event.x()-width/2.0)/scale()+W/2.0, y=(event.y()-height/2.0)/scale()+120;
         if (apps==null) {
             if (event.button()==0) login.click(x,y);
@@ -742,6 +772,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
+        if (phone!=null) { phone.move(event.x(),event.y(),width,height); return true; }
         if (apps!=null && event.button()==0 && tools.tray.drag((event.x()-width/2.0)/scale()+W/2.0)) return true;
         if (apps!=null && !apps.tasks.open && setup==null && welcome==null && !menu && !about && !settings && !profile.open && !tools.active() && event.button()==0
                 && apps.drag((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120)) return true;
@@ -750,17 +781,23 @@ final class DesktopScreen extends Screen {
 
     @Override
     public void mouseMoved(double x,double y) {
+        if (phone!=null) { phone.move(x,y,width,height); return; }
         if (apps!=null && !apps.tasks.open && setup==null && welcome==null && !menu && !about && !settings && !profile.open && !tools.active()) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
     }
 
     @Override
     public boolean keyReleased(KeyEvent e) {
+        if (phone!=null) { phone.keyUp(e); return true; }
         if (apps!=null && tools.active() && e.key()<340) return true;
         return (apps!=null && apps.keyUp(e)) || super.keyReleased(e);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (phone!=null) {
+            if (!phone.key(event)) onClose();
+            return true;
+        }
         if (welcome!=null) {
             if (event.key()==256) welcomeClick(62,188);
             else if (event.key()==257 || event.key()==335) welcomeClick(315,188);
@@ -837,6 +874,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (phone!=null) { phone.type(event.codepointAsString()); return true; }
         if (welcome!=null) return true;
         if (setup!=null) return true;
         if (apps==null) {
@@ -850,6 +888,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
+        if (phone!=null) { phone.scroll(x,y,width,height,vertical); return true; }
         if (welcome!=null) return true;
         if (gallery.open) { gallery.step(-(int)Math.signum(vertical)); return true; }
         if (apps==null || setup!=null) return true;
@@ -863,6 +902,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (phone!=null) { phone.release(event.x(),event.y(),width,height,event.button()); return true; }
         if (apps!=null && event.button()==0) tools.tray.release();
         if (apps!=null) apps.release((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120,event.button());
         return super.mouseReleased(event);

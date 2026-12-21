@@ -16,10 +16,17 @@ public final class App extends TextApp {
 
     public App(Context c) {
         super(c);
-        panel=new MinecordPanel(mc,c.pos(),c.account());
+        panel=new MinecordPanel(mc,c.pos(),c.account(),c.phone());
     }
 
     public void onMessage(Runnable callback) { panel.notifyMessage=callback; }
+    public boolean mobileChat(pixelpc.client.MobileUI ui) { return panel.mobileChat(ui); }
+    public void dismissDialog() { panel.cancel(); }
+    public boolean enterChat() { return panel.enterChat(); }
+    public boolean mobile(pixelpc.client.MobileUI ui) { return panel.mobile(ui); }
+    public boolean profileOpen() { return panel.profileOpen(); }
+    public boolean chatRequested() { return panel.chatRequested(); }
+    public String captureStatus() { return panel.captureStatus(); }
     public boolean backgroundVideo() { return panel.pip(); }
     public void drawPreview(GuiGraphicsExtractor g,int x,int y) { panel.drawPreview(g,x,y); }
     public boolean previewHit(double x,double y) {

@@ -48,6 +48,7 @@ final class LoginPanel {
     }
 
     void dispose() { textures.trim(0); form.clearSecrets(); }
+    boolean showingNotice() { return noticePage!=0; }
     boolean closeNotice() {
         if (noticePage==0) return false;
         noticePage=0;
@@ -234,7 +235,11 @@ final class LoginPanel {
         if (!terminal) {
             g.fill(119,156,130,167,remember?MINT:0xff4a5678);
             if (remember) g.text(font,"x",122,157,0xff14192b,false);
-            g.text(font,tr("remember"),136,158,WHITE,false);
+            float size=Math.min(1f,169f/font.width(tr("remember")));
+            g.pose().pushMatrix();
+            g.pose().translate(136,158).scale(size,size);
+            g.text(font,tr("remember"),0,0,WHITE,false);
+            g.pose().popMatrix();
         }
         g.fill(LEFT,173,RIGHT,195,form.pending?0xff394467:inside && my>=173 && my<195?0xff727cf5:retro?0xff33843c:0xff555fcb);
         center(g,form.pending?tr("waiting"):tr(form.register?"create":"enter"),MID,180,WHITE);

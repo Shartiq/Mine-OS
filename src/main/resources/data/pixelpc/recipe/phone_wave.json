@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IGI",
+    "RCR",
+    "IMI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "C": "minecraft:gold_ingot",
+    "M": "minecraft:quartz"
+  },
+  "result": {
+    "id": "pixelpc:phone_wave",
+    "count": 1
+  }
+}

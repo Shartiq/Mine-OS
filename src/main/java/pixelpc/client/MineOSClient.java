@@ -25,6 +25,7 @@ public final class MineOSClient implements ClientModInitializer {
         DesktopAudio.set(new DesktopPreferences(net.fabricmc.loader.api.FabricLoader.getInstance()
             .getConfigDir().resolve("mine-os-desktop.properties")).output());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(Minetify.INSTANCE::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(PhoneAlarm::tick);
         var power=new PowerSounds();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(power::tick);
         // Background screenshot tour, only with -Dpixelpc.preview=<folder>.
@@ -58,6 +59,10 @@ public final class MineOSClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(Control.TYPE, (packet, context) -> {
             if (packet.action().equals("tvGlow")) {
                 TvGlowRenderer.receive(context.client(),packet);
+                return;
+            }
+            if (packet.action().equals("phoneOpen")) {
+                DesktopScreen.openPhone(context.client(),packet);
                 return;
             }
             if (packet.action().equals("tvGames")) {

@@ -36,6 +36,10 @@ public final class PixelPC implements ModInitializer {
         Seat.register();
         var cameraKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","webcam"));
         webcam=Registry.register(BuiltInRegistries.ITEM,cameraKey,new Item(new Item.Properties().setId(cameraKey)));
+        for (var model:PhoneModel.values()) {
+            var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",model.id()));
+            Registry.register(BuiltInRegistries.ITEM,key,new PhoneItem(new Item.Properties().setId(key).stacksTo(1),model));
+        }
         var remoteKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","tv_remote"));
         Registry.register(BuiltInRegistries.ITEM,remoteKey,new TvRemote(new Item.Properties().setId(remoteKey).stacksTo(1)));
         for (var part:PcPart.values()) {
@@ -104,6 +108,7 @@ public final class PixelPC implements ModInitializer {
                     "mouse_basic","mouse_pro","mouse","desk_mat","tower_basic","tower","tower_pro","assembly_bench"))
                 output.accept(tabItem(name));
             for (var fan:Fan.values()) output.accept(fan.item);
+            for (var model:PhoneModel.values()) output.accept(tabItem(model.id()));
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));
             // Keep Medium ordinals stable for saved disks and network packets.
             java.util.Arrays.stream(Medium.values()).filter(d->d!=Medium.hdd_128 && d!=Medium.hdd_512)
