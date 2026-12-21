@@ -18,6 +18,14 @@ final class TaskManager {
     private int offset,clock;
     private DesktopApp selected,confirm;
     private boolean copying;
+    private pixelpc.TowerCooling.Status sensors;
+    void sensors(pixelpc.TowerCooling.Status data) {
+        sensors=data;
+        session.throttled=data.peak()>=pixelpc.TowerCooling.THROTTLE;
+    }
+    pixelpc.TowerCooling.Load components() {
+        return new pixelpc.TowerCooling.Load(total[0],total[1],total[2],copying?95:session.loading()!=null?70:3);
+    }
     boolean open;
 
     TaskManager(AppSession session,PcSpecs pc,Font font) {
@@ -124,12 +132,17 @@ final class TaskManager {
         g.fill(20,9,404,213,0xff111d32);
         g.fill(20,9,404,29,PANEL);
         label(g,tr("tasks"),28,15,148,WHITE);
-        label(g,pc.processor()+"  /  "+pc.graphics(),178,15,198,SUB);
+        if (sensors==null) label(g,pc.processor()+"  /  "+pc.graphics(),178,15,198,SUB);
+        else label(g,"F6  BIOS   /   "+sensors.peak()+" °C"+(session.throttled?"  !":""),178,15,198,session.throttled?0xffff746a:SUB);
         label(g,"×",387,15,12,WHITE);
         for (int i=0;i<3;i++) {
             int x=28+i*124;
             g.fill(x,34,x+120,82,PANEL);
             label(g,NAMES[i],x+5,39,28,COLORS[i]);
+            if (sensors!=null) {
+                int t=i==0?sensors.cpu():i==1?sensors.gpu():sensors.ram();
+                label(g,t+"°",x+33,39,30,t>=85?0xffff746a:SUB);
+            }
             String value=i==2?session.memory()+"/"+pc.ram()+" GB":total[i]+"%";
             label(g,value,x+115-font.width(value),39,85,i==2 && session.memory()>pc.ram()?0xffff9589:WHITE);
             for (int j=0;j<55;j++) {

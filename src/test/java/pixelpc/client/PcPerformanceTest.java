@@ -49,6 +49,10 @@ public final class PcPerformanceTest implements ClientModInitializer {
             return;
         }
         if (!started || mc.player==null || mc.level==null || mc.getSingleplayerServer()==null) return;
+        if (Boolean.getBoolean("pixelpc.bios") && mc.player.onGround() && mc.getOverlay()==null) {
+            bios(mc);
+            return;
+        }
         if (mc.screen!=null || !mc.player.onGround() || mc.getOverlay()!=null) return;
         if (Boolean.getBoolean("pixelpc.monitors")) {
             monitors(mc);
@@ -87,6 +91,117 @@ public final class PcPerformanceTest implements ClientModInitializer {
             begin=last=0;
         }
     }
+    private void use(Minecraft mc,BlockPos pos) {
+        mc.gameMode.useItemOn(mc.player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(
+            net.minecraft.world.phys.Vec3.atCenterOf(pos),Direction.UP,pos,false));
+    }
+    private boolean warned;
+    private static pixelpc.TowerCooling.Status sensors(DesktopScreen screen) {
+        try {
+            var field=DesktopScreen.class.getDeclaredField("bios");
+            field.setAccessible(true);
+            return ((TowerBios)field.get(screen)).status;
+        } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+    }
+
+    private void biosClick(DesktopScreen screen,int x,int y) {
+        float scale=Math.min(screen.width/436f,screen.height/252f);
+        screen.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(screen.width/2f+(x-212)*scale,
+            screen.height/2f+(y-120)*scale,new net.minecraft.client.input.MouseButtonInfo(0,0)),false);
+    }
+    private void bios(Minecraft mc) {
+        if (base==null) {
+            if (mc.screen!=null) return;
+            base=mc.player.blockPosition().offset(0,0,2);
+            var server=mc.getSingleplayerServer();
+            var id=mc.player.getUUID();
+            server.execute(()->{
+                var level=server.overworld();
+                var tower=base.east();
+                place(level,tower,server.getPlayerList().getPlayer(id));
+                level.setBlockAndUpdate(tower,level.getBlockState(tower).setValue(BlockStateProperties.LIT,false));
+                var monitor=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","monitor"));
+                level.setBlockAndUpdate(base,monitor.defaultBlockState());
+            });
+            return;
+        }
+        var tower=base.east();
+        if (++warm>1600) throw new AssertionError("BIOS timeout "+scene+" "+mc.screen);
+        var screen=mc.screen instanceof DesktopScreen desktop?desktop:null;
+        switch (scene) {
+            case 0 -> { if (warm==35) {use(mc,tower);scene++;} }
+            case 1 -> { if (warm==60) {use(mc,base);scene++;} }
+            case 2 -> {
+                if (screen==null) return;
+                if (++check==18) {
+                    shot(mc,"post");
+                    biosClick(screen,258,90);
+                    biosClick(screen,258,148);
+                    scene++;check=0;
+                }
+            }
+            case 3 -> {
+                if (++check==45) {
+                    var manual=sensors(screen);
+                    if (manual.cpuDuty()!=25 || manual.caseDuty()!=25) throw new AssertionError(manual);
+                    shot(mc,"manual");
+                    biosClick(screen,60,217);
+                    scene++;check=0;
+                }
+            }
+            case 4 -> {
+                check++;
+                if (!warned && screen!=null && sensors(screen).peak()>=85) {
+                    warned=true;
+                    System.out.println("Warning "+sensors(screen));
+                    shot(mc,"warning");
+                }
+                if (mc.level.getBlockState(tower).getValue(BlockStateProperties.LIT)) return;
+                if (!warned) throw new AssertionError("Early shutdown");
+                System.out.println("Thermal cutoff after "+check+" ticks");
+                scene++;check=0;
+            }
+            case 5 -> {
+                if (++check==20) use(mc,tower);
+                if (check==65 && mc.level.getBlockState(tower).getValue(BlockStateProperties.LIT))
+                    throw new AssertionError("Cooldown bypassed");
+                if (check==320) use(mc,tower);
+                if (check==350) {use(mc,base);scene++;check=0;}
+            }
+            case 6 -> {
+                if(screen==null) return;
+                if (++check==18) {
+                    shot(mc,"restart");
+                    biosClick(screen,219,90);
+                    biosClick(screen,219,148);
+                    biosClick(screen,60,217);
+                    scene++;check=0;
+                }
+            }
+            case 7 -> {
+                if(screen==null) throw new AssertionError("Auto cooling failed");
+                if (++check==400) {
+                    var auto=sensors(screen);
+                    if (auto.cpuSetting()!=0 || auto.caseSetting()!=0 || auto.peak()>=85 ||
+                        auto.seconds()==0 || auto.cpuDuty()<=30) throw new AssertionError(auto);
+                    System.out.println("Auto "+auto);
+                    shot(mc,"automatic");
+                    biosClick(screen,320,218);
+                    scene++;check=0;
+                }
+            }
+            case 8 -> {
+                if (++check==95) shot(mc,"login");
+                if(check==110) {
+                    if (screen==null) throw new AssertionError("Missing login");
+                    try { Files.writeString(out.resolve("done.txt"),"BIOS power, trip, cooldown, restart and auto cooling passed"); }
+                    catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
+                    mc.stop();
+                }
+            }
+        }
+    }
+
     private static final String[] DISPLAYS={"monitor_basic","monitor","monitor_pro"};
     private void monitors(Minecraft mc) {
         if (base==null) {

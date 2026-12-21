@@ -1493,5 +1493,19 @@
   "gui.pixelpc.pc.workshop.install": "Установить",
   "gui.pixelpc.pc.workshop.last": "Осталось установить вентилятор CPU",
   "gui.pixelpc.pc.workshop.mm": "мм",
-  "gui.pixelpc.pc.workshop.build": "Сборка"
+  "gui.pixelpc.pc.workshop.build": "Сборка",
+  "gui.pixelpc.bios.cool": "Перегрев (%s °C). Запуск при 60 °C.",
+  "gui.pixelpc.bios.trip": "ПК выключен при 100 °C. Дождитесь 60 °C.",
+  "gui.pixelpc.bios.cpu": "Кулер CPU",
+  "gui.pixelpc.bios.case": "Вентиляторы корпуса",
+  "gui.pixelpc.bios.missing": "Не установлено",
+  "gui.pixelpc.bios.hot": "ПЕРЕГРЕВ",
+  "gui.pixelpc.bios.sensors": "ТЕМПЕРАТУРЫ",
+  "gui.pixelpc.bios.alert": "Перегрев! Запуск программ замедлен. Отключение при 100 °C.",
+  "gui.pixelpc.bios.limits": "85 °C  Замедление    100 °C  Отключение    60 °C  Перезапуск",
+  "gui.pixelpc.bios.hold": "F6 или Del — остаться в BIOS",
+  "gui.pixelpc.bios.saved": "Настройки охлаждения сохраняются на этом ПК.",
+  "gui.pixelpc.bios.test": "Стресс-тест · 60 с",
+  "gui.pixelpc.bios.stop": "Остановить",
+  "gui.pixelpc.bios.boot": "Продолжить"
 }

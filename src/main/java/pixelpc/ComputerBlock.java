@@ -113,10 +113,20 @@ public class ComputerBlock extends HorizontalDirectionalBlock implements net.min
     static boolean setPower(Level level,BlockPos pos,boolean on) {
         if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return false;
         var state=server.getBlockState(pos);
-        if (state.getBlock() instanceof Hardware.Tower && server.getBlockEntity(pos) instanceof DriveBay bay)
+        if (state.getBlock() instanceof Hardware.Tower && server.getBlockEntity(pos) instanceof DriveBay bay) {
             state=bay.visualState();
+            if (on) {
+                bay.cooling.cool(level.getGameTime());
+                if (bay.cooling.locked() || !bay.rig.ready()) return false;
+            }
+        }
         if (!(state.getBlock() instanceof ComputerBlock || state.getBlock() instanceof Hardware.Tower)
                 || state.getValue(LIT)==on || !server.setBlockAndUpdate(pos,state.setValue(LIT,on))) return false;
+        if (state.getBlock() instanceof Hardware.Tower && server.getBlockEntity(pos) instanceof DriveBay bay) {
+            bay.cooling.post=on;
+            bay.setChanged();
+            if (on) server.scheduleTick(pos,state.getBlock(),20);
+        }
         var event=new Control("power",Long.toString(pos.asLong()),on?"on":"off");
         for (var player:server.players()) {
             if (pos.closerToCenterThan(player.position(),16) && ServerPlayNetworking.canSend(player,Control.TYPE))

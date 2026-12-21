@@ -198,9 +198,11 @@ public class Hardware extends HorizontalDirectionalBlock {
     }
 
     @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random) {
-        if (kind==Kind.TOWER && level.getBlockEntity(pos) instanceof DriveBay bay)
-            level.setBlockAndUpdate(pos,bay.visualState());
-        else if (state.getValue(VIEW)==4) level.setBlock(pos,state.setValue(VIEW,0),UPDATE_CLIENTS);
+        if (kind==Kind.TOWER && level.getBlockEntity(pos) instanceof DriveBay bay) {
+            var visual=bay.visualState();
+            if (state!=visual) level.setBlockAndUpdate(pos,visual);
+            if (DriveBay.running(level,pos)==bay && Minecord.updateTower(bay)) level.scheduleTick(pos,this,20);
+        } else if (state.getValue(VIEW)==4) level.setBlock(pos,state.setValue(VIEW,0),UPDATE_CLIENTS);
     }
 
     @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
@@ -287,7 +289,8 @@ public class Hardware extends HorizontalDirectionalBlock {
                     user.sendSystemMessage(Component.translatable("gui.pixelpc.pc.bench"),true);
                     return InteractionResult.SUCCESS;
                 }
-                ComputerBlock.setPower(level,pos,!state.getValue(LIT));
+                if (!ComputerBlock.setPower(level,pos,!state.getValue(LIT)) && bay.cooling.locked())
+                    user.sendSystemMessage(Component.translatable("gui.pixelpc.bios.cool",bay.cooling.peak()),true);
             } else if (user.isShiftKeyDown() && user.getMainHandItem().isEmpty()
                     && (state.getValue(DOCKED)!=Grade.NONE || state.getValue(CAMERA) || state.getValue(PAD) || state.getValue(MOUSE)!=Grade.NONE)) {
                 var slot=attachmentAt(state,pos,hit);

@@ -22,11 +22,28 @@ public final class DriveBay extends BlockEntity {
     static BlockEntityType<DriveBay> type;
     public static BlockEntityType<DriveBay> type() { return type; }
     UUID revision=UUID.randomUUID();
+    final TowerCooling cooling=new TowerCooling();
     private int clientFans,visuals;
+    private int speeds=30030;
+    private long spinTime;
+    private float cpuPhase,casePhase;
+    public float spin(boolean cpu,float dt) {
+        long ticks=getLevel().getGameTime()-spinTime;
+        int duty=cpu?speeds/1000:speeds%1000;
+        return (cpu?cpuPhase:casePhase)+((ticks%3000)+dt)*duty*.12f;
+    }
+    void syncFans() {
+        int next=cooling.duty(true)*1000+cooling.duty(false);
+        if (speeds==next) return;
+        speeds=next;
+        var state=getBlockState();
+        getLevel().sendBlockUpdated(getBlockPos(),state,state,2);
+    }
     public int visuals() { return visuals; }
     public int visibleFans() { return clientFans; }
     @Override public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag=new net.minecraft.nbt.CompoundTag();
+        tag.putInt("FanDuty",speeds);
         tag.putInt("CaseFans",rig.fanMask());
         tag.putInt("AssemblyVisuals",rig.visuals());
         return tag;
@@ -51,7 +68,8 @@ public final class DriveBay extends BlockEntity {
             Identifier.fromNamespaceAndPath("pixelpc","drive_bay"),
             FabricBlockEntityTypeBuilder.create(DriveBay::new,blocks).build());
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((entity,level)->{
-            if (entity instanceof DriveBay bay && bay.visualState()!=bay.getBlockState())
+            if (entity instanceof DriveBay bay && (bay.visualState()!=bay.getBlockState()
+                    || bay.getBlockState().getBlock() instanceof Hardware.Tower && bay.getBlockState().getValue(ComputerBlock.LIT)))
                 level.scheduleTick(bay.getBlockPos(),bay.getBlockState().getBlock(),1);
         });
     }
@@ -124,6 +142,7 @@ public final class DriveBay extends BlockEntity {
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        if (getBlockState().getBlock() instanceof Hardware.Tower) out.putString("TowerCooling",cooling.save());
         if (portableId!=null) {
             out.putString("minebook_id",portableId.toString());
             out.putInt("ActiveSeconds",heat.duration());
@@ -137,6 +156,13 @@ public final class DriveBay extends BlockEntity {
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        cooling.restore(in.getStringOr("TowerCooling",""));
+        if (getLevel()!=null && getLevel().isClientSide()) {
+            cpuPhase=spin(true,0)%360;
+            casePhase=spin(false,0)%360;
+            spinTime=getLevel().getGameTime();
+        }
+        speeds=in.getIntOr("FanDuty",30030);
         clientFans=in.getIntOr("CaseFans",0);
         visuals=in.getIntOr("AssemblyVisuals",clientFans);
         restoreId(in.getStringOr("minebook_id",""));

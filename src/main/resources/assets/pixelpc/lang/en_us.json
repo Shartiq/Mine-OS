@@ -1493,5 +1493,19 @@
   "gui.pixelpc.pc.workshop.install": "Install",
   "gui.pixelpc.pc.workshop.last": "Install the CPU fan to finish",
   "gui.pixelpc.pc.workshop.mm": "mm",
-  "gui.pixelpc.pc.workshop.build": "Build"
+  "gui.pixelpc.pc.workshop.build": "Build",
+  "gui.pixelpc.bios.cool": "Overheated (%s °C). Restart at 60 °C.",
+  "gui.pixelpc.bios.trip": "PC switched off at 100 °C. Wait for 60 °C.",
+  "gui.pixelpc.bios.cpu": "CPU cooler",
+  "gui.pixelpc.bios.case": "Case fans",
+  "gui.pixelpc.bios.missing": "Not installed",
+  "gui.pixelpc.bios.hot": "THROTTLE",
+  "gui.pixelpc.bios.sensors": "TEMPERATURES",
+  "gui.pixelpc.bios.alert": "High heat! Slower launches. Shutdown at 100 °C.",
+  "gui.pixelpc.bios.limits": "85 °C  Throttle     100 °C  Shutdown     60 °C  Restart",
+  "gui.pixelpc.bios.hold": "Press F6 or Del to stay in BIOS",
+  "gui.pixelpc.bios.saved": "Fan settings apply automatically to this PC.",
+  "gui.pixelpc.bios.test": "Stress test · 60s",
+  "gui.pixelpc.bios.stop": "Stop",
+  "gui.pixelpc.bios.boot": "Continue"
 }

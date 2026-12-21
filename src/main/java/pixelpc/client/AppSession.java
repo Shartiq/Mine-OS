@@ -20,6 +20,8 @@ final class AppSession {
         return pixelpc.Edition.software(id);
     }
     private pixelpc.PcSpecs.Load load;
+    boolean throttled;
+    private boolean delay;
     private int remaining;
     void hardware(pixelpc.PcSpecs specs) {
         this.specs=specs;
@@ -226,7 +228,7 @@ final class AppSession {
     }
 
     void tick() {
-        if (pending!=null && --remaining<=0) {
+        if (pending!=null && (!throttled || (delay=!delay)) && --remaining<=0) {
             var app=pending;
             pending=null;
             if (allowed(app)) activate(app);

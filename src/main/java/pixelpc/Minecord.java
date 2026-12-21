@@ -121,6 +121,8 @@ public final class Minecord {
         DriveBay machine;
         String diskAddress;
         int load;
+        TowerCooling.Load components=TowerCooling.Load.IDLE;
+        long testUntil;
         long sampledAt=-100;
         Medium.Disk mounted;
         Drive mediaWriter;
@@ -351,10 +353,19 @@ public final class Minecord {
             session.phone=phone;
             session.hardware=phone==null?DriveBay.specs(user.level(),pos):phone.model().specs;
             session.machine=bay;
+            boolean tower=bay!=null && bay.getBlockState().getBlock() instanceof Hardware.Tower;
+            if (tower && bay.cooling.post) {
+                coldBoot=true;
+                bay.cooling.post=false;
+            }
             session.diskAddress=address;
             if (phone!=null) reply(user,"phoneOpen",session.token.toString(),
                 phone.model().name()+" "+phone.hand().name()+" "+phone.serial()+" "+login.device());
             else ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,session.hardware.pack()));
+            if (tower) {
+                reply(user,"sensors",session.token.toString(),bay.cooling.wire(bay.rig.fanMask(),0));
+                session.level.scheduleTick(bay.getBlockPos(),bay.getBlockState().getBlock(),20);
+            }
             if (bay!=null && bay.model()!=null)
                 reply(user,"temperature",session.token.toString(),Integer.toString(bay.heat.degrees()));
             var server=session.level.getServer();
@@ -637,6 +648,38 @@ public final class Minecord {
         return input.replaceAll("[\\p{Cc}\\p{Cf}§\\p{Zl}\\p{Zp}]", "").strip();
     }
 
+    private static boolean towerSession(ServerPlayer p,Session s) {
+        return s!=null && s.machine!=null && s.machine.getBlockState().getBlock() instanceof Hardware.Tower
+            && s.active(p) && DriveBay.resolve(s.level,s.pos)==s.machine;
+    }
+
+    // A tower owns its clock. Multiple screens contribute peak loads, never duplicate heat.
+    static boolean updateTower(DriveBay bay) {
+        var level=bay.getLevel();
+        long now=level.getGameTime();
+        var load=TowerCooling.Load.IDLE;
+        int seconds=0;
+        var viewers=new java.util.ArrayList<ServerPlayer>();
+        for (var entry:sessions.entrySet()) {
+            var s=entry.getValue();
+            if (s.machine!=bay || !towerSession(entry.getKey(),s)) continue;
+            viewers.add(entry.getKey());
+            if (now-s.sampledAt<=45) load=load.max(s.components);
+            if (s.testUntil>now) seconds=Math.max(seconds,(int)Math.ceilDiv(s.testUntil-now,20));
+        }
+        var cooling=bay.cooling;
+        int mask=bay.rig.fanMask();
+        cooling.sample(bay.specs(),mask,seconds>0?TowerCooling.Load.FULL:load,now);
+        bay.syncFans();
+        bay.setChanged();
+        if (cooling.locked()) ComputerBlock.setPower(level,bay.getBlockPos(),false);
+        for (var player:viewers) {
+            if (cooling.locked()) player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("gui.pixelpc.bios.trip"),false);
+            else reply(player,"sensors",sessions.get(player).token.toString(),cooling.wire(mask,seconds));
+        }
+        return !cooling.locked() && (!viewers.isEmpty() || cooling.peak()>40);
+    }
+
     // One thermal step per physical laptop, regardless of the number of viewers.
     private static void updateLaptops() {
         var loads=new HashMap<DriveBay,Integer>();
@@ -824,6 +867,28 @@ public final class Minecord {
             return;
         }
         var s=sessions.get(p);
+        if (cmd.action().equals("pcLoad") || cmd.action().equals("cooling")) {
+            if (s==null || !s.token.toString().equals(cmd.target()) || !s.allow(false) || !towerSession(p,s)) return;
+            long now=s.level.getGameTime();
+            if (cmd.action().equals("pcLoad")) {
+                if (now-s.sampledAt<10) return;
+                try { s.components=TowerCooling.Load.read(cmd.value()); }
+                catch (IllegalArgumentException ignored) { return; }
+                s.sampledAt=now;
+            } else {
+                String value=cmd.value();
+                if (value.equals("test")) s.testUntil=now+1200;
+                else if (value.equals("stop")) {
+                    for (var other:sessions.values()) if (other.machine==s.machine) other.testUntil=0;
+                } else {
+                    if (!value.matches("[cf](0|25|50|75|100)")) return;
+                    s.machine.cooling.configure(value.startsWith("c"),Integer.parseInt(value.substring(1)));
+                    s.machine.syncFans();
+                    s.machine.setChanged();
+                }
+            }
+            return;
+        }
         if (cmd.action().equals("load")) {
             if (s==null || s.machine==null || s.machine.model()==null || !s.token.toString().equals(cmd.target())
                     || !s.active(p) || s.level.getGameTime()-s.sampledAt<10 || cmd.value().length()>3) return;

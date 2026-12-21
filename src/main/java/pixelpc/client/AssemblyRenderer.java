@@ -172,7 +172,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         Mesh[] installed=new Mesh[PARTS];
         int chassis,rotation;
         boolean bench;
-        float angle;
+        float angle,cpuAngle;
     }
     private static final class Installed implements BlockEntityRenderer<DriveBay,Fans> {
         public Fans createRenderState() { return new Fans(); }
@@ -187,8 +187,9 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             out.rotation=switch(block.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
                 case EAST -> -90; case WEST -> 90; case SOUTH -> 180; default -> 0;
             };
-            out.angle=!out.bench && block.getValue(BlockStateProperties.LIT)
-                ?((bay.getLevel().getGameTime()%60)+dt)*12:0;
+            boolean on=!out.bench && block.getValue(BlockStateProperties.LIT);
+            out.angle=on?bay.spin(false,dt):0;
+            out.cpuAngle=on?bay.spin(true,dt):0;
             double distanceSq=camera.distanceToSqr(Vec3.atCenterOf(bay.getBlockPos()));
             int detail=distanceSq<2.5*2.5?0:distanceSq<8*8?1:2;
             for (int i=0;i<PARTS;i++) {
@@ -213,7 +214,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 position(pose,s.chassis,i);
                 submitPart(pose,sink,mesh.frame,s.lightCoords);
                 if (!mesh.rotor.isEmpty()) {
-                    pose.mulPose(Axis.ZP.rotationDegrees(s.angle));
+                    pose.mulPose(Axis.ZP.rotationDegrees(i==Fan.CPU?s.cpuAngle:s.angle));
                     submitPart(pose,sink,mesh.rotor,s.lightCoords);
                 }
                 pose.popPose();

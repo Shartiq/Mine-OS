@@ -1,0 +1,111 @@
+package pixelpc;
+
+import java.util.Arrays;
+
+/** Virtual components. One server step per second, temperatures in degrees Celsius. */
+public final class TowerCooling {
+    public static final int THROTTLE=85, TRIP=100, RESTART=60;
+    private static final int[] CAPACITY={0,21,25,28,32,35};
+    private static final int[] RPM={0,1400,1550,1700,1900,2100};
+    private final int[] temp={32,32,30,29};
+    private int cpuSetting,caseSetting;
+    private long last=-1;
+    private boolean locked;
+    boolean post;
+    int peak() { return Math.max(temp[0],temp[1]); }
+    boolean locked() { return locked; }
+
+    public record Load(int cpu,int gpu,int ram,int disk) {
+        static final Load IDLE=new Load(3,2,5,0), FULL=new Load(100,100,100,100);
+        Load max(Load b) {
+            return new Load(Math.max(cpu,b.cpu),Math.max(gpu,b.gpu),Math.max(ram,b.ram),Math.max(disk,b.disk));
+        }
+        public String wire() { return cpu+" "+gpu+" "+ram+" "+disk; }
+        static Load read(String value) {
+            if (value.length()>15) throw new IllegalArgumentException();
+            int[] a=parse(value,4);
+            for (int n:a) if (n<0 || n>100) throw new IllegalArgumentException();
+            return new Load(a[0],a[1],a[2],a[3]);
+        }
+    }
+    private static int[] parse(String value,int length) {
+        String[] parts=value.split(" ",-1);
+        if (parts.length!=length) throw new IllegalArgumentException();
+        return Arrays.stream(parts).mapToInt(Integer::parseInt).toArray();
+    }
+    private static boolean valid(int setting) { return setting>=0 && setting<=100 && setting%25==0; }
+    boolean configure(boolean cpu,int value) {
+        if (!valid(value)) return false;
+        if (cpu) cpuSetting=value; else caseSetting=value;
+        return true;
+    }
+    static int fan(int bits,int n) {
+        int id=(bits>>>(3*n))&7;
+        return id<CAPACITY.length?id:0;
+    }
+    int duty(boolean cpu) {
+        int manual=cpu?cpuSetting:caseSetting;
+        return manual!=0?manual:Math.clamp(30+((cpu?temp[0]:peak())-40)*2,30,100);
+    }
+    public static int rpm(int id,int duty) {
+        return id>0 && id<RPM.length?RPM[id]*duty/100:0;
+    }
+    private void move(int i,int target,int rate) {
+        int delta=target-temp[i];
+        temp[i]+=Integer.signum(delta)*Math.min(rate,Math.ceilDiv(Math.abs(delta),6));
+        temp[i]=Math.min(TRIP,temp[i]);
+    }
+    // Off-time is applied lazily, including across chunk reloads.
+    void cool(long now) {
+        if (last<0 || now<last) last=now;
+        int seconds=(int)Math.min(60,(now-last)/20);
+        if (seconds>0) {
+            for (int i=0;i<4;i++) temp[i]=Math.max(28,temp[i]-seconds*3);
+            last=now;
+        }
+        if (peak()<=RESTART) locked=false;
+    }
+    void sample(PcSpecs pc,int fans,Load load,long now) {
+        if (locked || (last>=0 && now>=last && now-last<20)) return;
+        last=now;
+        int cooler=CAPACITY[fan(fans,5)], flow=0;
+        for (int i=0;i<5;i++) flow+=CAPACITY[fan(fans,i)];
+        int air=Math.min(30,flow*duty(false)/450);
+        int sink=cooler==0?-20:cooler*duty(true)/100;
+        move(0,Math.max(33,37+load.cpu*(60+pc.cpu()*10)/100+load.gpu/10-sink-air),5);
+        move(1,Math.max(32,34+load.gpu*(48+pc.gpu())/100+load.cpu/12-air),4);
+        move(2,Math.max(30,32+load.ram/4+peak()/7-air/2),2);
+        move(3,pc.disk()==null?28:Math.max(29,32+load.disk/4+peak()/9-air/2),2);
+        locked=peak()>=TRIP;
+    }
+    String save() {
+        return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "+last+" "+(locked?1:0);
+    }
+    void restore(String saved) {
+        if (saved.isEmpty()) return;
+        String[] parts=saved.split(" ");
+        if (parts.length!=8) return;
+        try {
+            long time=Long.parseLong(parts[6]);
+            int[] a=parse(String.join(" ",Arrays.copyOf(parts,6)),6);
+            for (int i=0;i<4;i++) temp[i]=Math.clamp(a[i],28,TRIP);
+            cpuSetting=valid(a[4])?a[4]:0;
+            caseSetting=valid(a[5])?a[5]:0;
+            last=time;
+            locked=peak()>=TRIP || peak()>RESTART && parts[7].equals("1");
+        } catch (NumberFormatException ignored) {}
+    }
+    public record Status(int cpu,int gpu,int ram,int disk,int cpuSetting,int caseSetting,
+                         int cpuDuty,int caseDuty,int fans,int seconds) {
+        public int peak() { return Math.max(cpu,gpu); }
+        public int model(int i) { return fan(fans,i); }
+        public static Status read(String wire) {
+            int[] a=parse(wire,10);
+            return new Status(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9]);
+        }
+    }
+    String wire(int fans,int seconds) {
+        return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "
+            +duty(true)+" "+duty(false)+" "+fans+" "+seconds;
+    }
+}

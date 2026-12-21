@@ -1,0 +1,39 @@
+package pixelpc;
+
+public final class TowerCoolingTest {
+    private static final PcSpecs PC=new PcSpecs(3,32,16,Medium.ssd_1024);
+    private static final int ARC=149796;
+
+    private static int run(int fans,int duty) {
+        var c=new TowerCooling();
+        assert c.configure(true,duty) && c.configure(false,duty);
+        for (int i=0;i<60;i++) c.sample(PC,fans,TowerCooling.Load.FULL,i*20);
+        var s=TowerCooling.Status.read(c.wire(fans,0));
+        assert s.disk()>29 && s.ram()>30;
+        return s.peak();
+    }
+    public static void main(String[] args) {
+        assert run(ARC,0)<85;
+        assert run(0,100)==100;
+        assert run(37449*5,100)<run(37449*3,100);
+        var c=new TowerCooling();
+        assert !c.configure(true,120);
+        assert c.configure(true,25) && c.configure(false,25);
+        c.sample(PC,ARC,TowerCooling.Load.FULL,0);
+        c.sample(PC,ARC,TowerCooling.Load.FULL,1);
+        assert c.peak()==37;
+        int tick=0;
+        while (!c.locked() && tick<1200) c.sample(PC,ARC,TowerCooling.Load.FULL,tick+=20);
+        assert c.locked() && c.peak()==100;
+        var restored=new TowerCooling();
+        restored.restore(c.save());
+        assert restored.save().equals(c.save());
+        restored.cool(tick+260);
+        assert restored.locked() && restored.peak()==61;
+        restored.cool(tick+280);
+        assert !restored.locked() && restored.peak()==58;
+        try { TowerCooling.Load.read("101 0 0 0"); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) {}
+        System.out.println("TowerCoolingTest passed");
+    }
+}

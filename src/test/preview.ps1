@@ -14,11 +14,12 @@ param(
     [switch]$CloseUp,
     [switch]$Peripherals,
     [switch]$Monitors,
+    [switch]$Bios,
     [ValidateRange(1,120)][int]$Seconds=60,
     [string]$BenchmarkJar
 )
 $ErrorActionPreference = 'Stop'
-if ($Peripherals -or $Monitors) { $Performance=$true }
+if ($Peripherals -or $Monitors -or $Bios) { $Performance=$true }
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
     $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
@@ -94,7 +95,7 @@ try {
     $arguments = @(
         '-Xmx2G','-Xss1M','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',
         "-Djava.library.path=$natives","-Dorg.lwjgl.system.SharedLibraryExtractPath=$natives",
-        $preview,"-Dpixelpc.monitors=$($Monitors.IsPresent)","-Dpixelpc.peripherals=$($Peripherals.IsPresent)","-Dpixelpc.closeUp=$($CloseUp.IsPresent)","-Dpixelpc.seconds=$Seconds","-Dpixelpc.assembly=$($Assembly.IsPresent)",
+        $preview,"-Dpixelpc.bios=$($Bios.IsPresent)","-Dpixelpc.monitors=$($Monitors.IsPresent)","-Dpixelpc.peripherals=$($Peripherals.IsPresent)","-Dpixelpc.closeUp=$($CloseUp.IsPresent)","-Dpixelpc.seconds=$Seconds","-Dpixelpc.assembly=$($Assembly.IsPresent)",
         '-cp',($classpath -join ';'),$profile.mainClass,
         '--username','Preview','--version',$Version,'--gameDir',$game,
         '--assetsDir',(Join-Path $Minecraft 'assets'),'--assetIndex',$profile.assetIndex.id,

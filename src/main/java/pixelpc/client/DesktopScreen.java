@@ -85,10 +85,26 @@ final class DesktopScreen extends Screen {
         age = coldBoot ? 0 : READY;
     }
 
+    private TowerBios bios;
     private int temperature=-1, nextLoad;
+    private void towerCommand(String action,String value) {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+            new Control(action,login.token.toString(),value));
+    }
     void receive(CustomPacketPayload packet) {
         if (apps!=null && packet instanceof Control restriction && restriction.action().equals("restricted")) {
             apps.notifications.post("Mine-OS",ui("blocked_"+restriction.target()),null);
+            return;
+        }
+        if (packet instanceof Control data && data.action().equals("sensors")) {
+            if (phone==null && login.token.toString().equals(data.target())) {
+                try {
+                    var status=pixelpc.TowerCooling.Status.read(data.value());
+                    if (bios==null) bios=new TowerBios(minecraft.font,specs,age<READY,v->towerCommand("cooling",v));
+                    bios.status=status;
+                    temperature=status.peak();
+                } catch (IllegalArgumentException ignored) {}
+            }
             return;
         }
         if (packet instanceof Control data && data.action().equals("temperature")) {
@@ -158,6 +174,7 @@ final class DesktopScreen extends Screen {
             onClose();
             return;
         }
+        if (bios!=null && apps!=null) apps.tasks.sensors(bios.status);
         if (apps!=null && phone!=null) {
             apps.tick();
             phone.tick(apps);
@@ -170,7 +187,14 @@ final class DesktopScreen extends Screen {
             profile.tick();
             if (refresh++%5==0) language=keyboard.current();
         } else login.tick();
-        if (temperature>=0 && nextLoad++%20==0) {
+        if (bios!=null) {
+            if (nextLoad++%20==0) {
+                var load=apps==null?new pixelpc.TowerCooling.Load(age<READY?40:3,2,6,age<READY?65:0):apps.tasks.components();
+                towerCommand("pcLoad",load.wire());
+            }
+            bios.tick();
+            if (bios.open) return;
+        } else if (temperature>=0 && nextLoad++%20==0) {
             int load=apps==null?(age<READY?40:0):apps.tasks.percent(0)+apps.tasks.percent(1);
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
                 new Control("load",login.token.toString(),Integer.toString(load)));
@@ -204,7 +228,8 @@ final class DesktopScreen extends Screen {
         }
         g.fill(-2,-2,W+2,H+2,0xff111521);
         g.fill(W-21, H+3, W-14, H+4, MINT);
-        if (age < READY) {
+        if (bios!=null && bios.open) bios.draw(g);
+        else if (age < READY) {
             g.fill(0,0,W,H,0xff030913);
             g.pose().pushMatrix();
             g.pose().translate((W-320)/2f,0f);
@@ -652,6 +677,10 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (bios!=null && bios.open) {
+            if (event.button()==0) bios.click((int)((event.x()-width/2.0)/scale()+W/2.0),(int)((event.y()-height/2.0)/scale()+120));
+            return true;
+        }
         if (age<READY) return false;
         if (phone!=null) {
             phone.click(event.x(),event.y(),width,height,event.button());
@@ -772,6 +801,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
+        if (bios!=null && bios.open) return true;
         if (phone!=null) { phone.move(event.x(),event.y(),width,height); return true; }
         if (apps!=null && event.button()==0 && tools.tray.drag((event.x()-width/2.0)/scale()+W/2.0)) return true;
         if (apps!=null && !apps.tasks.open && setup==null && welcome==null && !menu && !about && !settings && !profile.open && !tools.active() && event.button()==0
@@ -781,6 +811,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public void mouseMoved(double x,double y) {
+        if (bios!=null && bios.open) return;
         if (phone!=null) { phone.move(x,y,width,height); return; }
         if (apps!=null && !apps.tasks.open && setup==null && welcome==null && !menu && !about && !settings && !profile.open && !tools.active()) apps.move((x-width/2.0)/scale()+W/2.0,(y-height/2.0)/scale()+120);
     }
@@ -794,6 +825,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (bios!=null && (bios.open || event.key()==295 || (age<READY && event.key()==261)) && bios.key(event.key())) return true;
         if (phone!=null) {
             if (!phone.key(event)) onClose();
             return true;
@@ -874,6 +906,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (bios!=null && bios.open) return true;
         if (phone!=null) { phone.type(event.codepointAsString()); return true; }
         if (welcome!=null) return true;
         if (setup!=null) return true;
@@ -888,6 +921,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
+        if (bios!=null && bios.open) return true;
         if (phone!=null) { phone.scroll(x,y,width,height,vertical); return true; }
         if (welcome!=null) return true;
         if (gallery.open) { gallery.step(-(int)Math.signum(vertical)); return true; }
@@ -902,6 +936,7 @@ final class DesktopScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (bios!=null && bios.open) return true;
         if (phone!=null) { phone.release(event.x(),event.y(),width,height,event.button()); return true; }
         if (apps!=null && event.button()==0) tools.tray.release();
         if (apps!=null) apps.release((event.x()-width/2.0)/scale()+W/2.0,(event.y()-height/2.0)/scale()+120,event.button());
