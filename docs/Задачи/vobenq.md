@@ -4,6 +4,10 @@
 
 Вова · Minecord, Minetify и мультимедиа.
 
+## TV-09 · TV and remote models
+
+Improve the TV and remote so their detail matches the other models. Aim for 500–1,000 triangles per model, preferably fewer. Compare both versions in Minecraft.
+
 ## PERF-04 · P0 · Critical · TV and camera rendering
 
 **Personal instruction from Shartiq**

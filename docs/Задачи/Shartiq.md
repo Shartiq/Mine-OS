@@ -71,17 +71,49 @@ Ran `-Performance -CloseUp` on the same machine and settings as above. Three pow
 | 0.75.3 | 240.98 / 269.29 / 273.56 | 122.84 / 137.34 / 140.29 |
 | 0.75.4 | 303.44 / 337.52 / 355.32 | 133.01 / 161.41 / 174.15 |
 
+## PC hardware
+
+Done · TH-01–03 and VIS-03 · BIOS, cooling, POST, RPM-based audio and Classic Tower layout.
+
+### TH-04 · Custom fan curves
+
+Planned · Edit CPU and case curves separately in BIOS. Save them per tower and test rising and falling temperatures without rapid speed changes.
+
+### TH-05 · CPU and GPU overclocking
+
+Planned · Offer separate clock settings and a safe reset. Compare performance, heat and shutdown under the same stress test.
+
+### TH-06 · Dust and thermal paste
+
+Planned · Track cooling efficiency over time. Show maintenance needs, support cleaning and repasting, and verify that servicing restores cooling.
+
+### TH-07 · Power supplies
+
+Planned · Match PSU wattage to component demand. Explain insufficient power at startup and under load. Keep existing builds usable.
+
+### TH-08 · Liquid cooling
+
+Planned · Check radiator clearance and CPU compatibility in the assembler. Test pump and radiator cooling, removal and save loading.
+
+### TH-09 · POST diagnostics
+
+Planned · Show a fault code and play a distinct beep pattern for missing or incompatible hardware. Verify a repaired PC boots normally.
+
+### TH-10 · RGB lighting
+
+Planned · Control color, brightness and effects on compatible parts from Mine-OS. Save settings per PC and verify power-off and multiplayer sync.
+
 ## Planned work
 
-Start with [[#ID-10 · Двухэтапная проверка|ID-10]] once [[vobenq]] confirms the MineMail flow. Next up are DC-23 and DC-24. The remaining items can move independently as dependencies clear.
+Start with [[#ID-10 · Двухэтапная проверка|ID-10]] once [[vobenq]] confirms the MineMail flow. Next up for hardware is TH-04. DC-24 is the next slots task. The remaining items can move independently as dependencies clear.
 
 ### DC-23 · Four- and five-reel slots
 
-Connect the reel selector to marmello's DC-06 payout tables. Check all three widths, old history and auto spin.
+Done under DC-06. The existing selector supports three, four and five reels.
 
 ### DC-24 · Free spins, Wild and Scatter
 
-After DC-23, define substitutions, triggers and bonus limits. Verify free spins debit nothing and each payout is recorded once.
+Define substitutions, triggers and bonus limits. Verify free spins debit nothing and each payout is recorded once.
 
 ### ID-11 · MineBank resource exchange
 
