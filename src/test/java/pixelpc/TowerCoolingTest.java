@@ -13,6 +13,11 @@ public final class TowerCoolingTest {
         return s.peak();
     }
     public static void main(String[] args) {
+        assert TowerCooling.soundSpeed(0,100,100)==0;
+        assert TowerCooling.soundSpeed(5<<15,100,25)==1;
+        assert TowerCooling.soundSpeed(1,100,25)<TowerCooling.soundSpeed(5,100,25);
+        assert TowerCooling.soundSpeed(ARC,100,25)>TowerCooling.soundSpeed(ARC,25,25);
+        assert TowerCooling.soundSpeed(ARC,100,25)<TowerCooling.soundSpeed(ARC,100,100);
         assert run(ARC,0)<85;
         assert run(0,100)==100;
         assert run(37449*5,100)<run(37449*3,100);

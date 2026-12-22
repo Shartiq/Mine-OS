@@ -27,6 +27,11 @@ public final class DriveBay extends BlockEntity {
     private int speeds=30030;
     private long spinTime;
     private float cpuPhase,casePhase;
+    // Use the same per-group duty values for rotor animation and local fan audio.
+    public float fanSpeed() {
+        if (!(getBlockState().getBlock() instanceof Hardware.Tower)) return .4f;
+        return TowerCooling.soundSpeed(clientFans,speeds/1000,speeds%1000);
+    }
     public float spin(boolean cpu,float dt) {
         long ticks=getLevel().getGameTime()-spinTime;
         int duty=cpu?speeds/1000:speeds%1000;

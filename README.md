@@ -8,7 +8,7 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 ## What's new in 0.79.0
 
-Power on an assembled tower and open its monitor. Press F6 or Delete during POST to enter BIOS while the Orbit logo is visible. Without a keypress, Mine-OS starts automatically. A power switch, fan spin-up and short POST beep replace the original chime. A quiet fan loop fades in after spin-up and stops when the PC switches off. F6 also opens it from the desktop. Use the arrow keys or mouse to select a fan group and speed. Choose Auto or 25–100% for the CPU cooler and case fans. Settings persist per placed tower. Run the optional 60-second stress test to check cooling. At 85 °C app launches slow down. At 100 °C the tower turns off until it cools to 60 °C. Enter resumes boot or returns to the desktop.
+Power on an assembled tower and open its monitor. Press F6 or Delete during POST to enter BIOS while the Orbit logo is visible. Without a keypress, Mine-OS starts automatically. A power switch, fan spin-up and short POST beep replace the original chime. The fan loop fades in after spin-up. Its pitch and volume follow the RPM of the CPU cooler and installed case fans. It stops when the PC switches off. F6 also opens it from the desktop. Use the arrow keys or mouse to select a fan group and speed. Choose Auto or 25–100% for the CPU cooler and case fans. Settings persist per placed tower. Run the optional 60-second stress test to check cooling. At 85 °C app launches slow down. At 100 °C the tower turns off until it cools to 60 °C. Enter resumes boot or returns to the desktop.
 
 ## What's new in 0.76.2
 

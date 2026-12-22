@@ -140,6 +140,7 @@ public final class PcPerformanceTest implements ClientModInitializer {
             net.minecraft.world.phys.Vec3.atCenterOf(pos),Direction.UP,pos,false));
     }
     private boolean warned;
+    private float quietVolume,quietPitch;
     private static pixelpc.TowerCooling.Status sensors(DesktopScreen screen) {
         try {
             var field=DesktopScreen.class.getDeclaredField("bios");
@@ -210,6 +211,9 @@ public final class PcPerformanceTest implements ClientModInitializer {
                 check++;
                 if (!warned && screen!=null && sensors(screen).peak()>=85) {
                     warned=true;
+                    quietVolume=loop.getVolume();
+                    quietPitch=loop.getPitch();
+                    System.out.println("Manual 25% volume="+quietVolume+" pitch="+quietPitch);
                     System.out.println("Warning "+sensors(screen));
                     shot(mc,"warning");
                 }
@@ -241,7 +245,9 @@ public final class PcPerformanceTest implements ClientModInitializer {
                 if (++check==400) {
                     if (loop==null || !loop.isLooping() || !mc.getSoundManager().isActive(loop)
                             || loop.getVolume()>.17f) throw new AssertionError("Fan loop not running quietly");
-                    System.out.println("Fan still running after multiple cycles at "+loop.getVolume());
+                    if (quietVolume<=0 || loop.getVolume()<=quietVolume+.03f || loop.getPitch()<=quietPitch+.1f)
+                        throw new AssertionError("Fan audio did not follow RPM");
+                    System.out.println("Auto volume="+loop.getVolume()+" pitch="+loop.getPitch());
                     var auto=sensors(screen);
                     if (auto.cpuSetting()!=0 || auto.caseSetting()!=0 || auto.peak()>=85 ||
                         auto.seconds()==0 || auto.cpuDuty()<=30) throw new AssertionError(auto);

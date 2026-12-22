@@ -23,8 +23,12 @@ final class PowerSounds {
         private static final SoundEvent HUM=SoundEvent.createVariableRangeEvent(
             Identifier.fromNamespaceAndPath("pixelpc","fan_loop"));
         private int age;
-        Fan(BlockPos pos) {
+        private final DriveBay bay;
+        private float speed;
+        Fan(BlockPos pos,DriveBay bay) {
             super(HUM,SoundSource.BLOCKS,SoundInstance.createUnseededRandom());
+            this.bay=bay;
+            speed=bay.fanSpeed();
             x=pos.getX()+.5;
             y=pos.getY()+.5;
             z=pos.getZ()+.5;
@@ -33,7 +37,9 @@ final class PowerSounds {
         }
         @Override public void tick() {
             if (age<42) age++;
-            volume=.16f*DesktopAudio.gain()*age/42f;
+            speed+=(bay.fanSpeed()-speed)*.10f;
+            pitch=.74f+.52f*speed;
+            volume=(.035f+.125f*speed)*DesktopAudio.gain()*age/42f;
         }
         void end() {
             stop();
@@ -95,7 +101,8 @@ final class PowerSounds {
                     || !world.getBlockState(pos).getValueOrElse(ComputerBlock.LIT,false)) {
                 motor.stop();
             } else if (motor.fan==null) {
-                motor.fan=new Fan(pos);
+                if (!(world.getBlockEntity(pos) instanceof DriveBay bay)) return;
+                motor.fan=new Fan(pos,bay);
                 mc.getSoundManager().play(motor.fan);
             } else if (motor.fan.age>10 && !mc.getSoundManager().isActive(motor.fan)) {
                 motor.stop();

@@ -50,6 +50,17 @@ public final class TowerCooling {
     public static int rpm(int id,int duty) {
         return id>0 && id<RPM.length?RPM[id]*duty/100:0;
     }
+    // RMS emphasizes a fast CPU cooler without drowning out the case fans.
+    static float soundSpeed(int mask,int cpuDuty,int caseDuty) {
+        int count=0,sum=0;
+        for (int i=0;i<=Fan.CPU;i++) {
+            int speed=rpm(fan(mask,i),i==Fan.CPU?cpuDuty:caseDuty);
+            if (speed==0) continue;
+            sum+=speed*speed;
+            count++;
+        }
+        return count==0?0f:(float)Math.sqrt((double)sum/count)/2100f;
+    }
     private void move(int i,int target,int rate) {
         int delta=target-temp[i];
         temp[i]+=Integer.signum(delta)*Math.min(rate,Math.ceilDiv(Math.abs(delta),6));
