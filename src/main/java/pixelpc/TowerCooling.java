@@ -157,11 +157,15 @@ public final class TowerCooling {
         return total-excess*3/5-wrong/5;
     }
     void sample(PcSpecs pc,int fans,Load load,long now,int coverage,int chassis,int reversed) {
+        sample(pc,fans,load,now,coverage,chassis,reversed,0);
+    }
+    void sample(PcSpecs pc,int fans,Load load,long now,int coverage,int chassis,int reversed,int cables) {
         if (locked || (last>=0 && now>=last && now-last<20)) return;
         last=now;
         updateWear(now);
         int cooler=CAPACITY[fan(fans,Fan.CPU)], flow=airflow(fans,chassis,reversed);
         int air=(Math.min(30,flow*duty(false)/450)*efficiency(dust())+50)/100;
+        air=air*(100-Cables.obstruction(cables))/100;
         int sink=cooler==0?-20:cooler*duty(true)*efficiency(pasteWear())/10000;
         int heat=load.cpu*(60+pc.cpu()*10+tuning[6])/100+load.gpu/10;
         int target=37+heat-sink-air;

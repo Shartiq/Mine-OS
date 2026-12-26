@@ -30,6 +30,9 @@ public final class ServiceWorld {
         var bay=(DriveBay)level.getBlockEntity(pos);
         if (bay.rig.reversed()!=2 || !bay.rig.intake(1) || bay.rig.intake(2)) throw new AssertionError("Placed flow");
         var restoredRig=Rig.load(bay.rig.contents());
+        if (restoredRig.cables()!=(127 | 15<<7 | 112<<14)) throw new AssertionError("Cable restore");
+        restoredRig.unplug(Cables.ATX);
+        if (!restoredRig.finish().isEmpty()) throw new AssertionError("Unwired PC issued");
         if (restoredRig.reversed()!=2) throw new AssertionError("Flow restore");
         var removed=restoredRig.swapFan(1,ItemStack.EMPTY);
         if (restoredRig.reversed()!=0 || removed.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA))

@@ -27,6 +27,23 @@ public final class Rig {
     private int reversed;
     public int reversed() { return reversed; }
     public boolean intake(int slot) { return Fan.intake(chassis(),slot,reversed); }
+    // A missing board tag denotes a legacy build with automatic wiring.
+    private int wiring=-1;
+    public int required() { return (fanMask()&0x7fff)==0?Cables.ALL^(1<<Cables.SYS):Cables.ALL; }
+    public int cables() { return wiring<0?required()*(1+(1<<Cables.REAR)):wiring; }
+    public int visibleCables() { return canFinish()?cables():0; }
+    public boolean wired() { return (cables()&required())==required(); }
+    void startWiring() { wiring=0; }
+    boolean connect(int plug,int socket,int mode) {
+        if (!canFinish()) return false;
+        int next=Cables.change(cables(),required(),plug,socket,mode);
+        if (next==cables()) return false;
+        wiring=next;
+        return true;
+    }
+    void unplug(int index) {
+        if (wiring>=0) wiring=Cables.remove(wiring,index);
+    }
     private int paste;
     public int pasteMask() { return paste; }
     public int coverage() { return ThermalPaste.coverage(paste); }
@@ -153,6 +170,7 @@ public final class Rig {
                 trial.slots.add(bare);
                 if (!trial.restore(parts,5) || !trial.ready()) return "invalid";
                 slots.addAll(trial.slots);
+                wiring=trial.wiring;
                 reversed=trial.reversed;
                 paste=trial.paste;
                 ssd=trial.ssd;
@@ -179,11 +197,13 @@ public final class Rig {
         if (slots.size()==3 && !fans[Fan.CPU].isEmpty()) return swapFan(Fan.CPU,ItemStack.EMPTY);
         if (slots.size()==1) for (int i=fanCount()-1;i>=0;i--)
             if (!fans[i].isEmpty()) return swapFan(i,ItemStack.EMPTY);
+        if (ready()) unplug(Cables.GPU);
+        if (size()==2) wiring=-1;
         if (size()==3) paste=0;
         return empty()?ItemStack.EMPTY:slots.removeLast();
     }
     ItemStack finish() {
-        if (!canFinish()) return ItemStack.EMPTY;
+        if (!canFinish() || !wired()) return ItemStack.EMPTY;
         var tower=slots.getFirst().copy();
         tower.set(DataComponents.CONTAINER,pack(1));
         var lines=new ArrayList<Component>();
@@ -197,6 +217,7 @@ public final class Rig {
         ssd=ItemStack.EMPTY;
         tower.set(DataComponents.LORE,new ItemLore(lines));
         paste=0;
+        wiring=-1;
         reversed=0;
         slots.clear();
         java.util.Arrays.fill(fans,ItemStack.EMPTY);
@@ -205,6 +226,12 @@ public final class Rig {
     // Keep the legacy variable-length core. Optional fan mounts use fixed indices after it.
     private ItemContainerContents pack(int start) {
         var items=new ArrayList<>(slots.subList(start,slots.size()));
+        if (size()>=2 && wiring>=0) {
+            var board=items.get(1-start).copy();
+            net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,board,
+                tag->tag.putInt("pixelpc_wiring",wiring));
+            items.set(1-start,board);
+        }
         // Only the serialized CPU copy carries this flag. Legacy installed coolers
         // have no marker and retain their original thermal contact.
         if (size()>=3) {
@@ -238,6 +265,14 @@ public final class Rig {
             if (stack.getCount()!=1) return false;
             if (slot<0) {
                 if (gap || isSsd(stack) || stack.has(DataComponents.CONTAINER) || !insert(stack).isEmpty()) return false;
+                if (size()==2 && stack.has(DataComponents.CUSTOM_DATA)) {
+                    var data=stack.get(DataComponents.CUSTOM_DATA).copyTag();
+                    if (data.contains("pixelpc_wiring")) {
+                        wiring=data.getIntOr("pixelpc_wiring",0)&((1<<(3*Cables.COUNT))-1);
+                        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,slots.get(1),
+                            tag->tag.remove("pixelpc_wiring"));
+                    }
+                }
                 if (size()==3 && stack.has(DataComponents.CUSTOM_DATA)) {
                     var cpu=slots.get(2);
                     var tag=cpu.get(DataComponents.CUSTOM_DATA).copyTag();

@@ -53,7 +53,14 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         screen.mouseReleased(e);
     }
     private boolean remount,inspectSyringe;
-    private int heldTicks,mountStep;
+    private int heldTicks,mountStep,wireStep;
+    private void wire(AssemblyScreen s,int plug,int socket) {
+        int x=319+Math.round((10-CableMesh.z(2,socket))*20);
+        int y=127+Math.round((9-CableMesh.y(2,socket))*20);
+        s.mouseClicked(mouse(s,55,67+plug*27),false);
+        s.mouseDragged(mouse(s,x,y),x-55,y-67-plug*27);
+        s.mouseReleased(mouse(s,x,y));
+    }
     private void fit(Minecraft mc,AssemblyScreen screen) {
         ++elapsed;
         if (elapsed<12) return;
@@ -152,7 +159,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             fit(mc,screen);
             return;
         }
-        if (++ticks>600) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
+        if (++ticks>900) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
         if (step==10 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
             shot(mc,"mounts");
             s.mouseReleased(mouse(s,405,238));
@@ -165,7 +172,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             fitting=7;
         }
         if (ticks%9!=0) return;
-        if (step==4 && pasteStep==4 && mc.screen==null) {
+        if ((step==4 && pasteStep==4 || step==12 && wireStep==12) && mc.screen==null) {
             mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(bench),Direction.UP,bench,false));
             return;
         }
@@ -276,7 +283,43 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             } else if (step==11) {
                 shot(mc,"rotated");
             } else if (step==12) {
-                s.mouseClicked(mouse(s,416,259),false);
+                int n=wireStep++;
+                switch(n) {
+                    case 0 -> {
+                        if (s.rig.wired()) throw new AssertionError("New PC prewired");
+                        click(s,416,259);
+                    }
+                    case 1 -> wire(s,0,1);
+                    case 2 -> {
+                        if (s.rig.cables()!=0) throw new AssertionError("Wrong plug accepted");
+                        shot(mc,"wrong-port");
+                    }
+                    case 3,4,5,6,7,8,9 -> wire(s,n-3,n-3);
+                    case 10 -> {
+                        if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=45) throw new AssertionError("Loose cables "+s.rig.cables());
+                        shot(mc,"loose");
+                        click(s,249,59);
+                    }
+                    case 11 -> {
+                        if (s.rig.wired()) throw new AssertionError("Unplug");
+                        s.onClose();
+                    }
+                    case 12 -> {
+                        if (s.rig.cables()!=125) throw new AssertionError("Partial wiring lost "+s.rig.cables());
+                        click(s,280,43);
+                    }
+                    case 13 -> click(s,134,263);
+                    case 14,15,16,17 -> wire(s,n-14,n-14);
+                    case 18,19,20 -> click(s,120,67+(n-14)*27);
+                    case 21 -> {
+                        if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=0) throw new AssertionError("Ties");
+                        shot(mc,"managed");
+                        click(s,409,265);
+                    }
+                    case 22 -> shot(mc,"wired-tower");
+                    case 23 -> click(s,416,259);
+                }
+                if (n<23) return;
             } else {
                 if (!s.rig.empty()) throw new AssertionError("Bench still occupied");
                 s.onClose();
@@ -341,6 +384,8 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 var server=mc.getSingleplayerServer();
                 server.submit(()->ServiceWorld.checkSsd(server.getPlayerList().getPlayer(mc.player.getUUID()),site)).join();
             }
+            if (bay.cables()!=(127 | 15<<7 | 112<<14)) throw new AssertionError("Placed routes "+bay.cables());
+            System.out.println("TH-18 TH-19 incorrect port, unplug, partial reopen, rear routes, ties and placement passed");
             System.out.println("TH-17 F2 intake and F3 exhaust retained on placement");
             shot(mc,"placed");
         } else if (step<=29) {

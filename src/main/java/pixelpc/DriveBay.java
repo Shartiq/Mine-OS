@@ -46,7 +46,8 @@ public final class DriveBay extends BlockEntity {
         var state=getBlockState();
         getLevel().sendBlockUpdated(getBlockPos(),state,state,2);
     }
-    private int clientPaste;
+    private int clientPaste,clientCables;
+    public int cables() { return clientCables; }
     public int pasteMask() { return clientPaste; }
     public int visuals() { return visuals; }
     public int visibleFans() { return clientFans; }
@@ -56,6 +57,7 @@ public final class DriveBay extends BlockEntity {
         tag.putInt("DustStage",cooling.dustStage());
         tag.putInt("CaseFans",rig.fanMask());
         tag.putInt("PasteMask",rig.canMountCooler()?rig.pasteMask():0);
+        tag.putInt("Cables",rig.visibleCables());
         tag.putInt("AssemblyVisuals",rig.visuals());
         return tag;
     }
@@ -177,6 +179,7 @@ public final class DriveBay extends BlockEntity {
         dustStage=in.getIntOr("DustStage",cooling.dustStage());
         clientFans=in.getIntOr("CaseFans",0);
         clientPaste=in.getIntOr("PasteMask",0)&ThermalPaste.ALL;
+        clientCables=in.getIntOr("Cables",0);
         visuals=in.getIntOr("AssemblyVisuals",clientFans);
         restoreId(in.getStringOr("minebook_id",""));
         if (portableId!=null) heat.restore(in.getIntOr("Temperature",320),in.getLongOr("HeatTime",-1),in.getBooleanOr("Overheated",false),

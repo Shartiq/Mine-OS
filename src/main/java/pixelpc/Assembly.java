@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class Assembly {
     private Assembly() {}
-    public static final int UNDO=-1, FINISH=-2, REMOVE=-3, SYNC=-4, REMOVE_SSD=-5;
+    public static final int UNDO=-1, FINISH=-2, REMOVE=-3, SYNC=-4, REMOVE_SSD=-5, CABLE=-6;
     public record View(BlockPos pos,UUID revision,ItemContainerContents contents,String status) implements CustomPacketPayload {
         public static final Type<View> TYPE=new Type<>(Identifier.fromNamespaceAndPath("pixelpc","assembly_view"));
         static final StreamCodec<RegistryFriendlyByteBuf,View> CODEC=StreamCodec.composite(
@@ -136,11 +136,17 @@ public final class Assembly {
                 back=caseStep?rig.mountFan(mount,held,(encoded&8)!=0):rig.swapFan(mount,held);
             } else {
                 String issue=rig.insert(held);
+                if (issue.isEmpty() && fitting==Fitting.BOARD) rig.startWiring();
                 if (!issue.isEmpty()) { send(user,bay,issue); return; }
             }
             if (Rig.isSsd(held)) held.shrink(1);
             else if (!syringe) held.consume(1,user);
             inv.setChanged();
+        } else if (action.slot==CABLE) {
+            pending.remove(user);
+            if (action.mount<0 || !rig.connect(action.item,action.mount%8,action.mount/8)) {
+                send(user,bay,"changed"); return;
+            }
         } else {
             if (action.slot==UNDO) back=rig.undo();
             else if (action.slot==REMOVE_SSD) back=rig.takeSsd();
@@ -148,6 +154,9 @@ public final class Assembly {
             else if (action.slot==REMOVE && rig.mountAvailable(action.mount))
                 back=rig.swapFan(action.mount,ItemStack.EMPTY);
             if (back.isEmpty()) { send(user,bay,rig.hint()); return; }
+            if (action.slot==REMOVE && action.mount==Fan.CPU || action.slot==UNDO && Fan.model(back)>0)
+                rig.unplug(Cables.CPU);
+            if ((rig.fanMask()&0x7fff)==0) rig.unplug(Cables.SYS);
         }
         bay.revision=UUID.randomUUID();
         if (!back.isEmpty() && !user.addItem(back)) user.drop(back,false);

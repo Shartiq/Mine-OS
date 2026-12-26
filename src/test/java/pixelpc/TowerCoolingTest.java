@@ -71,21 +71,31 @@ public final class TowerCoolingTest {
         System.out.printf("TH-11 CPU: idle dry %d, fresh %d, dry %d, restored %d, GPU %d%n",
             idle.cpu(),fresh.cpu(),dry.cpu(),restored.cpu(),dry.gpu());
     }
-    private static int[] flowTest(int reversed) {
+    private static int[] flowTest(int reversed,int cables) {
         var c=new TowerCooling();
         c.configure(true,100);
         c.configure(false,100);
-        for (int i=0;i<60;i++) c.sample(PC,ARC,TowerCooling.Load.FULL,i*20,100,2,reversed);
+        for (int i=0;i<60;i++) c.sample(PC,ARC,TowerCooling.Load.FULL,i*20,100,2,reversed,cables);
         var s=TowerCooling.Status.read(c.wire(ARC,0));
         return new int[]{s.cpu(),s.gpu()};
     }
     public static void main(String[] args) {
-        var balanced=flowTest(0);
-        var intake=flowTest(7);
-        var exhaust=flowTest(24);
+        var balanced=flowTest(0,0);
+        var intake=flowTest(7,0);
+        var exhaust=flowTest(24,0);
         for (int i=0;i<2;i++) assert balanced[i]<intake[i] && balanced[i]<exhaust[i];
         System.out.printf("TH-17 CPU/GPU balanced %d/%d intake %d/%d exhaust %d/%d%n",
             balanced[0],balanced[1],intake[0],intake[1],exhaust[0],exhaust[1]);
+        int mask=Cables.ALL;
+        assert Cables.change(0,mask,0,1,0)==0;
+        assert Cables.change(0,mask,0,0,2)==0;
+        assert Cables.change(0,mask^32,5,5,1)==0;
+        var loose=flowTest(0,mask);
+        var rear=flowTest(0,mask|(mask<<Cables.REAR));
+        var tied=flowTest(0,mask|(mask<<Cables.TIE));
+        for (int i=0;i<2;i++) assert loose[i]>rear[i] && rear[i]==tied[i] && tied[i]==balanced[i];
+        System.out.printf("TH-19 CPU/GPU loose %d/%d rear %d/%d tied %d/%d%n",
+            loose[0],loose[1],rear[0],rear[1],tied[0],tied[1]);
         for (int chassis=0;chassis<3;chassis++) {
             int slots=(1<<Fan.count(chassis))-1;
             int recommended=TowerCooling.airflow(ARC,chassis,0);
