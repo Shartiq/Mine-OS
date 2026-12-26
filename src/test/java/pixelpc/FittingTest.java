@@ -1,0 +1,31 @@
+package pixelpc;
+
+public final class FittingTest {
+    private static int sequence(Fitting job,int... points) {
+        int state=0;
+        for (int i=0;i<points.length;i++) {
+            state=job.advance(state,points[i]);
+            assert job.progress(state)==i+1;
+        }
+        assert job.progress(state)==job.total() && job.seated(state);
+        for (int i=-1;i<=4;i++) assert job.advance(state,i)==state;
+        return state;
+    }
+    public static void main(String[] args) {
+        for (var job:new Fitting[]{Fitting.BOARD,Fitting.COOLER}) {
+            int full=sequence(job,0,0,0,3,3,3,1,2,1,2,1,2);
+            for (int i=0;i<4;i++) assert job.turns(full,i)==3;
+            assert job.advance(3,0)==3;
+        }
+        var cpu=Fitting.SOCKET;
+        assert cpu.advance(0,2)==0 && cpu.advance(1,0)==1 && cpu.advance(2,0)==2;
+        assert !cpu.seated(2) && cpu.seated(3);
+        sequence(cpu,0,1,2,0);
+        var ram=Fitting.MEMORY;
+        assert ram.advance(0,2)==0 && ram.advance(1,2)==1 && ram.advance(2,2)==2;
+        assert !ram.seated(3) && ram.seated(7);
+        sequence(ram,0,1,2,1,0);
+        sequence(ram,1,0,2,0,1);
+        System.out.println("TH-12 fasteners, key alignment and independent clips passed");
+    }
+}

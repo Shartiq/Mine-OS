@@ -49,6 +49,7 @@ class AssemblyScreen extends Screen {
     }
     void receive(Assembly.View view) {
         if (!pos.equals(view.pos())) return;
+        if (job!=null) endJob();
         revision=view.revision();
         rig=Rig.load(view.contents());
         notice=switch(view.status()) { case "open","" -> ""; default -> view.status(); };
@@ -97,11 +98,23 @@ class AssemblyScreen extends Screen {
         if (minecraft.player==null || minecraft.level==null || !minecraft.player.isAlive()
                 || !minecraft.player.isWithinBlockInteractionRange(pos,.5)
                 || !Assembly.bench(minecraft.level.getBlockState(pos))) { onClose(); return; }
-        if (waiting>0 && --waiting==0) notice="changed";
+        if (waiting>0 && --waiting==0) {
+            if (job!=null) endJob();
+            notice="changed";
+        }
         if (++ticks%20==0 && waiting==0) send(Assembly.SYNC,-1,ItemStack.EMPTY);
     }
     private void send(int slot,int mount,ItemStack stack) {
         if (waiting>0 || minecraft.getConnection()==null) return;
+        if (slot>=0) {
+            var fitting=Fitting.of(stack,mount);
+            if (fitting!=null) {
+                if (fitting==Fitting.COOLER && !rig.canMountCooler()) { notice="remove"; return; }
+                if (!rig.fits(stack)) { notice="changed"; return; }
+                beginJob(fitting,new Row(slot,stack.copy()));
+                return;
+            }
+        }
         if (slot!=Assembly.SYNC) waiting=80;
         ClientPlayNetworking.send(new Assembly.Action(pos,revision,slot,mount,BuiltInRegistries.ITEM.getId(stack.getItem())));
     }
@@ -206,12 +219,202 @@ class AssemblyScreen extends Screen {
         g.fill(x,y,x+w,y+1,c); g.fill(x,y+h-1,x+w,y+h,c);
         g.fill(x,y,x+1,y+h,c); g.fill(x+w-1,y,x+w,y+h,c);
     }
-    private float pixels() { return 146*zoom*(1-.49f*approach); }
-    private float lift() { return rig.empty() && dragged==null ? .34f : .039f+.22f*approach; }
+    // Preview-only fitting. Every mechanical step is replayed against the
+    // server's slot, item and bench revision before anything is consumed.
+    private Fitting job;
+    private Row part;
+    private Rig trial;
+    private int phase;
+    private float focusX,focusY,focusZ,focusZoom,turn,tilt,detailZoom;
+    private float blend,fromBlend,viewYaw,viewPitch,viewZoom=1,panX,panY;
+    private long transition;
+
+    private void beginJob(Fitting fitting,Row row) {
+        job=fitting;
+        part=row;
+        trial=job.preview(rig,row.stack);
+        phase=0;
+        rotate=false;
+        dragged=null;
+        turn=tilt=0;
+        detailZoom=1;
+        notice="";
+        int c=rig.chassis();
+        float dy=c==2?0:-.55f,dz=c==2?0:-.86f;
+        var cpu=Fan.mount(c,Fan.CPU);
+        switch (job) {
+            case BOARD -> focus(6.15f,9.48f+dy,11.15f+dz,1.98f);
+            case MEMORY -> focus(6.82f,10.87f+dy,(rig.size()==3?9.75f:9.06f)+dz,3.46f);
+            case SOCKET -> focus(6.5f,cpu.y(),cpu.z(),4.08f);
+            case COOLER -> focus(cpu.x(),cpu.y(),cpu.z(),4.38f);
+        }
+        fromBlend=blend;
+        transition=System.nanoTime();
+    }
+    private void focus(float x,float y,float z,float zoom) {
+        focusX=x; focusY=y; focusZ=z; focusZoom=zoom;
+    }
+    private void endJob() {
+        job=null;
+        trial=null;
+        part=null;
+        rotate=false;
+        fromBlend=blend;
+        transition=System.nanoTime();
+    }
+    private void camera(long now) {
+        float t=Math.min(1,(now-transition)/300_000_000f);
+        blend=fromBlend+((job==null?0:1)-fromBlend)*t*t*(3-2*t);
+        viewZoom=zoom+(focusZoom*detailZoom-zoom)*blend;
+        float delta=(float)Math.IEEEremainder(-Math.PI/2+turn-yaw,Math.PI*2);
+        viewYaw=yaw+delta*blend;
+        viewPitch=pitch+(.065f+tilt-pitch)*blend;
+        var center=new Vector3f(focusX-8,focusY-8,focusZ-8).rotateY(viewYaw).rotateX(viewPitch);
+        panX=-center.x*blend/16;
+        panY=-center.y*blend/16;
+    }
+    private Target control(int i) {
+        float u=0,v=0;
+        if (job.screws()) {
+            u=(i%2==0?-1:1)*(job==Fitting.BOARD?3.04f:1.22f);
+            v=(i<2?1:-1)*(job==Fitting.BOARD?3.72f:1.22f);
+        } else if (job==Fitting.SOCKET && i==0) {
+            u=1.68f; v=phase==0?1.04f:-.92f;
+        } else if (job==Fitting.MEMORY && i!=2) v=i==0?1.98f:-1.98f;
+        return project(focusX,focusY+v,focusZ-u,i);
+    }
+    private int controlAt(int x,int y) {
+        if (!viewport(x,y) || blend<.94f) return -1;
+        for (int i=0;i<4;i++) {
+            if (job.advance(phase,i)==phase) continue;
+            var c=control(i);
+            int radius=job==Fitting.SOCKET && i>0?34:13;
+            if (job==Fitting.MEMORY && i==2) {
+                if (Math.abs(x-c.x)<=14 && Math.abs(y-c.y)<=42) return i;
+            } else if (Math.abs(x-c.x)<=radius && Math.abs(y-c.y)<=radius) return i;
+        }
+        return -1;
+    }
+    private boolean operate(int x,int y) {
+        int point=controlAt(x,y);
+        if (point<0 || waiting>0 || minecraft.getConnection()==null) return false;
+        int code=(phase==0?Assembly.START:Assembly.STEP)+point;
+        phase=job.advance(phase,point);
+        ClientPlayNetworking.send(new Assembly.Action(pos,revision,part.slot,code,BuiltInRegistries.ITEM.getId(part.stack.getItem())));
+        if (job.progress(phase)==job.total()) waiting=80;
+        return true;
+    }
+    private String instruction() {
+        if (job.screws()) return "tighten";
+        if (job==Fitting.SOCKET) return switch(phase) {
+            case 0 -> "liftLever";
+            case 1 -> "align";
+            case 2 -> "seatCpu";
+            default -> "lockLever";
+        };
+        return phase<3?"openClips":phase==3?"seatRam":"lockClips";
+    }
+    private void renderJob(GuiGraphicsExtractor g,int x,int y) {
+        int done=job.progress(phase),total=job.total(),hover=controlAt(x,y);
+        int green=0xff77d7ab;
+        caption(g,ui("mount"),9,43,125,.68f,DIM,true,false);
+        caption(g,title(part.stack),9,62,126,.95f,INK,true,false);
+        g.fill(9,80,136,152,BG);
+        g.pose().pushMatrix();
+        g.pose().translate(47,91).scale(3.2f,3.2f);
+        g.item(part.stack,0,0);
+        g.pose().popMatrix();
+        caption(g,ui(job.screws()?"driver":job==Fitting.SOCKET?"socket":"clips"),9,166,125,.88f,AMBER,true,false);
+        caption(g,ui("steps"),9,189,82,.7f,DIM,false,false);
+        caption(g,done+" / "+total,90,189,45,.72f,INK,true,true);
+        for(int i=0;i<total;i++) g.fill(9+127*i/total,204,7+127*(i+1)/total,209,i<done?green:LINE);
+        caption(g,ui("look"),9,227,125,.65f,DIM,false,false);
+        caption(g,waiting>0?"...":ui(instruction()),157,233,322,.85f,AMBER,true,false);
+        g.fill(0,250,W,251,LINE);
+        caption(g,ui("reserve"),10,262,355,.72f,DIM,false,false);
+        g.fill(377,255,484,276,LINE);
+        centered(g,ui("cancel"),377,261,107,INK);
+        outline(g,0,0,W,H,LINE);
+        if (blend<.94f) return;
+        g.enableScissor(LEFT,TOP,W,TOP+VH);
+        if (job.screws()) {
+            for (int i=0;i<4;i++) {
+                var p=control(i);
+                int count=job.turns(phase,i),c=count==3?green:AMBER;
+                int r=9-count;
+                g.fill(p.x-r,p.y-r,p.x+r,p.y+r,0xff242b31);
+                outline(g,p.x-r,p.y-r,r*2,r*2,i==hover?INK:c);
+                g.pose().pushMatrix();
+                g.pose().translate(p.x,p.y).rotate(count*.53f);
+                g.fill(-4,-1,4,1,c);
+                g.fill(-1,-4,1,4,c);
+                g.pose().popMatrix();
+                for (int n=0;n<3;n++) g.fill(p.x-7+5*n,p.y+11,p.x-3+5*n,p.y+13,n<count?green:LINE);
+            }
+            if (hover>=0) {
+                var p=control(hover);
+                g.pose().pushMatrix();
+                g.pose().translate(p.x,p.y).rotate(p.y<TOP+45?1.04f:.72f);
+                g.fill(-2,-25,2,-1,0xff889aa7);
+                g.fill(-1,-25,0,-2,INK);
+                g.fill(-5,-49,5,-23,BG);
+                g.fill(-4,-47,4,-26,AMBER);
+                g.fill(-2,-45,1,-30,0xff84431a);
+                int grip=job.turns(phase,hover)-1;
+                g.fill(grip-1,-44,grip+1,-31,0xffffd4a2);
+                g.pose().popMatrix();
+            }
+        } else if (job==Fitting.SOCKET) {
+            var p=control(0);
+            int base=control(2).y+47;
+            g.fill(p.x-3,p.y,p.x+3,base,0xff8797a5);
+            g.fill(p.x-2,p.y,p.x,base,INK);
+            g.fill(p.x-7,p.y-6,p.x+7,p.y+6,hover==0?INK:phase==1 || phase==2?DIM:AMBER);
+            if (phase==1 || phase==2) {
+                var center=control(2);
+                g.pose().pushMatrix();
+                g.pose().translate(center.x,center.y);
+                outline(g,-38,-38,76,76,AMBER);
+                for (int k=0;k<9;k++) g.fill(-37,-37+k,-28-k,-36+k,AMBER);
+                if (phase==1) g.pose().rotate(1.5708f);
+                g.fill(-28,-28,28,28,0xff175851);
+                outline(g,-28,-28,56,56,hover>0?INK:green);
+                g.fill(-19,-19,19,19,0xffa8b6c1);
+                g.fill(-17,-17,17,17,0xff647483);
+                for (int k=0;k<8;k++) g.fill(-26,-26+k,-18-k,-25+k,AMBER);
+                if (phase==1) g.pose().rotate(-1.5708f);
+                centered(g,phase==1?"90°":"CPU",-18,-4,36,INK);
+                g.pose().popMatrix();
+            }
+        } else {
+            var p=control(2);
+            for (int i=0;i<2;i++) {
+                var end=control(i);
+                boolean closed=(phase&(8<<i))!=0;
+                boolean open=(phase&(1<<i))!=0 && !closed;
+                int c=closed?green:hover==i?INK:open && phase<7?DIM:AMBER;
+                int cy=end.y+(open?(i==0?-5:5):0);
+                g.fill(end.x-10,cy-6,end.x+10,cy+6,BG);
+                outline(g,end.x-10,cy-6,20,12,c);
+                if (open) {
+                    g.fill(end.x-7,cy-3,end.x-4,cy+3,c);
+                    g.fill(end.x+4,cy-3,end.x+7,cy+3,c);
+                } else g.fill(end.x-6,cy-2,end.x+6,cy+2,c);
+            }
+            if (!job.seated(phase)) {
+                g.fill(p.x-6,p.y-45,p.x+6,p.y+45,0xad121a24);
+                outline(g,p.x-6,p.y-45,12,90,phase==3?AMBER:DIM);
+                if (phase==3) centered(g,"+",p.x-10,p.y-4,20,AMBER);
+            }
+        }
+        g.disableScissor();
+    }
+    private float pixels() { return 146*viewZoom*(1-.49f*approach); }
+    private float lift() { return rig.empty() && dragged==null ? .34f : (.039f+.22f*approach)*(1-blend)+panY; }
     private record Target(int x,int y,int fan) {}
     private Target project(float x,float y,float z,int fan) {
-        var p=new Vector3f(x-8,y-8,z-8).rotateY(yaw).rotateX(pitch).mul(pixels()/16);
-        return new Target(Math.round(LEFT+VW*.5f+p.x),Math.round(TOP+VH*.5f-p.y-pixels()*lift()),fan);
+        var p=new Vector3f(x-8,y-8,z-8).rotateY(viewYaw).rotateX(viewPitch).mul(pixels()/16);
+        return new Target(Math.round(LEFT+VW*.5f+p.x+pixels()*panX),Math.round(TOP+VH*.5f-p.y-pixels()*lift()),fan);
     }
     private List<Target> targets(Row row) {
         if (row==null) return List.of();
@@ -260,13 +463,13 @@ class AssemblyScreen extends Screen {
     }
     private void preview(GuiGraphicsExtractor g,float s) {
         int x=Math.round((width-W*s)/2+LEFT*s),y=Math.round((height-H*s)/2+TOP*s);
-        Rig show=rig;
+        Rig show=job!=null && job.seated(phase)?trial:rig;
         if (rig.empty() && dragged!=null) {
             show=new Rig();
             show.insert(dragged.stack);
         }
         var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),pixels()*s,
-            yaw,pitch,Assembly.preview(show),show.chassis(),show.visuals(),lift());
+            viewYaw,viewPitch,Assembly.preview(show),show.chassis(),show.visuals(),lift(),panX);
         ((AssemblyGuiAccess)g).pixelpc$assemblyGui().addPicturesInPictureState(frame);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float dt) {
@@ -285,6 +488,7 @@ class AssemblyScreen extends Screen {
         g.fill(LEFT,TOP,W,TOP+VH,BG);
         for (int i=LEFT+6;i<W;i+=10) for (int j=TOP+6;j<TOP+VH;j+=10)
             g.fill(i,j,i+1,j+1,0xff30343a);
+        camera(now);
         preview(g,s);
         for (int i=0;i<3;i++) g.fill(8+5*i,i==1?8:i==0?12:10,11+5*i,21,AMBER);
         caption(g,ui("title"),29,10,56,.89f,INK,true,false);
@@ -296,6 +500,11 @@ class AssemblyScreen extends Screen {
         centered(g,"×",460,10,22,hit(x,y,460,5,22,21)?RED:INK);
         g.fill(0,29,W,30,LINE);
         g.fill(LEFT-1,30,LEFT,250,LINE);
+        if (job!=null) {
+            renderJob(g,x,y);
+            g.pose().popMatrix();
+            return;
+        }
         sidebar(g,focus,x,y);
         centered(g,tr("reset"),183,39,51,hit(x,y,183,32,51,21)?AMBER:DIM);
         g.fill(406,34,485,52,CARD);
@@ -359,6 +568,13 @@ class AssemblyScreen extends Screen {
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
         int x=sx(e.x()),y=sy(e.y());
+        if (job!=null) {
+            if (waiting>0) return true;
+            if (e.button()==1 || hit(x,y,377,255,107,21)) { endJob(); return true; }
+            if (hit(x,y,460,5,22,21)) { onClose(); return true; }
+            if (e.button()==0 && !operate(x,y) && viewport(x,y)) rotate=true;
+            return true;
+        }
         if (e.button()==1 && rig.needsPaste() && waiting==0 && viewport(x,y)) {
             for (int i=0;i<36;i++) if (Rig.syringe(inventory(i))) {
                 var row=new Row(i,inventory(i));
@@ -398,7 +614,10 @@ class AssemblyScreen extends Screen {
         return true;
     }
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
-        if (rotate) {
+        if (rotate && job!=null) {
+            turn=Math.clamp(turn+(float)(dx/scale()*.009),-.52f,.52f);
+            tilt=Math.clamp(tilt+(float)(dy/scale()*.009),-.38f,.38f);
+        } else if (rotate) {
             yaw+=(float)(dx/scale()*.016);
             pitch=Math.clamp(pitch+(float)(dy/scale()*.016),-1.48f,1.48f);
         }
@@ -418,6 +637,11 @@ class AssemblyScreen extends Screen {
         return true;
     }
     @Override public boolean mouseScrolled(double x,double y,double h,double v) {
+        if (job!=null) {
+            if (job.screws() && v!=0 && operate(sx(x),sy(y))) return true;
+            if (viewport(sx(x),sy(y))) detailZoom=Math.clamp((float)(detailZoom*Math.pow(1.1,v)),.68f,1.12f);
+            return true;
+        }
         if (viewport(sx(x),sy(y))) zoom=Math.clamp((float)(zoom*Math.pow(1.14,v)),.55f,2.4f);
         else {
             offset=Math.clamp(offset-(int)Math.signum(v),0,Math.max(0,rows.size()-VISIBLE));

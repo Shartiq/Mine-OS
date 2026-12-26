@@ -36,6 +36,11 @@ public final class Assembly {
             ByteBufCodecs.INT,Action::slot,ByteBufCodecs.INT,Action::mount,ByteBufCodecs.INT,Action::item,Action::new);
         public Type<Action> type() { return TYPE; }
     }
+    // Mounts 0..5 are ordinary fan slots. 100..103 encode individual
+    // fastening actions and 104..107 start a new sequence.
+    public static final int STEP=100, START=104;
+    private record Pending(UUID revision,int slot,int item,int state) {}
+    private static final java.util.Map<ServerPlayer,Pending> pending=new java.util.WeakHashMap<>();
     static void register() {
         PayloadTypeRegistry.clientboundPlay().register(View.TYPE,View.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Action.TYPE,Action.CODEC);
@@ -67,6 +72,7 @@ public final class Assembly {
     }
     static void open(ServerPlayer user,BlockPos pos) {
         var bay=nearby(user,pos);
+        pending.remove(user);
         if (bay!=null) send(user,bay,"open");
     }
     private static void send(ServerPlayer user,DriveBay bay,String status) {
@@ -86,12 +92,31 @@ public final class Assembly {
             if (held.isEmpty() || BuiltInRegistries.ITEM.getId(held.getItem())!=action.item) {
                 send(user,bay,"changed"); return;
             }
+            boolean step=action.mount>=STEP && action.mount<START+4;
+            int mount=step?Fan.CPU:action.mount;
+            var fitting=Fitting.of(held,mount);
+            if (step || fitting!=null) {
+                var previous=pending.remove(user);
+                boolean start=action.mount>=START;
+                if (!step || fitting==null || !rig.fits(held) || fitting==Fitting.COOLER && !rig.canMountCooler()
+                        || !start && (previous==null || !previous.revision.equals(bay.revision)
+                            || previous.slot!=action.slot || previous.item!=action.item)) {
+                    send(user,bay,"changed"); return;
+                }
+                int state=start?0:previous.state;
+                int next=fitting.advance(state,action.mount-(start?START:STEP));
+                if (next==state) { send(user,bay,"changed"); return; }
+                if (fitting.progress(next)<fitting.total()) {
+                    pending.put(user,new Pending(bay.revision,action.slot,action.item,next));
+                    return;
+                }
+            }
             if (Fan.model(held)!=0) {
-                if (!rig.mountAvailable(action.mount)) { send(user,bay,"case"); return; }
-                if (action.mount==Fan.CPU && !rig.canMountCooler()) {
+                if (!rig.mountAvailable(mount)) { send(user,bay,"case"); return; }
+                if (mount==Fan.CPU && !rig.canMountCooler()) {
                     send(user,bay,"remove"); return;
                 }
-                back=rig.swapFan(action.mount,held);
+                back=rig.swapFan(mount,held);
             } else {
                 String issue=rig.insert(held);
                 if (!issue.isEmpty()) { send(user,bay,issue); return; }

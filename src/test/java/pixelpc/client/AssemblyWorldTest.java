@@ -44,6 +44,59 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
         });
     }
+    private int fitting,elapsed;
+    private boolean cancelled;
+    private void click(AssemblyScreen screen,int x,int y) {
+        var e=mouse(screen,x,y);
+        screen.mouseClicked(e,false);
+        screen.mouseReleased(e);
+    }
+    private void fit(Minecraft mc,AssemblyScreen screen) {
+        ++elapsed;
+        if (elapsed<12) return;
+        if (fitting==2 && !cancelled) {
+            if (elapsed==12) {
+                click(screen,264,60);
+                click(screen,426,264);
+            }
+            if (elapsed==23) {
+                if (screen.rig.size()!=1 || mc.player.getInventory().getItem(10).isEmpty())
+                    throw new AssertionError("Cancellation consumed the board");
+                click(screen,420,264);
+                cancelled=true;
+                elapsed=0;
+            }
+            return;
+        }
+        int action=(elapsed-12)/4;
+        boolean screws=fitting==2 || fitting==7;
+        int count=screws?4:fitting==3?4:5;
+        if (action>=count) {
+            if (elapsed>=12+count*4+10) {
+                if (fitting==7?!screen.rig.canFinish():screen.rig.size()!=fitting)
+                    throw new AssertionError("Unfinished operation "+fitting+" size "+screen.rig.size());
+                fitting=elapsed=0;
+            }
+            return;
+        }
+        if (elapsed%4!=0) return;
+        shot(mc,"fit-"+fitting+"-"+action);
+        if (screws) {
+            int x=319+(action%2==0?-1:1)*(fitting==2?55:49);
+            int y=127+(action<2?-1:1)*(fitting==2?67:49);
+            var point=mouse(screen,x,y);
+            for (int i=0;i<3;i++) {
+                if (action%2==0) screen.mouseScrolled(point.x(),point.y(),0,1);
+                else click(screen,x,y);
+            }
+        } else if (fitting==3) {
+            if (action==0 || action==3) click(screen,382,action==0?89:162);
+            else click(screen,319,127);
+        } else {
+            click(screen,319,switch(action){ case 0,4 -> 65; case 1,3 -> 190; default -> 127; });
+        }
+    }
+
     private void tick(Minecraft mc) {
         if (!started && mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
             started=true;
@@ -72,6 +125,11 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             mc.player.setYRot(0);
             mc.player.setXRot(4);
         }
+        if (fitting!=0) {
+            if (!(mc.screen instanceof AssemblyScreen screen)) throw new AssertionError("Lost workshop");
+            fit(mc,screen);
+            return;
+        }
         if (++ticks>600) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
         if (step==10 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
             shot(mc,"mounts");
@@ -81,6 +139,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             shot(mc,"selection");
             s.mouseClicked(mouse(s,420,264),false);
             s.mouseReleased(mouse(s,420,264));
+            fitting=7;
         }
         if (ticks%9!=0) return;
         if (step==0) {
@@ -110,6 +169,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 } else s.mouseClicked(mouse(s,53,89),false);
                 s.mouseDragged(mouse(s,p[0],p[1]),-100,35);
                 if (step!=9) s.mouseReleased(mouse(s,p[0],p[1]));
+                if (step>=2 && step<=5) fitting=step;
             } else if (step==10) {
                 shot(mc,"assembled");
                 if (s.rig.dryCooler()!=DRY || !s.rig.canFinish() || s.rig.memory()!=32 || s.rig.fanMask()!=(136 | 5<<15)) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());
@@ -179,7 +239,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 server.execute(()->ServiceWorld.run(server.getPlayerList().getPlayer(id),center,tower,action));
             }
         } else {
-            try { Files.writeString(out.resolve("done.txt"),"Survival paste, assembly, fan mounts, placement, all panels and brush cleaning passed"); }
+            try { Files.writeString(out.resolve("done.txt"),"Survival screws, socket, RAM clips, paste, assembly, fan mounts, placement, all panels and brush cleaning passed"); }
             catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
             mc.stop();
         }

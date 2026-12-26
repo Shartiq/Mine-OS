@@ -31,7 +31,7 @@ import pixelpc.*;
 
 final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.Frame> {
     record Frame(int x0,int y0,int x1,int y1,float scale,float yaw,float pitch,
-                 BlockState model,int chassis,int fans,float lift) implements PictureInPictureRenderState {
+                 BlockState model,int chassis,int fans,float lift,float pan) implements PictureInPictureRenderState {
         public ScreenRectangle scissorArea() { return null; }
         public ScreenRectangle bounds() { return new ScreenRectangle(x0,y0,x1-x0,y1-y0); }
     }
@@ -62,7 +62,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         mc.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
         pose.pushPose();
         pose.scale(1,-1,-1);
-        pose.translate(0,frame.lift,0);
+        pose.translate(frame.pan,frame.lift,0);
         pose.mulPose(Axis.XP.rotation(frame.pitch));
         var parts=new ArrayList<BlockStateModelPart>();
         mc.getModelManager().getBlockStateModelSet().get(frame.model).collectParts(RandomSource.create(42),parts);
