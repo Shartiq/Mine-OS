@@ -259,8 +259,14 @@ public class Hardware extends HorizontalDirectionalBlock {
             hint(user,rig.needsPaste()?"paste":"cooler");
         } else if (!rig.fan(Fan.CPU).isEmpty()) hint(user,"removeCooler");
         else if (Rig.syringe(stack)) {
-            if (rig.insert(stack).isEmpty()) {
-                stack.consume(1,user);
+            // Outside the bench, distribute available doses across the corners.
+            int mask=0,left=ThermalPaste.remaining(stack);
+            for (int i:new int[]{0,8,2,6}) if (left>0 && (rig.pasteMask()&(1<<i))==0) {
+                mask|=1<<i;
+                left--;
+            }
+            if (rig.applyPaste(mask,ThermalPaste.remaining(stack))) {
+                ThermalPaste.spend(stack,Integer.bitCount(mask),user);
                 bay.cooling.service("repaste",level.getGameTime());
             }
             hint(user,"pasted");

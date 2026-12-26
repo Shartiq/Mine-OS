@@ -1,10 +1,16 @@
-# Mine-OS · Pixel PC 0.84.0
+# Mine-OS · Pixel PC 0.85.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
 ![Mine-OS desktop preview](docs/desktop.png)
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
+
+## What's new in 0.85.0
+
+Right-click the CPU at the assembly bench with a syringe in your inventory. Choose any of the nine points. Click again to undo a selection, then press **Apply paste**. Green outlines mark existing drops. Right-click the CPU again to add more before attaching the cooler.
+
+The syringe holds 16 doses. Each selected point costs one dose in survival. Four corner drops give full coverage for four builds. The preview estimates final coverage. Watch the drops spread as you tighten the cooler. Incomplete coverage increases CPU temperature under load. Without a bench, using a syringe on an exposed CPU automatically fills up to four corner points.
 
 ## What's new in 0.84.0
 
@@ -16,7 +22,7 @@ Select a part and press **Install**, or drag it onto its mount. The camera moves
 
 ## What's new in 0.83.0
 
-Install a CPU on the assembly bench with a thermal paste syringe in your inventory. Right-click the highlighted CPU or press **Apply paste**. One dose leaves a grey spot. Fit the cooler under **Fans**. You can skip the paste and install the cooler directly. BIOS reports missing paste. The CPU runs hotter, throttles at 85 °C and shuts down at 100 °C. Removing the cooler clears the paste, so apply a fresh dose to restore normal cooling.
+Install a CPU on the assembly bench with a thermal paste syringe in your inventory. Right-click the highlighted CPU or press **Apply paste**. Select the desired points and confirm. Fit the cooler under **Fans**. You can skip the paste and install the cooler directly. BIOS reports missing paste. The CPU runs hotter, throttles at 85 °C and shuts down at 100 °C. Removing the cooler clears the paste, so apply a fresh dose to restore normal cooling.
 
 Power off the tower and Shift + right-click its side panel with an empty hand. Use a vanilla brush to remove dust. To replace paste, right-click with an empty hand to remove the cooler, then use the syringe and the fan. Shift + right-click the same side to close. Use another face to eject a disk.
 
@@ -219,7 +225,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.84.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.85.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -475,7 +481,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.84.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.85.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

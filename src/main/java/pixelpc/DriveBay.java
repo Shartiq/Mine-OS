@@ -46,6 +46,8 @@ public final class DriveBay extends BlockEntity {
         var state=getBlockState();
         getLevel().sendBlockUpdated(getBlockPos(),state,state,2);
     }
+    private int clientPaste;
+    public int pasteMask() { return clientPaste; }
     public int visuals() { return visuals; }
     public int visibleFans() { return clientFans; }
     @Override public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
@@ -53,6 +55,7 @@ public final class DriveBay extends BlockEntity {
         tag.putInt("FanDuty",speeds);
         tag.putInt("DustStage",cooling.dustStage());
         tag.putInt("CaseFans",rig.fanMask());
+        tag.putInt("PasteMask",rig.canMountCooler()?rig.pasteMask():0);
         tag.putInt("AssemblyVisuals",rig.visuals());
         return tag;
     }
@@ -173,6 +176,7 @@ public final class DriveBay extends BlockEntity {
         speeds=in.getIntOr("FanDuty",30030);
         dustStage=in.getIntOr("DustStage",cooling.dustStage());
         clientFans=in.getIntOr("CaseFans",0);
+        clientPaste=in.getIntOr("PasteMask",0)&ThermalPaste.ALL;
         visuals=in.getIntOr("AssemblyVisuals",clientFans);
         restoreId(in.getStringOr("minebook_id",""));
         if (portableId!=null) heat.restore(in.getIntOr("Temperature",320),in.getLongOr("HeatTime",-1),in.getBooleanOr("Overheated",false),

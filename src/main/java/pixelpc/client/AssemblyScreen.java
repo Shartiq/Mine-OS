@@ -107,6 +107,10 @@ class AssemblyScreen extends Screen {
     private void send(int slot,int mount,ItemStack stack) {
         if (waiting>0 || minecraft.getConnection()==null) return;
         if (slot>=0) {
+            if (Rig.syringe(stack) && rig.canMountCooler()) {
+                beginJob(Fitting.DOTS,new Row(slot,stack.copy()));
+                return;
+            }
             var fitting=Fitting.of(stack,mount);
             if (fitting!=null) {
                 if (fitting==Fitting.COOLER && !rig.canMountCooler()) { notice="remove"; return; }
@@ -195,7 +199,7 @@ class AssemblyScreen extends Screen {
             g.pose().popMatrix();
             String[] name=row.stack.getHoverName().getString().split(" · ",2);
             String detail=name.length>1?name[1].replace("mm",ui("mm"))+" · ":"";
-            detail+=row.stack.getCount()+" "+ui("units");
+            detail+=Rig.syringe(row.stack)?ui("doses")+" "+ThermalPaste.remaining(row.stack)+"/"+ThermalPaste.CAPACITY:row.stack.getCount()+" "+ui("units");
             if (showBuild && row.slot>=6) detail=(row.slot==6+Fan.CPU?"CPU":"F"+(row.slot-5))+" · "+detail;
             caption(g,title(row.stack),39,top+7,82,.73f,INK,true,false);
             caption(g,detail,39,top+19,83,.61f,DIM,false,false);
@@ -227,12 +231,15 @@ class AssemblyScreen extends Screen {
     private int phase;
     private float focusX,focusY,focusZ,focusZoom,turn,tilt,detailZoom;
     private float blend,fromBlend,viewYaw,viewPitch,viewZoom=1,panX,panY;
-    private long transition;
+    private long transition,lastTurn;
+    private float pressure;
 
     private void beginJob(Fitting fitting,Row row) {
         job=fitting;
         part=row;
-        trial=job.preview(rig,row.stack);
+        trial=job==Fitting.DOTS?rig:job.preview(rig,row.stack);
+        pressure=0;
+        lastTurn=System.nanoTime();
         phase=0;
         rotate=false;
         dragged=null;
@@ -243,6 +250,7 @@ class AssemblyScreen extends Screen {
         float dy=c==2?0:-.55f,dz=c==2?0:-.86f;
         var cpu=Fan.mount(c,Fan.CPU);
         switch (job) {
+            case DOTS -> focus(7.34f,cpu.y(),cpu.z(),6.5f);
             case BOARD -> focus(6.15f,9.48f+dy,11.15f+dz,1.98f);
             case MEMORY -> focus(6.82f,10.87f+dy,(rig.size()==3?9.75f:9.06f)+dz,3.46f);
             case SOCKET -> focus(6.5f,cpu.y(),cpu.z(),4.08f);
@@ -314,7 +322,88 @@ class AssemblyScreen extends Screen {
         };
         return phase<3?"openClips":phase==3?"seatRam":"lockClips";
     }
+    private static final int CX=LEFT+VW/2, CY=TOP+VH/2;
+    private int dotAt(int x,int y) {
+        for (int i=0;i<9;i++) {
+            int dx=x-(CX+4*(ThermalPaste.x(i)-18)),dy=y-(CY+4*(ThermalPaste.y(i)-18));
+            if (Math.abs(dx)<=16 && Math.abs(dy)<=16) return 1<<i;
+        }
+        return 0;
+    }
+    private void pasteClick(int x,int y) {
+        if (blend<.94f) return;
+        if (phase!=0 && hit(x,y,265,255,107,21)) {
+            waiting=80;
+            ClientPlayNetworking.send(new Assembly.Action(pos,revision,part.slot,Assembly.PASTE+phase,
+                BuiltInRegistries.ITEM.getId(part.stack.getItem())));
+            return;
+        }
+        int bit=dotAt(x,y);
+        if ((rig.pasteMask()&bit)!=0) return;
+        if ((phase&bit)!=0 || Integer.bitCount(phase)<ThermalPaste.remaining(part.stack)) phase^=bit;
+    }
+    private void renderPaste(GuiGraphicsExtractor g,int x,int y) {
+        int left=ThermalPaste.remaining(part.stack)-Integer.bitCount(phase);
+        int mask=rig.pasteMask()|phase,percent=ThermalPaste.coverage(mask);
+        caption(g,ui("mount"),9,43,125,.68f,DIM,true,false);
+        caption(g,tr("pasteTitle"),9,62,126,.98f,INK,true,false);
+        g.fill(9,80,136,147,BG);
+        g.pose().pushMatrix();
+        g.pose().translate(47,88).scale(3.2f,3.2f);
+        g.item(part.stack,0,0);
+        g.pose().popMatrix();
+        caption(g,ui("doses"),9,156,75,.82f,DIM,false,false);
+        caption(g,left+" / "+ThermalPaste.CAPACITY,85,156,50,.82f,INK,true,true);
+        for (int i=0;i<ThermalPaste.CAPACITY;i++)
+            g.fill(9+8*i,171,15+8*i,179,i<left?AMBER:i<ThermalPaste.remaining(part.stack)?0xff80502c:LINE);
+        caption(g,ui("spread"),9,193,126,.75f,DIM,false,false);
+        caption(g,percent+"%",9,209,125,1.25f,percent==100?0xff77d7ab:INK,true,false);
+        caption(g,ui("pickDots"),157,233,323,.84f,AMBER,true,false);
+        g.fill(0,250,W,251,LINE);
+        caption(g,ui(left==0?"emptyDose":"undoDose"),10,262,247,.74f,DIM,false,false);
+        g.fill(265,255,372,276,phase==0?LINE:AMBER);
+        centered(g,tr("applyPaste"),265,261,107,phase==0?DIM:BG);
+        g.fill(377,255,484,276,LINE);
+        centered(g,ui("cancel"),377,261,107,INK);
+        outline(g,0,0,W,H,LINE);
+        if (blend<.94f) return;
+        contact(g,mask,3,4);
+        int hover=dotAt(x,y);
+        for (int i=0;i<9;i++) {
+            int bit=1<<i,u=CX+(ThermalPaste.x(i)-18)*4,v=CY+(ThermalPaste.y(i)-18)*4;
+            if ((mask&bit)==0) {
+                g.fill(u-5,v-1,u+6,v+1,0xff515d68);
+                g.fill(u-1,v-5,u+1,v+6,0xff515d68);
+            }
+            if (hover==bit || (mask&bit)!=0)
+                outline(g,u-15,v-15,31,31,(rig.pasteMask()&bit)!=0?0xff79e6c5:hover==bit?INK:AMBER);
+        }
+    }
+    // Draw contiguous scanline runs, using the same distance field as the thermal model.
+    private int contact(GuiGraphicsExtractor g,int mask,float radius,int scale) {
+        int covered=0;
+        int l=CX-18*scale,t=CY-18*scale;
+        g.fill(l-4,t-4,CX+18*scale+4,CY+18*scale+4,0xff33434b);
+        outline(g,l-3,t-3,36*scale+6,36*scale+6,0xffc9d6d9);
+        for (int y=0;y<36;y++) {
+            int start=0,color=0;
+            for (int x=0;x<=36;x++) {
+                int d=ThermalPaste.distanceSquared(mask,x,y);
+                if (x<36 && d<=radius*radius) covered++;
+                int next=x==36?0:d>radius*radius?0xff8f9da6+y/5*0x010101:
+                    d>(radius-1)*(radius-1)?0xff646975:d<=radius*radius/3?0xffe8e8ed:0xffc6c7cf;
+                if (next!=color) {
+                    if (x>start) g.fill(l+start*scale,t+y*scale,l+x*scale,t+(y+1)*scale,color);
+                    color=next;
+                    start=x;
+                }
+            }
+        }
+        return covered*100/(36*36);
+    }
+
     private void renderJob(GuiGraphicsExtractor g,int x,int y) {
+        if (job==Fitting.DOTS) { renderPaste(g,x,y); return; }
         int done=job.progress(phase),total=job.total(),hover=controlAt(x,y);
         int green=0xff77d7ab;
         caption(g,ui("mount"),9,43,125,.68f,DIM,true,false);
@@ -328,7 +417,7 @@ class AssemblyScreen extends Screen {
         caption(g,ui("steps"),9,189,82,.7f,DIM,false,false);
         caption(g,done+" / "+total,90,189,45,.72f,INK,true,true);
         for(int i=0;i<total;i++) g.fill(9+127*i/total,204,7+127*(i+1)/total,209,i<done?green:LINE);
-        caption(g,ui("look"),9,227,125,.65f,DIM,false,false);
+        if (job!=Fitting.COOLER || rig.pasteMask()==0) caption(g,ui("look"),9,227,125,.65f,DIM,false,false);
         caption(g,waiting>0?"...":ui(instruction()),157,233,322,.85f,AMBER,true,false);
         g.fill(0,250,W,251,LINE);
         caption(g,ui("reserve"),10,262,355,.72f,DIM,false,false);
@@ -336,6 +425,17 @@ class AssemblyScreen extends Screen {
         centered(g,ui("cancel"),377,261,107,INK);
         outline(g,0,0,W,H,LINE);
         if (blend<.94f) return;
+        if (job==Fitting.COOLER && rig.pasteMask()!=0) {
+            // Cutaway under the fan. Interpolate the contact radius between turns.
+            long now=System.nanoTime();
+            pressure=Math.min(done,pressure+(now-lastTurn)/46_000_000f);
+            lastTurn=now;
+            g.pose().pushMatrix();
+            g.pose().translate(CX,CY).scale(detailZoom,detailZoom).translate(-CX,-CY);
+            int covered=contact(g,rig.pasteMask(),Math.min(ThermalPaste.RADIUS,3+pressure),2);
+            g.pose().popMatrix();
+            caption(g,ui("spread")+" "+covered+"%",9,227,126,.7f,INK,false,false);
+        }
         g.enableScissor(LEFT,TOP,W,TOP+VH);
         if (job.screws()) {
             for (int i=0;i<4;i++) {
@@ -469,7 +569,7 @@ class AssemblyScreen extends Screen {
             show.insert(dragged.stack);
         }
         var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),pixels()*s,
-            viewYaw,viewPitch,Assembly.preview(show),show.chassis(),show.visuals(),lift(),panX);
+            viewYaw,viewPitch,Assembly.preview(show),show.chassis(),show.visuals(),show.canMountCooler()?show.pasteMask():0,lift(),panX);
         ((AssemblyGuiAccess)g).pixelpc$assemblyGui().addPicturesInPictureState(frame);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float dt) {
@@ -539,7 +639,7 @@ class AssemblyScreen extends Screen {
         if (rig.empty() && notice.isEmpty() && waiting==0) status=tr("case");
         if (rig.ready() && !rig.canFinish() && waiting==0 && notice.isEmpty()) status=ui("last");
         if (rig.needsPaste() && waiting==0 && notice.isEmpty()) status=rows.stream().anyMatch(row->Rig.syringe(row.stack))?tr("paste"):tr("needSyringe");
-        if (rig.canMountCooler() && !rig.needsPaste() && waiting==0 && notice.isEmpty()) status=tr("pasteDone");
+        if (rig.canMountCooler() && !rig.needsPaste() && waiting==0 && notice.isEmpty()) status=ui("spread")+" "+rig.coverage()+"% · "+ui("topUp");
         if (rig.dryCooler() && waiting==0 && notice.isEmpty()) status=tr("dryCooler");
         if (dragged!=null) status=tr("drop");
         if (m>=0 && !rig.fan(m).isEmpty()) status=tr("remove");
@@ -572,10 +672,11 @@ class AssemblyScreen extends Screen {
             if (waiting>0) return true;
             if (e.button()==1 || hit(x,y,377,255,107,21)) { endJob(); return true; }
             if (hit(x,y,460,5,22,21)) { onClose(); return true; }
+            if (job==Fitting.DOTS) { pasteClick(x,y); return true; }
             if (e.button()==0 && !operate(x,y) && viewport(x,y)) rotate=true;
             return true;
         }
-        if (e.button()==1 && rig.needsPaste() && waiting==0 && viewport(x,y)) {
+        if (e.button()==1 && rig.canMountCooler() && waiting==0 && viewport(x,y)) {
             for (int i=0;i<36;i++) if (Rig.syringe(inventory(i))) {
                 var row=new Row(i,inventory(i));
                 if (nearest(row,x,y)!=null) send(i,Fan.CPU,row.stack);
@@ -638,6 +739,7 @@ class AssemblyScreen extends Screen {
     }
     @Override public boolean mouseScrolled(double x,double y,double h,double v) {
         if (job!=null) {
+            if (job==Fitting.DOTS) return true;
             if (job.screws() && v!=0 && operate(sx(x),sy(y))) return true;
             if (viewport(sx(x),sy(y))) detailZoom=Math.clamp((float)(detailZoom*Math.pow(1.1,v)),.68f,1.12f);
             return true;

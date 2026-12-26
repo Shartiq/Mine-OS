@@ -27,6 +27,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
     private BlockPos bench,site;
     private int ticks,step;
     private boolean started,applied;
+    private int pasteStep;
     private static final boolean DRY=Boolean.getBoolean("pixelpc.dry");
     private static final String[] KIT={"tower_pro","board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_frostik","fan_hush","fan_pearl","thermal_paste_syringe"};
     public void onInitializeClient() {
@@ -142,6 +143,10 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             fitting=7;
         }
         if (ticks%9!=0) return;
+        if (step==4 && pasteStep==4 && mc.screen==null) {
+            mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(bench),Direction.UP,bench,false));
+            return;
+        }
         if (step==0) {
             if (!Assembly.bench(mc.level.getBlockState(bench))) return;
             mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(bench),Direction.UP,bench,false));
@@ -149,15 +154,49 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             if (!(mc.screen instanceof AssemblyScreen s)) return;
             if (step==1) shot(mc,"empty");
             if (step==4 && !DRY && !applied) {
-                if (!s.rig.needsPaste()) throw new AssertionError("CPU should accept paste");
-                shot(mc,"cpu");
-                var cpu=mouse(s,280,96);
-                s.mouseClicked(new MouseButtonEvent(cpu.x(),cpu.y(),new MouseButtonInfo(1,0)),false);
-                applied=true;
+                switch (pasteStep++) {
+                    case 0 -> {
+                        if (!s.rig.needsPaste()) throw new AssertionError("CPU should accept paste");
+                        shot(mc,"cpu");
+                        var cpu=mouse(s,280,96);
+                        s.mouseClicked(new MouseButtonEvent(cpu.x(),cpu.y(),new MouseButtonInfo(1,0)),false);
+                    }
+                    case 1 -> {
+                        click(s,319,127);
+                        click(s,319,127);
+                        click(s,283,91);
+                        click(s,355,163);
+                    }
+                    case 2 -> {
+                        shot(mc,"two-drops");
+                        click(s,320,264);
+                    }
+                    case 3 -> {
+                        if (s.rig.pasteMask()!=257 || ThermalPaste.remaining(s.inventory(18))!=14)
+                            throw new AssertionError("Two doses not saved");
+                        s.onClose();
+                    }
+                    case 4 -> {
+                        if (s.rig.pasteMask()!=257) throw new AssertionError("Reopened bench lost paste");
+                        var cpu=mouse(s,280,96);
+                        s.mouseClicked(new MouseButtonEvent(cpu.x(),cpu.y(),new MouseButtonInfo(1,0)),false);
+                    }
+                    case 5 -> {
+                        click(s,283,91);
+                        click(s,355,91);
+                        click(s,283,163);
+                    }
+                    case 6 -> {
+                        shot(mc,"four-drops");
+                        click(s,320,264);
+                        applied=true;
+                    }
+                }
                 return;
             }
             if (step==4) {
                 shot(mc,DRY?"dry":"paste");
+                if (!DRY && (s.rig.pasteMask()!=ThermalPaste.CORNERS || s.rig.coverage()!=100 || ThermalPaste.remaining(s.inventory(18))!=12)) throw new AssertionError("Paste top-up");
                 if (s.rig.needsPaste()!=DRY || !s.rig.canMountCooler()) throw new AssertionError("Paste missed CPU");
             }
             if (step<=9) {
@@ -189,6 +228,10 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             int count=0;
             for (int i=0;i<36;i++) {
                 var stack=mc.player.getInventory().getItem(i);
+                if (!DRY && Rig.syringe(stack)) {
+                    if (ThermalPaste.remaining(stack)!=12) throw new AssertionError("Dose count after assembly");
+                    continue;
+                }
                 if (!stack.isEmpty()) {
                     var rig=new Rig();
                     if (!stack.has(DataComponents.CONTAINER) || !rig.insert(stack).isEmpty() || rig.dryCooler()!=DRY || rig.fanMask()!=(136 | 5<<15))

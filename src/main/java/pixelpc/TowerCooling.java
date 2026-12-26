@@ -137,6 +137,9 @@ public final class TowerCooling {
         sample(pc,fans,load,now,false);
     }
     void sample(PcSpecs pc,int fans,Load load,long now,boolean dry) {
+        sample(pc,fans,load,now,dry?0:100);
+    }
+    void sample(PcSpecs pc,int fans,Load load,long now,int coverage) {
         if (locked || (last>=0 && now>=last && now-last<20)) return;
         last=now;
         updateWear(now);
@@ -146,14 +149,14 @@ public final class TowerCooling {
         int sink=cooler==0?-20:cooler*duty(true)*efficiency(pasteWear())/10000;
         int heat=load.cpu*(60+pc.cpu()*10+tuning[6])/100+load.gpu/10;
         int target=37+heat-sink-air;
-        if (dry && cooler>0) {
+        if (coverage<100 && cooler>0) {
             // Poor contact limits both the heatsink and the benefit of case airflow.
             int dryTarget=43+heat-cooler*duty(true)/400-air/2;
             // Thermal throttling sheds most excess heat. Severe overload can still trip.
             if (dryTarget>THROTTLE) dryTarget=THROTTLE+(dryTarget-THROTTLE)/4;
-            target=Math.max(target+3,dryTarget);
+            target+=(Math.max(target+3,dryTarget)-target)*(100-coverage)/100;
         }
-        move(0,Math.max(33,target),dry?7:5);
+        move(0,Math.max(33,target),coverage==0?7:5);
         move(1,Math.max(32,34+load.gpu*(48+pc.gpu()+tuning[7])/100+load.cpu/12-air),4);
         move(2,Math.max(30,32+load.ram/4+peak()/7-air/2),2);
         move(3,pc.disk()==null?28:Math.max(29,32+load.disk/4+peak()/9-air/2),2);

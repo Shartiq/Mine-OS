@@ -5,7 +5,7 @@ import net.minecraft.world.item.ItemStack;
 // Transient installation shared by the 3D preview and the authoritative bench.
 // The real inventory and Rig change only when the last fastening succeeds.
 public enum Fitting {
-    BOARD, SOCKET, MEMORY, COOLER;
+    BOARD, SOCKET, MEMORY, COOLER, DOTS;
     public static Fitting of(ItemStack stack,int mount) {
         if (Fan.model(stack)>0) return mount==Fan.CPU?COOLER:null;
         var part=PcPart.of(stack.getItem());
@@ -25,7 +25,7 @@ public enum Fitting {
         return screws() || (this==SOCKET?state>=3:(state&4)!=0);
     }
     public int advance(int state,int point) {
-        if (point<0 || point>3) return state;
+        if (this==DOTS || point<0 || point>3) return state;
         if (screws()) return turns(state,point)==3?state:state+(1<<(point*2));
         // Lift lever, match the key, seat the CPU, lock lever.
         if (this==SOCKET) return state<4 && point==(state==3?0:state)?state+1:state;

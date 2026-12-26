@@ -94,6 +94,7 @@ public class DriveBayTest implements ModInitializer {
             bench.rig.swapFan(Fan.CPU,ItemStack.EMPTY);
             add(bench.rig,"thermal_paste_syringe");
             bench=reload(bench,access);
+            if (bench.rig.pasteMask()!=ThermalPaste.CENTER) throw new AssertionError("Lost placement map");
             if (bench.rig.needsPaste() || !bench.rig.canMountCooler() || bench.rig.insert(item("thermal_paste_syringe")).isEmpty())
                 throw new AssertionError("Paste state lost or duplicate accepted");
             bench.rig.swapFan(Fan.CPU,Fan.stack(2));
@@ -103,6 +104,7 @@ public class DriveBayTest implements ModInitializer {
             var installed=create(chassis);
             if (!installed.rig.insert(pc).isEmpty()) throw new AssertionError("Invalid fan build");
             installed=reload(installed,access);
+            if (installed.rig.pasteMask()!=ThermalPaste.CENTER) throw new AssertionError("Lost map under cooler");
             if (installed.rig.dryCooler() || !installed.rig.ready() || installed.rig.fanMask()!=mask ||
                 installed.getUpdateTag(access).getIntOr("CaseFans",0)!=mask) throw new AssertionError("Lost fans");
             int dropped=0;

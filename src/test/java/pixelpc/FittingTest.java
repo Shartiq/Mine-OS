@@ -17,6 +17,11 @@ public final class FittingTest {
             for (int i=0;i<4;i++) assert job.turns(full,i)==3;
             assert job.advance(3,0)==3;
         }
+        assert ThermalPaste.coverage(0)==0;
+        assert ThermalPaste.coverage(1)<ThermalPaste.coverage(ThermalPaste.CENTER);
+        assert ThermalPaste.coverage(ThermalPaste.CENTER)<ThermalPaste.coverage(257);
+        assert ThermalPaste.coverage(ThermalPaste.CORNERS)==100;
+        assert ThermalPaste.coverage(ThermalPaste.ALL)==100;
         var cpu=Fitting.SOCKET;
         assert cpu.advance(0,2)==0 && cpu.advance(1,0)==1 && cpu.advance(2,0)==2;
         assert !cpu.seated(2) && cpu.seated(3);

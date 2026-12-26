@@ -19,7 +19,7 @@ public final class ServiceWorld {
         cooling.configure(true,100);
         cooling.configure(false,100);
         int fans=149796; // six Arc fans
-        for (int i=0;i<60;i++) cooling.sample(bay.specs(),fans,TowerCooling.Load.FULL,i*20,bay.rig.dryCooler());
+        for (int i=0;i<60;i++) cooling.sample(bay.specs(),fans,TowerCooling.Load.FULL,i*20,bay.rig.coverage());
         var status=TowerCooling.Status.read(cooling.wire(fans,0,bay.rig.dryCooler()));
         if (status.missingPaste()!=bay.rig.dryCooler()) throw new AssertionError("Paste sensor");
         return status.cpu();
@@ -64,11 +64,20 @@ public final class ServiceWorld {
             player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
             state.useWithoutItem(level,player,hit);
             if (!bay.rig.needsPaste()) throw new AssertionError("Dry cooler removal");
-            var paste=new ItemStack(PixelPC.paste);
+            boolean dryRun=Boolean.getBoolean("pixelpc.dry");
+            var paste=dryRun?new ItemStack(PixelPC.paste):player.getInventory().getItem(18);
+            int expected=dryRun?12:switch (bay.rig.chassis()) { case 1 -> 8; case 0 -> 4; default -> 0; };
+            if (!Rig.syringe(paste) || ThermalPaste.remaining(paste)!=expected+4)
+                throw new AssertionError("Did not reuse previous syringe");
+            var ops=level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+            var saved=ItemStack.CODEC.encodeStart(ops,paste).getOrThrow();
+            var decoded=ItemStack.CODEC.parse(ops,saved).getOrThrow();
+            if (ThermalPaste.remaining(decoded)!=expected+4) throw new AssertionError("Syringe reload");
             state.useItemOn(paste,level,player,InteractionHand.MAIN_HAND,hit);
-            if (!paste.isEmpty() || bay.rig.needsPaste() || !bay.rig.canMountCooler()) throw new AssertionError("Paste replacement");
+            if (ThermalPaste.remaining(paste)!=expected || (expected==0 && !paste.isEmpty()) || bay.rig.coverage()!=100 || bay.rig.needsPaste() || !bay.rig.canMountCooler()) throw new AssertionError("Paste replacement");
             state.useItemOn(cooler,level,player,InteractionHand.MAIN_HAND,hit);
             if (bay.rig.dryCooler() || !bay.rig.canFinish() || !cooler.isEmpty()) throw new AssertionError("Cooler replacement");
+            System.out.println("TH-14 remaining doses "+ThermalPaste.remaining(paste));
             int restored=stress(bay);
             if (dry<TowerCooling.THROTTLE || restored!=fresh || dry<=fresh)
                 throw new AssertionError("Thermal contact "+fresh+"/"+dry+"/"+restored);

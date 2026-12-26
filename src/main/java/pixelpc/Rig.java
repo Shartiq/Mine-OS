@@ -12,11 +12,19 @@ import net.minecraft.world.item.component.ItemLore;
 public final class Rig {
     private final ItemStack[] fans={ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY};
     public static final int PASTE_VISIBLE=1<<24;
-    private boolean pasted;
+    private int paste;
+    public int pasteMask() { return paste; }
+    public int coverage() { return ThermalPaste.coverage(paste); }
+    boolean applyPaste(int mask,int available) {
+        if (!canMountCooler() || mask<=0 || mask>ThermalPaste.ALL || (paste&mask)!=0
+                || Integer.bitCount(mask)>available) return false;
+        paste|=mask;
+        return true;
+    }
     public static boolean syringe(ItemStack stack) { return stack.is(PixelPC.paste); }
-    public boolean needsPaste() { return size()>=3 && fans[Fan.CPU].isEmpty() && !pasted; }
+    public boolean needsPaste() { return size()>=3 && fans[Fan.CPU].isEmpty() && paste==0; }
     public boolean canMountCooler() { return size()>=3 && fans[Fan.CPU].isEmpty(); }
-    public boolean dryCooler() { return !fans[Fan.CPU].isEmpty() && !pasted; }
+    public boolean dryCooler() { return !fans[Fan.CPU].isEmpty() && paste==0; }
     public int fanCount() { return empty()?0:Fan.count(chassis()); }
     public boolean mountAvailable(int i) {
         return i==Fan.CPU?size()>=3:i>=0 && i<fanCount();
@@ -26,7 +34,7 @@ public final class Rig {
         return size()<2?0:part(1)==PcPart.board_mini?1:part(1)==PcPart.board_plus?2:3;
     }
     public int visuals() {
-        int bits=fanMask() | (pasted && canMountCooler()?PASTE_VISIBLE:0);
+        int bits=fanMask() | (paste!=0 && canMountCooler()?PASTE_VISIBLE:0);
         bits|=boardTier()<<18;
         for(int i=3;i<size() && part(i).ram();i++)
             bits|=(part(i).size==8?1:part(i).size==16?2:3)<<(20+2*(i-3));
@@ -61,7 +69,7 @@ public final class Rig {
             throw new IllegalArgumentException("Invalid case fan");
         if (i==Fan.CPU) {
             if (!stack.isEmpty() && !canMountCooler()) throw new IllegalArgumentException("Remove cooler first");
-            if (stack.isEmpty()) pasted=false;
+            if (stack.isEmpty()) paste=0;
         }
         var old=fans[i];
         fans[i]=stack.copyWithCount(1);
@@ -103,7 +111,7 @@ public final class Rig {
         if (syringe(stack)) {
             if (size()<3) return "cpu";
             if (!needsPaste()) return "pasted";
-            pasted=true;
+            paste=ThermalPaste.CENTER;
             return "";
         }
         if (empty()) {
@@ -117,7 +125,7 @@ public final class Rig {
                 trial.slots.add(bare);
                 if (!trial.restore(parts,5) || !trial.ready()) return "invalid";
                 slots.addAll(trial.slots);
-                pasted=trial.pasted;
+                paste=trial.paste;
                 System.arraycopy(trial.fans,0,fans,0,fans.length);
                 return "";
             }
@@ -140,7 +148,7 @@ public final class Rig {
         if (slots.size()==3 && !fans[Fan.CPU].isEmpty()) return swapFan(Fan.CPU,ItemStack.EMPTY);
         if (slots.size()==1) for (int i=fanCount()-1;i>=0;i--)
             if (!fans[i].isEmpty()) return swapFan(i,ItemStack.EMPTY);
-        if (size()==3) pasted=false;
+        if (size()==3) paste=0;
         return empty()?ItemStack.EMPTY:slots.removeLast();
     }
     ItemStack finish() {
@@ -155,7 +163,7 @@ public final class Rig {
         lines.add(Component.literal("RAM "+memory()+" GB  /  VRAM "+gpu()+" GB"));
         if (dryCooler()) lines.add(Component.translatable("gui.pixelpc.bios.noPaste"));
         tower.set(DataComponents.LORE,new ItemLore(lines));
-        pasted=false;
+        paste=0;
         slots.clear();
         java.util.Arrays.fill(fans,ItemStack.EMPTY);
         return tower;
@@ -168,7 +176,7 @@ public final class Rig {
         if (size()>=3) {
             var cpu=items.get(2-start).copy();
             net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,cpu,
-                tag->tag.putBoolean("pixelpc_paste",pasted));
+                tag->tag.putInt("pixelpc_dots",paste));
             items.set(2-start,cpu);
         }
         if (fanMask()!=0) {
@@ -190,15 +198,16 @@ public final class Rig {
                 if (size()==3 && stack.has(DataComponents.CUSTOM_DATA)) {
                     var cpu=slots.get(2);
                     var tag=cpu.get(DataComponents.CUSTOM_DATA).copyTag();
-                    marked=tag.contains("pixelpc_paste");
-                    pasted=tag.getBooleanOr("pixelpc_paste",false);
+                    marked=tag.contains("pixelpc_dots") || tag.contains("pixelpc_paste");
+                    int legacy=tag.getBooleanOr("pixelpc_paste",false)?ThermalPaste.CORNERS:0;
+                    paste=tag.getIntOr("pixelpc_dots",legacy)&ThermalPaste.ALL;
                     if (marked) net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,cpu,
-                        data->data.remove("pixelpc_paste"));
+                        data->{ data.remove("pixelpc_paste"); data.remove("pixelpc_dots"); });
                 }
             } else {
                 if (!mountAvailable(slot) || Fan.model(stack)==0) return false;
                 // Previously installed coolers remain valid in older saves.
-                if (slot==Fan.CPU && !marked) pasted=true;
+                if (slot==Fan.CPU && !marked) paste=ThermalPaste.CORNERS;
                 swapFan(slot,stack);
             }
         }

@@ -57,6 +57,12 @@ public final class TowerCoolingTest {
         cooling.restore(baseline);
         for (int i=0;i<60;i++) cooling.sample(PC,ARC,TowerCooling.Load.FULL,1200+i*20,true);
         var dry=TowerCooling.Status.read(cooling.wire(ARC,0,true));
+        var partial=new TowerCooling();
+        partial.restore(baseline);
+        for (int i=0;i<60;i++) partial.sample(PC,ARC,TowerCooling.Load.FULL,1200+i*20,ThermalPaste.coverage(ThermalPaste.CENTER));
+        var center=TowerCooling.Status.read(partial.wire(ARC,0));
+        assert fresh.cpu()<center.cpu() && center.cpu()<dry.cpu();
+        System.out.printf("TH-13 CPU full/center/dry %d/%d/%d%n",fresh.cpu(),center.cpu(),dry.cpu());
         assert fresh.peak()<TowerCooling.THROTTLE && !fresh.missingPaste();
         assert dry.cpu()>=TowerCooling.THROTTLE && !cooling.locked() && dry.gpu()==fresh.gpu();
         assert cooling.service("repaste",2400);

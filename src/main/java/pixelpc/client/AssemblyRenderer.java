@@ -31,7 +31,7 @@ import pixelpc.*;
 
 final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.Frame> {
     record Frame(int x0,int y0,int x1,int y1,float scale,float yaw,float pitch,
-                 BlockState model,int chassis,int fans,float lift,float pan) implements PictureInPictureRenderState {
+                 BlockState model,int chassis,int fans,int paste,float lift,float pan) implements PictureInPictureRenderState {
         public ScreenRectangle scissorArea() { return null; }
         public ScreenRectangle bounds() { return new ScreenRectangle(x0,y0,x1-x0,y1-y0); }
     }
@@ -92,8 +92,8 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             for (Direction side:Direction.values()) draw(pose,part.getQuads(side),full);
         }
         pose.popPose();
-        if ((frame.fans & Rig.PASTE_VISIBLE)!=0) {
-            pastePose(pose,frame.chassis);
+        for (int i=0;i<9;i++) if ((frame.paste & (1<<i))!=0) {
+            pastePose(pose,frame.chassis,i);
             decal(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(PASTE)),0xf000f0);
             pose.popPose();
         }
@@ -117,12 +117,13 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
     private static final Identifier PASTE=texture("paste_drop");
     private static final Identifier[] GRILLE={null,texture("dust_grille1"),texture("dust_grille2"),texture("dust_grille3")};
     private static final Identifier[] FAN={null,texture("dust_fan1"),texture("dust_fan2"),texture("dust_fan3")};
-    private static void pastePose(PoseStack pose,int chassis) {
+    private static void pastePose(PoseStack pose,int chassis,int point) {
         var cpu=Fan.mount(chassis,Fan.CPU);
         pose.pushPose();
         pose.translate(7.34f/16,cpu.y()/16,cpu.z()/16);
         pose.mulPose(Axis.YP.rotationDegrees(90));
-        pose.scale(.078f,.078f,.078f);
+        pose.translate((ThermalPaste.x(point)-18)*.004f,(18-ThermalPaste.y(point))*.004f,0);
+        pose.scale(.036f,.036f,.036f);
     }
     private static void decal(PoseStack.Pose pose,VertexConsumer out,int light) {
         for (int i=0;i<4;i++) {
@@ -200,7 +201,8 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
     static final class Fans extends BlockEntityRenderState {
         Mesh[] installed=new Mesh[PARTS];
         int chassis,rotation;
-        boolean bench,paste;
+        boolean bench;
+        int paste;
         int dust;
         float angle,cpuAngle;
     }
@@ -213,7 +215,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             BlockEntityRenderState.extractBase(bay,out,overlay);
             var block=bay.getBlockState();
             out.bench=Assembly.bench(block);
-            out.paste=(bay.visuals() & Rig.PASTE_VISIBLE)!=0;
+            out.paste=bay.pasteMask();
             out.dust=out.bench?0:Math.clamp(bay.dustStage(),0,3);
             out.chassis=Assembly.chassis(block);
             out.rotation=switch(block.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
@@ -239,8 +241,8 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 pose.mulPose(Axis.ZP.rotationDegrees(90));
                 pose.scale(.47f,.86f,.86f);
             }
-            if (s.paste) {
-                pastePose(pose,s.chassis);
+            for (int i=0;i<9;i++) if ((s.paste & (1<<i))!=0) {
+                pastePose(pose,s.chassis,i);
                 submitDecal(pose,sink,PASTE,s.lightCoords);
                 pose.popPose();
             }
