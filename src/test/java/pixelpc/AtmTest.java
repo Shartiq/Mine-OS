@@ -32,7 +32,7 @@ public class AtmTest {
         }
         assert AtmPrices.cost("oak_log",1)==11 && AtmPrices.cost("oak_log",64)==660;
         assert parse("0 buy diamond 1 1000")==null;
-        assert AtmPrices.HARDWARE.size()==50;
+        assert AtmPrices.HARDWARE.size()==51;
         for (String id:java.util.List.of("pixelpc:mouse","pixelpc:monitor")) {
             assert AtmPrices.HARDWARE.get(id)>AtmPrices.HARDWARE.get(id+"_pro");
             assert AtmPrices.HARDWARE.get(id+"_pro")>AtmPrices.HARDWARE.get(id+"_basic");

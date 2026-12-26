@@ -12,7 +12,41 @@ public final class TowerCoolingTest {
         assert s.disk()>29 && s.ram()>30;
         return s.peak();
     }
+    private static TowerCooling.Status stress(TowerCooling cooling,long start) {
+        for (int i=0;i<60;i++) cooling.sample(PC,ARC,TowerCooling.Load.FULL,start+i*20);
+        return TowerCooling.Status.read(cooling.wire(ARC,0));
+    }
+    private static void maintenance() {
+        var tower=new TowerCooling();
+        tower.restore("32 32 30 29 100 100 -1 0 30 70 100 30 70 100 0 0");
+        var initial=TowerCooling.Status.read(tower.wire(ARC,0));
+        assert initial.dust()==0 && initial.pasteWear()==0 && !initial.needsService();
+        var clean=stress(tower,0);
+        tower.power(false,1200);
+        tower.power(true,200000);
+        var idle=TowerCooling.Status.read(tower.wire(ARC,0));
+        assert idle.dust()==1 && idle.pasteWear()==0;
+        var saved=new TowerCooling();
+        saved.restore(tower.save());
+        saved.updateWear(300000);
+        var due=TowerCooling.Status.read(saved.wire(ARC,0));
+        assert due.needsService() && due.dust()==100 && due.pasteWear()==70;
+        assert !saved.service("invalid",300000);
+        var worn=stress(saved,300000);
+        assert worn.cpu()>clean.cpu() && worn.gpu()>clean.gpu();
+        assert saved.service("clean",301200);
+        var cleaned=stress(saved,301200);
+        assert cleaned.dust()==1 && cleaned.pasteWear()>70 && cleaned.needsService();
+        assert cleaned.gpu()==clean.gpu() && cleaned.cpu()>clean.cpu() && cleaned.cpu()<worn.cpu();
+        assert saved.service("repaste",302400);
+        var restored=stress(saved,302400);
+        assert !restored.needsService() && restored.cpu()==clean.cpu() && restored.gpu()==clean.gpu();
+        assert restored.cpuSetting()==100 && restored.caseSetting()==100;
+        System.out.printf("CPU/GPU °C: fresh %d/%d, worn %d/%d, cleaned %d/%d, repasted %d/%d%n",
+            clean.cpu(),clean.gpu(),worn.cpu(),worn.gpu(),cleaned.cpu(),cleaned.gpu(),restored.cpu(),restored.gpu());
+    }
     public static void main(String[] args) {
+        maintenance();
         assert TowerCooling.soundSpeed(0,100,100)==0;
         assert TowerCooling.soundSpeed(5<<15,100,25)==1;
         assert TowerCooling.soundSpeed(1,100,25)<TowerCooling.soundSpeed(5,100,25);

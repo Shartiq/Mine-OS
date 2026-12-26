@@ -182,6 +182,46 @@ def cuboids(boxes):
     return obj,[]
 
 
+def paste_syringe():
+    # Octagonal barrel along Y, with a separate plunger and dosing nozzle.
+    boxes=[]
+    def cylinder(material,y0,y1,r):
+        for x,z in ((r,r*.55),(r*.55,r),(r*.82,r*.82)):
+            boxes.append((material,[8-x,y0,8-z],[8+x,y1,8+z]))
+    cylinder("graphite",.1,1.45,.32)
+    cylinder("metal",1.45,2.12,.5)
+    cylinder("graphite",2.12,2.55,.85)
+    cylinder("aqua",2.55,2.84,1.22)
+    cylinder("carbon",2.84,3.54,1.48)
+    cylinder("ice",3.54,10.35,1.43)
+    cylinder("graphite",10.35,11.02,1.53)
+    cylinder("aqua",11.02,11.3,1.54)
+    boxes.append(("carbon",[5.47,11.3,7.14],[10.53,11.77,8.86]))
+    cylinder("metal",11.77,14.92,.69)
+    cylinder("graphite",14.92,15.45,1.62)
+    cylinder("aqua",15.45,15.61,1.43)
+    for sign in (-1,1):
+        def stripe(mat,x1,x2,y1,y2,z):
+            center=8+sign*z
+            boxes.append((mat,[x1,y1,center-.02],[x2,y2,center+.02]))
+        stripe("graphite",7.27,8.73,3.84,10.06,1.45)
+        stripe("aqua",7.36,7.59,4.12,9.8,1.49)
+        for i in range(9):
+            stripe("ice",7.81 if i%2==0 else 8.14,8.59,4.35+i*.62,4.51+i*.62,1.49)
+    obj,mesh=cuboids(boxes)
+    obj["gui_light"]="front"
+    obj["display"]={
+        "gui":{"rotation":[12,-24,-39],"scale":[1.19]*3},
+        "firstperson_righthand":{"rotation":[0,70,24],"translation":[1,2,0],"scale":[.75]*3},
+        "thirdperson_righthand":{"rotation":[0,90,42],"translation":[0,2,1],"scale":[.68]*3},
+        "ground":{"rotation":[0,0,90],"scale":[.55]*3},
+        "fixed":{"rotation":[0,0,-39],"scale":[.92]*3}}
+    emit("thermal_paste_syringe",(obj,mesh),"item")
+
+
+paste_syringe()
+
+
 def hardware_layer(name,boxes):
     mounted(name,cuboids(boxes))
 
@@ -341,21 +381,21 @@ for name,source,title in [
     start=sum(len(e["faces"]) for e in doc["elements"] if e["uuid"] not in rotor)
     emit(name,model(name,doc,skin,lambda v:[8+v[0],2+v[1],8+v[2]],view(1.05,16,202,8)), "item")
     (resources/f"pixelpc/meshes/item/{name}.rotor").write_bytes(struct.pack(">i",start))
-    register(name,title+" · 120 mm",item=True)
+    register(name,title+" В· 120 mm",item=True)
 
 # Free meshes use local vertices around an element origin. Fit inventory models
 # independently of physical drive capacity and the CPU/GPU performance tiers.
 for name, source, title in [
-    ("cpu_m1","mine_core_i3_12100f","Mine Core i3-12100F · M1"),
-    ("cpu_m2","mine_core_i5_12400f","Mine Core i5-12400F · M2"),
-    ("cpu_m3","mine_core_i7_12700k","Mine Core i7-12700K · M3"),
-    ("gpu_4","mci_aero","MCI Aero · 4 GB"),
-    ("gpu_8","mci_rtx_dual","MCI RTX Dual · 8 GB"),
-    ("gpu_16","mci_rtx_trio","MCI RTX Trio · 16 GB"),
-    ("hdd_500","blockvault_blue_500gb","BlockVault Blue · HDD 500 GB"),
-    ("hdd_3072","deepbyte_orca_3tb","DeepByte Orca · HDD 3 TB"),
-    ("ssd_256","blockvault_850_pro_256gb","BlockVault 850 Pro · SSD 256 GB"),
-    ("ssd_1024","blockvault_990_pro_1tb","BlockVault 990 Pro · SSD 1 TB")]:
+    ("cpu_m1","mine_core_i3_12100f","Mine Core i3-12100F В· M1"),
+    ("cpu_m2","mine_core_i5_12400f","Mine Core i5-12400F В· M2"),
+    ("cpu_m3","mine_core_i7_12700k","Mine Core i7-12700K В· M3"),
+    ("gpu_4","mci_aero","MCI Aero В· 4 GB"),
+    ("gpu_8","mci_rtx_dual","MCI RTX Dual В· 8 GB"),
+    ("gpu_16","mci_rtx_trio","MCI RTX Trio В· 16 GB"),
+    ("hdd_500","blockvault_blue_500gb","BlockVault Blue В· HDD 500 GB"),
+    ("hdd_3072","deepbyte_orca_3tb","DeepByte Orca В· HDD 3 TB"),
+    ("ssd_256","blockvault_850_pro_256gb","BlockVault 850 Pro В· SSD 256 GB"),
+    ("ssd_1024","blockvault_990_pro_1tb","BlockVault 990 Pro В· SSD 1 TB")]:
     doc, skin = load(source)
     if name.startswith("cpu_"):
         # Retain the original engraved spreader. Gold bars on its edge identify each tier.
@@ -656,10 +696,21 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     register(name,title)
     point = fitted(doc,1) if source=="prism_v10" else lambda v:v
     base = model(name,doc,skin,point,view(0.83,22,213,7.5))
-    emit(name,base)
-    # The original closed shell remains the inventory model and the empty block.
-    doc["elements"] = [e for e in doc["elements"] if e["name"] not in ("Vented cover","Smoke","Tempered glass","Fastener")]
+    # Keep the stock vented steel panel on Classic. Other cases use a single
+    # glazed surface instead of stacking two reflections over the original.
+    covers = ("Vented cover","Smoke","Tempered glass","Fastener")
+    if name=="tower_basic":
+        panel=model(name,{**doc,"elements":[e for e in doc["elements"] if e["name"]=="Vented cover"]},
+                    skin,point,base[0]["display"])
+    else:
+        low,high = (([11.0,0.75,1.74],[11.02,13.71,14.48]) if name=="tower"
+                    else ([10.69,3.74,3.02],[10.71,14.43,15.69]))
+        panel=cuboids([("glass_"+name,low,high,("east","west"))])
+    doc["elements"] = [e for e in doc["elements"] if e["name"] not in covers]
     shell = model(name,doc,skin,point,base[0]["display"])
+    emit(name+"_panel",panel)
+    emit(name+"_empty",shell)
+    emit(name,combine(shell,panel))
     prefix = {"tower":"shadow_", "tower_pro":"prism_", "tower_basic":"shadow_"}[name]
     if name=="tower_pro":
         shell = combine(shell,cuboids(prism_frame))
@@ -688,7 +739,8 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     layers = []
     for d in directions:
         ready = {"view":"1|2|3"}
-        layers.extend([layer(name,d,view="0|4|5|6|7"),
+        layers.extend([layer(name+"_empty",d,view="0|4|5|6|7"),
+            layer(name+"_panel",d,panel_open="false"),
             layer(name+"_open",d,lit="false",**ready),layer(name+"_on0",d,lit="true",**ready),
             ])
         for i in range(3):
@@ -722,20 +774,20 @@ for i,language in enumerate(("en_us","ru_ru","uk_ua")):
         if key not in ("block.pixelpc.desk_mat","block.pixelpc.desk_kit"):
             category=key.split(".")[-1].split("_")[0]
             labels = {
-                "keyboard": ("Keyboard","Клавиатура","Клавіатура"),
-                "mouse": ("Mouse","Мышь","Миша"),
-                "monitor": ("Monitor","Монитор","Монітор"),
-                "microphone": ("Mic","Микрофон","Мікрофон"),
-                "tower": ("Tower","Корпус","Корпус"),
-                "console": ("Console","Консоль","Консоль"),
-                "arcpad": ("Gamepad","Геймпад","Геймпад"),
+                "keyboard": ("Keyboard","РљР»Р°РІРёР°С‚СѓСЂР°","РљР»Р°РІС–Р°С‚СѓСЂР°"),
+                "mouse": ("Mouse","РњС‹С€СЊ","РњРёС€Р°"),
+                "monitor": ("Monitor","РњРѕРЅРёС‚РѕСЂ","РњРѕРЅС–С‚РѕСЂ"),
+                "microphone": ("Mic","РњРёРєСЂРѕС„РѕРЅ","РњС–РєСЂРѕС„РѕРЅ"),
+                "tower": ("Tower","РљРѕСЂРїСѓСЃ","РљРѕСЂРїСѓСЃ"),
+                "console": ("Console","РљРѕРЅСЃРѕР»СЊ","РљРѕРЅСЃРѕР»СЊ"),
+                "arcpad": ("Gamepad","Р“РµР№РјРїР°Рґ","Р“РµР№РјРїР°Рґ"),
             }
             if category in labels and (i or labels[category][i].lower() not in title.lower()):
                 title = labels[category][i]+" "+title
             lang[key]=title
-    lang["gui.pixelpc.micBasic"]=["Desk Mic · basic","Desk Mic · базовый","Desk Mic · базовий"][i]
-    lang["gui.pixelpc.micStudio"]="VoxBlock Desk · 16 kHz"
-    lang["gui.pixelpc.micPro"]="VoxBlock RGB · 16 kHz Pro"
+    lang["gui.pixelpc.micBasic"]=["Desk Mic В· basic","Desk Mic В· Р±Р°Р·РѕРІС‹Р№","Desk Mic В· Р±Р°Р·РѕРІРёР№"][i]
+    lang["gui.pixelpc.micStudio"]="VoxBlock Desk В· 16 kHz"
+    lang["gui.pixelpc.micPro"]="VoxBlock RGB В· 16 kHz Pro"
     save(path,lang)
 assert used==sources.keys(), sources.keys()-used
 print(f"Exported {len(used)} Blockbench models.")

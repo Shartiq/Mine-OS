@@ -73,7 +73,10 @@ final class TowerBios {
     }
     void click(int x,int y) {
         if (countdown>0) return;
-        if (y>=213 && y<234 && x>=153 && x<263) { editor=!editor; return; }
+        if (y>=213 && y<234 && x>=153 && x<263) {
+            editor=!editor;
+            return;
+        }
         if (editor && y<213) {
             if (y>=33 && y<158) {
                 int group=x<212?0:1, local=x-group*212;
@@ -230,7 +233,8 @@ final class TowerBios {
         text(g,"GPU",240,168,26,.75f,BLUE,true,0);
         text(g,"60 s   /   °C",270,168,139,.7f,MUTED,false,2);
         text(g,hot?tr("alert"):tr("limits"),211,180,198,.7f,hot?RED:TEXT,false,0);
-        text(g,tr("saved"),211,192,198,.71f,MUTED,false,0);
+        text(g,tr("pasteWear")+"  "+status.pasteWear()+"%",211,193,198,.8f,
+            status.pasteWear()>=TowerCooling.SERVICE_DUE?GOLD:MUTED,false,0);
         g.fill(0,207,424,240,PANEL);
         g.fill(0,207,424,208,LINE);
         button(g,running?tr("stop")+"  "+status.seconds()+" s":tr("test"),10,213,139,21,running?RED:0);

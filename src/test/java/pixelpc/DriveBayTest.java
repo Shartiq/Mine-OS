@@ -83,6 +83,14 @@ public class DriveBayTest implements ModInitializer {
             add(bench.rig,"ram_8","ram_16","gpu_8");
             if ((bench.rig.visuals()>>>18)!=(2 | 1<<2 | 2<<4)) throw new AssertionError("Mixed DIMMs");
             if (!bench.rig.finish().isEmpty()) throw new AssertionError("Missing CPU fan");
+            try {
+                bench.rig.swapFan(Fan.CPU,Fan.stack(2));
+                throw new AssertionError("Cooler accepted without paste");
+            } catch (IllegalArgumentException expected) {}
+            add(bench.rig,"thermal_paste_syringe");
+            bench=reload(bench,access);
+            if (!bench.rig.canMountCooler() || bench.rig.insert(item("thermal_paste_syringe")).isEmpty())
+                throw new AssertionError("Paste state lost or duplicate accepted");
             bench.rig.swapFan(Fan.CPU,Fan.stack(2));
             int mask=bench.rig.fanMask();
             var pc=bench.rig.finish();
@@ -107,6 +115,7 @@ public class DriveBayTest implements ModInitializer {
             if (!bench.rig.finish().isEmpty()) throw new AssertionError("No GPU");
             bench=reload(bench,access);
             add(bench.rig,"gpu_"+gpu);
+            add(bench.rig,"thermal_paste_syringe");
             bench.rig.swapFan(Fan.CPU,Fan.stack(1));
             if (bench.rig.stage()!=6) throw new AssertionError("One DIMM");
             var pc=bench.rig.finish();
@@ -114,6 +123,7 @@ public class DriveBayTest implements ModInitializer {
             for (var id:new String[]{"gpu_"+gpu,"ram_16","fan_frostik","cpu_m1","board_mini"})
                 if (!bench.rig.undo().is(item(id).getItem())) throw new AssertionError("Removal "+id);
             add(bench.rig,"board_pro","cpu_m"+processor,"ram_32","ram_32","gpu_"+gpu);
+            add(bench.rig,"thermal_paste_syringe");
             bench.rig.swapFan(Fan.CPU,Fan.stack(4));
             if (bench.rig.stage()!=7 || bench.rig.memory()!=64) throw new AssertionError("Pro limit");
             var tower=create("tower");
@@ -239,6 +249,7 @@ public class DriveBayTest implements ModInitializer {
         for (String id:java.util.List.of("tower_basic","tower","tower_pro")) {
             var rig=new Rig();
             add(rig,id,"board_mini","cpu_m1","ram_8","gpu_4");
+            add(rig,"thermal_paste_syringe");
             rig.swapFan(Fan.CPU,Fan.stack(3));
             var assembled=rig.finish();
             var chassis=create(id);
@@ -249,6 +260,7 @@ public class DriveBayTest implements ModInitializer {
         var starter=create("assembly_bench");
         add(starter.rig,"tower","board_mini","cpu_m1","ram_8","gpu_4");
         var desktop=create("tower");
+        add(starter.rig,"thermal_paste_syringe");
         starter.rig.swapFan(Fan.CPU,Fan.stack(3));
         if (!desktop.rig.insert(starter.rig.finish()).isEmpty()) throw new AssertionError("Starter placement");
         desktop.install(item("hdd_128"));

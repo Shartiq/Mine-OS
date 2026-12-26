@@ -26,8 +26,8 @@ public final class AssemblyWorldTest implements ClientModInitializer {
     private Path out;
     private BlockPos bench,site;
     private int ticks,step;
-    private boolean started;
-    private static final String[] KIT={"tower_pro","board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_frostik","fan_hush","fan_pearl"};
+    private boolean started,applied;
+    private static final String[] KIT={"tower_pro","board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_frostik","fan_hush","fan_pearl","thermal_paste_syringe"};
     public void onInitializeClient() {
         if (System.getProperty("pixelpc.testAssembly")==null) return;
         out=Path.of(System.getProperty("pixelpc.testAssembly"));
@@ -67,7 +67,11 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             });
             return;
         }
-        if (++ticks>500) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
+        if (step>=17) {
+            mc.player.setYRot(0);
+            mc.player.setXRot(4);
+        }
+        if (++ticks>600) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
         if (step==10 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
             shot(mc,"mounts");
             s.mouseReleased(mouse(s,405,238));
@@ -84,7 +88,18 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         } else if (step<=13) {
             if (!(mc.screen instanceof AssemblyScreen s)) return;
             if (step==1) shot(mc,"empty");
-            if (step==4) shot(mc,"cpu");
+            if (step==4 && !applied) {
+                if (!s.rig.needsPaste()) throw new AssertionError("CPU should require paste");
+                shot(mc,"cpu");
+                var cpu=mouse(s,280,96);
+                s.mouseClicked(new MouseButtonEvent(cpu.x(),cpu.y(),new MouseButtonInfo(1,0)),false);
+                applied=true;
+                return;
+            }
+            if (step==4) {
+                shot(mc,"paste");
+                if (!s.rig.canMountCooler()) throw new AssertionError("Paste missed CPU");
+            }
             if (step<=9) {
                 int[][] targets={{319,121},{295,112},{280,96},{303,96},{309,96},{292,134},{420,264},{375,238},{405,238}};
                 var p=targets[step-1];
@@ -141,7 +156,29 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                     || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22))
                 throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
             shot(mc,"placed");
-            try { Files.writeString(out.resolve("done.txt"),"Survival drag, rotation, zoom, fans PC recovery and placement passed"); }
+        } else if (step<=29) {
+            var server=mc.getSingleplayerServer();
+            var id=mc.player.getUUID();
+            var center=mc.player.blockPosition().offset(0,1,2);
+            if (step>17) {
+                int previous=(step-18)%4;
+                int stage=previous<2?3:0;
+                if (!(mc.level.getBlockEntity(center) instanceof DriveBay bay) || bay.dustStage()!=stage)
+                    throw new AssertionError("Dust sync at step "+step);
+                shot(mc,"panel-"+((step-18)/4)+"-"+previous);
+            }
+            if (step<29) {
+                int index=(step-17)/4,action=(step-17)%4;
+                var tower=AssemblyScreen.item(new String[]{"tower_basic","tower","tower_pro"}[index]);
+                var parts=new java.util.ArrayList<>(java.util.stream.Stream.of("board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_hush","fan_arc")
+                    .map(AssemblyScreen::item).toList());
+                while (parts.size()<10) parts.add(net.minecraft.world.item.ItemStack.EMPTY);
+                parts.add(Fan.stack(1));
+                tower.set(DataComponents.CONTAINER,net.minecraft.world.item.component.ItemContainerContents.fromItems(parts));
+                server.execute(()->ServiceWorld.run(server.getPlayerList().getPlayer(id),center,tower,action));
+            }
+        } else {
+            try { Files.writeString(out.resolve("done.txt"),"Survival paste, assembly, fan mounts, placement, all panels and brush cleaning passed"); }
             catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
             mc.stop();
         }

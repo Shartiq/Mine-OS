@@ -23,7 +23,8 @@ public final class DriveBay extends BlockEntity {
     public static BlockEntityType<DriveBay> type() { return type; }
     UUID revision=UUID.randomUUID();
     final TowerCooling cooling=new TowerCooling();
-    private int clientFans,visuals;
+    private int clientFans,visuals,dustStage;
+    public int dustStage() { return dustStage; }
     private int speeds=30030;
     private long spinTime;
     private float cpuPhase,casePhase;
@@ -39,7 +40,8 @@ public final class DriveBay extends BlockEntity {
     }
     void syncFans() {
         int next=cooling.duty(true)*1000+cooling.duty(false);
-        if (speeds==next) return;
+        if (speeds==next && dustStage==cooling.dustStage()) return;
+        dustStage=cooling.dustStage();
         speeds=next;
         var state=getBlockState();
         getLevel().sendBlockUpdated(getBlockPos(),state,state,2);
@@ -49,6 +51,7 @@ public final class DriveBay extends BlockEntity {
     @Override public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag=new net.minecraft.nbt.CompoundTag();
         tag.putInt("FanDuty",speeds);
+        tag.putInt("DustStage",cooling.dustStage());
         tag.putInt("CaseFans",rig.fanMask());
         tag.putInt("AssemblyVisuals",rig.visuals());
         return tag;
@@ -168,6 +171,7 @@ public final class DriveBay extends BlockEntity {
             spinTime=getLevel().getGameTime();
         }
         speeds=in.getIntOr("FanDuty",30030);
+        dustStage=in.getIntOr("DustStage",cooling.dustStage());
         clientFans=in.getIntOr("CaseFans",0);
         visuals=in.getIntOr("AssemblyVisuals",clientFans);
         restoreId(in.getStringOr("minebook_id",""));

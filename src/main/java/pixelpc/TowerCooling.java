@@ -10,6 +10,10 @@ public final class TowerCooling {
     private final int[] temp={32,32,30,29};
     private int cpuSetting,caseSetting;
     private long last=-1;
+    public static final int SERVICE_DUE=70;
+    private static final int DUST_LIMIT=72000, PASTE_LIMIT=144000;
+    private long wearTime=-1;
+    private int dustTicks,pasteTicks;
     private boolean locked;
     boolean post;
     int peak() { return Math.max(temp[0],temp[1]); }
@@ -87,6 +91,33 @@ public final class TowerCooling {
         }
         return count==0?0f:(float)Math.sqrt((double)sum/count)/2100f;
     }
+    // A powered tower can sleep between samples when nobody is watching.
+    void updateWear(long now) {
+        if (wearTime>=0 && now>wearTime) {
+            int elapsed=(int)Math.min(PASTE_LIMIT,now-wearTime);
+            dustTicks=Math.min(DUST_LIMIT,dustTicks+elapsed);
+            pasteTicks=Math.min(PASTE_LIMIT,pasteTicks+elapsed);
+        }
+        wearTime=now;
+    }
+    void power(boolean on,long now) {
+        if (on) wearTime=now;
+        else {
+            updateWear(now);
+            wearTime=-1;
+        }
+    }
+    boolean service(String action,long now) {
+        if (!action.equals("clean") && !action.equals("repaste")) return false;
+        if (wearTime>=0) updateWear(now);
+        if (action.equals("clean")) dustTicks=0;
+        else pasteTicks=0;
+        return true;
+    }
+    int dustStage() { return dust()>=SERVICE_DUE?3:dust()>=40?2:dust()>=15?1:0; }
+    private int dust() { return dustTicks*100/DUST_LIMIT; }
+    private int pasteWear() { return pasteTicks*100/PASTE_LIMIT; }
+    public static int efficiency(int wear) { return 100-wear*40/100; }
     private void move(int i,int target,int rate) {
         int delta=target-temp[i];
         temp[i]+=Integer.signum(delta)*Math.min(rate,Math.ceilDiv(Math.abs(delta),6));
@@ -105,10 +136,11 @@ public final class TowerCooling {
     void sample(PcSpecs pc,int fans,Load load,long now) {
         if (locked || (last>=0 && now>=last && now-last<20)) return;
         last=now;
+        updateWear(now);
         int cooler=CAPACITY[fan(fans,5)], flow=0;
         for (int i=0;i<5;i++) flow+=CAPACITY[fan(fans,i)];
-        int air=Math.min(30,flow*duty(false)/450);
-        int sink=cooler==0?-20:cooler*duty(true)/100;
+        int air=(Math.min(30,flow*duty(false)/450)*efficiency(dust())+50)/100;
+        int sink=cooler==0?-20:cooler*duty(true)*efficiency(pasteWear())/10000;
         move(0,Math.max(33,37+load.cpu*(60+pc.cpu()*10+tuning[6])/100+load.gpu/10-sink-air),5);
         move(1,Math.max(32,34+load.gpu*(48+pc.gpu()+tuning[7])/100+load.cpu/12-air),4);
         move(2,Math.max(30,32+load.ram/4+peak()/7-air/2),2);
@@ -116,37 +148,44 @@ public final class TowerCooling {
         locked=peak()>=TRIP;
     }
     String save() {
-        return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "+last+" "+(locked?1:0)+" "+settings();
+        return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "+last+" "+(locked?1:0)+" "+settings()
+            +" "+dustTicks+" "+pasteTicks+" "+wearTime;
     }
     void restore(String saved) {
         if (saved.isEmpty()) return;
         String[] parts=saved.split(" ");
-        if (parts.length!=8 && parts.length!=16) return;
+        if (parts.length!=8 && parts.length!=16 && parts.length!=19) return;
         try {
             long time=Long.parseLong(parts[6]);
             int[] a=parse(String.join(" ",Arrays.copyOf(parts,6)),6);
             for (int i=0;i<4;i++) temp[i]=Math.clamp(a[i],28,TRIP);
             cpuSetting=valid(a[4])?a[4]:0;
             caseSetting=valid(a[5])?a[5]:0;
-            if (parts.length==16) {
+            if (parts.length>=16) {
                 int[] stored=parse(String.join(" ",Arrays.copyOfRange(parts,8,16)),8);
                 for (int i=0;i<8;i++) tuning[i]=Math.clamp(stored[i],i>=6?0:i%3==0?20:tuning[i-1],i>=6?30:100);
+            }
+            if (parts.length==19) {
+                dustTicks=Math.clamp(Integer.parseInt(parts[16]),0,DUST_LIMIT);
+                pasteTicks=Math.clamp(Integer.parseInt(parts[17]),0,PASTE_LIMIT);
+                wearTime=Long.parseLong(parts[18]);
             }
             last=time;
             locked=peak()>=TRIP || peak()>RESTART && parts[7].equals("1");
         } catch (NumberFormatException ignored) {}
     }
     public record Status(int cpu,int gpu,int ram,int disk,int cpuSetting,int caseSetting,
-                         int cpuDuty,int caseDuty,int fans,int seconds,int[] tuning) {
+                         int cpuDuty,int caseDuty,int fans,int seconds,int[] tuning,int dust,int pasteWear) {
+        public boolean needsService() { return dust>=SERVICE_DUE || pasteWear>=SERVICE_DUE; }
         public int peak() { return Math.max(cpu,gpu); }
         public int model(int i) { return fan(fans,i); }
         public static Status read(String wire) {
-            int[] a=parse(wire,18);
-            return new Status(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],Arrays.copyOfRange(a,10,18));
+            int[] a=parse(wire,20);
+            return new Status(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],Arrays.copyOfRange(a,10,18),a[18],a[19]);
         }
     }
     String wire(int fans,int seconds) {
         return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "
-            +duty(true)+" "+duty(false)+" "+fans+" "+seconds+" "+settings();
+            +duty(true)+" "+duty(false)+" "+fans+" "+seconds+" "+settings()+" "+dust()+" "+pasteWear();
     }
 }

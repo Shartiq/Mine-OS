@@ -62,7 +62,7 @@ public final class AtmPrices {
                 "desk:20","chair:40","monitor_basic:45","monitor:210","monitor_pro:95",
                 "keyboard_basic:10","keyboard:20","keyboard_pro:70","mouse_basic:5","mouse:60","mouse_pro:20","desk_mat:10",
                 "tower_basic:30","tower:50","tower_pro:160",
-                "fan_frostik:8","fan_hush:18","fan_noctis:24","fan_arc:45","fan_pearl:55",
+                "thermal_paste_syringe:5","fan_frostik:8","fan_hush:18","fan_noctis:24","fan_arc:45","fan_pearl:55",
                 "board_mini:60","board_plus:110","board_pro:175","cpu_m1:75","cpu_m2:225","cpu_m3:550",
                 "ram_8:30","ram_16:75","ram_32:175","gpu_4:90","gpu_8:275","gpu_16:700",
                 "hdd_500:55","hdd_3072:210","ssd_256:110","ssd_1024:300",

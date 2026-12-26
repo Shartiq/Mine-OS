@@ -65,7 +65,8 @@ class AssemblyScreen extends Screen {
         boolean fans=fansOnly || rig.ready();
         for (int i=0;i<36;i++) {
             var stack=inventory(i);
-            if (!stack.isEmpty() && (Fan.model(stack)>0)==fans && Rig.supported(stack) && rig.fits(stack))
+            if (Rig.syringe(stack) && rig.needsPaste() && (rows.isEmpty() || !Rig.syringe(rows.getFirst().stack))) rows.addFirst(new Row(i,stack.copy()));
+            else if (!stack.isEmpty() && !Rig.syringe(stack) && (Fan.model(stack)>0)==fans && Rig.supported(stack) && rig.fits(stack))
                 rows.add(new Row(i,stack.copy()));
         }
         showBuild=installed || rig.canFinish() && rows.isEmpty() && !fansOnly;
@@ -75,7 +76,7 @@ class AssemblyScreen extends Screen {
             for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i) && !rig.fan(i).isEmpty())
                 rows.add(new Row(6+i,rig.fan(i)));
         }
-        category=showBuild?tr("installed"):fans?(!rig.fan(Fan.CPU).isEmpty() || !rig.mountAvailable(Fan.CPU)
+        category=showBuild?tr("installed"):rig.needsPaste()?tr("pasteTitle"):fans?(!rig.fan(Fan.CPU).isEmpty() || !rig.mountAvailable(Fan.CPU)
             ?tr("fans"):ui("cpuFan")):ui(switch(rig.stage()) {
                 case 0 -> "chassis";
                 case 1 -> "motherboard";
@@ -215,6 +216,10 @@ class AssemblyScreen extends Screen {
     private List<Target> targets(Row row) {
         if (row==null) return List.of();
         int c=rig.chassis();
+        if (Rig.syringe(row.stack)) {
+            var cpu=Fan.mount(c,Fan.CPU);
+            return List.of(project(7.2f,cpu.y(),cpu.z(),Fan.CPU));
+        }
         if (Fan.model(row.stack)!=0) {
             var result=new ArrayList<Target>();
             for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i)) {
@@ -285,9 +290,9 @@ class AssemblyScreen extends Screen {
         caption(g,ui("title"),29,10,56,.89f,INK,true,false);
         g.fill(87,10,88,20,LINE);
         caption(g,rig.empty()?Component.translatable("block.pixelpc.assembly_bench").getString():title(rig.component(0)),98,11,206,.73f,DIM,false,false);
-        int progress=Math.min(4,rig.size())+(rig.ready()?1:0)+(rig.fan(Fan.CPU).isEmpty()?0:1);
-        caption(g,progress+" / 6",344,11,35,.75f,DIM,false,true);
-        for (int i=0;i<6;i++) g.fill(382+i*12,13,391+i*12,16,i<progress?AMBER:LINE);
+        int progress=(rig.canMountCooler() || !rig.fan(Fan.CPU).isEmpty()?1:0)+Math.min(4,rig.size())+(rig.ready()?1:0)+(rig.fan(Fan.CPU).isEmpty()?0:1);
+        caption(g,progress+" / 7",344,11,35,.75f,DIM,false,true);
+        for (int i=0;i<7;i++) g.fill(382+i*10,13,390+i*10,16,i<progress?AMBER:LINE);
         centered(g,"×",460,10,22,hit(x,y,460,5,22,21)?RED:INK);
         g.fill(0,29,W,30,LINE);
         g.fill(LEFT-1,30,LEFT,250,LINE);
@@ -301,6 +306,7 @@ class AssemblyScreen extends Screen {
         if (rig.empty() && dragged==null) {
             centered(g,tr("case"),200,92,270,AMBER);
         }
+        if (focus==null && selected!=null && Rig.syringe(selected.stack)) focus=selected;
         var nearest=nearest(focus,x,y);
         for (var t:targets(focus)) if (viewport(t.x,t.y)) {
             boolean near=t.equals(nearest);
@@ -323,6 +329,8 @@ class AssemblyScreen extends Screen {
         String status=waiting>0?"...":!notice.isEmpty()?tr(notice):rig.canFinish()?tr("complete"):tr(rig.hint());
         if (rig.empty() && notice.isEmpty() && waiting==0) status=tr("case");
         if (rig.ready() && !rig.canFinish() && waiting==0 && notice.isEmpty()) status=ui("last");
+        if (rig.needsPaste() && waiting==0 && notice.isEmpty()) status=rows.stream().anyMatch(row->Rig.syringe(row.stack))?tr("paste"):tr("needSyringe");
+        if (rig.canMountCooler() && waiting==0 && notice.isEmpty()) status=tr("pasteDone");
         if (dragged!=null) status=tr("drop");
         if (m>=0 && !rig.fan(m).isEmpty()) status=tr("remove");
         g.fill(0,250,W,251,LINE);
@@ -332,7 +340,7 @@ class AssemblyScreen extends Screen {
         centered(g,tr("undo"),301,261,71,rig.empty()?DIM:INK);
         boolean enabled=rig.canFinish() || installable();
         g.fill(377,255,484,276,enabled?AMBER:LINE);
-        centered(g,rig.canFinish()?tr("take"):ui("install"),377,261,107,enabled?BG:DIM);
+        centered(g,rig.canFinish()?tr("take"):selected!=null && Rig.syringe(selected.stack)?tr("applyPaste"):ui("install"),377,261,107,enabled?BG:DIM);
         outline(g,0,0,W,H,LINE);
         if (dragged!=null) g.item(dragged.stack,x+5,y+4);
         g.pose().popMatrix();
@@ -350,6 +358,15 @@ class AssemblyScreen extends Screen {
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
         int x=sx(e.x()),y=sy(e.y());
+        if (e.button()==1 && rig.needsPaste() && waiting==0 && viewport(x,y)) {
+            for (int i=0;i<36;i++) if (Rig.syringe(inventory(i))) {
+                var row=new Row(i,inventory(i));
+                if (nearest(row,x,y)!=null) send(i,Fan.CPU,row.stack);
+                return true;
+            }
+            notice="needSyringe";
+            return true;
+        }
         if (e.button()!=0) return false;
         notice="";
         if (hit(x,y,460,5,22,21)) onClose();
@@ -365,7 +382,7 @@ class AssemblyScreen extends Screen {
             if (m>=0 && !rig.fan(m).isEmpty()) send(Assembly.REMOVE,m,ItemStack.EMPTY);
             else if (!rig.empty() && hit(x,y,301,255,71,21)) send(Assembly.UNDO,-1,ItemStack.EMPTY);
             else if (m>=0) {
-                if (selected!=null && Fan.model(selected.stack)>0 && chosen==selected.slot)
+                if (selected!=null && (Fan.model(selected.stack)>0 && chosen==selected.slot || m==Fan.CPU && Rig.syringe(selected.stack)))
                     send(selected.slot,m,selected.stack);
                 else panel(false,true);
             } else if (hit(x,y,377,255,107,21)) {
@@ -393,7 +410,7 @@ class AssemblyScreen extends Screen {
             int x=sx(e.x()),y=sy(e.y());
             Target t=nearest(dragged,x,y);
             int m=mountAt(x,y);
-            if (m>=0 && Fan.model(dragged.stack)>0) send(dragged.slot,m,dragged.stack);
+            if (m>=0 && (Fan.model(dragged.stack)>0 || m==Fan.CPU && Rig.syringe(dragged.stack))) send(dragged.slot,m,dragged.stack);
             else if (t!=null) send(dragged.slot,t.fan,dragged.stack);
             dragged=null;
         }

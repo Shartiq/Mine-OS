@@ -1,10 +1,18 @@
-# Mine-OS · Pixel PC 0.80.0
+# Mine-OS · Pixel PC 0.82.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
 ![Mine-OS desktop preview](docs/desktop.png)
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
+
+## What's new in 0.82.0
+
+Install a CPU on the assembly bench with a thermal paste syringe in your inventory. Right-click the highlighted CPU or press **Apply paste**. One dose leaves a grey spot. Fit the cooler under **Fans**. Removing the cooler requires a fresh dose.
+
+Power off the tower and Shift + right-click its side panel with an empty hand. Use a vanilla brush to remove dust. To replace paste, right-click with an empty hand to remove the cooler, then use the syringe and the fan. Shift + right-click the same side to close. Use another face to eject a disk.
+
+Dust appears on the vents and fans at 15%, 40% and 70% of one powered hour. The BIOS shows paste wear over two powered hours. Classic has a removable steel panel, Shadow and Prism have glass.
 
 ## What's new in 0.80.0
 
@@ -203,7 +211,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.80.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.82.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -276,7 +284,7 @@ For a modular workstation, place three desk sections in a row, a monitor in the 
 
 ### Hardware and operating systems
 
-Right-click the assembly bench to open the 3D view. Start with the tower, add a Mini, Plus or Pro motherboard, an M1, M2 or M3 CPU, a CPU fan, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Select **Take PC** to collect the finished build. Drag an assembled PC back onto the empty bench to upgrade it. Use **Undo** to recover parts in reverse order.
+Right-click the assembly bench to open the 3D view. Start with the tower, add a Mini, Plus or Pro motherboard, an M1, M2 or M3 CPU, thermal paste, a CPU fan, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Select **Take PC** to collect the finished build. Drag an assembled PC back onto the empty bench to upgrade it. Use **Undo** to recover parts in reverse order.
 
 - Mini accepts one 8 or 16 GB module. Plus accepts two modules up to 16 GB each. Pro accepts one or two 8, 16 or 32 GB modules.
 - The drive bay accepts one HDD (500 GB or 3 TB, plus legacy 128 and 512 GB drives) or SSD (256 GB or 1 TB). Power down before changing drives. Right-click the powered-off machine with the drive to insert it.
@@ -459,7 +467,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.80.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.82.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

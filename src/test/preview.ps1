@@ -87,7 +87,9 @@ try {
         New-Item -ItemType Directory -Force $classes | Out-Null
         $cp="$jar;.tools/client.jar;.tools/loader.jar;"+((Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';')
         $test=if ($Performance) {'PcPerformanceTest'} else {'AssemblyWorldTest'}
-        & "$env:JAVA_HOME/bin/javac.exe" -proc:none -cp $cp -d $classes "src/test/java/pixelpc/client/$test.java"
+        $sources=@("src/test/java/pixelpc/client/$test.java")
+        if ($test -eq 'AssemblyWorldTest') { $sources+='src/test/java/pixelpc/ServiceWorld.java' }
+        & "$env:JAVA_HOME/bin/javac.exe" -proc:none -cp $cp -d $classes @sources
         if ($LASTEXITCODE) {throw "Assembly test compilation failed"}
         '{"schemaVersion":1,"id":"pixelpc_world_test","version":"1.0.0","environment":"client","depends":{"pixelpc":"*"},"entrypoints":{"client":["pixelpc.client.AssemblyWorldTest"]}}'.Replace('AssemblyWorldTest',$test) | Set-Content (Join-Path $classes 'fabric.mod.json') -Encoding ascii
         [IO.Compression.ZipFile]::CreateFromDirectory($classes,(Join-Path $game 'mods/assembly-test.jar'))

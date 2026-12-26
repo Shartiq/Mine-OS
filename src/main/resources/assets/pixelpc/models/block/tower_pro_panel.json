@@ -1,0 +1,1 @@
+{"parent": "minecraft:block/block", "textures": {"particle": "pixelpc:block/metal", "glass_tower_pro": "pixelpc:block/glass_tower_pro"}, "elements": [{"from": [10.69, 3.74, 3.02], "to": [10.71, 14.43, 15.69], "faces": {"east": {"texture": "#glass_tower_pro", "uv": [0, 0, 16, 16]}, "west": {"texture": "#glass_tower_pro", "uv": [0, 0, 16, 16]}}}]}

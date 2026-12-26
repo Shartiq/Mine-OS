@@ -85,7 +85,9 @@ Planned · Offer separate clock settings and a safe reset. Compare performance, 
 
 ### TH-06 · Dust and thermal paste
 
-Planned · Track cooling efficiency over time. Show maintenance needs, support cleaning and repasting, and verify that servicing restores cooling.
+In review · `shartiq/th-06-maintenance` · Apply paste before fitting the cooler. Open the side panel while powered off to clean or repaste. BIOS shows paste wear. Dust accumulates over one powered hour and paste wears out over two. The tower saves both timers.
+
+With six Arc fans at 100% and a 60-second full load, CPU/GPU temperatures were 75/76 °C when fresh, 96/88 °C with 100% dust and 70% paste wear, 84/76 °C after cleaning and 75/76 °C after repasting. The original BIOS controls were tested in 0.81.0. In 0.82.0 the Minecraft 26.1.2 survival test verified right-click application, assembly, placement, removing all three panel types and brushing off a simulated 72% dust load.
 
 ### TH-07 · Power supplies
 
@@ -103,9 +105,33 @@ Planned · Show a fault code and play a distinct beep pattern for missing or inc
 
 Planned · Control color, brightness and effects on compatible parts from Mine-OS. Save settings per PC and verify power-off and multiplayer sync.
 
+### TH-11 · Установка кулера без пасты
+
+Planned · В 0.82.0 стол блокирует установку кулера без пасты. В будущем разрешить этот выбор и при первой сборке, и при замене кулера. Предупредить о последствиях, но дать закончить сборку и включить ПК. Сам кулер остаётся обязательным.
+
+Варианты последствий — более быстрый нагрев CPU, снижение частот и защитное отключение при перегреве. Сравнить один ПК без пасты, с пастой и после обслуживания в одинаковом стресс-тесте. Проверить сохранение состояния после перезапуска мира.
+
+### TH-12 · Как сделать сборку ПК интереснее
+
+Planned · Начать с идей для сборочного стола PC-06. Сейчас почти все детали ставятся одинаково за несколько кликов. Придумать несколько разных действий, например совмещение процессора с сокетом, защёлки памяти или затяжку креплений кулера. Это варианты для обсуждения. Сравнить, что интересно делать и при первой, и при повторной сборке.
+
+### TH-13 · Нанесение пасты крупным планом
+
+Planned · При выборе шприца приблизить процессор. Игрок сам ставит капли в выбранных точках. Показать, как при установке кулера они расплющиваются и соединяются. Дать понять, насколько равномерно покрыта поверхность. Сравнить одну каплю, несколько точек и пропуск шага по TH-11.
+
+### TH-14 · Запас пасты в шприце
+
+Planned · Вместо целого шприца за одно применение списывать фактически нанесённое количество. Показывать остаток и сохранять его между сборками. Связать с TH-13 так, чтобы при равномерном покрытии дополнительная паста не давала бонуса к охлаждению. Проверить две сборки одним шприцем, пустой шприц и перезаход в мир. Ёмкость и размер порции ещё не выбраны.
+
+### BUG-01 · Смартфоны в каталоге банкомата
+
+Planned · В 0.82.0 полный серверный тест `DriveBayTest.verify()` останавливается на `Incomplete ATM hardware catalog`. В творческой вкладке есть `pixelpc:phone_spark`, `pixelpc:phone_wave` и `pixelpc:phone_apex`, а в `AtmPrices.HARDWARE` их нет.
+
+Уточнить с [[vobenq]] по PH-01, предусмотрена ли продажа телефонов. Если да, добавить товары и проверить покупку в выживании. Если нет, явно учесть это в ожиданиях теста. Повторить полный `DriveBayTest` на Fabric 26.1.2 и `AtmTest`.
+
 ## Planned work
 
-Start with [[#ID-10 · Двухэтапная проверка|ID-10]] once [[vobenq]] confirms the MineMail flow. Next up for hardware is TH-04. DC-24 is the next slots task. The remaining items can move independently as dependencies clear.
+Start with [[#ID-10 · Двухэтапная проверка|ID-10]] once [[vobenq]] confirms the MineMail flow. Next up for hardware is TH-07. DC-24 is the next slots task. The remaining items can move independently as dependencies clear.
 
 ### DC-23 · Four- and five-reel slots
 

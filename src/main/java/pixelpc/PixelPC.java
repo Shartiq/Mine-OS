@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class PixelPC implements ModInitializer {
     static Block keyboard,mouse,deskMat,kit,tower;
-    static Item webcam;
+    static Item webcam,paste;
 
     private static final java.util.Map<String,Block> inputs=new java.util.LinkedHashMap<>();
     static Block input(String key,Hardware.Grade grade) {
@@ -36,6 +36,8 @@ public final class PixelPC implements ModInitializer {
         Seat.register();
         var cameraKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","webcam"));
         webcam=Registry.register(BuiltInRegistries.ITEM,cameraKey,new Item(new Item.Properties().setId(cameraKey)));
+        var pasteKey=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc","thermal_paste_syringe"));
+        paste=Registry.register(BuiltInRegistries.ITEM,pasteKey,new Item(new Item.Properties().setId(pasteKey)));
         for (var model:PhoneModel.values()) {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",model.id()));
             Registry.register(BuiltInRegistries.ITEM,key,new PhoneItem(new Item.Properties().setId(key).stacksTo(1),model));
@@ -108,6 +110,7 @@ public final class PixelPC implements ModInitializer {
                     "mouse_basic","mouse_pro","mouse","desk_mat","tower_basic","tower","tower_pro","assembly_bench"))
                 output.accept(tabItem(name));
             for (var fan:Fan.values()) output.accept(fan.item);
+            output.accept(paste);
             for (var model:PhoneModel.values()) output.accept(tabItem(model.id()));
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));
             // Keep Medium ordinals stable for saved disks and network packets.

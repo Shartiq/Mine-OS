@@ -6,7 +6,17 @@
         "view": "0|4|5|6|7"
       },
       "apply": {
-        "model": "pixelpc:block/tower",
+        "model": "pixelpc:block/tower_empty",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "panel_open": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_panel",
         "y": 0
       }
     },
@@ -167,7 +177,17 @@
         "view": "0|4|5|6|7"
       },
       "apply": {
-        "model": "pixelpc:block/tower",
+        "model": "pixelpc:block/tower_empty",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "panel_open": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_panel",
         "y": 90
       }
     },
@@ -328,7 +348,17 @@
         "view": "0|4|5|6|7"
       },
       "apply": {
-        "model": "pixelpc:block/tower",
+        "model": "pixelpc:block/tower_empty",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "panel_open": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_panel",
         "y": 180
       }
     },
@@ -489,7 +519,17 @@
         "view": "0|4|5|6|7"
       },
       "apply": {
-        "model": "pixelpc:block/tower",
+        "model": "pixelpc:block/tower_empty",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "panel_open": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/tower_panel",
         "y": 270
       }
     },

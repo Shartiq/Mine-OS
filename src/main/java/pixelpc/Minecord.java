@@ -364,6 +364,7 @@ public final class Minecord {
             else ServerPlayNetworking.send(user,new OpenComputer(pos.immutable(),coldBoot,login.device(),session.token,session.hardware.pack()));
             if (tower) {
                 if (coldBoot) reply(user,"postBoard",session.token.toString(),Integer.toString(bay.rig.boardTier()));
+                bay.cooling.updateWear(session.level.getGameTime());
                 reply(user,"sensors",session.token.toString(),bay.cooling.wire(bay.rig.fanMask(),0));
                 session.level.scheduleTick(bay.getBlockPos(),bay.getBlockState().getBlock(),20);
             }

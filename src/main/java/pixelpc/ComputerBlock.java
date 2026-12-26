@@ -117,13 +117,15 @@ public class ComputerBlock extends HorizontalDirectionalBlock implements net.min
             state=bay.visualState();
             if (on) {
                 bay.cooling.cool(level.getGameTime());
-                if (bay.cooling.locked() || !bay.rig.ready()) return false;
+                if (state.getValue(Hardware.Tower.OPEN) || bay.cooling.locked() || !bay.rig.ready()) return false;
             }
         }
         if (!(state.getBlock() instanceof ComputerBlock || state.getBlock() instanceof Hardware.Tower)
                 || state.getValue(LIT)==on || !server.setBlockAndUpdate(pos,state.setValue(LIT,on))) return false;
         if (state.getBlock() instanceof Hardware.Tower && server.getBlockEntity(pos) instanceof DriveBay bay) {
             bay.cooling.post=on;
+            bay.cooling.power(on,level.getGameTime());
+            bay.syncFans();
             bay.setChanged();
             if (on) server.scheduleTick(pos,state.getBlock(),20);
         }

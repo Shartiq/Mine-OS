@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -91,6 +92,11 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             for (Direction side:Direction.values()) draw(pose,part.getQuads(side),full);
         }
         pose.popPose();
+        if ((frame.fans & Rig.PASTE_VISIBLE)!=0) {
+            pastePose(pose,frame.chassis);
+            decal(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(PASTE)),0xf000f0);
+            pose.popPose();
+        }
         for (int i=0;i<PARTS;i++) {
             int id=model(frame.fans,i);
             if (id==0) continue;
@@ -103,6 +109,30 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             pose.popPose();
         }
         pose.popPose();
+    }
+
+    private static Identifier texture(String name) {
+        return Identifier.fromNamespaceAndPath("pixelpc","textures/"+name+".png");
+    }
+    private static final Identifier PASTE=texture("paste_drop");
+    private static final Identifier[] GRILLE={null,texture("dust_grille1"),texture("dust_grille2"),texture("dust_grille3")};
+    private static final Identifier[] FAN={null,texture("dust_fan1"),texture("dust_fan2"),texture("dust_fan3")};
+    private static void pastePose(PoseStack pose,int chassis) {
+        var cpu=Fan.mount(chassis,Fan.CPU);
+        pose.pushPose();
+        pose.translate(7.34f/16,cpu.y()/16,cpu.z()/16);
+        pose.mulPose(Axis.YP.rotationDegrees(90));
+        pose.scale(.078f,.078f,.078f);
+    }
+    private static void decal(PoseStack.Pose pose,VertexConsumer out,int light) {
+        for (int i=0;i<4;i++) {
+            float u=i==1 || i==2?1:0,v=i<2?1:0;
+            out.addVertex(pose,u-.5f,.5f-v,0).setColor(-1).setUv(u,v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose,0,0,1);
+        }
+    }
+    private static void submitDecal(PoseStack pose,SubmitNodeCollector sink,Identifier texture,int light) {
+        sink.submitCustomGeometry(pose,RenderTypes.entityCutout(texture),(p,out)->decal(p,out,light));
     }
 
     // The first six sockets contain fans, followed by the board and two DIMMs.
@@ -170,7 +200,8 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
     static final class Fans extends BlockEntityRenderState {
         Mesh[] installed=new Mesh[PARTS];
         int chassis,rotation;
-        boolean bench;
+        boolean bench,paste;
+        int dust;
         float angle,cpuAngle;
     }
     private static final class Installed implements BlockEntityRenderer<DriveBay,Fans> {
@@ -182,6 +213,8 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             BlockEntityRenderState.extractBase(bay,out,overlay);
             var block=bay.getBlockState();
             out.bench=Assembly.bench(block);
+            out.paste=(bay.visuals() & Rig.PASTE_VISIBLE)!=0;
+            out.dust=out.bench?0:Math.clamp(bay.dustStage(),0,3);
             out.chassis=Assembly.chassis(block);
             out.rotation=switch(block.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
                 case EAST -> -90; case WEST -> 90; case SOUTH -> 180; default -> 0;
@@ -206,12 +239,43 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 pose.mulPose(Axis.ZP.rotationDegrees(90));
                 pose.scale(.47f,.86f,.86f);
             }
+            if (s.paste) {
+                pastePose(pose,s.chassis);
+                submitDecal(pose,sink,PASTE,s.lightCoords);
+                pose.popPose();
+            }
+            if (s.dust>0) {
+                pose.pushPose();
+                // Front intake below the drive bays, or the top vent on Prism.
+                if (s.chassis==2) {
+                    pose.translate(.5f,16.015f/16,.59f);
+                    pose.mulPose(Axis.XP.rotationDegrees(-90));
+                    pose.scale(.28f,.5f,1);
+                } else {
+                    boolean basic=s.chassis==1;
+                    pose.translate(.5f,(basic?3.54f:7.2f)/16,(basic?.89f:.79f)/16);
+                    pose.mulPose(Axis.YP.rotationDegrees(180));
+                    pose.scale(.28f,basic?.36f:.72f,1);
+                }
+                submitDecal(pose,sink,GRILLE[s.dust],s.lightCoords);
+                pose.popPose();
+            }
             for (int i=0;i<PARTS;i++) {
                 Mesh mesh=s.installed[i];
                 if (mesh==null) continue;
                 pose.pushPose();
                 position(pose,s.chassis,i);
                 submitPart(pose,sink,mesh.frame,s.lightCoords);
+                if (i<=Fan.CPU && s.dust>0) {
+                    for (int side=0;side<2;side++) {
+                        pose.pushPose();
+                        if (side==1) pose.mulPose(Axis.YP.rotationDegrees(180));
+                        pose.translate(0,0,.096f);
+                        pose.scale(.75f,.75f,1);
+                        submitDecal(pose,sink,FAN[s.dust],s.lightCoords);
+                        pose.popPose();
+                    }
+                }
                 if (!mesh.rotor.isEmpty()) {
                     pose.mulPose(Axis.ZP.rotationDegrees(i==Fan.CPU?s.cpuAngle:s.angle));
                     submitPart(pose,sink,mesh.rotor,s.lightCoords);

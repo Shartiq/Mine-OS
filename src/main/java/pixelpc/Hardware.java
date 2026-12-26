@@ -53,8 +53,12 @@ public class Hardware extends HorizontalDirectionalBlock {
         box(6.5,MONITOR_TOP-.1,6.2,9.5,MONITOR_TOP+1,7.9));
 
     static class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
+        static final BooleanProperty OPEN=BooleanProperty.create("panel_open");
         static final IntegerProperty LAYOUT=IntegerProperty.create("layout",0,5);
-        Tower(Properties properties) { super(properties,Kind.TOWER); }
+        Tower(Properties properties) {
+            super(properties,Kind.TOWER);
+            registerDefaultState(defaultBlockState().setValue(OPEN,false));
+        }
         @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
                                          net.minecraft.world.entity.LivingEntity placer,ItemStack item) {
             super.setPlacedBy(level,pos,state,placer,item);
@@ -134,7 +138,7 @@ public class Hardware extends HorizontalDirectionalBlock {
     @Override protected MapCodec<Hardware> codec() { return simpleCodec(p -> new Hardware(p,kind,grade)); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) {
         b.add(FACING,LIT,VIEW);
-        if (this instanceof Tower) b.add(Tower.LAYOUT);
+        if (this instanceof Tower) b.add(Tower.LAYOUT,Tower.OPEN);
         else b.add(DOCKED);
     }
     @Override protected VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c) {
@@ -201,12 +205,16 @@ public class Hardware extends HorizontalDirectionalBlock {
         if (kind==Kind.TOWER && level.getBlockEntity(pos) instanceof DriveBay bay) {
             var visual=bay.visualState();
             if (state!=visual) level.setBlockAndUpdate(pos,visual);
-            if (DriveBay.running(level,pos)==bay && Minecord.updateTower(bay)) level.scheduleTick(pos,this,20);
+            // Keep updating the visible dust level on unattended, powered towers.
+            if (DriveBay.running(level,pos)==bay && (Minecord.updateTower(bay)
+                    || !bay.cooling.locked() && bay.cooling.dustStage()<3)) level.scheduleTick(pos,this,20);
         } else if (state.getValue(VIEW)==4) level.setBlock(pos,state.setValue(VIEW,0),UPDATE_CLIENTS);
     }
 
     @Override protected InteractionResult useItemOn(ItemStack stack,BlockState state,Level level,BlockPos pos,
                                                     Player player,InteractionHand hand,BlockHitResult hit) {
+        if (kind==Kind.TOWER && (stack.is(net.minecraft.world.item.Items.BRUSH) || Rig.syringe(stack) || Fan.model(stack)>0))
+            return serviceTower(stack,state,level,pos,player);
         if (kind==Kind.TOWER && PcPart.of(stack.getItem())!=null) {
             if (player instanceof ServerPlayer user && level.getBlockEntity(pos) instanceof DriveBay bay)
                 user.sendSystemMessage(bay.rig.ready()
@@ -226,6 +234,44 @@ public class Hardware extends HorizontalDirectionalBlock {
             return InteractionResult.SUCCESS;
         }
         return super.useItemOn(stack,state,level,pos,player,hand,hit);
+    }
+
+    private static void hint(ServerPlayer player,String key) {
+        player.sendSystemMessage(Component.translatable("gui.pixelpc.pc."+key),true);
+    }
+    private static InteractionResult serviceTower(ItemStack stack,BlockState state,Level level,BlockPos pos,Player player) {
+        if (!(player instanceof ServerPlayer user) || !user.mayBuild() || !level.mayInteract(user,pos)
+                || !(level.getBlockEntity(pos) instanceof DriveBay bay)) return InteractionResult.SUCCESS;
+        var rig=bay.rig;
+        if (state.getValue(LIT)) hint(user,"powerOff");
+        else if (!state.getValue(Tower.OPEN)) hint(user,"openPanel");
+        else if (!rig.ready()) hint(user,"bench");
+        else if (stack.is(net.minecraft.world.item.Items.BRUSH)) {
+            bay.cooling.service("clean",level.getGameTime());
+            ((ServerLevel)level).sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                pos.getX()+.5,pos.getY()+.55,pos.getZ()+.5,12,.22,.2,.22,.025);
+            hint(user,"cleaned");
+        } else if (stack.isEmpty()) {
+            if (!rig.fan(Fan.CPU).isEmpty()) {
+                var fan=rig.swapFan(Fan.CPU,ItemStack.EMPTY);
+                if (!user.addItem(fan)) user.drop(fan,false);
+            }
+            hint(user,rig.needsPaste()?"paste":"cooler");
+        } else if (!rig.fan(Fan.CPU).isEmpty()) hint(user,"removeCooler");
+        else if (Rig.syringe(stack)) {
+            if (rig.insert(stack).isEmpty()) {
+                stack.consume(1,user);
+                bay.cooling.service("repaste",level.getGameTime());
+            }
+            hint(user,"pasted");
+        } else if (rig.canMountCooler()) {
+            rig.swapFan(Fan.CPU,stack);
+            stack.consume(1,user);
+            hint(user,"closePanel");
+        } else hint(user,"paste");
+        bay.setChanged();
+        level.sendBlockUpdated(pos,state,state,2);
+        return InteractionResult.SUCCESS;
     }
 
     // null delegates unrelated items to vanilla. An unchanged state never consumes a part.
@@ -280,6 +326,24 @@ public class Hardware extends HorizontalDirectionalBlock {
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,
                                                          Player player,BlockHitResult hit) {
         if (kind!=Kind.MONITOR && kind!=Kind.TOWER) return InteractionResult.PASS;
+        if (kind==Kind.TOWER && player.getMainHandItem().isEmpty()) {
+            // Keep Shift + click on the other faces available for disk ejection.
+            if (player.isShiftKeyDown() && hit.getDirection()==state.getValue(FACING).getClockWise()) {
+                if (player instanceof ServerPlayer user && user.mayBuild() && level.mayInteract(user,pos)) {
+                    if (state.getValue(LIT)) hint(user,"powerOff");
+                    else if (state.getValue(Tower.OPEN) && level.getBlockEntity(pos) instanceof DriveBay bay
+                            && bay.rig.ready() && !bay.rig.canFinish()) hint(user,bay.rig.hint());
+                    else {
+                        level.setBlockAndUpdate(pos,state.cycle(Tower.OPEN));
+                        level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,.5f,1.2f);
+                        if (!state.getValue(Tower.OPEN)) hint(user,"panelOff");
+                    }
+                }
+                return InteractionResult.SUCCESS;
+            }
+            if (state.getValue(Tower.OPEN) && !player.isShiftKeyDown())
+                return serviceTower(ItemStack.EMPTY,state,level,pos,player);
+        }
         if (kind==Kind.TOWER && !state.getValue(LIT) && player.isShiftKeyDown() && player.getMainHandItem().isEmpty())
             return DriveBay.eject(level,pos,player);
         if (player instanceof ServerPlayer user && user.mayBuild()) {
