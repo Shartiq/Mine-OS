@@ -1,6 +1,10 @@
 package pixelpc.client;
 
 import java.util.*;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.Items;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -30,6 +34,27 @@ class AssemblyScreen extends Screen {
     private record Row(int slot,ItemStack stack) {}
     private final List<Row> rows=new ArrayList<>();
     private Row dragged,selected;
+    private static final String[] TOOL_NAMES={"hand","driver","electric","brush","pasteTool","light"};
+    private final ItemStack brushItem=new ItemStack(Items.BRUSH);
+    private boolean lamp,quick,autoWire,brushing,inspect,electric;
+    private int toolTicks,jobTicks,panelTicks;
+    private String toolTip="";
+    private int lastPoint=-1,lastPhase,snapSocket=-1,snapMode;
+    private long movement,snapTime,panelStart;
+    private SimpleSoundInstance effect;
+    private void stopEffect() {
+        if (effect!=null) minecraft.getSoundManager().stop(effect);
+        effect=null;
+    }
+    private void sound(SoundEvent event,float pitch) {
+        stopEffect();
+        effect=SimpleSoundInstance.forUI(event,pitch,.28f);
+        minecraft.getSoundManager().play(effect);
+    }
+    @Override public void removed() {
+        stopEffect();
+        super.removed();
+    }
     private boolean fansOnly,disks,wiring,rear;
     private int plug=-1;
     private boolean wrongPort;
@@ -51,7 +76,9 @@ class AssemblyScreen extends Screen {
     }
     void receive(Assembly.View view) {
         if (!pos.equals(view.pos())) return;
+        boolean cleaned=brushing && view.status().isEmpty();
         if (job!=null) endJob();
+        panelTicks=0;
         revision=view.revision();
         rig=Rig.load(view.contents());
         plug=-1;
@@ -63,6 +90,11 @@ class AssemblyScreen extends Screen {
         chosen=-1;
         fansOnly=disks=false;
         if (rig.empty()) installed=false;
+        if (!view.status().isEmpty() || !rig.canFinish() || rig.wired()) autoWire=false;
+        if (cleaned && rig.canMountCooler()) {
+            if (rig.pasteMask()!=0) startBrush();
+            sound(SoundEvents.BRUSH_GENERIC,1.5f);
+        }
     }
     protected ItemStack inventory(int i) { return minecraft.player.getInventory().getItem(i); }
     private void refresh() {
@@ -110,6 +142,24 @@ class AssemblyScreen extends Screen {
         if (waiting>0 && --waiting==0) {
             if (job!=null) endJob();
             notice="changed";
+            autoWire=false;
+        }
+        if (toolTicks>0) toolTicks--;
+        if (panelTicks>0 && --panelTicks==0) {
+            stopEffect();
+            send(Assembly.FINISH,-1,ItemStack.EMPTY);
+        }
+        if (waiting==0 && quick && job!=null && job!=Fitting.DOTS && ++jobTicks>=9 && jobTicks%2==1) {
+            int point=job.nextPoint(phase);
+            if (point>=0) turnPoint(point,true);
+        }
+        if (autoWire && waiting==0 && ticks%3==0) {
+            int missing=rig.required()&~rig.cables();
+            if (!wiring || missing==0) autoWire=false;
+            else {
+                int i=Integer.numberOfTrailingZeros(missing);
+                cableAction(i,i,Cables.REAR_ROUTE);
+            }
         }
         if (++ticks%20==0 && waiting==0) send(Assembly.SYNC,-1,ItemStack.EMPTY);
     }
@@ -250,6 +300,10 @@ class AssemblyScreen extends Screen {
 
     private void beginJob(Fitting fitting,Row row) {
         job=fitting;
+        inspect=false;
+        lastPoint=-1;
+        jobTicks=0;
+        brushing=fitting==Fitting.DOTS && row.slot<0;
         part=row;
         trial=job==Fitting.DOTS?rig:job.preview(rig,row.stack,caseSlot);
         pressure=0;
@@ -280,6 +334,10 @@ class AssemblyScreen extends Screen {
         focusX=x; focusY=y; focusZ=z; focusZoom=zoom;
     }
     private void endJob() {
+        stopEffect();
+        brushing=false;
+        inspect=false;
+        lastPoint=-1;
         job=null;
         trial=null;
         part=null;
@@ -336,15 +394,44 @@ class AssemblyScreen extends Screen {
     private boolean operate(int x,int y) {
         int point=controlAt(x,y);
         if (point<0 || waiting>0 || minecraft.getConnection()==null) return false;
-        int code=(phase==0?Assembly.START:Assembly.STEP)+point;
-        if (job==Fitting.CASE_FAN) code=Assembly.fanStep(caseSlot,(trial.reversed()&(1<<caseSlot))!=0,code);
-        phase=job.advance(phase,point);
-        ClientPlayNetworking.send(new Assembly.Action(pos,revision,part.slot,code,BuiltInRegistries.ITEM.getId(part.stack.getItem())));
-        if (job.progress(phase)==job.total()) waiting=80;
+        if (quick || inspect) return false;
+        turnPoint(point,electric);
         return true;
     }
+    private void turnPoint(int point,boolean powered) {
+        boolean screw=driving();
+        lastPoint=point;
+        lastPhase=phase;
+        movement=System.nanoTime();
+        for (int n=0;n<(powered && screw?3:1);n++) {
+            int next=job.advance(phase,point);
+            if (next==phase) break;
+            int code=(phase==0?Assembly.START:Assembly.STEP)+point;
+            if (job==Fitting.CASE_FAN) code=Assembly.fanStep(caseSlot,(trial.reversed()&(1<<caseSlot))!=0,code);
+            phase=next;
+            ClientPlayNetworking.send(new Assembly.Action(pos,revision,part.slot,code,BuiltInRegistries.ITEM.getId(part.stack.getItem())));
+        }
+        if (job.progress(phase)==job.total()) {
+            waiting=80;
+            stopEffect();
+        } else if (screw) sound(powered?SoundEvents.CRAFTER_CRAFT:SoundEvents.STONE_BUTTON_CLICK_ON,powered?1.9f:1.15f+job.turns(phase,point)*.16f);
+        else if (job==Fitting.GPU && point!=2) sound(SoundEvents.CHAIN_PLACE,1.65f);
+        else sound(job.seated(phase)?SoundEvents.ITEM_FRAME_ADD_ITEM:SoundEvents.TRIPWIRE_ATTACH,1.4f);
+    }
+    private float motion() {
+        return Math.clamp((System.nanoTime()-movement)/145_000_000f,0,1);
+    }
+    private void startBrush() {
+        beginJob(Fitting.DOTS,new Row(-1,brushItem));
+    }
+    private void hintTool(String key) {
+        toolTip=key;
+        toolTicks=48;
+    }
     private String instruction() {
-        if (driving()) return "tighten";
+        if (quick) return "automatic";
+        if (inspect) return "inspect";
+        if (driving()) return electric?"powerTurn":"tighten";
         if (job==Fitting.M2) return phase==0?"insertM2":"pressM2";
         if (job==Fitting.GPU) return phase==3?"seatGpu":"covers";
         if (job==Fitting.SOCKET) return switch(phase) {
@@ -365,6 +452,11 @@ class AssemblyScreen extends Screen {
     }
     private void pasteClick(int x,int y) {
         if (blend<.94f) return;
+        if (brushing) {
+            int bit=dotAt(x,y);
+            if ((rig.pasteMask()&bit)!=0) send(Assembly.BRUSH,Integer.numberOfTrailingZeros(bit),ItemStack.EMPTY);
+            return;
+        }
         if (phase!=0 && hit(x,y,265,255,107,21)) {
             waiting=80;
             ClientPlayNetworking.send(new Assembly.Action(pos,revision,part.slot,Assembly.PASTE+phase,
@@ -373,29 +465,37 @@ class AssemblyScreen extends Screen {
         }
         int bit=dotAt(x,y);
         if ((rig.pasteMask()&bit)!=0) return;
-        if ((phase&bit)!=0 || Integer.bitCount(phase)<ThermalPaste.remaining(part.stack)) phase^=bit;
+        if (bit!=0 && ((phase&bit)!=0 || Integer.bitCount(phase)<ThermalPaste.remaining(part.stack))) {
+            phase^=bit;
+            sound(SoundEvents.SLIME_BLOCK_PLACE,(phase&bit)==0?1.25f:1.85f);
+        }
     }
     private void renderPaste(GuiGraphicsExtractor g,int x,int y) {
         int left=ThermalPaste.remaining(part.stack)-Integer.bitCount(phase);
         int mask=rig.pasteMask()|phase,percent=ThermalPaste.coverage(mask);
         caption(g,ui("mount"),9,43,125,.68f,DIM,true,false);
-        caption(g,tr("pasteTitle"),9,62,126,.98f,INK,true,false);
+        caption(g,brushing?ui("brush"):tr("pasteTitle"),9,62,126,.98f,INK,true,false);
         g.fill(9,80,136,147,BG);
         g.pose().pushMatrix();
         g.pose().translate(47,88).scale(3.2f,3.2f);
         g.item(part.stack,0,0);
         g.pose().popMatrix();
-        caption(g,ui("doses"),9,156,75,.82f,DIM,false,false);
-        caption(g,left+" / "+ThermalPaste.CAPACITY,85,156,50,.82f,INK,true,true);
-        for (int i=0;i<ThermalPaste.CAPACITY;i++)
-            g.fill(9+8*i,171,15+8*i,179,i<left?AMBER:i<ThermalPaste.remaining(part.stack)?0xff80502c:LINE);
+        if (!brushing) {
+            caption(g,ui("doses"),9,156,75,.82f,DIM,false,false);
+            caption(g,left+" / "+ThermalPaste.CAPACITY,85,156,50,.82f,INK,true,true);
+            for (int i=0;i<ThermalPaste.CAPACITY;i++)
+                g.fill(9+8*i,171,15+8*i,179,i<left?AMBER:i<ThermalPaste.remaining(part.stack)?0xff80502c:LINE);
+        }
         caption(g,ui("spread"),9,193,126,.75f,DIM,false,false);
         caption(g,percent+"%",9,209,125,1.25f,percent==100?0xff77d7ab:INK,true,false);
-        caption(g,ui("pickDots"),157,233,323,.84f,AMBER,true,false);
+        caption(g,ui(brushing?"brushDot":"pickDots"),157,233,323,.84f,AMBER,true,false);
         g.fill(0,250,W,251,LINE);
-        caption(g,ui(left==0?"emptyDose":"undoDose"),10,262,247,.74f,DIM,false,false);
-        g.fill(265,255,372,276,phase==0?LINE:AMBER);
-        centered(g,tr("applyPaste"),265,261,107,phase==0?DIM:BG);
+        if (brushing) caption(g,ui("noRefund"),10,262,356,.73f,DIM,false,false);
+        else {
+            caption(g,ui(left==0?"emptyDose":"undoDose"),10,262,247,.74f,DIM,false,false);
+            g.fill(265,255,372,276,phase==0?LINE:AMBER);
+            centered(g,tr("applyPaste"),265,261,107,phase==0?DIM:BG);
+        }
         g.fill(377,255,484,276,LINE);
         centered(g,ui("cancel"),377,261,107,INK);
         outline(g,0,0,W,H,LINE);
@@ -446,7 +546,7 @@ class AssemblyScreen extends Screen {
         g.pose().translate(47,91).scale(3.2f,3.2f);
         g.item(part.stack,0,0);
         g.pose().popMatrix();
-        caption(g,driving()?ui("driver"):job==Fitting.GPU?"PCIe":job==Fitting.M2?"M.2":ui(job==Fitting.SOCKET?"socket":"clips"),9,166,125,.88f,AMBER,true,false);
+        caption(g,driving()?ui(electric || quick?"electric":"driver"):job==Fitting.GPU?"PCIe":job==Fitting.M2?"M.2":ui(job==Fitting.SOCKET?"socket":"clips"),9,166,125,.88f,AMBER,true,false);
         caption(g,ui("steps"),9,189,82,.7f,DIM,false,false);
         caption(g,done+" / "+total,90,189,45,.72f,INK,true,true);
         for(int i=0;i<total;i++) g.fill(9+127*i/total,204,7+127*(i+1)/total,209,i<done?green:LINE);
@@ -486,9 +586,13 @@ class AssemblyScreen extends Screen {
                 boolean open=(phase&(1<<i))!=0;
                 g.fill(p.x-24,p.y-11,p.x+24,p.y+11,open?BG:0xff485868);
                 outline(g,p.x-24,p.y-11,48,22,open?LINE:hover==i?INK:AMBER);
-                if (!open) {
+                if (!open || lastPoint==i && motion()<1) {
+                    g.pose().pushMatrix();
+                    if (open) g.pose().translate(-65*motion(),0);
+                    g.fill(p.x-23,p.y-10,p.x+23,p.y+10,0xff485868);
                     for (int k=-12;k<20;k+=5) g.fill(p.x+k,p.y-6,p.x+k+2,p.y+6,BG);
                     g.fill(p.x-20,p.y-2,p.x-16,p.y+2,INK);
+                    g.pose().popMatrix();
                 }
             }
             var p=control(2);
@@ -507,21 +611,30 @@ class AssemblyScreen extends Screen {
                 g.fill(p.x-r,p.y-r,p.x+r,p.y+r,0xff242b31);
                 outline(g,p.x-r,p.y-r,r*2,r*2,i==hover?INK:c);
                 g.pose().pushMatrix();
-                g.pose().translate(p.x,p.y).rotate(count*.53f);
+                float travel=i==lastPoint && count>0?(1-motion())*(count-job.turns(lastPhase,i)):0;
+                g.pose().translate(p.x,p.y).rotate(count*.53f-travel*2.1f);
                 g.fill(-4,-1,4,1,c);
                 g.fill(-1,-4,1,4,c);
                 g.pose().popMatrix();
                 for (int n=0;n<3;n++) g.fill(p.x-7+5*n,p.y+11,p.x-3+5*n,p.y+13,n<count?green:LINE);
             }
-            if (hover>=0) {
+            if (quick && lastPoint>=0 && lastPoint<screws) hover=lastPoint;
+            if (hover>=0 && !inspect) {
                 var p=control(hover);
                 g.pose().pushMatrix();
                 g.pose().translate(p.x,p.y).rotate(p.y<TOP+45?1.04f:.72f);
+                if (hover==lastPoint) g.pose().translate(0,-4*(1-motion()));
                 g.fill(-2,-25,2,-1,0xff889aa7);
                 g.fill(-1,-25,0,-2,INK);
                 g.fill(-5,-49,5,-23,BG);
                 g.fill(-4,-47,4,-26,AMBER);
                 g.fill(-2,-45,1,-30,0xff84431a);
+                if (electric || quick) {
+                    g.fill(-8,-48,8,-24,0xff316984);
+                    g.fill(-7,-44,7,-39,0xff82d9ee);
+                    g.fill(7,-46,14,-31,0xff273746);
+                    g.fill(-6,-28,6,-26,lastPoint==hover && motion()<1?0xff76f7a9:AMBER);
+                }
                 int grip=job.turns(phase,hover)-1;
                 g.fill(grip-1,-44,grip+1,-31,0xffffd4a2);
                 g.pose().popMatrix();
@@ -555,7 +668,9 @@ class AssemblyScreen extends Screen {
                 boolean closed=(phase&(8<<i))!=0;
                 boolean open=(phase&(1<<i))!=0 && !closed;
                 int c=closed?green:hover==i?INK:open && phase<7?DIM:AMBER;
-                int cy=end.y+(open?(i==0?-5:5):0);
+                float slide=open?1:0;
+                if (lastPoint==i) slide=open?motion():1-motion();
+                int cy=end.y+Math.round(slide*(i==0?-5:5));
                 g.fill(end.x-10,cy-6,end.x+10,cy+6,BG);
                 outline(g,end.x-10,cy-6,20,12,c);
                 if (open) {
@@ -684,6 +799,123 @@ class AssemblyScreen extends Screen {
         for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i)) if (hit(x,y,mountLeft(i),227,27,20)) return i;
         return -1;
     }
+    private boolean toolClick(int x,int y) {
+        if (!hit(x,y,95,3,232,23)) return false;
+        if (waiting>0 || panelTicks>0) return true;
+        if (x>=249) {
+            quick=!quick;
+            inspect=autoWire=false;
+            jobTicks=0;
+            hintTool(quick?"quickHint":"manualHint");
+            sound(SoundEvents.LEVER_CLICK,quick?1.6f:1.1f);
+            return true;
+        }
+        int i=(x-95)/25;
+        if (i>=6) return true;
+        if (i==5) {
+            lamp=!lamp;
+            sound(SoundEvents.COPPER_BULB_TURN_ON,1.65f);
+            return true;
+        }
+        if (wiring) return true;
+        if (i<=2) {
+            if (job==Fitting.DOTS) endJob();
+            quick=false;
+            inspect=i==0 && job!=null;
+            if (i>0) electric=i==2;
+            if (i==0 && job==null) { electric=false; inspect=true; panel(false,false); }
+            hintTool(i==0?"handHint":i==1?"tighten":"powerTurn");
+        } else {
+            if (job!=null && job!=Fitting.DOTS) { hintTool("finishJob"); return true; }
+            if (!rig.canMountCooler()) { hintTool("exposeCpu"); return true; }
+            if (i==3) {
+                if (rig.pasteMask()==0) { hintTool("nothingToClean"); return true; }
+                startBrush();
+            } else {
+                for (int n=0;n<36;n++) if (Rig.syringe(inventory(n))) {
+                    send(n,Fan.CPU,inventory(n));
+                    return true;
+                }
+                hintTool("syringeNeeded");
+                return true;
+            }
+        }
+        sound(SoundEvents.STONE_BUTTON_CLICK_ON,1.65f);
+        return true;
+    }
+    private void toolbar(GuiGraphicsExtractor g,int x,int y) {
+        String tip=toolTicks>0?ui(toolTip):"";
+        for (int i=0;i<6;i++) {
+            int l=95+i*25;
+            boolean hover=hit(x,y,l,3,23,23);
+            boolean active=switch(i) {
+                case 0 -> inspect;
+                case 1 -> !quick && !inspect && !electric && job!=Fitting.DOTS;
+                case 2 -> !quick && !inspect && electric && job!=Fitting.DOTS;
+                case 3 -> brushing;
+                case 4 -> job==Fitting.DOTS && !brushing;
+                default -> lamp;
+            };
+            if (hover && toolTicks==0) tip=ui(TOOL_NAMES[i]);
+            g.fill(l,3,l+23,26,active?0xff463123:BG);
+            if (active || hover) outline(g,l,3,23,23,hover?INK:AMBER);
+            if (i==3) g.item(brushItem,l+4,6);
+            else if (i==0) {
+                for (int k=0;k<4;k++) g.fill(l+7+3*k,7+Math.abs(1-k)*2,l+9+3*k,17,INK);
+                g.fill(l+7,14,l+18,20,INK);
+                g.fill(l+4,13,l+7,17,INK);
+                g.fill(l+9,20,l+16,22,AMBER);
+            } else {
+                g.pose().pushMatrix();
+                g.pose().translate(l+11,14).rotate(.7f);
+                g.fill(-1,0,1,10,DIM);
+                if (i==5) {
+                    g.fill(-3,-3,3,9,0xff748797);
+                    g.fill(-2,-3,0,8,0xff3a4d5b);
+                    g.fill(-4,-6,4,-2,DIM);
+                    g.fill(-5,-8,5,-5,0xff82929b);
+                    g.fill(-5,-9,5,-7,lamp?0xffffdc7e:INK);
+                    g.fill(0,-1,2,2,AMBER);
+                } else if (i==4) {
+                    g.fill(-3,-5,3,6,INK);
+                    g.fill(-3,-3,3,4,0xff36989c);
+                    g.fill(-1,-9,1,-4,DIM);
+                    g.fill(-4,-10,4,-8,INK);
+                    g.fill(-5,-6,5,-5,INK);
+                } else if (i==2) {
+                    g.fill(-4,-9,4,4,0xff54bfe6);
+                    g.fill(-4,-8,4,-6,LINE);
+                    g.fill(-3,3,3,6,DIM);
+                } else {
+                    g.fill(-3,-9,3,1,AMBER);
+                    g.fill(-1,-7,1,-1,0xff924721);
+                    g.fill(-4,0,4,2,INK);
+                }
+                g.pose().popMatrix();
+            }
+        }
+        g.fill(249,3,327,26,quick?AMBER:LINE);
+        centered(g,ui(quick?"quick":"manual"),249,10,78,quick?BG:INK);
+        if (hit(x,y,249,3,78,23)) tip=ui(quick?"quickHint":"manualHint");
+        if (!tip.isEmpty()) {
+            g.fill(93,29,327,45,0xff101318);
+            caption(g,tip,99,33,222,.7f,INK,false,false);
+        }
+    }
+    private void beam(GuiGraphicsExtractor g,int x,int y) {
+        if (!lamp || !viewport(x,y)) return;
+        g.enableScissor(LEFT,TOP,W,TOP+VH);
+        for (int i=-49;i<50;i++) {
+            int radius=(int)Math.sqrt(2500-i*i);
+            int tint=(int)(44*(1-Math.abs(i)/52f))<<24;
+            g.fill(x-radius,y+i,x+radius,y+i+1,tint|0xffedb6);
+        }
+        for (int d=-1;d<=1;d+=2) {
+            g.fill(x-1,y+d*48-2,x+1,y+d*48+2,AMBER);
+            g.fill(x+d*48-2,y-1,x+d*48+2,y+1,AMBER);
+        }
+        g.disableScissor();
+    }
     private void preview(GuiGraphicsExtractor g,float s) {
         int x=Math.round((width-W*s)/2+LEFT*s),y=Math.round((height-H*s)/2+TOP*s);
         Rig show=job!=null && job.seated(phase)?trial:rig;
@@ -693,7 +925,8 @@ class AssemblyScreen extends Screen {
         }
         var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),(wiring?320:job==Fitting.CASE_FAN?190:pixels())*s,
             wiring?-1.5707964f:viewYaw,wiring?0:viewPitch,Assembly.preview(show),show.chassis(),show.visuals(),show.canMountCooler()?show.pasteMask():0,
-            wiring?1f/16:lift(),wiring?2f/16:panX,job==Fitting.CASE_FAN?caseSlot:-1,show.visibleCables());
+            wiring?1f/16:lift(),wiring?2f/16:panX,job==Fitting.CASE_FAN?caseSlot:-1,show.visibleCables(),
+            panelTicks==0?-1:Math.min(1,(System.nanoTime()-panelStart)/285_000_000f));
         ((AssemblyGuiAccess)g).pixelpc$assemblyGui().addPicturesInPictureState(frame);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float dt) {
@@ -714,10 +947,11 @@ class AssemblyScreen extends Screen {
             g.fill(i,j,i+1,j+1,0xff30343a);
         camera(now);
         preview(g,s);
+        beam(g,x,y);
         for (int i=0;i<3;i++) g.fill(8+5*i,i==1?8:i==0?12:10,11+5*i,21,AMBER);
         caption(g,ui("title"),29,10,56,.89f,INK,true,false);
         g.fill(87,10,88,20,LINE);
-        caption(g,rig.empty()?Component.translatable("block.pixelpc.assembly_bench").getString():title(rig.component(0)),98,11,206,.73f,DIM,false,false);
+
         int progress=(rig.canMountCooler() && !rig.needsPaste() || !rig.fan(Fan.CPU).isEmpty()?1:0)+Math.min(4,rig.size())+(rig.ready()?1:0)+(rig.fan(Fan.CPU).isEmpty()?0:1);
         if (rig.canFinish() && rig.wired()) progress++;
         caption(g,progress+" / 8",335,11,35,.75f,DIM,false,true);
@@ -727,11 +961,13 @@ class AssemblyScreen extends Screen {
         g.fill(LEFT-1,30,LEFT,250,LINE);
         if (job!=null) {
             renderJob(g,x,y);
+            toolbar(g,x,y);
             g.pose().popMatrix();
             return;
         }
         if (wiring) {
             renderWiring(g,x,y);
+            toolbar(g,x,y);
             g.pose().popMatrix();
             return;
         }
@@ -782,7 +1018,8 @@ class AssemblyScreen extends Screen {
         if (rig.needsPaste() && waiting==0 && notice.isEmpty()) status=rows.stream().anyMatch(row->Rig.syringe(row.stack))?tr("paste"):tr("needSyringe");
         if (rig.canMountCooler() && !rig.needsPaste() && waiting==0 && notice.isEmpty()) status=ui("spread")+" "+rig.coverage()+"% · "+ui("topUp");
         if (rig.dryCooler() && waiting==0 && notice.isEmpty()) status=tr("dryCooler");
-        if (rig.canFinish() && !rig.wired()) status=ui("needCables");
+        if (panelTicks>0) status=ui("closing");
+        if (rig.canFinish() && !rig.wired()) status=ui(quick?"quickHint":"needCables");
         if (disks) status=ui(rows.isEmpty()?"needM2":"selectM2");
         if (!rig.ssd().isEmpty() && hit(x,y,270,227,29,20)) status=tr("undo")+" · "+rig.ssd().getHoverName().getString();
         if (m>=0 && m<Fan.CPU && !rig.fan(m).isEmpty())
@@ -796,8 +1033,9 @@ class AssemblyScreen extends Screen {
         centered(g,tr("undo"),301,261,71,rig.empty()?DIM:INK);
         boolean enabled=rig.canFinish() && !disks || installable();
         g.fill(377,255,484,276,enabled?AMBER:LINE);
-        centered(g,rig.canFinish() && !disks?(rig.wired()?tr("take"):ui("cables")):selected!=null && Rig.syringe(selected.stack)?tr("applyPaste"):ui("install"),377,261,107,enabled?BG:DIM);
+        centered(g,rig.canFinish() && !disks?(rig.wired()?tr("take"):ui(quick?"autoWire":"cables")):selected!=null && Rig.syringe(selected.stack)?tr("applyPaste"):ui("install"),377,261,107,enabled?BG:DIM);
         outline(g,0,0,W,H,LINE);
+        toolbar(g,x,y);
         if (dragged!=null) g.item(dragged.stack,x+5,y+4);
         g.pose().popMatrix();
     }
@@ -811,6 +1049,11 @@ class AssemblyScreen extends Screen {
     private void cableAction(int source,int target,int mode) {
         if (waiting!=0 || minecraft.getConnection()==null) return;
         if (Cables.change(rig.cables(),rig.required(),source,target,mode)==rig.cables()) return;
+        snapSocket=target;
+        snapMode=mode;
+        snapTime=System.nanoTime();
+        sound(mode==Cables.TOGGLE_TIE?SoundEvents.TRIPWIRE_ATTACH:SoundEvents.ITEM_FRAME_ADD_ITEM,
+            mode==Cables.UNPLUG?.9f:1.55f);
         waiting=80;
         ClientPlayNetworking.send(new Assembly.Action(pos,revision,Assembly.CABLE,mode*8+target,source));
     }
@@ -839,22 +1082,33 @@ class AssemblyScreen extends Screen {
                 for (int p=0;p<3;p++) g.fill(126,top+8+3*p,132,top+10+3*p,INK);
             }
             int px=portX(i),py=portY(i);
+            if (snapSocket==i) {
+                float f=(System.nanoTime()-snapTime)/240_000_000f;
+                if (f<1) {
+                    int margin=(int)(7*(1-f));
+                    px-=margin;
+                    outline(g,px-31-margin,py-12-margin,62+2*margin,24+2*margin,color);
+                }
+            }
             g.fill(px-29,py-10,px+29,py+10,0xf4151a21);
             outline(g,px-29,py-10,58,20,i==hover && plug>=0 && plug!=i?RED:plug==i?INK:color);
             if (connected) g.fill(px-26,py-6,px-23,py+6,color);
             caption(g,CableMesh.NAME[i],px-20,py-4,46,.73f,connected?color:INK,false,false);
         }
-        if (plug>=0) {
-            int dx=x-120,dy=y-(67+27*plug),n=Math.max(1,Math.min(500,Math.max(Math.abs(dx),Math.abs(dy))));
-            for (int k=0;k<=n;k++) {
-                int u=120+dx*k/n,v=67+27*plug+dy*k/n+32*k*(n-k)/(n*n);
-                g.fill(u-1,v-1,u+2,v+2,CableMesh.COLOR[plug]);
+        if (plug>=0) drawLead(g,plug,120,67+27*plug,x,y);
+        else if (snapSocket>=0 && snapMode!=Cables.TOGGLE_TIE) {
+            float t=(System.nanoTime()-snapTime)/180_000_000f;
+            if (t<1) {
+                int i=snapSocket,px=portX(i),py=portY(i);
+                float slide=1-(1-t)*(1-t);
+                int sx=120+Math.round((px-120)*slide),sy=67+27*i+Math.round((py-67-27*i)*slide);
+                if (snapMode==Cables.UNPLUG) drawLead(g,i,px,py,sx,sy);
+                else drawLead(g,i,sx,sy,px,py);
             }
-            g.fill(x-6,y-4,x+6,y+4,INK);
         }
         int blocked=Cables.obstruction(mask);
         caption(g,ui("blocked")+" "+blocked+"%",156,232,133,.7f,blocked==0?0xff80d9ae:AMBER,true,false);
-        caption(g,wrongPort?ui("wrongPort"):ui("tieHelp"),291,232,192,.64f,wrongPort?RED:DIM,false,false);
+        caption(g,autoWire?ui("autoWire"):wrongPort?ui("wrongPort"):ui("tieHelp"),291,232,192,.64f,wrongPort?RED:DIM,false,false);
         for (int i=0;i<2;i++) {
             int l=7+96*i;
             boolean selected=rear==(i==1);
@@ -866,7 +1120,17 @@ class AssemblyScreen extends Screen {
         centered(g,ui("backBench"),377,261,107,rig.wired()?BG:INK);
         outline(g,0,0,W,H,LINE);
     }
+    private void drawLead(GuiGraphicsExtractor g,int i,int x0,int y0,int x,int y) {
+        int dx=x-x0,dy=y-y0,n=Math.max(1,Math.min(500,Math.max(Math.abs(dx),Math.abs(dy))));
+        int sag=Math.min(32,n);
+        for (int k=0;k<=n;k++) {
+            int u=x0+dx*k/n,v=y0+dy*k/n+sag*k*(n-k)/(n*n);
+            g.fill(u-1,v-1,u+2,v+2,CableMesh.COLOR[i]);
+        }
+        g.fill(x-6,y-4,x+6,y+4,INK);
+    }
     private void openWiring() {
+        snapSocket=-1;
         wiring=true;
         wrongPort=rotate=false;
         plug=-1;
@@ -886,12 +1150,19 @@ class AssemblyScreen extends Screen {
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
         int x=sx(e.x()),y=sy(e.y());
+        if (panelTicks>0) {
+            if (e.button()==1) { panelTicks=0; stopEffect(); }
+            return true;
+        }
+        if (e.button()==0 && toolClick(x,y)) return true;
         if (wiring) {
+            if (autoWire && e.button()==1) { autoWire=false; stopEffect(); return true; }
             if (waiting>0) return true;
             wrongPort=false;
+            autoWire=false;
             plug=-1;
             if (hit(x,y,460,5,22,21)) onClose();
-            else if (e.button()==1 || hit(x,y,377,255,107,21)) wiring=false;
+            else if (e.button()==1 || hit(x,y,377,255,107,21)) { wiring=false; stopEffect(); }
             else if (hit(x,y,7,255,188,21)) rear=x>=103;
             else if (hit(x,y,6,55,133,189)) {
                 int i=(y-55)/27;
@@ -908,11 +1179,14 @@ class AssemblyScreen extends Screen {
             if (waiting>0) return true;
             if (e.button()==1 || hit(x,y,377,255,107,21)) { endJob(); return true; }
             if (hit(x,y,460,5,22,21)) { onClose(); return true; }
+            if (quick && job!=Fitting.DOTS) return true;
             if (job==Fitting.CASE_FAN && e.button()==0 && hit(x,y,9,255,176,21)) {
                 boolean intake=x<99;
                 if (trial.intake(caseSlot)!=intake) {
                     trial.mountFan(caseSlot,part.stack,intake!=Fan.intake(rig.chassis(),caseSlot,0));
                     phase=0;
+                    lastPoint=-1;
+                    sound(SoundEvents.BUNDLE_INSERT,1.4f);
                 }
                 return true;
             }
@@ -958,8 +1232,15 @@ class AssemblyScreen extends Screen {
                     send(selected.slot,m,selected.stack);
                 else panel(false,true);
             } else if (hit(x,y,377,255,107,21)) {
-                if (rig.canFinish() && !disks && !rig.wired()) openWiring();
-                else if (rig.canFinish() && !disks) send(Assembly.FINISH,-1,ItemStack.EMPTY);
+                if (rig.canFinish() && !disks && !rig.wired()) {
+                    openWiring();
+                    autoWire=quick;
+                }
+                else if (rig.canFinish() && !disks) {
+                    panelTicks=7;
+                    panelStart=System.nanoTime();
+                    sound(SoundEvents.IRON_TRAPDOOR_CLOSE,1.2f);
+                }
                 else if (installable()) send(selected.slot,Fan.model(selected.stack)>0?Fan.CPU:-1,selected.stack);
             }
             else {
@@ -1004,7 +1285,7 @@ class AssemblyScreen extends Screen {
     @Override public boolean mouseScrolled(double x,double y,double h,double v) {
         if (wiring) return true;
         if (job!=null) {
-            if (job==Fitting.DOTS) return true;
+            if (job==Fitting.DOTS || quick) return true;
             if (driving() && v!=0 && operate(sx(x),sy(y))) return true;
             if (job==Fitting.M2 || job==Fitting.CASE_FAN) return true;
             if (viewport(sx(x),sy(y))) detailZoom=Math.clamp((float)(detailZoom*Math.pow(1.1,v)),.68f,1.12f);

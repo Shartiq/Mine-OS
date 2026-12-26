@@ -52,6 +52,9 @@ public class Hardware extends HorizontalDirectionalBlock {
     private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(
         box(6.5,MONITOR_TOP-.1,6.2,9.5,MONITOR_TOP+1,7.9));
 
+    public static boolean panelOpen(BlockState state) {
+        return state.getBlock() instanceof Tower && state.getValue(Tower.OPEN);
+    }
     static class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
         static final BooleanProperty OPEN=BooleanProperty.create("panel_open");
         static final IntegerProperty LAYOUT=IntegerProperty.create("layout",0,5);
@@ -342,7 +345,7 @@ public class Hardware extends HorizontalDirectionalBlock {
                             && bay.rig.ready() && !bay.rig.canFinish()) hint(user,bay.rig.hint());
                     else {
                         level.setBlockAndUpdate(pos,state.cycle(Tower.OPEN));
-                        level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,.5f,1.2f);
+                        level.playSound(null,pos,state.getValue(Tower.OPEN)?SoundEvents.IRON_TRAPDOOR_CLOSE:SoundEvents.IRON_TRAPDOOR_OPEN,SoundSource.BLOCKS,.35f,1.45f);
                         if (!state.getValue(Tower.OPEN)) hint(user,"panelOff");
                     }
                 }

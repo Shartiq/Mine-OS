@@ -28,12 +28,13 @@ public final class ServiceWorld {
     public static void checkSsd(ServerPlayer player,BlockPos pos) {
         var level=player.level();
         var bay=(DriveBay)level.getBlockEntity(pos);
-        if (bay.rig.reversed()!=2 || !bay.rig.intake(1) || bay.rig.intake(2)) throw new AssertionError("Placed flow");
+        boolean quick=Boolean.getBoolean("pixelpc.quick");
+        if (bay.rig.reversed()!=(quick?0:2) || bay.rig.intake(1)==quick || bay.rig.intake(2)) throw new AssertionError("Placed flow");
         var restoredRig=Rig.load(bay.rig.contents());
-        if (restoredRig.cables()!=(127 | 15<<7 | 112<<14)) throw new AssertionError("Cable restore");
+        if (restoredRig.cables()!=(quick?127 | 127<<7:127 | 15<<7 | 112<<14)) throw new AssertionError("Cable restore");
         restoredRig.unplug(Cables.ATX);
         if (!restoredRig.finish().isEmpty()) throw new AssertionError("Unwired PC issued");
-        if (restoredRig.reversed()!=2) throw new AssertionError("Flow restore");
+        if (restoredRig.reversed()!=(quick?0:2)) throw new AssertionError("Flow restore");
         var removed=restoredRig.swapFan(1,ItemStack.EMPTY);
         if (restoredRig.reversed()!=0 || removed.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA))
             throw new AssertionError("Leaked mount orientation");

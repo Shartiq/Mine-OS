@@ -47,6 +47,11 @@ public final class Rig {
     private int paste;
     public int pasteMask() { return paste; }
     public int coverage() { return ThermalPaste.coverage(paste); }
+    boolean brush(int point) {
+        if (!canMountCooler() || point<0 || point>=9 || (paste&(1<<point))==0) return false;
+        paste&=~(1<<point);
+        return true;
+    }
     boolean applyPaste(int mask,int available) {
         if (!canMountCooler() || mask<=0 || mask>ThermalPaste.ALL || (paste&mask)!=0
                 || Integer.bitCount(mask)>available) return false;

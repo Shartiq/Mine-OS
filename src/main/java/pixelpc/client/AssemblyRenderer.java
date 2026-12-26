@@ -31,7 +31,7 @@ import pixelpc.*;
 
 final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.Frame> {
     record Frame(int x0,int y0,int x1,int y1,float scale,float yaw,float pitch,
-                 BlockState model,int chassis,int fans,int paste,float lift,float pan,int fanSlot,int cables) implements PictureInPictureRenderState {
+                 BlockState model,int chassis,int fans,int paste,float lift,float pan,int fanSlot,int cables,float panel) implements PictureInPictureRenderState {
         public ScreenRectangle scissorArea() { return null; }
         public ScreenRectangle bounds() { return new ScreenRectangle(x0,y0,x1-x0,y1-y0); }
     }
@@ -109,6 +109,17 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             decal(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(PASTE)),0xf000f0);
             pose.popPose();
         }
+        if (frame.panel>=0) {
+            var cover=panel(frame.chassis);
+            if (cover!=null) {
+                pose.pushPose();
+                float slide=1-frame.panel;
+                pose.translate(.38f*slide*slide,.07f*slide,.19f*slide);
+                draw(pose,cover.getQuads(null),full);
+                for (var side:Direction.values()) draw(pose,cover.getQuads(side),full);
+                pose.popPose();
+            }
+        }
         if (frame.cables!=0) CableMesh.draw(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(WIRE)),
             0xf000f0,frame.chassis,frame.cables);
         for (int i=0;i<PARTS;i++) {
@@ -125,6 +136,15 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         pose.popPose();
     }
 
+    // The empty chassis has two multipart layers, shell then removable panel.
+    private static BlockStateModelPart panel(int chassis) {
+        var id=switch(chassis) { case 1 -> "tower_basic"; case 2 -> "tower_pro"; default -> "tower"; };
+        var block=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc",id));
+        var state=block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH);
+        var parts=new ArrayList<BlockStateModelPart>();
+        Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state).collectParts(RandomSource.create(42),parts);
+        return parts.size()>1?parts.get(1):null;
+    }
     private static Identifier texture(String name) {
         return Identifier.fromNamespaceAndPath("pixelpc","textures/"+name+".png");
     }
@@ -221,9 +241,11 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         boolean bench;
         int paste;
         int dust;
-        float angle,cpuAngle;
+        float angle,cpuAngle,slide;
     }
     private static final class Installed implements BlockEntityRenderer<DriveBay,Fans> {
+        // Only animate a transition observed locally, never an already-open save.
+        private final Map<DriveBay,Long> panels=new WeakHashMap<>();
         public Fans createRenderState() { return new Fans(); }
         @Override public boolean shouldRender(DriveBay bay,Vec3 camera) {
             return bay.visuals()!=0 && bay.getBlockState().hasProperty(BlockStateProperties.HORIZONTAL_FACING) && camera.closerThan(Vec3.atCenterOf(bay.getBlockPos()),36);
@@ -232,6 +254,20 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             BlockEntityRenderState.extractBase(bay,out,overlay);
             var block=bay.getBlockState();
             out.bench=Assembly.bench(block);
+            out.slide=-1;
+            if (!out.bench) {
+                if (!Hardware.panelOpen(block)) panels.put(bay,0L);
+                else {
+                    Long start=panels.get(bay);
+                    if (start!=null) {
+                        long now=System.nanoTime();
+                        if (start==0) panels.put(bay,start=now);
+                        float slide=(now-start)/300_000_000f;
+                        if (slide<1) out.slide=slide;
+                        else panels.remove(bay);
+                    }
+                }
+            }
             out.paste=bay.pasteMask();
             out.dust=out.bench?0:Math.clamp(bay.dustStage(),0,3);
             out.chassis=Assembly.chassis(block);
@@ -250,6 +286,14 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 out.installed[i]=id==0?null:installedMesh(id,detail);
             }
         }
+        private static void submitPanelFace(PoseStack pose,SubmitNodeCollector sink,List<BakedQuad> quads,int light) {
+            if (quads.isEmpty()) return;
+            var type=RenderTypes.entityCutout(quads.getFirst().materialInfo().sprite().atlasLocation());
+            sink.submitCustomGeometry(pose,type,(p,out)->{
+                var info=light(light);
+                for (var q:quads) out.putBakedQuad(p,q,info);
+            });
+        }
         public void submit(Fans s,PoseStack pose,SubmitNodeCollector sink,CameraRenderState camera) {
             pose.pushPose();
             pose.translate(.5f,0,.5f);
@@ -259,6 +303,16 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 pose.translate(14.8f/16,10.65f/16,1.12f/16);
                 pose.mulPose(Axis.ZP.rotationDegrees(90));
                 pose.scale(.47f,.86f,.86f);
+            }
+            if (s.slide>=0) {
+                var cover=panel(s.chassis);
+                if (cover!=null) {
+                    pose.pushPose();
+                    pose.translate(.38f*s.slide*s.slide,.07f*s.slide,.19f*s.slide);
+                    submitPanelFace(pose,sink,cover.getQuads(null),s.lightCoords);
+                    for (var side:Direction.values()) submitPanelFace(pose,sink,cover.getQuads(side),s.lightCoords);
+                    pose.popPose();
+                }
             }
             if (s.cables!=0) sink.submitCustomGeometry(pose,RenderTypes.entityCutout(WIRE),
                 (p,out)->CableMesh.draw(p,out,s.lightCoords,s.chassis,s.cables));

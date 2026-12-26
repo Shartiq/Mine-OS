@@ -25,9 +25,11 @@ import pixelpc.*;
 public final class AssemblyWorldTest implements ClientModInitializer {
     private Path out;
     private BlockPos bench,site;
-    private int ticks,step;
+    private int ticks,step,dustWait;
+    private BlockPos servicePos;
     private boolean started,applied;
     private int pasteStep;
+    private static final boolean QUICK=Boolean.getBoolean("pixelpc.quick");
     private static final boolean DRY=Boolean.getBoolean("pixelpc.dry");
     private static final String[] KIT={"tower_pro","board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_frostik","fan_hush","fan_pearl","thermal_paste_syringe"};
     public void onInitializeClient() {
@@ -63,6 +65,25 @@ public final class AssemblyWorldTest implements ClientModInitializer {
     }
     private void fit(Minecraft mc,AssemblyScreen screen) {
         ++elapsed;
+        if (QUICK) {
+            if (fitting==2 && !cancelled) {
+                if (elapsed==11) click(screen,426,264);
+                if (elapsed==20) {
+                    if (screen.rig.size()!=1 || mc.player.getInventory().getItem(10).isEmpty())
+                        throw new AssertionError("Quick cancellation consumed the board");
+                    click(screen,420,264);
+                    cancelled=true;
+                    elapsed=0;
+                }
+                return;
+            }
+            if (elapsed==11) shot(mc,"auto-"+fitting);
+            if (elapsed<29) return;
+            if (fitting>=8?screen.rig.fan(fitting-7).isEmpty():fitting==7?!screen.rig.canFinish():screen.rig.size()!=fitting)
+                throw new AssertionError("Quick fitting "+fitting);
+            fitting=elapsed=0;
+            return;
+        }
         if (elapsed<12) return;
         if (fitting==2 && !cancelled) {
             if (elapsed==12) {
@@ -100,7 +121,13 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             return;
         }
         if (elapsed%4!=0) return;
+        if (fitting==7 && action==0) {
+            click(screen,107,14);
+            click(screen,270,78);
+            click(screen,155,14);
+        }
         if (fitting==8 && action==0) {
+            click(screen,131,14);
             click(screen,256,64);
             click(screen,41,264);
         }
@@ -113,7 +140,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             int x=319+(action%2==0?-1:1)*(fitting==2?55:fitting>=8?63:49);
             int y=127+(action<2?-1:1)*(fitting==2?67:fitting>=8?63:49);
             var point=mouse(screen,x,y);
-            for (int i=0;i<3;i++) {
+            for (int i=0;i<(fitting==7?1:3);i++) {
                 if (action%2==0) screen.mouseScrolled(point.x(),point.y(),0,1);
                 else click(screen,x,y);
             }
@@ -145,7 +172,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 var level=player.level();
                 level.setBlockAndUpdate(bench,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","assembly_bench")).defaultBlockState());
                 if (!DRY) player.getInventory().setItem(19,AssemblyScreen.item("ssd_256"));
-                for (int i=0;i<KIT.length-(DRY?1:0);i++) player.getInventory().setItem(9+i,AssemblyScreen.item(KIT[i]));
+                for (int i=0;i<KIT.length-(DRY && !QUICK?1:0);i++) player.getInventory().setItem(9+i,AssemblyScreen.item(KIT[i]));
                 player.inventoryMenu.broadcastChanges();
             });
             return;
@@ -171,8 +198,9 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             s.mouseReleased(mouse(s,420,264));
             fitting=7;
         }
+        if (step==13 && ticks%9==4) shot(mc,"closing-panel");
         if (ticks%9!=0) return;
-        if ((step==4 && pasteStep==4 || step==12 && wireStep==12) && mc.screen==null) {
+        if ((step==4 && !DRY && pasteStep==4 || step==12 && !QUICK && wireStep==12) && mc.screen==null) {
             mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(bench),Direction.UP,bench,false));
             return;
         }
@@ -181,7 +209,47 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(bench),Direction.UP,bench,false));
         } else if (step<=13) {
             if (!(mc.screen instanceof AssemblyScreen s)) return;
-            if (step==1) shot(mc,"empty");
+            if (step==1) {
+                shot(mc,"empty");
+                click(s,230,14);
+                if (QUICK) click(s,282,14);
+            }
+            if (step==2) {
+                shot(mc,"tool-tray");
+                click(s,230,14);
+            }
+            if (step==3 && QUICK && !DRY && mountStep<22) {
+                switch(mountStep++) {
+                    case 0 -> click(s,284,236);
+                    case 1 -> click(s,420,264);
+                    case 5 -> {
+                        if (!Rig.isSsd(s.rig.ssd())) throw new AssertionError("Automatic M.2");
+                        mountStep=22;
+                    }
+                }
+                return;
+            }
+            if (step==4 && DRY && QUICK && pasteStep<6) {
+                switch(pasteStep++) {
+                    case 0 -> click(s,205,14);
+                    case 1 -> click(s,319,127);
+                    case 2 -> click(s,320,264);
+                    case 3 -> {
+                        if (s.rig.pasteMask()!=ThermalPaste.CENTER) throw new AssertionError("Toolbar syringe");
+                        click(s,181,14);
+                    }
+                    case 4 -> {
+                        shot(mc,"brush");
+                        click(s,319,127);
+                    }
+                    case 5 -> {
+                        if (s.rig.pasteMask()!=0 || ThermalPaste.remaining(s.inventory(18))!=15)
+                            throw new AssertionError("Brush refund or missed dot");
+                        System.out.println("TH-20 brush removed one dot without refund");
+                    }
+                }
+                return;
+            }
             if (step==3 && !DRY && mountStep<22) {
                 int n=mountStep++;
                 switch(n) {
@@ -236,6 +304,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                     }
                     case 4 -> {
                         if (s.rig.pasteMask()!=257) throw new AssertionError("Reopened bench lost paste");
+                        if (QUICK) click(s,282,14);
                         var cpu=mouse(s,280,96);
                         s.mouseClicked(new MouseButtonEvent(cpu.x(),cpu.y(),new MouseButtonInfo(1,0)),false);
                     }
@@ -267,9 +336,13 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 int[][] targets={{319,121},{295,112},{280,96},{303,96},{309,96},{292,134},{420,264},{375,238},{405,238}};
                 var p=targets[step-1];
                 if (step==7) {
+                    if (DRY && QUICK) {
+                        var pos=mouse(s,53,162);
+                        s.mouseScrolled(pos.x(),pos.y(),0,-1);
+                    }
                     s.mouseClicked(mouse(s,53,162),false);
                     s.mouseReleased(mouse(s,53,162));
-                } else s.mouseClicked(mouse(s,53,89),false);
+                } else s.mouseClicked(mouse(s,53,DRY && QUICK && step>=4 && step<=6?126:89),false);
                 s.mouseDragged(mouse(s,p[0],p[1]),-100,35);
                 if (step!=9) s.mouseReleased(mouse(s,p[0],p[1]));
                 if (step>=2 && step<=6 || step==8) fitting=step;
@@ -282,6 +355,14 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 s.mouseScrolled(s.width*2/3,s.height/2,0,1);
             } else if (step==11) {
                 shot(mc,"rotated");
+            } else if (step==12 && QUICK) {
+                int n=wireStep++;
+                if (n==0) click(s,416,259);
+                if (n==2) shot(mc,"auto-wire");
+                if (n<6) return;
+                if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=0) throw new AssertionError("Automatic wiring");
+                click(s,409,265);
+                click(s,416,259);
             } else if (step==12) {
                 int n=wireStep++;
                 switch(n) {
@@ -328,8 +409,8 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             int count=0;
             for (int i=0;i<36;i++) {
                 var stack=mc.player.getInventory().getItem(i);
-                if (!DRY && Rig.syringe(stack)) {
-                    if (ThermalPaste.remaining(stack)!=12) throw new AssertionError("Dose count after assembly");
+                if ((!DRY || QUICK) && Rig.syringe(stack)) {
+                    if (ThermalPaste.remaining(stack)!=(DRY?15:12)) throw new AssertionError("Dose count after assembly");
                     continue;
                 }
                 if (!stack.isEmpty()) {
@@ -378,25 +459,33 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 Vec3.atCenterOf(site.below()).add(0,.5,0),Direction.UP,site.below(),false));
         } else if (step==16) {
             if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=(136 | 5<<15)
-                    || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22 | 2<<Rig.FLOW_SHIFT))
+                    || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22 | (QUICK?0:2<<Rig.FLOW_SHIFT)))
                 throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
             if (!DRY) {
                 var server=mc.getSingleplayerServer();
                 server.submit(()->ServiceWorld.checkSsd(server.getPlayerList().getPlayer(mc.player.getUUID()),site)).join();
             }
-            if (bay.cables()!=(127 | 15<<7 | 112<<14)) throw new AssertionError("Placed routes "+bay.cables());
-            System.out.println("TH-18 TH-19 incorrect port, unplug, partial reopen, rear routes, ties and placement passed");
-            System.out.println("TH-17 F2 intake and F3 exhaust retained on placement");
+            if (bay.cables()!=(QUICK?127 | 127<<7:127 | 15<<7 | 112<<14)) throw new AssertionError("Placed routes "+bay.cables());
+            if (QUICK) System.out.println("TH-25 quick cancel, assembly, automatic wiring and single PC placement passed");
+            else {
+                System.out.println("TH-18 TH-19 incorrect port, unplug, partial reopen, rear routes, ties and placement passed");
+                System.out.println("TH-17 F2 intake and F3 exhaust retained on placement");
+                System.out.println("TH-20 board 12 manual turns, cooler 4 electric clicks");
+            }
             shot(mc,"placed");
         } else if (step<=29) {
             var server=mc.getSingleplayerServer();
             var id=mc.player.getUUID();
-            var center=mc.player.blockPosition().offset(0,1,2);
+            if (servicePos==null) servicePos=mc.player.blockPosition().offset(0,1,2);
+            var center=servicePos;
             if (step>17) {
                 int previous=(step-18)%4;
                 int stage=previous<2?3:0;
-                if (!(mc.level.getBlockEntity(center) instanceof DriveBay bay) || bay.dustStage()!=stage)
-                    throw new AssertionError("Dust sync at step "+step);
+                if (!(mc.level.getBlockEntity(center) instanceof DriveBay bay) || bay.dustStage()!=stage) {
+                    if (++dustWait<=5) return;
+                    throw new AssertionError("Dust sync at step "+step+" state "+mc.level.getBlockState(center));
+                }
+                dustWait=0;
                 shot(mc,"panel-"+((step-18)/4)+"-"+previous);
             }
             if (step<29) {
@@ -407,10 +496,10 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 while (parts.size()<10) parts.add(net.minecraft.world.item.ItemStack.EMPTY);
                 parts.add(Fan.stack(1));
                 tower.set(DataComponents.CONTAINER,net.minecraft.world.item.component.ItemContainerContents.fromItems(parts));
-                server.execute(()->ServiceWorld.run(server.getPlayerList().getPlayer(id),center,tower,action));
+                server.submit(()->ServiceWorld.run(server.getPlayerList().getPlayer(id),center,tower,action)).join();
             }
         } else {
-            try { Files.writeString(out.resolve("done.txt"),"Survival screws, socket, RAM clips, paste, assembly, fan mounts, placement, all panels and brush cleaning passed"); }
+            try { Files.writeString(out.resolve("done.txt"),"Survival fitting, tools, wiring, one PC, placement, all panels and brush cleaning passed"); }
             catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
             mc.stop();
         }

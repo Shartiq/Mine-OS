@@ -49,6 +49,15 @@ public enum Fitting {
         if (point>1) return state;
         return state | (1<<(point+(seated(state)?3:0)));
     }
+    /** Choose only legal transitions, including two independent clips and diagonal screw order. */
+    public int nextPoint(int state) {
+        if (this==DOTS || progress(state)>=total()) return -1;
+        for (int k=0;k<4;k++) {
+            int point=switch(k) { case 1 -> 3; case 3 -> 1; default -> k; };
+            if (advance(state,point)!=state) return point;
+        }
+        return -1;
+    }
     public Rig preview(Rig rig,ItemStack stack,int caseSlot) {
         var copy=Rig.load(rig.contents());
         if (this==CASE_FAN) copy.mountFan(caseSlot,stack,false);

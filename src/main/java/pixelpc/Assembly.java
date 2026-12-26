@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class Assembly {
     private Assembly() {}
-    public static final int UNDO=-1, FINISH=-2, REMOVE=-3, SYNC=-4, REMOVE_SSD=-5, CABLE=-6;
+    public static final int UNDO=-1, FINISH=-2, REMOVE=-3, SYNC=-4, REMOVE_SSD=-5, CABLE=-6, BRUSH=-7;
     public record View(BlockPos pos,UUID revision,ItemContainerContents contents,String status) implements CustomPacketPayload {
         public static final Type<View> TYPE=new Type<>(Identifier.fromNamespaceAndPath("pixelpc","assembly_view"));
         static final StreamCodec<RegistryFriendlyByteBuf,View> CODEC=StreamCodec.composite(
@@ -142,6 +142,9 @@ public final class Assembly {
             if (Rig.isSsd(held)) held.shrink(1);
             else if (!syringe) held.consume(1,user);
             inv.setChanged();
+        } else if (action.slot==BRUSH) {
+            pending.remove(user);
+            if (!rig.brush(action.mount)) { send(user,bay,"changed"); return; }
         } else if (action.slot==CABLE) {
             pending.remove(user);
             if (action.mount<0 || !rig.connect(action.item,action.mount%8,action.mount/8)) {
@@ -165,7 +168,7 @@ public final class Assembly {
         var level=user.level();
         level.setBlockAndUpdate(pos,bay.visualState());
         level.sendBlockUpdated(pos,bay.getBlockState(),bay.getBlockState(),2);
-        level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.55F,0.8F+rig.stage()*0.09F);
+        level.playSound(action.slot==CABLE || action.slot==BRUSH?user:null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.55F,0.8F+rig.stage()*0.09F);
         send(user,bay,action.slot==FINISH?"done":"");
     }
 }

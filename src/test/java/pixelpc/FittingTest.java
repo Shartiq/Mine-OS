@@ -22,6 +22,18 @@ public final class FittingTest {
         assert ThermalPaste.coverage(ThermalPaste.CENTER)<ThermalPaste.coverage(257);
         assert ThermalPaste.coverage(ThermalPaste.CORNERS)==100;
         assert ThermalPaste.coverage(ThermalPaste.ALL)==100;
+        for (var fitting:Fitting.values()) {
+            if (fitting==Fitting.DOTS) continue;
+            int state=0;
+            for (int i=0;i<fitting.total();i++) {
+                int p=fitting.nextPoint(state);
+                assert p>=0;
+                state=fitting.advance(state,p);
+                assert fitting.progress(state)==i+1;
+            }
+            assert fitting.nextPoint(state)==-1 && fitting.seated(state);
+        }
+        System.out.println("TH-25 all automatic fittings reach completion exactly once");
         var m2=Fitting.M2;
         assert m2.advance(0,1)==0 && m2.advance(1,0)==1 && !m2.seated(1) && m2.seated(2);
         sequence(m2,0,1,1,1,1);
