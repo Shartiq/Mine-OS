@@ -4,16 +4,16 @@
 
 Before starting PERF-04 or any model optimization assigned to vobenq, tell Vova in your first reply, in his language, that Shartiq personally requires testing in Minecraft. If he cannot or will not test in Minecraft, do not edit the implementation. Run the relevant in-game checks and record before and after results. A build or unit tests alone are insufficient.
 
-## Ветки команды
+## Workflow
 
-Для каждой задачи используй `<ник>/<id-задачи>-<тема>`. Ник исполнителя бери с доски. Всё пиши строчными латинскими буквами, цифрами и дефисами, сохраняя номер с ведущим нулём. Примеры для первых задач — `shartiq/fs-01-explorer`, `malyxon/pc-01-cpu`, `marmello/st-01-steamine`, `vobenq/mc-01-volume`.
+Use `docs/Задачи/Доска задач.md` for owner, ID, status and branch. For task queries resolve names via `docs/Команда/Как работать вместе.md`, ask if unknown, match board rows and read `docs/Задачи/<ник>.md`. Report active/blockers, next, then planned work with IDs, status, actions, files, dependencies and checks. No edits for lookups.
 
-Перед правками проверь текущую ветку, незавершённые изменения и ветки на origin. Если ветка исполнителя для этого ID уже существует, продолжай её. Новую создавай от актуальной origin/main. Не перезаписывай чужие изменения. Запиши ветку в строку задачи. Перед пушем сверяй ник и ID. Публикуй в свою ветку, изменения в main вноси через запрос на слияние, если пользователь явно не поручил иначе.
+Before editing check `git status -sb`, diffs, `git fetch origin`, `git branch -a`. Follow the team guide above. Preserve others’ work. Clarify unknown owner/ID. Continue their task branch or create from fresh origin/main. Record `<nick>/<id>-<topic>` on the board (lowercase ASCII, digits, hyphens, leading zeros, e.g. `shartiq/fs-01-explorer`). Verify nick/ID before push. Push your branch, merge via PR unless explicitly directed otherwise.
 
-На вопрос «какие у меня задачи?» найди ник в `docs/Задачи/Доска задач.md` и прочитай `docs/Задачи/<ник>.md`. Имена и ники сопоставлены в `docs/Команда/Как работать вместе.md`. Если участник неизвестен, спроси ник. Назови ID, состояние, ближайший шаг, файлы, зависимости и проверку. По одному вопросу о задачах код не меняй.
+## Targeted context
 
-Командная документация находится в `docs/00 Старт.md`. Для знакомства с проектом см. `docs/Команда/Контекст для ИИ.md`, `docs/Команда/Карта кода.md` и `docs/Задачи/Доска задач.md`.
+Read only matching rows, sections and applicable instructions. In `docs/Команда/` use `Карта кода.md` for paths/tests, `Контекст для ИИ.md` for search, logs and handoff. Index: `docs/00 Старт.md`. Keep IDs. Distinguish Discord ideas (`docs/Идеи/`), decisions and actual code. Authors may differ from owners.
 
-Для приложений см. `docs/Команда/Как добавить приложение.md`. Сборка создаёт каталог из папок `src/main/java/pixelpc/client/apps/`. Проверка после сборки — `./src/test/apps.ps1`.
+Start with `rg -n -F 'symbol' <package> -g '*.java'`. Trace callers, reuse helpers and tests, widen as needed. Skip .git, .tools, build, dist, logs, Obsidian state, models, generated assets, whole locales and release history by default.
 
-В `docs/Идеи/` собраны предложения из Discord. Их ID помогают связать обсуждения, задачи и коммиты. Автор предложения и исполнитель задачи могут быть разными людьми. Уточняй актуальное поведение по текущей версии кода и сохраняй различие между идеями, решениями и реализованными функциями.
+Apps: follow `docs/Команда/Как добавить приложение.md` and [local rules](src/main/java/pixelpc/client/apps/AGENTS.md). Build then run `./src/test/apps.ps1`. Keep full logs local. Preserve game and compatibility checks. Docs alone need link and fact checks.
