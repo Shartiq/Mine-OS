@@ -52,7 +52,8 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         screen.mouseClicked(e,false);
         screen.mouseReleased(e);
     }
-    private boolean remount;
+    private boolean remount,inspectSyringe;
+    private int heldTicks;
     private void fit(Minecraft mc,AssemblyScreen screen) {
         ++elapsed;
         if (elapsed<12) return;
@@ -266,9 +267,30 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 var inv=player.getInventory();
                 for (int i=1;i<36;i++) if (inv.getItem(i).has(DataComponents.CONTAINER))
                     inv.setItem(0,inv.removeItemNoUpdate(i));
+                if (!DRY) {
+                    var tower=inv.removeItemNoUpdate(0);
+                    inv.setItem(0,inv.removeItemNoUpdate(18));
+                    inv.setItem(18,tower);
+                }
                 player.inventoryMenu.broadcastChanges();
             });
         } else if (step==15) {
+            if (!DRY && !inspectSyringe) {
+                if (!Rig.syringe(mc.player.getMainHandItem()) || ++heldTicks<2) return;
+                inspectSyringe=true;
+                shot(mc,"syringe");
+                var server=mc.getSingleplayerServer();
+                var id=mc.player.getUUID();
+                server.execute(()->{
+                    var player=server.getPlayerList().getPlayer(id);
+                    var inv=player.getInventory();
+                    var syringe=inv.removeItemNoUpdate(0);
+                    inv.setItem(0,inv.removeItemNoUpdate(18));
+                    inv.setItem(18,syringe);
+                    player.inventoryMenu.broadcastChanges();
+                });
+                return;
+            }
             if (!mc.player.getMainHandItem().has(DataComponents.CONTAINER)) return;
             mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(
                 Vec3.atCenterOf(site.below()).add(0,.5,0),Direction.UP,site.below(),false));
