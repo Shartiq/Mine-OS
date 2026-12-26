@@ -52,6 +52,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         screen.mouseClicked(e,false);
         screen.mouseReleased(e);
     }
+    private boolean remount;
     private void fit(Minecraft mc,AssemblyScreen screen) {
         ++elapsed;
         if (elapsed<12) return;
@@ -76,13 +77,23 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             if (elapsed>=12+count*4+10) {
                 if (fitting==7?!screen.rig.canFinish():screen.rig.size()!=fitting)
                     throw new AssertionError("Unfinished operation "+fitting+" size "+screen.rig.size());
+                if (fitting==6 && !remount) {
+                    if (!screen.rig.ready()) throw new AssertionError("GPU not seated");
+                    click(screen,330,264);
+                    remount=true;
+                    step=6;
+                }
                 fitting=elapsed=0;
             }
             return;
         }
         if (elapsed%4!=0) return;
         shot(mc,"fit-"+fitting+"-"+action);
-        if (screws) {
+        if (fitting==6) {
+            int x=action==2?319:213;
+            int y=action==2?127:action==0 || action==3?108:146;
+            for (int i=0;i<(action>=3?3:1);i++) click(screen,x,y);
+        } else if (screws) {
             int x=319+(action%2==0?-1:1)*(fitting==2?55:49);
             int y=127+(action<2?-1:1)*(fitting==2?67:49);
             var point=mouse(screen,x,y);
@@ -199,6 +210,12 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 if (!DRY && (s.rig.pasteMask()!=ThermalPaste.CORNERS || s.rig.coverage()!=100 || ThermalPaste.remaining(s.inventory(18))!=12)) throw new AssertionError("Paste top-up");
                 if (s.rig.needsPaste()!=DRY || !s.rig.canMountCooler()) throw new AssertionError("Paste missed CPU");
             }
+            if (step==6 && remount) {
+                int cards=0;
+                for (int i=0;i<36;i++) if (s.rig.graphics(s.inventory(i))) cards+=s.inventory(i).getCount();
+                if (s.rig.ready() || s.rig.size()!=5 || cards!=1) throw new AssertionError("GPU undo: "+cards);
+                System.out.println("TH-15 GPU returned once, reinstalling");
+            }
             if (step<=9) {
                 int[][] targets={{319,121},{295,112},{280,96},{303,96},{309,96},{292,134},{420,264},{375,238},{405,238}};
                 var p=targets[step-1];
@@ -208,7 +225,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 } else s.mouseClicked(mouse(s,53,89),false);
                 s.mouseDragged(mouse(s,p[0],p[1]),-100,35);
                 if (step!=9) s.mouseReleased(mouse(s,p[0],p[1]));
-                if (step>=2 && step<=5) fitting=step;
+                if (step>=2 && step<=6) fitting=step;
             } else if (step==10) {
                 shot(mc,"assembled");
                 if (s.rig.dryCooler()!=DRY || !s.rig.canFinish() || s.rig.memory()!=32 || s.rig.fanMask()!=(136 | 5<<15)) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());

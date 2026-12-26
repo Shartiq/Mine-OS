@@ -1495,6 +1495,8 @@
   "gui.pixelpc.pc.workshop.clips": "Засувки ОЗП",
   "gui.pixelpc.pc.workshop.steps": "Прогрес",
   "gui.pixelpc.pc.workshop.look": "Тягни фон для повороту",
+  "gui.pixelpc.pc.workshop.covers": "Зніми обидві заглушки ліворуч",
+  "gui.pixelpc.pc.workshop.seatGpu": "Натисни на слот PCIe, щоб зафіксувати відеокарту",
   "gui.pixelpc.pc.workshop.tighten": "Наведи на гвинт і крути колесо або натисни ЛКМ тричі",
   "gui.pixelpc.pc.workshop.liftLever": "Натисни на важіль праворуч, щоб відкрити сокет",
   "gui.pixelpc.pc.workshop.align": "Натисни на CPU та сумісти золоті кути",

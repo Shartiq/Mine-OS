@@ -1495,6 +1495,8 @@
   "gui.pixelpc.pc.workshop.clips": "RAM clips",
   "gui.pixelpc.pc.workshop.steps": "Progress",
   "gui.pixelpc.pc.workshop.look": "Drag background to turn",
+  "gui.pixelpc.pc.workshop.covers": "Remove both slot covers on the left",
+  "gui.pixelpc.pc.workshop.seatGpu": "Press the PCIe slot to lock the graphics card in place",
   "gui.pixelpc.pc.workshop.tighten": "Turn the wheel over each screw or click three times",
   "gui.pixelpc.pc.workshop.liftLever": "Click the lever on the right to open the socket",
   "gui.pixelpc.pc.workshop.align": "Click the CPU to align the gold corners",

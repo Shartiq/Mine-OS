@@ -250,6 +250,7 @@ class AssemblyScreen extends Screen {
         float dy=c==2?0:-.55f,dz=c==2?0:-.86f;
         var cpu=Fan.mount(c,Fan.CPU);
         switch (job) {
+            case GPU -> focus(8,6.72f+dy,10+dz,2.55f);
             case DOTS -> focus(7.34f,cpu.y(),cpu.z(),6.5f);
             case BOARD -> focus(6.15f,9.48f+dy,11.15f+dz,1.98f);
             case MEMORY -> focus(6.82f,10.87f+dy,(rig.size()==3?9.75f:9.06f)+dz,3.46f);
@@ -281,9 +282,14 @@ class AssemblyScreen extends Screen {
         panX=-center.x*blend/16;
         panY=-center.y*blend/16;
     }
+    private boolean driving() {
+        return job.screws() || job==Fitting.GPU && job.seated(phase);
+    }
     private Target control(int i) {
         float u=0,v=0;
-        if (job.screws()) {
+        if (job==Fitting.GPU && i<2) {
+            u=-4.55f; v=i==0?.8f:-.8f;
+        } else if (job.screws()) {
             u=(i%2==0?-1:1)*(job==Fitting.BOARD?3.04f:1.22f);
             v=(i<2?1:-1)*(job==Fitting.BOARD?3.72f:1.22f);
         } else if (job==Fitting.SOCKET && i==0) {
@@ -297,7 +303,9 @@ class AssemblyScreen extends Screen {
             if (job.advance(phase,i)==phase) continue;
             var c=control(i);
             int radius=job==Fitting.SOCKET && i>0?34:13;
-            if (job==Fitting.MEMORY && i==2) {
+            if (job==Fitting.GPU && !job.seated(phase)) {
+                if (Math.abs(x-c.x)<=(i==2?70:24) && Math.abs(y-c.y)<=13) return i;
+            } else if (job==Fitting.MEMORY && i==2) {
                 if (Math.abs(x-c.x)<=14 && Math.abs(y-c.y)<=42) return i;
             } else if (Math.abs(x-c.x)<=radius && Math.abs(y-c.y)<=radius) return i;
         }
@@ -313,7 +321,8 @@ class AssemblyScreen extends Screen {
         return true;
     }
     private String instruction() {
-        if (job.screws()) return "tighten";
+        if (driving()) return "tighten";
+        if (job==Fitting.GPU) return phase==3?"seatGpu":"covers";
         if (job==Fitting.SOCKET) return switch(phase) {
             case 0 -> "liftLever";
             case 1 -> "align";
@@ -413,7 +422,7 @@ class AssemblyScreen extends Screen {
         g.pose().translate(47,91).scale(3.2f,3.2f);
         g.item(part.stack,0,0);
         g.pose().popMatrix();
-        caption(g,ui(job.screws()?"driver":job==Fitting.SOCKET?"socket":"clips"),9,166,125,.88f,AMBER,true,false);
+        caption(g,driving()?ui("driver"):job==Fitting.GPU?"PCIe":ui(job==Fitting.SOCKET?"socket":"clips"),9,166,125,.88f,AMBER,true,false);
         caption(g,ui("steps"),9,189,82,.7f,DIM,false,false);
         caption(g,done+" / "+total,90,189,45,.72f,INK,true,true);
         for(int i=0;i<total;i++) g.fill(9+127*i/total,204,7+127*(i+1)/total,209,i<done?green:LINE);
@@ -437,8 +446,27 @@ class AssemblyScreen extends Screen {
             caption(g,ui("spread")+" "+covered+"%",9,227,126,.7f,INK,false,false);
         }
         g.enableScissor(LEFT,TOP,W,TOP+VH);
-        if (job.screws()) {
-            for (int i=0;i<4;i++) {
+        if (job==Fitting.GPU && !driving()) {
+            for (int i=0;i<2;i++) {
+                var p=control(i);
+                boolean open=(phase&(1<<i))!=0;
+                g.fill(p.x-24,p.y-11,p.x+24,p.y+11,open?BG:0xff485868);
+                outline(g,p.x-24,p.y-11,48,22,open?LINE:hover==i?INK:AMBER);
+                if (!open) {
+                    for (int k=-12;k<20;k+=5) g.fill(p.x+k,p.y-6,p.x+k+2,p.y+6,BG);
+                    g.fill(p.x-20,p.y-2,p.x-16,p.y+2,INK);
+                }
+            }
+            var p=control(2);
+            int edge=phase!=3?DIM:hover==2?INK:AMBER;
+            g.fill(p.x-70,p.y-12,p.x+70,p.y+12,BG);
+            outline(g,p.x-70,p.y-12,140,24,edge);
+            for (int k=-65;k<65;k+=4) if (k!=-45)
+                g.fill(p.x+k,p.y+5,p.x+k+2,p.y+9,edge);
+            centered(g,"PCIe  x16",p.x-70,p.y-8,140,edge);
+        } else if (driving()) {
+            int screws=job==Fitting.GPU?2:4;
+            for (int i=0;i<screws;i++) {
                 var p=control(i);
                 int count=job.turns(phase,i),c=count==3?green:AMBER;
                 int r=9-count;
@@ -740,7 +768,7 @@ class AssemblyScreen extends Screen {
     @Override public boolean mouseScrolled(double x,double y,double h,double v) {
         if (job!=null) {
             if (job==Fitting.DOTS) return true;
-            if (job.screws() && v!=0 && operate(sx(x),sy(y))) return true;
+            if (driving() && v!=0 && operate(sx(x),sy(y))) return true;
             if (viewport(sx(x),sy(y))) detailZoom=Math.clamp((float)(detailZoom*Math.pow(1.1,v)),.68f,1.12f);
             return true;
         }

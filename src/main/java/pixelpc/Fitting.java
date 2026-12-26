@@ -5,27 +5,35 @@ import net.minecraft.world.item.ItemStack;
 // Transient installation shared by the 3D preview and the authoritative bench.
 // The real inventory and Rig change only when the last fastening succeeds.
 public enum Fitting {
-    BOARD, SOCKET, MEMORY, COOLER, DOTS;
+    BOARD, SOCKET, MEMORY, COOLER, GPU, DOTS;
     public static Fitting of(ItemStack stack,int mount) {
         if (Fan.model(stack)>0) return mount==Fan.CPU?COOLER:null;
         var part=PcPart.of(stack.getItem());
         if (part==null) return null;
-        return part.board()?BOARD:part.cpu()?SOCKET:part.ram()?MEMORY:null;
+        return part.board()?BOARD:part.cpu()?SOCKET:part.ram()?MEMORY:part.gpu()?GPU:null;
     }
     public boolean screws() { return this==BOARD || this==COOLER; }
-    public int total() { return screws()?12:this==SOCKET?4:5; }
+    public int total() { return this==GPU?9:screws()?12:this==SOCKET?4:5; }
     public int progress(int state) {
+        if (this==GPU) return Integer.bitCount(state&7)+turns(state,0)+turns(state,1);
         if (!screws()) return this==SOCKET?state:Integer.bitCount(state);
         int count=0;
         for (int i=0;i<4;i++) count+=turns(state,i);
         return count;
     }
-    public int turns(int state,int point) { return (state>>(2*point))&3; }
+    public int turns(int state,int point) { return (state>>(2*point+(this==GPU?3:0)))&3; }
     public boolean seated(int state) {
         return screws() || (this==SOCKET?state>=3:(state&4)!=0);
     }
     public int advance(int state,int point) {
         if (this==DOTS || point<0 || point>3) return state;
+        if (this==GPU) {
+            // Bits 0,1: removed covers. Bit 2: seated. Two 2-bit screw counters follow.
+            if (point==2) return state==3?7:state;
+            if (point>1) return state;
+            if (!seated(state)) return state | (1<<point);
+            return turns(state,point)==3?state:state+(1<<(3+2*point));
+        }
         if (screws()) return turns(state,point)==3?state:state+(1<<(point*2));
         // Lift lever, match the key, seat the CPU, lock lever.
         if (this==SOCKET) return state<4 && point==(state==3?0:state)?state+1:state;

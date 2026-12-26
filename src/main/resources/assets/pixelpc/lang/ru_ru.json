@@ -1495,6 +1495,8 @@
   "gui.pixelpc.pc.workshop.clips": "Защёлки ОЗУ",
   "gui.pixelpc.pc.workshop.steps": "Прогресс",
   "gui.pixelpc.pc.workshop.look": "Тяни фон для поворота",
+  "gui.pixelpc.pc.workshop.covers": "Сними обе заглушки слева по очереди",
+  "gui.pixelpc.pc.workshop.seatGpu": "Нажми на слот PCIe, чтобы защёлкнуть видеокарту",
   "gui.pixelpc.pc.workshop.tighten": "Наведи на винт и крути колесо или нажми ЛКМ трижды",
   "gui.pixelpc.pc.workshop.liftLever": "Нажми на рычаг справа, чтобы открыть сокет",
   "gui.pixelpc.pc.workshop.align": "Нажми на CPU и совмести золотые уголки",
