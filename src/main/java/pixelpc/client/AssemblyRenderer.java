@@ -31,7 +31,7 @@ import pixelpc.*;
 
 final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.Frame> {
     record Frame(int x0,int y0,int x1,int y1,float scale,float yaw,float pitch,
-                 BlockState model,int chassis,int fans,int paste,float lift,float pan) implements PictureInPictureRenderState {
+                 BlockState model,int chassis,int fans,int paste,float lift,float pan,int fanSlot) implements PictureInPictureRenderState {
         public ScreenRectangle scissorArea() { return null; }
         public ScreenRectangle bounds() { return new ScreenRectangle(x0,y0,x1-x0,y1-y0); }
     }
@@ -62,6 +62,18 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         mc.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
         pose.pushPose();
         pose.scale(1,-1,-1);
+        if (frame.fanSlot>=0) {
+            int slot=frame.fanSlot;
+            var mesh=mesh(model(frame.fans,slot));
+            if (Fan.intake(frame.chassis,slot,frame.fans>>>Rig.FLOW_SHIFT))
+                pose.mulPose(Axis.YP.rotationDegrees(180));
+            pose.translate(-.5f,-.5f,-.5f);
+            var full=light(0xf000f0);
+            draw(pose,mesh.frame,full);
+            draw(pose,mesh.rotor,full);
+            pose.popPose();
+            return;
+        }
         pose.translate(frame.pan,frame.lift,0);
         pose.mulPose(Axis.XP.rotation(frame.pitch));
         var parts=new ArrayList<BlockStateModelPart>();
@@ -102,7 +114,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             if (id==0) continue;
             var mesh=mesh(id);
             pose.pushPose();
-            position(pose,frame.chassis,i);
+            position(pose,frame.chassis,i,frame.fans);
             pose.translate(-.5f,-.5f,-.5f);
             draw(pose,mesh.frame,full);
             draw(pose,mesh.rotor,full);
@@ -147,7 +159,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         int tier=bits>>(18+2*(socket-6))&3;
         return tier==0?0:(socket==6?5:8)+tier;
     }
-    private static void position(PoseStack pose,int chassis,int socket) {
+    private static void position(PoseStack pose,int chassis,int socket,int bits) {
         float dy=chassis!=2?-.55f:0,dz=chassis!=2?-.86f:0;
         if (socket==6) {
             pose.translate(5.97f/16,(9.48f+dy)/16,(11.15f+dz)/16);
@@ -165,6 +177,8 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         pose.translate(mount.x()/16,mount.y()/16,mount.z()/16);
         pose.mulPose(Axis.YP.rotationDegrees(mount.yaw()));
         pose.mulPose(Axis.XP.rotationDegrees(mount.pitch()));
+        if (socket<Fan.CPU && Fan.intake(chassis,socket,bits>>>Rig.FLOW_SHIFT))
+            pose.mulPose(Axis.YP.rotationDegrees(180));
         float s=mount.size()/12;
         // Keep the installed depth inside the chassis rails.
         pose.scale(s,s,s*.68f);
@@ -200,7 +214,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
     }
     static final class Fans extends BlockEntityRenderState {
         Mesh[] installed=new Mesh[PARTS];
-        int chassis,rotation;
+        int chassis,rotation,bits;
         boolean bench;
         int paste;
         int dust;
@@ -218,6 +232,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             out.paste=bay.pasteMask();
             out.dust=out.bench?0:Math.clamp(bay.dustStage(),0,3);
             out.chassis=Assembly.chassis(block);
+            out.bits=bay.visuals();
             out.rotation=switch(block.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
                 case EAST -> -90; case WEST -> 90; case SOUTH -> 180; default -> 0;
             };
@@ -266,7 +281,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 Mesh mesh=s.installed[i];
                 if (mesh==null) continue;
                 pose.pushPose();
-                position(pose,s.chassis,i);
+                position(pose,s.chassis,i,s.bits);
                 submitPart(pose,sink,mesh.frame,s.lightCoords);
                 if (i<=Fan.CPU && s.dust>0) {
                     for (int side=0;side<2;side++) {

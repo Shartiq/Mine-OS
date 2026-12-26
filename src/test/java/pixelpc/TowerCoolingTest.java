@@ -71,7 +71,28 @@ public final class TowerCoolingTest {
         System.out.printf("TH-11 CPU: idle dry %d, fresh %d, dry %d, restored %d, GPU %d%n",
             idle.cpu(),fresh.cpu(),dry.cpu(),restored.cpu(),dry.gpu());
     }
+    private static int[] flowTest(int reversed) {
+        var c=new TowerCooling();
+        c.configure(true,100);
+        c.configure(false,100);
+        for (int i=0;i<60;i++) c.sample(PC,ARC,TowerCooling.Load.FULL,i*20,100,2,reversed);
+        var s=TowerCooling.Status.read(c.wire(ARC,0));
+        return new int[]{s.cpu(),s.gpu()};
+    }
     public static void main(String[] args) {
+        var balanced=flowTest(0);
+        var intake=flowTest(7);
+        var exhaust=flowTest(24);
+        for (int i=0;i<2;i++) assert balanced[i]<intake[i] && balanced[i]<exhaust[i];
+        System.out.printf("TH-17 CPU/GPU balanced %d/%d intake %d/%d exhaust %d/%d%n",
+            balanced[0],balanced[1],intake[0],intake[1],exhaust[0],exhaust[1]);
+        for (int chassis=0;chassis<3;chassis++) {
+            int slots=(1<<Fan.count(chassis))-1;
+            int recommended=TowerCooling.airflow(ARC,chassis,0);
+            assert recommended>TowerCooling.airflow(ARC,chassis,Fan.intakes(chassis));
+            assert recommended>TowerCooling.airflow(ARC,chassis,slots^Fan.intakes(chassis));
+            assert TowerCooling.airflow(0,chassis,slots)==0;
+        }
         dryCooler();
         maintenance();
         assert TowerCooling.soundSpeed(0,100,100)==0;

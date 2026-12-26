@@ -671,7 +671,7 @@ public final class Minecord {
         }
         var cooling=bay.cooling;
         int mask=bay.rig.fanMask();
-        cooling.sample(bay.specs(),mask,seconds>0?TowerCooling.Load.FULL:load,now,bay.rig.coverage());
+        cooling.sample(bay.specs(),mask,seconds>0?TowerCooling.Load.FULL:load,now,bay.rig.coverage(),bay.rig.chassis(),bay.rig.reversed());
         bay.syncFans();
         bay.setChanged();
         if (cooling.locked()) ComputerBlock.setPower(level,bay.getBlockPos(),false);

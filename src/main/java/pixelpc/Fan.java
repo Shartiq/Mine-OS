@@ -34,5 +34,10 @@ public enum Fan {
         new Mount(7.64f,10.99f,12f,2.96f,0,-90)
     };
     public static Mount mount(int chassis,int slot) { return slot==CPU?COOLERS[chassis]:MOUNTS[chassis][slot]; }
+    // F1 is rear. Other mounts are front, or top/top/bottom/bottom on Prism.
+    public static int intakes(int chassis) { return chassis==2?0b11000:chassis==1?0b10:0b110; }
+    public static boolean intake(int chassis,int slot,int reversed) {
+        return ((intakes(chassis)^reversed)&(1<<slot))!=0;
+    }
     public static int count(int chassis) { return MOUNTS[chassis].length; }
 }

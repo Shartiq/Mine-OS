@@ -28,6 +28,12 @@ public final class ServiceWorld {
     public static void checkSsd(ServerPlayer player,BlockPos pos) {
         var level=player.level();
         var bay=(DriveBay)level.getBlockEntity(pos);
+        if (bay.rig.reversed()!=2 || !bay.rig.intake(1) || bay.rig.intake(2)) throw new AssertionError("Placed flow");
+        var restoredRig=Rig.load(bay.rig.contents());
+        if (restoredRig.reversed()!=2) throw new AssertionError("Flow restore");
+        var removed=restoredRig.swapFan(1,ItemStack.EMPTY);
+        if (restoredRig.reversed()!=0 || removed.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA))
+            throw new AssertionError("Leaked mount orientation");
         var disk=DriveBay.find(level,pos);
         if (disk==null || disk.model()!=Medium.ssd_256 || !bay.rig.ssd().isEmpty()) throw new AssertionError("SSD transfer");
         var path=level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);

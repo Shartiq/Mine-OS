@@ -140,11 +140,27 @@ public final class TowerCooling {
         sample(pc,fans,load,now,dry?0:100);
     }
     void sample(PcSpecs pc,int fans,Load load,long now,int coverage) {
+        sample(pc,fans,load,now,coverage,2,0);
+    }
+    // Matched flow moves heat across the case. Excess flow still vents through
+    // passive openings. Reversed mounts lose some efficiency to recirculation.
+    static int airflow(int fans,int chassis,int reversed) {
+        int in=0,out=0,wrong=0;
+        for (int i=0;i<Fan.count(chassis);i++) {
+            int capacity=CAPACITY[fan(fans,i)];
+            if (Fan.intake(chassis,i,reversed)) in+=capacity;
+            else out+=capacity;
+            if ((reversed&(1<<i))!=0) wrong+=capacity;
+        }
+        int total=in+out;
+        int excess=Math.max(0,Math.abs(in-out)-total/4);
+        return total-excess*3/5-wrong/5;
+    }
+    void sample(PcSpecs pc,int fans,Load load,long now,int coverage,int chassis,int reversed) {
         if (locked || (last>=0 && now>=last && now-last<20)) return;
         last=now;
         updateWear(now);
-        int cooler=CAPACITY[fan(fans,5)], flow=0;
-        for (int i=0;i<5;i++) flow+=CAPACITY[fan(fans,i)];
+        int cooler=CAPACITY[fan(fans,Fan.CPU)], flow=airflow(fans,chassis,reversed);
         int air=(Math.min(30,flow*duty(false)/450)*efficiency(dust())+50)/100;
         int sink=cooler==0?-20:cooler*duty(true)*efficiency(pasteWear())/10000;
         int heat=load.cpu*(60+pc.cpu()*10+tuning[6])/100+load.gpu/10;

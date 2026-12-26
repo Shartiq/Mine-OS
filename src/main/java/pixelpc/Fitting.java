@@ -5,15 +5,15 @@ import net.minecraft.world.item.ItemStack;
 // Transient installation shared by the 3D preview and the authoritative bench.
 // The real inventory and Rig change only when the last fastening succeeds.
 public enum Fitting {
-    BOARD, SOCKET, MEMORY, COOLER, GPU, M2, DOTS;
+    BOARD, SOCKET, MEMORY, COOLER, GPU, M2, CASE_FAN, DOTS;
     public static Fitting of(ItemStack stack,int mount) {
-        if (Fan.model(stack)>0) return mount==Fan.CPU?COOLER:null;
+        if (Fan.model(stack)>0) return mount==Fan.CPU?COOLER:CASE_FAN;
         if (Rig.isSsd(stack)) return M2;
         var part=PcPart.of(stack.getItem());
         if (part==null) return null;
         return part.board()?BOARD:part.cpu()?SOCKET:part.ram()?MEMORY:part.gpu()?GPU:null;
     }
-    public boolean screws() { return this==BOARD || this==COOLER; }
+    public boolean screws() { return this==BOARD || this==COOLER || this==CASE_FAN; }
     public int total() { return this==GPU?9:screws()?12:this==SOCKET?4:5; }
     public int progress(int state) {
         if (this==M2) return state;
@@ -49,9 +49,10 @@ public enum Fitting {
         if (point>1) return state;
         return state | (1<<(point+(seated(state)?3:0)));
     }
-    public Rig preview(Rig rig,ItemStack stack) {
+    public Rig preview(Rig rig,ItemStack stack,int caseSlot) {
         var copy=Rig.load(rig.contents());
-        if (this==COOLER) copy.swapFan(Fan.CPU,stack);
+        if (this==CASE_FAN) copy.mountFan(caseSlot,stack,false);
+        else if (this==COOLER) copy.swapFan(Fan.CPU,stack);
         else copy.insert(stack);
         return copy;
     }

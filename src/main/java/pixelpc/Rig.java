@@ -23,6 +23,10 @@ public final class Rig {
         ssd=ItemStack.EMPTY;
         return previous;
     }
+    public static final int FLOW_SHIFT=25;
+    private int reversed;
+    public int reversed() { return reversed; }
+    public boolean intake(int slot) { return Fan.intake(chassis(),slot,reversed); }
     private int paste;
     public int pasteMask() { return paste; }
     public int coverage() { return ThermalPaste.coverage(paste); }
@@ -45,7 +49,7 @@ public final class Rig {
         return size()<2?0:part(1)==PcPart.board_mini?1:part(1)==PcPart.board_plus?2:3;
     }
     public int visuals() {
-        int bits=fanMask() | (paste!=0 && canMountCooler()?PASTE_VISIBLE:0);
+        int bits=fanMask() | (reversed<<FLOW_SHIFT) | (paste!=0 && canMountCooler()?PASTE_VISIBLE:0);
         bits|=boardTier()<<18;
         for(int i=3;i<size() && part(i).ram();i++)
             bits|=(part(i).size==8?1:part(i).size==16?2:3)<<(20+2*(i-3));
@@ -83,8 +87,15 @@ public final class Rig {
             if (!stack.isEmpty() && !canMountCooler()) throw new IllegalArgumentException("Remove cooler first");
             if (stack.isEmpty()) paste=0;
         }
+        reversed&=~(1<<i);
         var old=fans[i];
         fans[i]=stack.copyWithCount(1);
+        return old;
+    }
+    public ItemStack mountFan(int slot,ItemStack stack,boolean flip) {
+        if (slot<0 || slot>=fanCount() || stack.isEmpty()) throw new IllegalArgumentException("Case mount");
+        var old=swapFan(slot,stack);
+        if (flip) reversed|=1<<slot;
         return old;
     }
     private final List<ItemStack> slots=new ArrayList<>();
@@ -142,6 +153,7 @@ public final class Rig {
                 trial.slots.add(bare);
                 if (!trial.restore(parts,5) || !trial.ready()) return "invalid";
                 slots.addAll(trial.slots);
+                reversed=trial.reversed;
                 paste=trial.paste;
                 ssd=trial.ssd;
                 System.arraycopy(trial.fans,0,fans,0,fans.length);
@@ -185,6 +197,7 @@ public final class Rig {
         ssd=ItemStack.EMPTY;
         tower.set(DataComponents.LORE,new ItemLore(lines));
         paste=0;
+        reversed=0;
         slots.clear();
         java.util.Arrays.fill(fans,ItemStack.EMPTY);
         return tower;
@@ -202,7 +215,15 @@ public final class Rig {
         }
         if (fanMask()!=0 || !ssd.isEmpty()) {
             while (items.size()<6-start) items.add(ItemStack.EMPTY);
-            items.addAll(java.util.Arrays.asList(fans));
+            for (int i=0;i<fans.length;i++) {
+                var fan=fans[i];
+                if ((reversed&(1<<i))!=0) {
+                    fan=fan.copy();
+                    net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,fan,
+                        tag->tag.putBoolean("pixelpc_reversed",true));
+                }
+                items.add(fan);
+            }
             if (!ssd.isEmpty()) items.add(ssd);
         }
         return ItemContainerContents.fromItems(items);
@@ -233,6 +254,12 @@ public final class Rig {
                 // Previously installed coolers remain valid in older saves.
                 if (slot==Fan.CPU && !marked) paste=ThermalPaste.CORNERS;
                 swapFan(slot,stack);
+                if (slot<Fan.CPU && stack.has(DataComponents.CUSTOM_DATA)
+                        && stack.get(DataComponents.CUSTOM_DATA).copyTag().getBooleanOr("pixelpc_reversed",false)) {
+                    reversed|=1<<slot;
+                    net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,fans[slot],
+                        data->data.remove("pixelpc_reversed"));
+                }
             }
         }
         return true;

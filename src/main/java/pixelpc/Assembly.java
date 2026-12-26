@@ -39,7 +39,12 @@ public final class Assembly {
     // Mounts 0..5 are ordinary fan slots. 100..103 encode individual
     // fastening actions and 104..107 start a new sequence.
     public static final int STEP=100, START=104, PASTE=1000;
-    private record Pending(UUID revision,int slot,int item,int state) {}
+    // Eight step codes per mount and orientation, with the same start bit as STEP.
+    private static final int FAN_STEP=200;
+    public static int fanStep(int mount,boolean flip,int code) {
+        return FAN_STEP+16*mount+(flip?8:0)+code-STEP;
+    }
+    private record Pending(UUID revision,int slot,int item,int state,int group) {}
     private static final java.util.Map<ServerPlayer,Pending> pending=new java.util.WeakHashMap<>();
     static void register() {
         PayloadTypeRegistry.clientboundPlay().register(View.TYPE,View.CODEC);
@@ -92,22 +97,29 @@ public final class Assembly {
             if (held.isEmpty() || BuiltInRegistries.ITEM.getId(held.getItem())!=action.item) {
                 send(user,bay,"changed"); return;
             }
-            boolean step=action.mount>=STEP && action.mount<START+4;
-            int mount=step?Fan.CPU:action.mount;
+            int encoded=action.mount-FAN_STEP;
+            boolean caseStep=encoded>=0 && encoded<16*Fan.CPU;
+            int code=caseStep?STEP+(encoded&7):action.mount;
+            int group=caseStep?encoded/8:-1;
+            boolean step=code>=STEP && code<START+4;
+            int mount=caseStep?encoded/16:step?Fan.CPU:action.mount;
             var fitting=Fitting.of(held,mount);
+            if (caseStep && (fitting!=Fitting.CASE_FAN || !rig.mountAvailable(mount))) {
+                send(user,bay,"changed"); return;
+            }
             if (step || fitting!=null) {
                 var previous=pending.remove(user);
-                boolean start=action.mount>=START;
+                boolean start=code>=START;
                 if (!step || fitting==null || !rig.fits(held) || fitting==Fitting.COOLER && !rig.canMountCooler()
                         || !start && (previous==null || !previous.revision.equals(bay.revision)
-                            || previous.slot!=action.slot || previous.item!=action.item)) {
+                            || previous.group!=group || previous.slot!=action.slot || previous.item!=action.item)) {
                     send(user,bay,"changed"); return;
                 }
                 int state=start?0:previous.state;
-                int next=fitting.advance(state,action.mount-(start?START:STEP));
+                int next=fitting.advance(state,code-(start?START:STEP));
                 if (next==state) { send(user,bay,"changed"); return; }
                 if (fitting.progress(next)<fitting.total()) {
-                    pending.put(user,new Pending(bay.revision,action.slot,action.item,next));
+                    pending.put(user,new Pending(bay.revision,action.slot,action.item,next,group));
                     return;
                 }
             }
@@ -121,7 +133,7 @@ public final class Assembly {
                 if (mount==Fan.CPU && !rig.canMountCooler()) {
                     send(user,bay,"remove"); return;
                 }
-                back=rig.swapFan(mount,held);
+                back=caseStep?rig.mountFan(mount,held,(encoded&8)!=0):rig.swapFan(mount,held);
             } else {
                 String issue=rig.insert(held);
                 if (!issue.isEmpty()) { send(user,bay,issue); return; }

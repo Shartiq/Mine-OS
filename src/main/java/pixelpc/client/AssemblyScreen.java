@@ -120,6 +120,10 @@ class AssemblyScreen extends Screen {
             if (fitting!=null) {
                 if (fitting==Fitting.COOLER && !rig.canMountCooler()) { notice="remove"; return; }
                 if (!rig.fits(stack)) { notice="changed"; return; }
+                if (fitting==Fitting.CASE_FAN) {
+                    if (!rig.mountAvailable(mount)) return;
+                    caseSlot=mount;
+                }
                 beginJob(fitting,new Row(slot,stack.copy()));
                 return;
             }
@@ -230,6 +234,7 @@ class AssemblyScreen extends Screen {
     }
     // Preview-only fitting. Every mechanical step is replayed against the
     // server's slot, item and bench revision before anything is consumed.
+    private int caseSlot;
     private Fitting job;
     private Row part;
     private Rig trial;
@@ -242,7 +247,7 @@ class AssemblyScreen extends Screen {
     private void beginJob(Fitting fitting,Row row) {
         job=fitting;
         part=row;
-        trial=job==Fitting.DOTS?rig:job.preview(rig,row.stack);
+        trial=job==Fitting.DOTS?rig:job.preview(rig,row.stack,caseSlot);
         pressure=0;
         lastTurn=System.nanoTime();
         phase=0;
@@ -255,6 +260,7 @@ class AssemblyScreen extends Screen {
         float dy=c==2?0:-.55f,dz=c==2?0:-.86f;
         var cpu=Fan.mount(c,Fan.CPU);
         switch (job) {
+            case CASE_FAN -> focus(8,8,8,1);
             case M2 -> focus(6.8f,8.06f+dy,11+dz,3.6f);
             case GPU -> focus(8,6.72f+dy,10+dz,2.55f);
             case DOTS -> focus(7.34f,cpu.y(),cpu.z(),6.5f);
@@ -292,6 +298,7 @@ class AssemblyScreen extends Screen {
         return job.screws() || (job==Fitting.GPU || job==Fitting.M2) && job.seated(phase);
     }
     private Target control(int i) {
+        if (job==Fitting.CASE_FAN) return new Target(CX+(i%2==0?-63:63),CY+(i<2?-63:63),i);
         if (job==Fitting.M2) {
             int x=CX-70,y=CY+16;
             if (i==0) return new Target(x,y,i);
@@ -326,6 +333,7 @@ class AssemblyScreen extends Screen {
         int point=controlAt(x,y);
         if (point<0 || waiting>0 || minecraft.getConnection()==null) return false;
         int code=(phase==0?Assembly.START:Assembly.STEP)+point;
+        if (job==Fitting.CASE_FAN) code=Assembly.fanStep(caseSlot,(trial.reversed()&(1<<caseSlot))!=0,code);
         phase=job.advance(phase,point);
         ClientPlayNetworking.send(new Assembly.Action(pos,revision,part.slot,code,BuiltInRegistries.ITEM.getId(part.stack.getItem())));
         if (job.progress(phase)==job.total()) waiting=80;
@@ -438,10 +446,19 @@ class AssemblyScreen extends Screen {
         caption(g,ui("steps"),9,189,82,.7f,DIM,false,false);
         caption(g,done+" / "+total,90,189,45,.72f,INK,true,true);
         for(int i=0;i<total;i++) g.fill(9+127*i/total,204,7+127*(i+1)/total,209,i<done?green:LINE);
-        if (job!=Fitting.M2 && (job!=Fitting.COOLER || rig.pasteMask()==0)) caption(g,ui("look"),9,227,125,.65f,DIM,false,false);
+        if (job==Fitting.CASE_FAN) renderFlow(g);
+        else if (job!=Fitting.M2 && (job!=Fitting.COOLER || rig.pasteMask()==0)) caption(g,ui("look"),9,227,125,.65f,DIM,false,false);
         caption(g,waiting>0?"...":ui(instruction()),157,233,322,.85f,AMBER,true,false);
         g.fill(0,250,W,251,LINE);
-        caption(g,ui("reserve"),10,262,355,.72f,DIM,false,false);
+        if (job==Fitting.CASE_FAN) {
+            for (int i=0;i<2;i++) {
+                boolean active=trial.intake(caseSlot)==(i==0);
+                int l=9+i*90;
+                g.fill(l,255,l+86,276,active?AMBER:LINE);
+                centered(g,ui(i==0?"intake":"exhaust"),l,261,86,active?BG:INK);
+            }
+            caption(g,ui(phase==0?"chooseFlow":"resetTurns"),193,262,178,.68f,DIM,false,false);
+        } else caption(g,ui("reserve"),10,262,355,.72f,DIM,false,false);
         g.fill(377,255,484,276,LINE);
         centered(g,ui("cancel"),377,261,107,INK);
         outline(g,0,0,W,H,LINE);
@@ -550,6 +567,33 @@ class AssemblyScreen extends Screen {
         }
         g.disableScissor();
     }
+    private String location(int slot) {
+        return "F"+(slot+1)+" · "+ui(slot==0?"rear":rig.chassis()!=2?"front":slot<3?"top":"bottom");
+    }
+    private void renderFlow(GuiGraphicsExtractor g) {
+        boolean intake=trial.intake(caseSlot);
+        int color=intake?0xff67d6f2:AMBER;
+        caption(g,location(caseSlot),9,225,125,.78f,INK,true,false);
+        centered(g,ui(intake?"intake":"exhaust"),400,69,85,color);
+        // Side view: case interior on the right, arrows across the vent.
+        g.fill(439,91,476,161,0xff1e2b38);
+        outline(g,439,91,37,70,0xff728695);
+        for (int y=108;y<=144;y+=18) {
+            g.fill(414,y-1,461,y+2,color);
+            for (int k=0;k<8;k++) {
+                int x=intake?461-k:414+k;
+                g.fill(x,y-k,x+2,y+k+1,color);
+            }
+        }
+        centered(g,"PC",439,166,37,INK);
+        int in=0,out=0;
+        for (int i=0;i<trial.fanCount();i++) if (!trial.fan(i).isEmpty()) {
+            if (trial.intake(i)) in++; else out++;
+        }
+        caption(g,ui("intake")+"  "+in,155,105,77,.78f,0xff67d6f2,true,false);
+        caption(g,ui("exhaust")+"  "+out,155,126,77,.78f,AMBER,true,false);
+        caption(g,ui("suggest")+" "+ui(Fan.intake(rig.chassis(),caseSlot,0)?"intake":"exhaust"),155,37,240,.7f,DIM,false,false);
+    }
     private void renderM2(GuiGraphicsExtractor g,int hover) {
         var socket=control(0);
         int x=socket.x,y=socket.y;
@@ -643,8 +687,8 @@ class AssemblyScreen extends Screen {
             show=new Rig();
             show.insert(dragged.stack);
         }
-        var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),pixels()*s,
-            viewYaw,viewPitch,Assembly.preview(show),show.chassis(),show.visuals(),show.canMountCooler()?show.pasteMask():0,lift(),panX);
+        var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),(job==Fitting.CASE_FAN?190:pixels())*s,
+            viewYaw,viewPitch,Assembly.preview(show),show.chassis(),show.visuals(),show.canMountCooler()?show.pasteMask():0,lift(),panX,job==Fitting.CASE_FAN?caseSlot:-1);
         ((AssemblyGuiAccess)g).pixelpc$assemblyGui().addPicturesInPictureState(frame);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float dt) {
@@ -714,6 +758,7 @@ class AssemblyScreen extends Screen {
             g.fill(l,227,l+27,247,BG);
             if (stack.isEmpty()) centered(g,i==Fan.CPU?"CPU":"F"+(i+1),l,233,27,i==Fan.CPU?AMBER:DIM);
             else g.item(stack,l+5,229);
+            if (i<Fan.CPU && !stack.isEmpty()) g.fill(l+2,244,l+25,246,rig.intake(i)?0xff67d6f2:AMBER);
             outline(g,l,227,27,20,i==m || focus!=null && Fan.model(focus.stack)>0?AMBER:LINE);
         }
         String status=waiting>0?"...":!notice.isEmpty()?tr(notice):rig.canFinish()?tr("complete"):tr(rig.hint());
@@ -724,6 +769,8 @@ class AssemblyScreen extends Screen {
         if (rig.dryCooler() && waiting==0 && notice.isEmpty()) status=tr("dryCooler");
         if (disks) status=ui(rows.isEmpty()?"needM2":"selectM2");
         if (!rig.ssd().isEmpty() && hit(x,y,270,227,29,20)) status=tr("undo")+" · "+rig.ssd().getHoverName().getString();
+        if (m>=0 && m<Fan.CPU && !rig.fan(m).isEmpty())
+            status=location(m)+" · "+ui(rig.intake(m)?"intake":"exhaust")+" · "+tr("undo");
         if (dragged!=null) status=tr("drop");
         if (m>=0 && !rig.fan(m).isEmpty()) status=tr("remove");
         g.fill(0,250,W,251,LINE);
@@ -756,8 +803,16 @@ class AssemblyScreen extends Screen {
             if (waiting>0) return true;
             if (e.button()==1 || hit(x,y,377,255,107,21)) { endJob(); return true; }
             if (hit(x,y,460,5,22,21)) { onClose(); return true; }
+            if (job==Fitting.CASE_FAN && e.button()==0 && hit(x,y,9,255,176,21)) {
+                boolean intake=x<99;
+                if (trial.intake(caseSlot)!=intake) {
+                    trial.mountFan(caseSlot,part.stack,intake!=Fan.intake(rig.chassis(),caseSlot,0));
+                    phase=0;
+                }
+                return true;
+            }
             if (job==Fitting.DOTS) { pasteClick(x,y); return true; }
-            if (e.button()==0 && !operate(x,y) && job!=Fitting.M2 && viewport(x,y)) rotate=true;
+            if (e.button()==0 && !operate(x,y) && job!=Fitting.M2 && job!=Fitting.CASE_FAN && viewport(x,y)) rotate=true;
             return true;
         }
         if (e.button()==1 && rig.canMountCooler() && waiting==0 && viewport(x,y)) {
@@ -834,7 +889,7 @@ class AssemblyScreen extends Screen {
         if (job!=null) {
             if (job==Fitting.DOTS) return true;
             if (driving() && v!=0 && operate(sx(x),sy(y))) return true;
-            if (job==Fitting.M2) return true;
+            if (job==Fitting.M2 || job==Fitting.CASE_FAN) return true;
             if (viewport(sx(x),sy(y))) detailZoom=Math.clamp((float)(detailZoom*Math.pow(1.1,v)),.68f,1.12f);
             return true;
         }

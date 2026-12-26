@@ -72,11 +72,15 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             return;
         }
         int action=(elapsed-12)/4;
-        boolean screws=fitting==2 || fitting==7;
+        boolean screws=fitting==2 || fitting>=7;
         int count=screws?4:fitting==3?4:5;
         if (action>=count) {
             if (elapsed>=12+count*4+10) {
-                if (fitting==7?!screen.rig.canFinish():screen.rig.size()!=fitting)
+                if (fitting>=8) {
+                    int slot=fitting-7;
+                    if (screen.rig.fan(slot).isEmpty() || screen.rig.intake(slot)!=(slot==1))
+                        throw new AssertionError("Direction at F"+(slot+1));
+                } else if (fitting==7?!screen.rig.canFinish():screen.rig.size()!=fitting)
                     throw new AssertionError("Unfinished operation "+fitting+" size "+screen.rig.size());
                 if (fitting==6 && !remount) {
                     if (!screen.rig.ready()) throw new AssertionError("GPU not seated");
@@ -89,14 +93,18 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             return;
         }
         if (elapsed%4!=0) return;
+        if (fitting==8 && action==0) {
+            click(screen,256,64);
+            click(screen,41,264);
+        }
         shot(mc,"fit-"+fitting+"-"+action);
         if (fitting==6) {
             int x=action==2?319:213;
             int y=action==2?127:action==0 || action==3?108:146;
             for (int i=0;i<(action>=3?3:1);i++) click(screen,x,y);
         } else if (screws) {
-            int x=319+(action%2==0?-1:1)*(fitting==2?55:49);
-            int y=127+(action<2?-1:1)*(fitting==2?67:49);
+            int x=319+(action%2==0?-1:1)*(fitting==2?55:fitting>=8?63:49);
+            int y=127+(action<2?-1:1)*(fitting==2?67:fitting>=8?63:49);
             var point=mouse(screen,x,y);
             for (int i=0;i<3;i++) {
                 if (action%2==0) screen.mouseScrolled(point.x(),point.y(),0,1);
@@ -148,6 +156,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         if (step==10 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
             shot(mc,"mounts");
             s.mouseReleased(mouse(s,405,238));
+            fitting=9;
         }
         if (step==8 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
             shot(mc,"selection");
@@ -256,7 +265,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 } else s.mouseClicked(mouse(s,53,89),false);
                 s.mouseDragged(mouse(s,p[0],p[1]),-100,35);
                 if (step!=9) s.mouseReleased(mouse(s,p[0],p[1]));
-                if (step>=2 && step<=6) fitting=step;
+                if (step>=2 && step<=6 || step==8) fitting=step;
             } else if (step==10) {
                 shot(mc,"assembled");
                 if (s.rig.dryCooler()!=DRY || !s.rig.canFinish() || s.rig.memory()!=32 || s.rig.fanMask()!=(136 | 5<<15)) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());
@@ -326,12 +335,13 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 Vec3.atCenterOf(site.below()).add(0,.5,0),Direction.UP,site.below(),false));
         } else if (step==16) {
             if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=(136 | 5<<15)
-                    || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22))
+                    || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22 | 2<<Rig.FLOW_SHIFT))
                 throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
             if (!DRY) {
                 var server=mc.getSingleplayerServer();
                 server.submit(()->ServiceWorld.checkSsd(server.getPlayerList().getPlayer(mc.player.getUUID()),site)).join();
             }
+            System.out.println("TH-17 F2 intake and F3 exhaust retained on placement");
             shot(mc,"placed");
         } else if (step<=29) {
             var server=mc.getSingleplayerServer();

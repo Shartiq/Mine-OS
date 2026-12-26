@@ -12,7 +12,7 @@ public final class FittingTest {
         return state;
     }
     public static void main(String[] args) {
-        for (var job:new Fitting[]{Fitting.BOARD,Fitting.COOLER}) {
+        for (var job:new Fitting[]{Fitting.BOARD,Fitting.COOLER,Fitting.CASE_FAN}) {
             int full=sequence(job,0,0,0,3,3,3,1,2,1,2,1,2);
             for (int i=0;i<4;i++) assert job.turns(full,i)==3;
             assert job.advance(3,0)==3;
