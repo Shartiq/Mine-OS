@@ -233,8 +233,8 @@ final class TowerBios {
         text(g,"GPU",240,168,26,.75f,BLUE,true,0);
         text(g,"60 s   /   °C",270,168,139,.7f,MUTED,false,2);
         text(g,hot?tr("alert"):tr("limits"),211,180,198,.7f,hot?RED:TEXT,false,0);
-        text(g,tr("pasteWear")+"  "+status.pasteWear()+"%",211,193,198,.8f,
-            status.pasteWear()>=TowerCooling.SERVICE_DUE?GOLD:MUTED,false,0);
+        text(g,status.missingPaste()?tr("noPaste"):tr("pasteWear")+"  "+status.pasteWear()+"%",211,193,198,.8f,
+            status.missingPaste()?RED:status.pasteWear()>=TowerCooling.SERVICE_DUE?GOLD:MUTED,false,0);
         g.fill(0,207,424,240,PANEL);
         g.fill(0,207,424,208,LINE);
         button(g,running?tr("stop")+"  "+status.seconds()+" s":tr("test"),10,213,139,21,running?RED:0);

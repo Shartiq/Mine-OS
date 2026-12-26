@@ -27,6 +27,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
     private BlockPos bench,site;
     private int ticks,step;
     private boolean started,applied;
+    private static final boolean DRY=Boolean.getBoolean("pixelpc.dry");
     private static final String[] KIT={"tower_pro","board_pro","cpu_m3","ram_16","ram_16","gpu_16","fan_frostik","fan_hush","fan_pearl","thermal_paste_syringe"};
     public void onInitializeClient() {
         if (System.getProperty("pixelpc.testAssembly")==null) return;
@@ -62,7 +63,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 var player=server.getPlayerList().getPlayer(id);
                 var level=player.level();
                 level.setBlockAndUpdate(bench,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","assembly_bench")).defaultBlockState());
-                for (int i=0;i<KIT.length;i++) player.getInventory().setItem(9+i,AssemblyScreen.item(KIT[i]));
+                for (int i=0;i<KIT.length-(DRY?1:0);i++) player.getInventory().setItem(9+i,AssemblyScreen.item(KIT[i]));
                 player.inventoryMenu.broadcastChanges();
             });
             return;
@@ -88,8 +89,8 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         } else if (step<=13) {
             if (!(mc.screen instanceof AssemblyScreen s)) return;
             if (step==1) shot(mc,"empty");
-            if (step==4 && !applied) {
-                if (!s.rig.needsPaste()) throw new AssertionError("CPU should require paste");
+            if (step==4 && !DRY && !applied) {
+                if (!s.rig.needsPaste()) throw new AssertionError("CPU should accept paste");
                 shot(mc,"cpu");
                 var cpu=mouse(s,280,96);
                 s.mouseClicked(new MouseButtonEvent(cpu.x(),cpu.y(),new MouseButtonInfo(1,0)),false);
@@ -97,8 +98,8 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 return;
             }
             if (step==4) {
-                shot(mc,"paste");
-                if (!s.rig.canMountCooler()) throw new AssertionError("Paste missed CPU");
+                shot(mc,DRY?"dry":"paste");
+                if (s.rig.needsPaste()!=DRY || !s.rig.canMountCooler()) throw new AssertionError("Paste missed CPU");
             }
             if (step<=9) {
                 int[][] targets={{319,121},{295,112},{280,96},{303,96},{309,96},{292,134},{420,264},{375,238},{405,238}};
@@ -111,7 +112,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 if (step!=9) s.mouseReleased(mouse(s,p[0],p[1]));
             } else if (step==10) {
                 shot(mc,"assembled");
-                if (!s.rig.canFinish() || s.rig.memory()!=32 || s.rig.fanMask()!=(136 | 5<<15)) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());
+                if (s.rig.dryCooler()!=DRY || !s.rig.canFinish() || s.rig.memory()!=32 || s.rig.fanMask()!=(136 | 5<<15)) throw new AssertionError("Build "+s.rig.stage()+" mask "+s.rig.fanMask());
                 s.mouseClicked(mouse(s,334,115),false);
                 s.mouseDragged(mouse(s,319,70),-30,-75);
                 s.mouseReleased(mouse(s,319,70));
@@ -130,7 +131,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 var stack=mc.player.getInventory().getItem(i);
                 if (!stack.isEmpty()) {
                     var rig=new Rig();
-                    if (!stack.has(DataComponents.CONTAINER) || !rig.insert(stack).isEmpty() || rig.fanMask()!=(136 | 5<<15))
+                    if (!stack.has(DataComponents.CONTAINER) || !rig.insert(stack).isEmpty() || rig.dryCooler()!=DRY || rig.fanMask()!=(136 | 5<<15))
                         throw new AssertionError("Inventory mismatch "+stack);
                     count+=stack.getCount();
                 }

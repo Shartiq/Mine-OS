@@ -45,7 +45,28 @@ public final class TowerCoolingTest {
         System.out.printf("CPU/GPU °C: fresh %d/%d, worn %d/%d, cleaned %d/%d, repasted %d/%d%n",
             clean.cpu(),clean.gpu(),worn.cpu(),worn.gpu(),cleaned.cpu(),cleaned.gpu(),restored.cpu(),restored.gpu());
     }
+    private static void dryCooler() {
+        var cooling=new TowerCooling();
+        cooling.configure(true,100);
+        cooling.configure(false,100);
+        for (int i=0;i<60;i++) cooling.sample(PC,ARC,TowerCooling.Load.IDLE,i*20,true);
+        var idle=TowerCooling.Status.read(cooling.wire(ARC,0,true));
+        assert idle.missingPaste() && idle.needsService() && idle.peak()<TowerCooling.THROTTLE;
+        String baseline=cooling.save();
+        var fresh=stress(cooling,1200);
+        cooling.restore(baseline);
+        for (int i=0;i<60;i++) cooling.sample(PC,ARC,TowerCooling.Load.FULL,1200+i*20,true);
+        var dry=TowerCooling.Status.read(cooling.wire(ARC,0,true));
+        assert fresh.peak()<TowerCooling.THROTTLE && !fresh.missingPaste();
+        assert dry.cpu()>=TowerCooling.THROTTLE && !cooling.locked() && dry.gpu()==fresh.gpu();
+        assert cooling.service("repaste",2400);
+        var restored=stress(cooling,2400);
+        assert restored.cpu()==fresh.cpu() && !restored.missingPaste();
+        System.out.printf("TH-11 CPU: idle dry %d, fresh %d, dry %d, restored %d, GPU %d%n",
+            idle.cpu(),fresh.cpu(),dry.cpu(),restored.cpu(),dry.gpu());
+    }
     public static void main(String[] args) {
+        dryCooler();
         maintenance();
         assert TowerCooling.soundSpeed(0,100,100)==0;
         assert TowerCooling.soundSpeed(5<<15,100,25)==1;

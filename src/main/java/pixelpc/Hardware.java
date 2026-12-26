@@ -267,7 +267,7 @@ public class Hardware extends HorizontalDirectionalBlock {
         } else if (rig.canMountCooler()) {
             rig.swapFan(Fan.CPU,stack);
             stack.consume(1,user);
-            hint(user,"closePanel");
+            hint(user,rig.dryCooler()?"dryCooler":"closePanel");
         } else hint(user,"paste");
         bay.setChanged();
         level.sendBlockUpdated(pos,state,state,2);

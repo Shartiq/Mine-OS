@@ -365,7 +365,7 @@ public final class Minecord {
             if (tower) {
                 if (coldBoot) reply(user,"postBoard",session.token.toString(),Integer.toString(bay.rig.boardTier()));
                 bay.cooling.updateWear(session.level.getGameTime());
-                reply(user,"sensors",session.token.toString(),bay.cooling.wire(bay.rig.fanMask(),0));
+                reply(user,"sensors",session.token.toString(),bay.cooling.wire(bay.rig.fanMask(),0,bay.rig.dryCooler()));
                 session.level.scheduleTick(bay.getBlockPos(),bay.getBlockState().getBlock(),20);
             }
             if (bay!=null && bay.model()!=null)
@@ -671,13 +671,13 @@ public final class Minecord {
         }
         var cooling=bay.cooling;
         int mask=bay.rig.fanMask();
-        cooling.sample(bay.specs(),mask,seconds>0?TowerCooling.Load.FULL:load,now);
+        cooling.sample(bay.specs(),mask,seconds>0?TowerCooling.Load.FULL:load,now,bay.rig.dryCooler());
         bay.syncFans();
         bay.setChanged();
         if (cooling.locked()) ComputerBlock.setPower(level,bay.getBlockPos(),false);
         for (var player:viewers) {
             if (cooling.locked()) player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("gui.pixelpc.bios.trip"),false);
-            else reply(player,"sensors",sessions.get(player).token.toString(),cooling.wire(mask,seconds));
+            else reply(player,"sensors",sessions.get(player).token.toString(),cooling.wire(mask,seconds,bay.rig.dryCooler()));
         }
         return !cooling.locked() && (!viewers.isEmpty() || cooling.peak()>40);
     }

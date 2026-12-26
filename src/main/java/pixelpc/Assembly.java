@@ -89,7 +89,7 @@ public final class Assembly {
             if (Fan.model(held)!=0) {
                 if (!rig.mountAvailable(action.mount)) { send(user,bay,"case"); return; }
                 if (action.mount==Fan.CPU && !rig.canMountCooler()) {
-                    send(user,bay,rig.needsPaste()?"paste":"remove"); return;
+                    send(user,bay,"remove"); return;
                 }
                 back=rig.swapFan(action.mount,held);
             } else {

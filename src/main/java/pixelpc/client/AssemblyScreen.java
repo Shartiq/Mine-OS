@@ -76,7 +76,7 @@ class AssemblyScreen extends Screen {
             for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i) && !rig.fan(i).isEmpty())
                 rows.add(new Row(6+i,rig.fan(i)));
         }
-        category=showBuild?tr("installed"):rig.needsPaste()?tr("pasteTitle"):fans?(!rig.fan(Fan.CPU).isEmpty() || !rig.mountAvailable(Fan.CPU)
+        category=showBuild?tr("installed"):rig.needsPaste() && !fans && !rows.isEmpty() && Rig.syringe(rows.getFirst().stack)?tr("pasteTitle"):fans?(!rig.fan(Fan.CPU).isEmpty() || !rig.mountAvailable(Fan.CPU)
             ?tr("fans"):ui("cpuFan")):ui(switch(rig.stage()) {
                 case 0 -> "chassis";
                 case 1 -> "motherboard";
@@ -290,7 +290,7 @@ class AssemblyScreen extends Screen {
         caption(g,ui("title"),29,10,56,.89f,INK,true,false);
         g.fill(87,10,88,20,LINE);
         caption(g,rig.empty()?Component.translatable("block.pixelpc.assembly_bench").getString():title(rig.component(0)),98,11,206,.73f,DIM,false,false);
-        int progress=(rig.canMountCooler() || !rig.fan(Fan.CPU).isEmpty()?1:0)+Math.min(4,rig.size())+(rig.ready()?1:0)+(rig.fan(Fan.CPU).isEmpty()?0:1);
+        int progress=(rig.canMountCooler() && !rig.needsPaste() || !rig.fan(Fan.CPU).isEmpty()?1:0)+Math.min(4,rig.size())+(rig.ready()?1:0)+(rig.fan(Fan.CPU).isEmpty()?0:1);
         caption(g,progress+" / 7",344,11,35,.75f,DIM,false,true);
         for (int i=0;i<7;i++) g.fill(382+i*10,13,390+i*10,16,i<progress?AMBER:LINE);
         centered(g,"×",460,10,22,hit(x,y,460,5,22,21)?RED:INK);
@@ -330,12 +330,13 @@ class AssemblyScreen extends Screen {
         if (rig.empty() && notice.isEmpty() && waiting==0) status=tr("case");
         if (rig.ready() && !rig.canFinish() && waiting==0 && notice.isEmpty()) status=ui("last");
         if (rig.needsPaste() && waiting==0 && notice.isEmpty()) status=rows.stream().anyMatch(row->Rig.syringe(row.stack))?tr("paste"):tr("needSyringe");
-        if (rig.canMountCooler() && waiting==0 && notice.isEmpty()) status=tr("pasteDone");
+        if (rig.canMountCooler() && !rig.needsPaste() && waiting==0 && notice.isEmpty()) status=tr("pasteDone");
+        if (rig.dryCooler() && waiting==0 && notice.isEmpty()) status=tr("dryCooler");
         if (dragged!=null) status=tr("drop");
         if (m>=0 && !rig.fan(m).isEmpty()) status=tr("remove");
         g.fill(0,250,W,251,LINE);
         g.fill(10,263,15,268,AMBER);
-        caption(g,status,20,262,270,.72f,INK,true,false);
+        caption(g,status,20,262,270,.72f,rig.dryCooler() || rig.needsPaste()?AMBER:INK,true,false);
         g.fill(301,255,372,276,hit(x,y,301,255,71,21)?LINE:BG);
         centered(g,tr("undo"),301,261,71,rig.empty()?DIM:INK);
         boolean enabled=rig.canFinish() || installable();

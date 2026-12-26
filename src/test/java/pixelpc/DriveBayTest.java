@@ -83,13 +83,18 @@ public class DriveBayTest implements ModInitializer {
             add(bench.rig,"ram_8","ram_16","gpu_8");
             if ((bench.rig.visuals()>>>18)!=(2 | 1<<2 | 2<<4)) throw new AssertionError("Mixed DIMMs");
             if (!bench.rig.finish().isEmpty()) throw new AssertionError("Missing CPU fan");
-            try {
-                bench.rig.swapFan(Fan.CPU,Fan.stack(2));
-                throw new AssertionError("Cooler accepted without paste");
-            } catch (IllegalArgumentException expected) {}
+            bench.rig.swapFan(Fan.CPU,Fan.stack(2));
+            bench=reload(bench,access);
+            if (!bench.rig.canFinish() || !bench.rig.dryCooler()) throw new AssertionError("Dry bench");
+            var dry=bench.rig.finish();
+            var placed=create(chassis);
+            if (!placed.rig.insert(dry).isEmpty() || !reload(placed,access).rig.dryCooler())
+                throw new AssertionError("Dry cooler lost on placement or reload");
+            if (!bench.rig.insert(dry).isEmpty() || !bench.rig.dryCooler()) throw new AssertionError("Dry item");
+            bench.rig.swapFan(Fan.CPU,ItemStack.EMPTY);
             add(bench.rig,"thermal_paste_syringe");
             bench=reload(bench,access);
-            if (!bench.rig.canMountCooler() || bench.rig.insert(item("thermal_paste_syringe")).isEmpty())
+            if (bench.rig.needsPaste() || !bench.rig.canMountCooler() || bench.rig.insert(item("thermal_paste_syringe")).isEmpty())
                 throw new AssertionError("Paste state lost or duplicate accepted");
             bench.rig.swapFan(Fan.CPU,Fan.stack(2));
             int mask=bench.rig.fanMask();
@@ -98,7 +103,7 @@ public class DriveBayTest implements ModInitializer {
             var installed=create(chassis);
             if (!installed.rig.insert(pc).isEmpty()) throw new AssertionError("Invalid fan build");
             installed=reload(installed,access);
-            if (!installed.rig.ready() || installed.rig.fanMask()!=mask ||
+            if (installed.rig.dryCooler() || !installed.rig.ready() || installed.rig.fanMask()!=mask ||
                 installed.getUpdateTag(access).getIntOr("CaseFans",0)!=mask) throw new AssertionError("Lost fans");
             int dropped=0;
             while (!installed.rig.empty()) if (Fan.model(installed.rig.undo())!=0) dropped++;

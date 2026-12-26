@@ -10,6 +10,7 @@ param(
     [string]$Language = 'ru_ru',
     [switch]$Assembly,
     [switch]$AssemblyWorld,
+    [switch]$DryCooler,
     [switch]$Performance,
     [switch]$CloseUp,
     [switch]$Peripherals,
@@ -98,7 +99,7 @@ try {
     $arguments = @(
         '-Xmx2G','-Xss1M','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',
         "-Djava.library.path=$natives","-Dorg.lwjgl.system.SharedLibraryExtractPath=$natives",
-        $preview,"-Dpixelpc.classic=$($Classic.IsPresent)","-Dpixelpc.bios=$($Bios.IsPresent)","-Dpixelpc.monitors=$($Monitors.IsPresent)","-Dpixelpc.peripherals=$($Peripherals.IsPresent)","-Dpixelpc.closeUp=$($CloseUp.IsPresent)","-Dpixelpc.seconds=$Seconds","-Dpixelpc.assembly=$($Assembly.IsPresent)",
+        $preview,"-Dpixelpc.dry=$($DryCooler.IsPresent)","-Dpixelpc.classic=$($Classic.IsPresent)","-Dpixelpc.bios=$($Bios.IsPresent)","-Dpixelpc.monitors=$($Monitors.IsPresent)","-Dpixelpc.peripherals=$($Peripherals.IsPresent)","-Dpixelpc.closeUp=$($CloseUp.IsPresent)","-Dpixelpc.seconds=$Seconds","-Dpixelpc.assembly=$($Assembly.IsPresent)",
         '-cp',($classpath -join ';'),$profile.mainClass,
         '--username','Preview','--version',$Version,'--gameDir',$game,
         '--assetsDir',(Join-Path $Minecraft 'assets'),'--assetIndex',$profile.assetIndex.id,

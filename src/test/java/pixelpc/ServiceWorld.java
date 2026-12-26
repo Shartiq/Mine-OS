@@ -13,6 +13,18 @@ import net.minecraft.world.phys.Vec3;
 
 // In the preview runner's disposable survival world, use actual block interactions.
 public final class ServiceWorld {
+    // Use identical clean six-fan cooling to isolate the effect of the actual mount.
+    private static int stress(DriveBay bay) {
+        var cooling=new TowerCooling();
+        cooling.configure(true,100);
+        cooling.configure(false,100);
+        int fans=149796; // six Arc fans
+        for (int i=0;i<60;i++) cooling.sample(bay.specs(),fans,TowerCooling.Load.FULL,i*20,bay.rig.dryCooler());
+        var status=TowerCooling.Status.read(cooling.wire(fans,0,bay.rig.dryCooler()));
+        if (status.missingPaste()!=bay.rig.dryCooler()) throw new AssertionError("Paste sensor");
+        return status.cpu();
+    }
+
     public static void run(ServerPlayer player,BlockPos pos,ItemStack tower,int step) {
         var level=player.level();
         if (step==0) {
@@ -20,6 +32,7 @@ public final class ServiceWorld {
             level.setBlockAndUpdate(pos,block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.WEST));
             block.setPlacedBy(level,pos,level.getBlockState(pos),player,tower);
             var bay=(DriveBay)level.getBlockEntity(pos);
+            if (bay.rig.dryCooler()) throw new AssertionError("Legacy tower marked dry");
             bay.cooling.power(true,0);
             bay.cooling.power(false,52000);
             bay.syncFans();
@@ -38,16 +51,28 @@ public final class ServiceWorld {
             var brush=new ItemStack(Items.BRUSH);
             state.useItemOn(brush,level,player,InteractionHand.MAIN_HAND,hit);
             var bay=(DriveBay)level.getBlockEntity(pos);
+            int fresh=stress(bay);
             var cooler=bay.rig.fan(Fan.CPU).copy();
             state.useWithoutItem(level,player,hit);
             if (!bay.rig.needsPaste()) throw new AssertionError("Cooler removal");
             state.useItemOn(cooler,level,player,InteractionHand.MAIN_HAND,hit);
-            if (bay.rig.canFinish() || cooler.isEmpty()) throw new AssertionError("Skipped paste");
+            if (!bay.rig.canFinish() || !cooler.isEmpty() || !bay.rig.dryCooler())
+                throw new AssertionError("Dry cooler installation");
+            int dry=stress(bay);
+            cooler=bay.rig.fan(Fan.CPU).copy();
+            // The first removal can put the returned cooler in the selected hotbar slot.
+            player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            state.useWithoutItem(level,player,hit);
+            if (!bay.rig.needsPaste()) throw new AssertionError("Dry cooler removal");
             var paste=new ItemStack(PixelPC.paste);
             state.useItemOn(paste,level,player,InteractionHand.MAIN_HAND,hit);
-            if (!paste.isEmpty() || !bay.rig.canMountCooler()) throw new AssertionError("Paste replacement");
+            if (!paste.isEmpty() || bay.rig.needsPaste() || !bay.rig.canMountCooler()) throw new AssertionError("Paste replacement");
             state.useItemOn(cooler,level,player,InteractionHand.MAIN_HAND,hit);
-            if (!bay.rig.canFinish() || !cooler.isEmpty()) throw new AssertionError("Cooler replacement");
+            if (bay.rig.dryCooler() || !bay.rig.canFinish() || !cooler.isEmpty()) throw new AssertionError("Cooler replacement");
+            int restored=stress(bay);
+            if (dry<TowerCooling.THROTTLE || restored!=fresh || dry<=fresh)
+                throw new AssertionError("Thermal contact "+fresh+"/"+dry+"/"+restored);
+            System.out.println("TH-11 CPU fresh/dry/restored "+fresh+"/"+dry+"/"+restored);
         }
     }
 }
