@@ -17,6 +17,22 @@ public final class FittingTest {
             for (int i=0;i<4;i++) assert job.turns(full,i)==3;
             assert job.advance(3,0)==3;
         }
+        assert Fitting.MEMORY.openClips(3)==0;
+        assert Fitting.MEMORY.openClips(7)==3;
+        assert Fitting.MEMORY.openClips(15)==2;
+        assert Fitting.MEMORY.openClips(23)==1;
+        assert Fitting.MEMORY.openClips(31)==0;
+        for (int i=0;i<4;i++) {
+            int state=3<<(2*i);
+            assert Fitting.COOLER.looseCorner(state)==3-i;
+            assert Fitting.COOLER.looseCorner(state | (3<<(2*(3-i))))==-1;
+            assert Fitting.BOARD.looseCorner(state)==-1;
+        }
+        int noFans=Cables.ALL^(1<<Cables.SYS);
+        assert Cables.missing(noFans,noFans)==-1;
+        assert Cables.missing(Cables.ALL,noFans)==Cables.SYS;
+        assert Cables.missing(Cables.ALL,Cables.ALL<<Cables.REAR)==Cables.ATX;
+        System.out.println("TH-21 latch, cooler and cable diagnostics passed");
         assert ThermalPaste.coverage(0)==0;
         assert ThermalPaste.coverage(1)<ThermalPaste.coverage(ThermalPaste.CENTER);
         assert ThermalPaste.coverage(ThermalPaste.CENTER)<ThermalPaste.coverage(257);

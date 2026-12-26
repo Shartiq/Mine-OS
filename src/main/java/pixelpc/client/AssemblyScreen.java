@@ -154,12 +154,9 @@ class AssemblyScreen extends Screen {
             if (point>=0) turnPoint(point,true);
         }
         if (autoWire && waiting==0 && ticks%3==0) {
-            int missing=rig.required()&~rig.cables();
-            if (!wiring || missing==0) autoWire=false;
-            else {
-                int i=Integer.numberOfTrailingZeros(missing);
-                cableAction(i,i,Cables.REAR_ROUTE);
-            }
+            int i=Cables.missing(rig.required(),rig.cables());
+            if (!wiring || i<0) autoWire=false;
+            else cableAction(i,i,Cables.REAR_ROUTE);
         }
         if (++ticks%20==0 && waiting==0) send(Assembly.SYNC,-1,ItemStack.EMPTY);
     }
@@ -293,6 +290,20 @@ class AssemblyScreen extends Screen {
     private Row part;
     private Rig trial;
     private int phase;
+    private boolean secondFirst;
+    private boolean chooseDimm() {
+        return job==Fitting.MEMORY && rig.size()==3 && rig.memorySlots()==2 && !quick;
+    }
+    String diagnostic() {
+        if (job==Fitting.MEMORY && secondFirst) return "M01";
+        if (job!=null && job.openClips(phase)!=0) return "M02";
+        if (job!=null && job.looseCorner(phase)>=0) return "C01";
+        if (rig.canFinish()) return Cables.fault(Cables.missing(rig.required(),rig.cables()));
+        return "";
+    }
+    private String cableHint(int socket) {
+        return Cables.fault(socket)+" · "+ui("connectLead")+" "+CableMesh.NAME[socket];
+    }
     private float focusX,focusY,focusZ,focusZoom,turn,tilt,detailZoom;
     private float blend,fromBlend,viewYaw,viewPitch,viewZoom=1,panX,panY;
     private long transition,lastTurn;
@@ -300,6 +311,7 @@ class AssemblyScreen extends Screen {
 
     private void beginJob(Fitting fitting,Row row) {
         job=fitting;
+        secondFirst=false;
         inspect=false;
         lastPoint=-1;
         jobTicks=0;
@@ -339,6 +351,7 @@ class AssemblyScreen extends Screen {
         inspect=false;
         lastPoint=-1;
         job=null;
+        secondFirst=false;
         trial=null;
         part=null;
         rotate=false;
@@ -395,6 +408,7 @@ class AssemblyScreen extends Screen {
         int point=controlAt(x,y);
         if (point<0 || waiting>0 || minecraft.getConnection()==null) return false;
         if (quick || inspect) return false;
+        if (secondFirst && job.seated(phase)) return true;
         turnPoint(point,electric);
         return true;
     }
@@ -409,6 +423,8 @@ class AssemblyScreen extends Screen {
             int code=(phase==0?Assembly.START:Assembly.STEP)+point;
             if (job==Fitting.CASE_FAN) code=Assembly.fanStep(caseSlot,(trial.reversed()&(1<<caseSlot))!=0,code);
             phase=next;
+            // DIMM 2 alone is a local trial. Switching back starts a fresh server fitting.
+            if (secondFirst) continue;
             ClientPlayNetworking.send(new Assembly.Action(pos,revision,part.slot,code,BuiltInRegistries.ITEM.getId(part.stack.getItem())));
         }
         if (job.progress(phase)==job.total()) {
@@ -552,7 +568,11 @@ class AssemblyScreen extends Screen {
         for(int i=0;i<total;i++) g.fill(9+127*i/total,204,7+127*(i+1)/total,209,i<done?green:LINE);
         if (job==Fitting.CASE_FAN) renderFlow(g);
         else if (job!=Fitting.M2 && (job!=Fitting.COOLER || rig.pasteMask()==0)) caption(g,ui("look"),9,227,125,.65f,DIM,false,false);
-        caption(g,waiting>0?"...":ui(instruction()),157,233,322,.85f,AMBER,true,false);
+        int loose=job.looseCorner(phase),clips=job.openClips(phase);
+        boolean warn=!quick && (secondFirst || loose>=0 || clips!=0);
+        String action=warn?diagnostic()+" · "+ui(secondFirst?"moveDimm":loose>=0?"levelCooler":
+            clips==3?"lockClips":clips==1?"clipTop":"clipBottom"):ui(instruction());
+        caption(g,waiting>0?"...":action,157,233,322,.85f,warn?RED:AMBER,true,false);
         g.fill(0,250,W,251,LINE);
         if (job==Fitting.CASE_FAN) {
             for (int i=0;i<2;i++) {
@@ -562,6 +582,14 @@ class AssemblyScreen extends Screen {
                 centered(g,ui(i==0?"intake":"exhaust"),l,261,86,active?BG:INK);
             }
             caption(g,ui(phase==0?"chooseFlow":"resetTurns"),193,262,178,.68f,DIM,false,false);
+        } else if (chooseDimm()) {
+            for (int i=0;i<2;i++) {
+                int l=9+i*73;
+                boolean active=secondFirst==(i==1);
+                g.fill(l,255,l+69,276,active?(secondFirst?RED:AMBER):LINE);
+                centered(g,"DIMM "+(i+1),l,261,69,active?BG:INK);
+            }
+            caption(g,ui("firstDimm"),161,262,207,.72f,DIM,false,false);
         } else caption(g,ui("reserve"),10,262,355,.72f,DIM,false,false);
         g.fill(377,255,484,276,LINE);
         centered(g,ui("cancel"),377,261,107,INK);
@@ -607,6 +635,7 @@ class AssemblyScreen extends Screen {
             for (int i=job==Fitting.M2?1:0;i<screws;i++) {
                 var p=control(i);
                 int count=job.turns(phase,i),c=count==3?green:AMBER;
+                if (!quick && loose==i) outline(g,p.x-13,p.y-13,26,26,RED);
                 int r=9-count;
                 g.fill(p.x-r,p.y-r,p.x+r,p.y+r,0xff242b31);
                 outline(g,p.x-r,p.y-r,r*2,r*2,i==hover?INK:c);
@@ -668,6 +697,7 @@ class AssemblyScreen extends Screen {
                 boolean closed=(phase&(8<<i))!=0;
                 boolean open=(phase&(1<<i))!=0 && !closed;
                 int c=closed?green:hover==i?INK:open && phase<7?DIM:AMBER;
+                if (!quick && (clips&(1<<i))!=0) c=RED;
                 float slide=open?1:0;
                 if (lastPoint==i) slide=open?motion():1-motion();
                 int cy=end.y+Math.round(slide*(i==0?-5:5));
@@ -804,6 +834,7 @@ class AssemblyScreen extends Screen {
         if (waiting>0 || panelTicks>0) return true;
         if (x>=249) {
             quick=!quick;
+            if (quick && secondFirst) beginJob(Fitting.MEMORY,part);
             inspect=autoWire=false;
             jobTicks=0;
             hintTool(quick?"quickHint":"manualHint");
@@ -923,8 +954,10 @@ class AssemblyScreen extends Screen {
             show=new Rig();
             show.insert(dragged.stack);
         }
+        int visuals=show.visuals();
+        if (secondFirst && show==trial) visuals=(visuals&~(3<<20)) | ((visuals&(3<<20))<<2);
         var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),(wiring?320:job==Fitting.CASE_FAN?190:pixels())*s,
-            wiring?-1.5707964f:viewYaw,wiring?0:viewPitch,Assembly.preview(show),show.chassis(),show.visuals(),show.canMountCooler()?show.pasteMask():0,
+            wiring?-1.5707964f:viewYaw,wiring?0:viewPitch,Assembly.preview(show),show.chassis(),visuals,show.canMountCooler()?show.pasteMask():0,
             wiring?1f/16:lift(),wiring?2f/16:panX,job==Fitting.CASE_FAN?caseSlot:-1,show.visibleCables(),
             panelTicks==0?-1:Math.min(1,(System.nanoTime()-panelStart)/285_000_000f));
         ((AssemblyGuiAccess)g).pixelpc$assemblyGui().addPicturesInPictureState(frame);
@@ -1019,7 +1052,7 @@ class AssemblyScreen extends Screen {
         if (rig.canMountCooler() && !rig.needsPaste() && waiting==0 && notice.isEmpty()) status=ui("spread")+" "+rig.coverage()+"% · "+ui("topUp");
         if (rig.dryCooler() && waiting==0 && notice.isEmpty()) status=tr("dryCooler");
         if (panelTicks>0) status=ui("closing");
-        if (rig.canFinish() && !rig.wired()) status=ui(quick?"quickHint":"needCables");
+        if (rig.canFinish() && !rig.wired()) status=quick?ui("quickHint"):cableHint(Cables.missing(rig.required(),rig.cables()));
         if (disks) status=ui(rows.isEmpty()?"needM2":"selectM2");
         if (!rig.ssd().isEmpty() && hit(x,y,270,227,29,20)) status=tr("undo")+" · "+rig.ssd().getHoverName().getString();
         if (m>=0 && m<Fan.CPU && !rig.fan(m).isEmpty())
@@ -1059,6 +1092,7 @@ class AssemblyScreen extends Screen {
     }
     private void renderWiring(GuiGraphicsExtractor g,int x,int y) {
         int mask=rig.cables(),required=rig.required(),hover=socketAt(x,y);
+        int missing=Cables.missing(required,mask);
         caption(g,ui("cables"),9,39,84,.85f,INK,true,false);
         caption(g,Integer.bitCount(mask&required)+" / "+Integer.bitCount(required),97,39,40,.76f,AMBER,true,true);
         for (int i=0;i<Cables.COUNT;i++) {
@@ -1092,6 +1126,10 @@ class AssemblyScreen extends Screen {
             }
             g.fill(px-29,py-10,px+29,py+10,0xf4151a21);
             outline(g,px-29,py-10,58,20,i==hover && plug>=0 && plug!=i?RED:plug==i?INK:color);
+            if (missing==i && plug<0 && !autoWire) {
+                outline(g,6,top,133,24,RED);
+                outline(g,px-31,py-12,62,24,RED);
+            }
             if (connected) g.fill(px-26,py-6,px-23,py+6,color);
             caption(g,CableMesh.NAME[i],px-20,py-4,46,.73f,connected?color:INK,false,false);
         }
@@ -1108,7 +1146,8 @@ class AssemblyScreen extends Screen {
         }
         int blocked=Cables.obstruction(mask);
         caption(g,ui("blocked")+" "+blocked+"%",156,232,133,.7f,blocked==0?0xff80d9ae:AMBER,true,false);
-        caption(g,autoWire?ui("autoWire"):wrongPort?ui("wrongPort"):ui("tieHelp"),291,232,192,.64f,wrongPort?RED:DIM,false,false);
+        caption(g,autoWire?ui("autoWire"):wrongPort?ui("wrongPort"):missing>=0?cableHint(missing):"OK · "+ui("tieHelp"),
+            291,232,192,.64f,wrongPort || missing>=0?RED:0xff80d9ae,false,false);
         for (int i=0;i<2;i++) {
             int l=7+96*i;
             boolean selected=rear==(i==1);
@@ -1180,6 +1219,17 @@ class AssemblyScreen extends Screen {
             if (e.button()==1 || hit(x,y,377,255,107,21)) { endJob(); return true; }
             if (hit(x,y,460,5,22,21)) { onClose(); return true; }
             if (quick && job!=Fitting.DOTS) return true;
+            if (chooseDimm() && e.button()==0 && hit(x,y,9,255,142,21)) {
+                boolean second=x>=82;
+                if (secondFirst!=second) {
+                    secondFirst=second;
+                    phase=0;
+                    lastPoint=-1;
+                    focusZ=(second?9.06f:9.75f)+(rig.chassis()==2?0:-.86f);
+                    sound(SoundEvents.TRIPWIRE_ATTACH,second?.8f:1.4f);
+                }
+                return true;
+            }
             if (job==Fitting.CASE_FAN && e.button()==0 && hit(x,y,9,255,176,21)) {
                 boolean intake=x<99;
                 if (trial.intake(caseSlot)!=intake) {

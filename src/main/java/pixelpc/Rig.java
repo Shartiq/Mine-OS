@@ -139,6 +139,7 @@ public final class Rig {
     public int card() { return switch (gpu()) { case 8 -> 1; case 16 -> 2; default -> 0; }; }
     int cpu() { return ready()?part(2).size:0; }
     int gpu() { return ready()?last().size:0; }
+    public int memorySlots() { return size()<2?0:part(1).size; }
     public int memory() { return slots.stream().map(s->PcPart.of(s.getItem())).filter(p->p!=null && p.ram()).mapToInt(p->p.size).sum(); }
     public String hint() {
         return switch (stage()) {

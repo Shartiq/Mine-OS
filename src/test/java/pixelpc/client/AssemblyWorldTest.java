@@ -63,6 +63,9 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         s.mouseDragged(mouse(s,x,y),x-55,y-67-plug*27);
         s.mouseReleased(mouse(s,x,y));
     }
+    private static void expectFault(AssemblyScreen s,String code) {
+        if (!s.diagnostic().equals(code)) throw new AssertionError("Expected "+code+" got "+s.diagnostic());
+    }
     private void fit(Minecraft mc,AssemblyScreen screen) {
         ++elapsed;
         if (QUICK) {
@@ -76,6 +79,13 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                     elapsed=0;
                 }
                 return;
+            }
+            if (fitting==4 && elapsed==2) {
+                click(screen,270,14);
+                click(screen,114,264);
+                expectFault(screen,"M01");
+                click(screen,270,14);
+                expectFault(screen,"");
             }
             if (elapsed==11) shot(mc,"auto-"+fitting);
             if (elapsed<29) return;
@@ -99,11 +109,33 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             }
             return;
         }
-        int action=(elapsed-12)/4;
+        if (fitting==4) {
+            if (elapsed==12) click(screen,114,264);
+            if (elapsed==14) click(screen,319,65);
+            if (elapsed==16) click(screen,319,190);
+            if (elapsed==18) click(screen,319,127);
+            if (elapsed==20) {
+                click(screen,319,65);
+                click(screen,319,190);
+                expectFault(screen,"M01");
+                shot(mc,"dimm-order");
+            }
+            if (elapsed==24) {
+                if (screen.rig.size()!=3 || mc.player.getInventory().getItem(12).isEmpty())
+                    throw new AssertionError("Trial consumed RAM");
+                click(screen,40,264);
+                expectFault(screen,"");
+            }
+            if (elapsed<28) return;
+        }
+        int start=fitting==4?28:12;
+        int action=(elapsed-start)/4;
+        if (elapsed%4==0 && (fitting==4 || fitting==5) && (action==3 || action==4)) expectFault(screen,"M02");
+        if (elapsed%4==0 && fitting==7 && action==1) expectFault(screen,"C01");
         boolean screws=fitting==2 || fitting>=7;
         int count=screws?4:fitting==3?4:5;
         if (action>=count) {
-            if (elapsed>=12+count*4+10) {
+            if (elapsed>=start+count*4+10) {
                 if (fitting>=8) {
                     int slot=fitting-7;
                     if (screen.rig.fan(slot).isEmpty() || screen.rig.intake(slot)!=(slot==1))
@@ -375,14 +407,20 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                         if (s.rig.cables()!=0) throw new AssertionError("Wrong plug accepted");
                         shot(mc,"wrong-port");
                     }
-                    case 3,4,5,6,7,8,9 -> wire(s,n-3,n-3);
+                    case 3,4,5,6,7,8,9 -> {
+                        expectFault(s,new String[]{"P01","P02","P03","P04","F01","F02","P05"}[n-3]);
+                        if (n==7) shot(mc,"cpu-fan-fault");
+                        wire(s,n-3,n-3);
+                    }
                     case 10 -> {
                         if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=45) throw new AssertionError("Loose cables "+s.rig.cables());
+                        expectFault(s,"");
                         shot(mc,"loose");
                         click(s,249,59);
                     }
                     case 11 -> {
                         if (s.rig.wired()) throw new AssertionError("Unplug");
+                        expectFault(s,"P02");
                         s.onClose();
                     }
                     case 12 -> {
@@ -394,6 +432,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                     case 18,19,20 -> click(s,120,67+(n-14)*27);
                     case 21 -> {
                         if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=0) throw new AssertionError("Ties");
+                        expectFault(s,"");
                         shot(mc,"managed");
                         click(s,409,265);
                     }

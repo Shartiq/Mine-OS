@@ -6,6 +6,22 @@ public final class Cables {
     public static final int ATX=0, EPS=1, GPU=2, SATA=3, CPU=4, SYS=5, POWER=6, COUNT=7;
     public static final int ALL=(1<<COUNT)-1, REAR=COUNT, TIE=2*COUNT;
     public static final int FRONT_ROUTE=0, REAR_ROUTE=1, TOGGLE_TIE=2, UNPLUG=3;
+    public static int missing(int required,int bits) {
+        int mask=required&ALL&~bits;
+        return mask==0?-1:Integer.numberOfTrailingZeros(mask);
+    }
+    public static String fault(int socket) {
+        return switch(socket) {
+            case ATX -> "P01";
+            case EPS -> "P02";
+            case GPU -> "P03";
+            case SATA -> "P04";
+            case CPU -> "F01";
+            case SYS -> "F02";
+            case POWER -> "P05";
+            default -> "";
+        };
+    }
     public static boolean has(int bits,int index) { return (bits&(1<<index))!=0; }
     public static int remove(int bits,int index) {
         return bits&~((1<<index)|(1<<(index+REAR))|(1<<(index+TIE)));

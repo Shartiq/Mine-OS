@@ -30,6 +30,19 @@ public enum Fitting {
         if (this==M2) return state>=2;
         return screws() || (this==SOCKET?state>=3:(state&4)!=0);
     }
+    // Opposing corners must stay within one turn of each other.
+    public int looseCorner(int state) {
+        if (this!=COOLER) return -1;
+        int target=-1,gap=1;
+        for (int i=0;i<4;i++) {
+            int difference=turns(state,3-i)-turns(state,i);
+            if (difference>gap) { target=i; gap=difference; }
+        }
+        return target;
+    }
+    public int openClips(int state) {
+        return this==MEMORY && seated(state)?(~(state>>3)&3):0;
+    }
     public int advance(int state,int point) {
         if (this==DOTS || point<0 || point>3) return state;
         // Engage contacts, press down the free end, then turn the screw three times.
