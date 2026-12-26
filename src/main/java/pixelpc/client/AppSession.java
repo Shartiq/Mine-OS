@@ -21,12 +21,16 @@ final class AppSession {
     }
     private pixelpc.PcSpecs.Load load;
     boolean throttled;
+    int cpuBoost,gpuBoost;
     private boolean delay;
     private int remaining;
     void hardware(pixelpc.PcSpecs specs) {
         this.specs=specs;
         if (steam!=null) steam.hardware(specs);
         for (var app:catalog) if (app instanceof pixelpc.client.apps.snake.App snake) snake.graphics(specs.gpu());
+    }
+    static int accelerate(int ticks,int boost) {
+        return ticks==0?0:Math.max(1,Math.round(ticks*100f/(100+boost)));
     }
     boolean game(DesktopApp app) { return app==gated || games.containsKey(app); }
     int demand(DesktopApp app) {
@@ -178,6 +182,10 @@ final class AppSession {
         if (specs!=null && app!=null && !tabs.contains(app)) {
             pending=app;
             load=specs.launch(game(app),memory(),demand(app));
+            if (!throttled && (cpuBoost>0 || gpuBoost>0)) {
+                load=new pixelpc.PcSpecs.Load(accelerate(load.cpu(),cpuBoost),load.disk(),
+                    accelerate(load.gpu(),gpuBoost),load.swap());
+            }
             remaining=load.ticks();
             return;
         }

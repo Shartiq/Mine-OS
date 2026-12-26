@@ -191,7 +191,22 @@ public final class PcPerformanceTest implements ClientModInitializer {
                 if (++check==10) shot(mc,"black");
                 if (check==49) shot(mc,"post");
                 if (check==55) screen.keyPressed(new net.minecraft.client.input.KeyEvent(261,0,0));
-                if (check==70) {
+                if (check==70) biosClick(screen,198,220);
+                if (check==75) {
+                    biosClick(screen,185,40);
+                    biosClick(screen,398,72);
+                    biosClick(screen,185,137);
+                    biosClick(screen,398,137);
+                }
+                if (check==106) {
+                    int[] v=sensors(screen).tuning();
+                    if (v[0]!=35 || v[4]!=75 || v[6]!=5 || v[7]!=5) throw new AssertionError(java.util.Arrays.toString(v));
+                    shot(mc,"tuning");
+                    biosClick(screen,50,188);
+                }
+                if (check==140) {
+                    if (sensors(screen).tuning()[6]!=0) throw new AssertionError("Reset failed");
+                    biosClick(screen,198,220);
                     shot(mc,"delete");
                     biosClick(screen,258,90);
                     biosClick(screen,258,148);

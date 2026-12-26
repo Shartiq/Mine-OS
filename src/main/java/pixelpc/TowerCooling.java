@@ -43,9 +43,35 @@ public final class TowerCooling {
         int id=(bits>>>(3*n))&7;
         return id<CAPACITY.length?id:0;
     }
+    private static final int[] DEFAULTS={30,70,100,30,70,100,0,0};
+    private final int[] tuning=DEFAULTS.clone();
+    boolean tune(String command) {
+        if (command.equals("reset")) {
+            System.arraycopy(DEFAULTS,0,tuning,0,8);
+            configure(true,0);
+            configure(false,0);
+            return true;
+        }
+        if (!command.matches("p[0-7][+-]")) return false;
+        int i=command.charAt(1)-'0';
+        int step=command.endsWith("+")?5:-5;
+        int low=i>=6?0:i%3==0?20:tuning[i-1];
+        int high=i>=6?30:i%3==2?100:tuning[i+1];
+        tuning[i]=Math.clamp(tuning[i]+step,low,high);
+        if (i<6) configure(i<3,0);
+        return true;
+    }
+    private String settings() {
+        return java.util.Arrays.stream(tuning).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(" "));
+    }
     int duty(boolean cpu) {
         int manual=cpu?cpuSetting:caseSetting;
-        return manual!=0?manual:Math.clamp(30+((cpu?temp[0]:peak())-40)*2,30,100);
+        if (manual!=0) return manual;
+        int t=cpu?temp[0]:peak(), i=cpu?0:3;
+        if (t<=40) return tuning[i];
+        if (t>=75) return tuning[i+2];
+        if (t<=60) return tuning[i]+(t-40)*(tuning[i+1]-tuning[i])/20;
+        return tuning[i+1]+(t-60)*(tuning[i+2]-tuning[i+1])/15;
     }
     public static int rpm(int id,int duty) {
         return id>0 && id<RPM.length?RPM[id]*duty/100:0;
@@ -83,40 +109,44 @@ public final class TowerCooling {
         for (int i=0;i<5;i++) flow+=CAPACITY[fan(fans,i)];
         int air=Math.min(30,flow*duty(false)/450);
         int sink=cooler==0?-20:cooler*duty(true)/100;
-        move(0,Math.max(33,37+load.cpu*(60+pc.cpu()*10)/100+load.gpu/10-sink-air),5);
-        move(1,Math.max(32,34+load.gpu*(48+pc.gpu())/100+load.cpu/12-air),4);
+        move(0,Math.max(33,37+load.cpu*(60+pc.cpu()*10+tuning[6])/100+load.gpu/10-sink-air),5);
+        move(1,Math.max(32,34+load.gpu*(48+pc.gpu()+tuning[7])/100+load.cpu/12-air),4);
         move(2,Math.max(30,32+load.ram/4+peak()/7-air/2),2);
         move(3,pc.disk()==null?28:Math.max(29,32+load.disk/4+peak()/9-air/2),2);
         locked=peak()>=TRIP;
     }
     String save() {
-        return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "+last+" "+(locked?1:0);
+        return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "+last+" "+(locked?1:0)+" "+settings();
     }
     void restore(String saved) {
         if (saved.isEmpty()) return;
         String[] parts=saved.split(" ");
-        if (parts.length!=8) return;
+        if (parts.length!=8 && parts.length!=16) return;
         try {
             long time=Long.parseLong(parts[6]);
             int[] a=parse(String.join(" ",Arrays.copyOf(parts,6)),6);
             for (int i=0;i<4;i++) temp[i]=Math.clamp(a[i],28,TRIP);
             cpuSetting=valid(a[4])?a[4]:0;
             caseSetting=valid(a[5])?a[5]:0;
+            if (parts.length==16) {
+                int[] stored=parse(String.join(" ",Arrays.copyOfRange(parts,8,16)),8);
+                for (int i=0;i<8;i++) tuning[i]=Math.clamp(stored[i],i>=6?0:i%3==0?20:tuning[i-1],i>=6?30:100);
+            }
             last=time;
             locked=peak()>=TRIP || peak()>RESTART && parts[7].equals("1");
         } catch (NumberFormatException ignored) {}
     }
     public record Status(int cpu,int gpu,int ram,int disk,int cpuSetting,int caseSetting,
-                         int cpuDuty,int caseDuty,int fans,int seconds) {
+                         int cpuDuty,int caseDuty,int fans,int seconds,int[] tuning) {
         public int peak() { return Math.max(cpu,gpu); }
         public int model(int i) { return fan(fans,i); }
         public static Status read(String wire) {
-            int[] a=parse(wire,10);
-            return new Status(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9]);
+            int[] a=parse(wire,18);
+            return new Status(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],Arrays.copyOfRange(a,10,18));
         }
     }
     String wire(int fans,int seconds) {
         return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "
-            +duty(true)+" "+duty(false)+" "+fans+" "+seconds;
+            +duty(true)+" "+duty(false)+" "+fans+" "+seconds+" "+settings();
     }
 }

@@ -21,6 +21,8 @@ final class TaskManager {
     private pixelpc.TowerCooling.Status sensors;
     void sensors(pixelpc.TowerCooling.Status data) {
         sensors=data;
+        session.cpuBoost=data.tuning()[6];
+        session.gpuBoost=data.tuning()[7];
         session.throttled=data.peak()>=pixelpc.TowerCooling.THROTTLE;
     }
     pixelpc.TowerCooling.Load components() {

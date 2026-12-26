@@ -18,6 +18,23 @@ public final class TowerCoolingTest {
         assert TowerCooling.soundSpeed(1,100,25)<TowerCooling.soundSpeed(5,100,25);
         assert TowerCooling.soundSpeed(ARC,100,25)>TowerCooling.soundSpeed(ARC,25,25);
         assert TowerCooling.soundSpeed(ARC,100,25)<TowerCooling.soundSpeed(ARC,100,100);
+        var tuned=new TowerCooling();
+        tuned.restore("32 32 30 29 0 0 -1 0");
+        tuned.tune("p0+");
+        tuned.tune("p6+");
+        tuned.tune("p7+");
+        var reloaded=new TowerCooling();
+        reloaded.restore(tuned.save());
+        assert reloaded.save().equals(tuned.save()) && reloaded.duty(true)==35;
+        assert !reloaded.tune("p8+") && reloaded.tune("reset") && reloaded.duty(true)==30;
+        var stock=new TowerCooling();
+        var boosted=new TowerCooling();
+        for (int i=0;i<6;i++) { boosted.tune("p6+"); boosted.tune("p7+"); }
+        for (int tick=0;tick<=1200;tick+=20) {
+            stock.sample(PC,ARC,TowerCooling.Load.FULL,tick);
+            boosted.sample(PC,ARC,TowerCooling.Load.FULL,tick);
+        }
+        assert boosted.locked() && !stock.locked();
         assert run(ARC,0)<85;
         assert run(0,100)==100;
         assert run(37449*5,100)<run(37449*3,100);

@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.79.0
+# Mine-OS · Pixel PC 0.80.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,7 +6,9 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.79.0
+## What's new in 0.80.0
+
+Open Tuning in the tower BIOS to adjust CPU and case fan duty at 40, 60 and 75 °C. Each group uses linear interpolation between points. CPU and GPU boost range from stock to +30% in 5% steps and accelerate their respective portions of application launch time. Higher clocks raise temperatures under load. Load defaults restores stock clocks and automatic cooling.
 
 Power on an assembled tower and open its monitor. Press F6 or Delete during POST to enter BIOS while the Orbit logo is visible. Without a keypress, Mine-OS starts automatically. A power switch, fan spin-up and short POST beep replace the original chime. The fan loop fades in after spin-up. Its pitch and volume follow the RPM of the CPU cooler and installed case fans. It stops when the PC switches off. F6 also opens it from the desktop. Use the arrow keys or mouse to select a fan group and speed. Choose Auto or 25–100% for the CPU cooler and case fans. Settings persist per placed tower. Run the optional 60-second stress test to check cooling. At 85 °C app launches slow down. At 100 °C the tower turns off until it cools to 60 °C. Enter resumes boot or returns to the desktop.
 
@@ -201,7 +203,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.79.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.80.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -457,7 +459,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.79.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.80.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

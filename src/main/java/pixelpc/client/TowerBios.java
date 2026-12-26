@@ -27,6 +27,7 @@ final class TowerBios {
     boolean open;
     private final int board;
     private int countdown,fade;
+    private boolean editor;
     private boolean testing;
 
     TowerBios(Font font,PcSpecs pc,boolean boot,int board,Consumer<String> send) {
@@ -72,6 +73,19 @@ final class TowerBios {
     }
     void click(int x,int y) {
         if (countdown>0) return;
+        if (y>=213 && y<234 && x>=153 && x<263) { editor=!editor; return; }
+        if (editor && y<213) {
+            if (y>=33 && y<158) {
+                int group=x<212?0:1, local=x-group*212;
+                int row=(y-33)/32;
+                if (y<33+row*32+22 && ((local>=130 && local<156)||(local>=174 && local<200))) {
+                    int index=row==3?6+group:3*group+row;
+                    send.accept("p"+index+(local<156?"-":"+"));
+                }
+            }
+            if (x>=12 && x<132 && y>=176 && y<197) send.accept("reset");
+            return;
+        }
         if (y>=213 && y<234) {
             if (x>=268 && x<414) close();
             else if (x>=10 && x<149) {
@@ -220,7 +234,26 @@ final class TowerBios {
         g.fill(0,207,424,240,PANEL);
         g.fill(0,207,424,208,LINE);
         button(g,running?tr("stop")+"  "+status.seconds()+" s":tr("test"),10,213,139,21,running?RED:0);
-        text(g,"F6 / DEL    •    ESC",152,220,111,.69f,MUTED,true,1);
+        button(g,editor?tr("monitor"):tr("tuning"),153,213,110,21,0);
+        if (editor) {
+            g.fill(0,0,424,207,INK);
+            for (int group=0;group<2;group++) {
+                int x=group*212;
+                text(g,group==0?tr("cpu"):tr("case"),x+12,12,188,1f,GOLD,true,0);
+                for (int row=0;row<4;row++) {
+                    int y=33+row*32;
+                    int i=row==3?6+group:group*3+row;
+                    String label=row==3?(group==0?"CPU OC":"GPU OC"):new String[]{"40 °C","60 °C","75 °C"}[row];
+                    g.fill(x+8,y,x+204,y+22,PANEL);
+                    text(g,label,x+13,y+7,58,.8f,TEXT,true,0);
+                    text(g,(row==3?"+":"")+status.tuning()[i]+"%",x+71,y+7,52,.8f,GOLD,true,2);
+                    button(g,"−",x+130,y,26,22,0);
+                    button(g,"+",x+174,y,26,22,0);
+                }
+            }
+            button(g,tr("defaults"),12,176,120,21,0);
+            text(g,tr("curveHint"),144,182,267,.72f,MUTED,false,0);
+        }
         button(g,tr("boot")+"   [Enter]",268,213,146,21,GOLD);
         if (fade>0) g.fill(0,0,424,240,(fade*60)<<24);
     }

@@ -882,8 +882,9 @@ public final class Minecord {
                 else if (value.equals("stop")) {
                     for (var other:sessions.values()) if (other.machine==s.machine) other.testUntil=0;
                 } else {
-                    if (!value.matches("[cf](0|25|50|75|100)")) return;
-                    s.machine.cooling.configure(value.startsWith("c"),Integer.parseInt(value.substring(1)));
+                    if (value.matches("[cf](0|25|50|75|100)"))
+                        s.machine.cooling.configure(value.startsWith("c"),Integer.parseInt(value.substring(1)));
+                    else if (!s.machine.cooling.tune(value)) return;
                     s.machine.syncFans();
                     s.machine.setChanged();
                 }

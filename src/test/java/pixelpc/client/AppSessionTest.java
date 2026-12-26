@@ -221,10 +221,19 @@ public class AppSessionTest {
         }
         var target=new Fake();
         var timed=new AppSession(java.util.List.of(target),v->{});
+        assert AppSession.accelerate(20,25)==16 && AppSession.accelerate(0,30)==0;
         timed.hardware(slow);
         timed.open(target);
         timed.tick();
         assert timed.progress()>0 && timed.cancelLaunch() && target.opened==0;
+        timed.cpuBoost=30;
+        timed.open(target);
+        int ticksBoosted=0;
+        while (timed.loading()!=null && ++ticksBoosted<500) timed.tick();
+        assert ticksBoosted<slow.launch(false,2,1).ticks() && target.opened==1;
+        timed.close(target);
+        target.opened=0;
+        timed.cpuBoost=0;
         timed.hardware(fast);
         timed.open(target);
         for (int i=1;i<fast.launch(false,2,1).ticks();i++) timed.tick();
