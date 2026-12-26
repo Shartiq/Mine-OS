@@ -53,7 +53,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         screen.mouseReleased(e);
     }
     private boolean remount,inspectSyringe;
-    private int heldTicks;
+    private int heldTicks,mountStep;
     private void fit(Minecraft mc,AssemblyScreen screen) {
         ++elapsed;
         if (elapsed<12) return;
@@ -129,6 +129,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 var player=server.getPlayerList().getPlayer(id);
                 var level=player.level();
                 level.setBlockAndUpdate(bench,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","assembly_bench")).defaultBlockState());
+                if (!DRY) player.getInventory().setItem(19,AssemblyScreen.item("ssd_256"));
                 for (int i=0;i<KIT.length-(DRY?1:0);i++) player.getInventory().setItem(9+i,AssemblyScreen.item(KIT[i]));
                 player.inventoryMenu.broadcastChanges();
             });
@@ -165,6 +166,35 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         } else if (step<=13) {
             if (!(mc.screen instanceof AssemblyScreen s)) return;
             if (step==1) shot(mc,"empty");
+            if (step==3 && !DRY && mountStep<22) {
+                int n=mountStep++;
+                switch(n) {
+                    case 0,14 -> {
+                        if (!s.rig.ssd().isEmpty()) throw new AssertionError("SSD not removed");
+                        click(s,284,236);
+                    }
+                    case 5 -> { if (!Rig.isSsd(s.inventory(19))) throw new AssertionError("Cancelled SSD consumed"); }
+                    case 1,6,15 -> click(s,420,264);
+                    case 3,8,17 -> {
+                        shot(mc,"m2-insert");
+                        click(s,249,143);
+                    }
+                    case 4 -> click(s,425,264);
+                    case 9,18 -> {
+                        shot(mc,"m2-press");
+                        click(s,378,89);
+                    }
+                    case 10,19 -> {
+                        shot(mc,"m2-screw");
+                        for (int i=0;i<3;i++) click(s,389,143);
+                    }
+                    case 12,21 -> {
+                        if (!Rig.isSsd(s.rig.ssd())) throw new AssertionError("SSD missing at "+n);
+                        if (n==12) click(s,284,236);
+                    }
+                }
+                return;
+            }
             if (step==4 && !DRY && !applied) {
                 switch (pasteStep++) {
                     case 0 -> {
@@ -298,6 +328,10 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=(136 | 5<<15)
                     || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22))
                 throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
+            if (!DRY) {
+                var server=mc.getSingleplayerServer();
+                server.submit(()->ServiceWorld.checkSsd(server.getPlayerList().getPlayer(mc.player.getUUID()),site)).join();
+            }
             shot(mc,"placed");
         } else if (step<=29) {
             var server=mc.getSingleplayerServer();

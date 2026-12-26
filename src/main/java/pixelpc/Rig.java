@@ -12,6 +12,17 @@ import net.minecraft.world.item.component.ItemLore;
 public final class Rig {
     private final ItemStack[] fans={ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY};
     public static final int PASTE_VISIBLE=1<<24;
+    private ItemStack ssd=ItemStack.EMPTY;
+    public static boolean isSsd(ItemStack stack) {
+        var model=DriveBay.models.get(stack.getItem());
+        return model==Medium.ssd_256 || model==Medium.ssd_1024;
+    }
+    public ItemStack ssd() { return ssd; }
+    ItemStack takeSsd() {
+        var previous=ssd;
+        ssd=ItemStack.EMPTY;
+        return previous;
+    }
     private int paste;
     public int pasteMask() { return paste; }
     public int coverage() { return ThermalPaste.coverage(paste); }
@@ -50,6 +61,7 @@ public final class Rig {
     public int size() { return slots.size(); }
     public boolean fits(ItemStack item) {
         if (item.isEmpty()) return false;
+        if (isSsd(item)) return size()>=2 && ssd.isEmpty();
         if (syringe(item)) return needsPaste();
         if (Fan.model(item)>0) return fanCount()>0;
         var copy=new Rig();
@@ -108,6 +120,11 @@ public final class Rig {
     }
     public String insert(ItemStack stack) {
         if (stack.isEmpty()) return hint();
+        if (isSsd(stack)) {
+            if (size()<2 || !ssd.isEmpty()) return "changed";
+            ssd=stack.copyWithCount(1);
+            return "";
+        }
         if (syringe(stack)) {
             if (size()<3) return "cpu";
             if (!needsPaste()) return "pasted";
@@ -126,6 +143,7 @@ public final class Rig {
                 if (!trial.restore(parts,5) || !trial.ready()) return "invalid";
                 slots.addAll(trial.slots);
                 paste=trial.paste;
+                ssd=trial.ssd;
                 System.arraycopy(trial.fans,0,fans,0,fans.length);
                 return "";
             }
@@ -145,6 +163,7 @@ public final class Rig {
         return "";
     }
     ItemStack undo() {
+        if (size()==2 && !ssd.isEmpty()) return takeSsd();
         if (slots.size()==3 && !fans[Fan.CPU].isEmpty()) return swapFan(Fan.CPU,ItemStack.EMPTY);
         if (slots.size()==1) for (int i=fanCount()-1;i>=0;i--)
             if (!fans[i].isEmpty()) return swapFan(i,ItemStack.EMPTY);
@@ -162,6 +181,8 @@ public final class Rig {
         lines.add(Component.literal("CPU  ").append(fans[Fan.CPU].getHoverName()));
         lines.add(Component.literal("RAM "+memory()+" GB  /  VRAM "+gpu()+" GB"));
         if (dryCooler()) lines.add(Component.translatable("gui.pixelpc.bios.noPaste"));
+        if (!ssd.isEmpty()) lines.add(Component.literal("M.2  ").append(ssd.getHoverName()));
+        ssd=ItemStack.EMPTY;
         tower.set(DataComponents.LORE,new ItemLore(lines));
         paste=0;
         slots.clear();
@@ -179,9 +200,10 @@ public final class Rig {
                 tag->tag.putInt("pixelpc_dots",paste));
             items.set(2-start,cpu);
         }
-        if (fanMask()!=0) {
+        if (fanMask()!=0 || !ssd.isEmpty()) {
             while (items.size()<6-start) items.add(ItemStack.EMPTY);
             items.addAll(java.util.Arrays.asList(fans));
+            if (!ssd.isEmpty()) items.add(ssd);
         }
         return ItemContainerContents.fromItems(items);
     }
@@ -194,7 +216,7 @@ public final class Rig {
             if (stack.isEmpty()) { if (slot<0) gap=true; continue; }
             if (stack.getCount()!=1) return false;
             if (slot<0) {
-                if (gap || stack.has(DataComponents.CONTAINER) || !insert(stack).isEmpty()) return false;
+                if (gap || isSsd(stack) || stack.has(DataComponents.CONTAINER) || !insert(stack).isEmpty()) return false;
                 if (size()==3 && stack.has(DataComponents.CUSTOM_DATA)) {
                     var cpu=slots.get(2);
                     var tag=cpu.get(DataComponents.CUSTOM_DATA).copyTag();
@@ -204,6 +226,8 @@ public final class Rig {
                     if (marked) net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,cpu,
                         data->{ data.remove("pixelpc_paste"); data.remove("pixelpc_dots"); });
                 }
+            } else if (slot==fans.length) {
+                if (!isSsd(stack) || !insert(stack).isEmpty()) return false;
             } else {
                 if (!mountAvailable(slot) || Fan.model(stack)==0) return false;
                 // Previously installed coolers remain valid in older saves.

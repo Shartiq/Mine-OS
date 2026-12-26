@@ -25,6 +25,31 @@ public final class ServiceWorld {
         return status.cpu();
     }
 
+    public static void checkSsd(ServerPlayer player,BlockPos pos) {
+        var level=player.level();
+        var bay=(DriveBay)level.getBlockEntity(pos);
+        var disk=DriveBay.find(level,pos);
+        if (disk==null || disk.model()!=Medium.ssd_256 || !bay.rig.ssd().isEmpty()) throw new AssertionError("SSD transfer");
+        var path=level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+        var files=Drive.mounted(path,disk);
+        files.load();
+        files.edit("TH-16");
+        files.save();
+        var original=bay.take();
+        var replacement=DriveBay.models.entrySet().stream().filter(e->e.getValue()==Medium.ssd_1024).findFirst().orElseThrow();
+        bay.install(new ItemStack(replacement.getKey()));
+        var other=Drive.mounted(path,DriveBay.find(level,pos));
+        other.load();
+        if (other.capacity()!=1024 || !other.list(0).isEmpty()) throw new AssertionError("SSD isolation");
+        bay.take();
+        bay.install(original);
+        var restored=Drive.mounted(path,DriveBay.find(level,pos));
+        restored.load();
+        if (!disk.equals(bay.mounted()) || !restored.get(files.current()).body().equals("TH-16"))
+            throw new AssertionError("SSD data lost");
+        System.out.println("TH-16 SSD 256 -> 1024 -> 256, serial and file restored");
+    }
+
     public static void run(ServerPlayer player,BlockPos pos,ItemStack tower,int step) {
         var level=player.level();
         if (step==0) {

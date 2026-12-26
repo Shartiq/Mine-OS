@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class Assembly {
     private Assembly() {}
-    public static final int UNDO=-1, FINISH=-2, REMOVE=-3, SYNC=-4;
+    public static final int UNDO=-1, FINISH=-2, REMOVE=-3, SYNC=-4, REMOVE_SSD=-5;
     public record View(BlockPos pos,UUID revision,ItemContainerContents contents,String status) implements CustomPacketPayload {
         public static final Type<View> TYPE=new Type<>(Identifier.fromNamespaceAndPath("pixelpc","assembly_view"));
         static final StreamCodec<RegistryFriendlyByteBuf,View> CODEC=StreamCodec.composite(
@@ -126,10 +126,12 @@ public final class Assembly {
                 String issue=rig.insert(held);
                 if (!issue.isEmpty()) { send(user,bay,issue); return; }
             }
-            if (!syringe) held.consume(1,user);
+            if (Rig.isSsd(held)) held.shrink(1);
+            else if (!syringe) held.consume(1,user);
             inv.setChanged();
         } else {
             if (action.slot==UNDO) back=rig.undo();
+            else if (action.slot==REMOVE_SSD) back=rig.takeSsd();
             else if (action.slot==FINISH) back=rig.finish();
             else if (action.slot==REMOVE && rig.mountAvailable(action.mount))
                 back=rig.swapFan(action.mount,ItemStack.EMPTY);

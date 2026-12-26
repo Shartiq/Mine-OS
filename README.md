@@ -8,6 +8,8 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 ## What's new in 0.87.0
 
+After mounting the motherboard, click **M.2** at the assembly bench. Choose an SSD, insert its contacts, press down the free end and tighten the screw. Click the mounted SSD to remove it. This optional slot uses the existing drive bay when the tower is placed.
+
 The thermal paste syringe has a slimmer round barrel, a tapered tip and a smaller in-hand model.
 
 ## What's new in 0.86.0

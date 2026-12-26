@@ -65,6 +65,7 @@ public class Hardware extends HorizontalDirectionalBlock {
             if (!level.isClientSide() && item.has(net.minecraft.core.component.DataComponents.CONTAINER)
                     && level.getBlockEntity(pos) instanceof DriveBay bay && bay.rig.empty()
                     && bay.rig.insert(item).isEmpty()) {
+                if (!bay.rig.ssd().isEmpty()) bay.install(bay.rig.takeSsd());
                 bay.setChanged();
                 level.setBlockAndUpdate(pos,bay.visualState());
             }

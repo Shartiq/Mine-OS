@@ -30,7 +30,7 @@ class AssemblyScreen extends Screen {
     private record Row(int slot,ItemStack stack) {}
     private final List<Row> rows=new ArrayList<>();
     private Row dragged,selected;
-    private boolean fansOnly;
+    private boolean fansOnly,disks;
     private int chosen=-1;
     private String category;
     private static String ui(String name) { return tr("workshop."+name); }
@@ -57,7 +57,7 @@ class AssemblyScreen extends Screen {
         dragged=null;
         offset=0;
         chosen=-1;
-        fansOnly=false;
+        fansOnly=disks=false;
         if (rig.empty()) installed=false;
     }
     protected ItemStack inventory(int i) { return minecraft.player.getInventory().getItem(i); }
@@ -66,18 +66,23 @@ class AssemblyScreen extends Screen {
         boolean fans=fansOnly || rig.ready();
         for (int i=0;i<36;i++) {
             var stack=inventory(i);
+            if (disks) {
+                if (Rig.isSsd(stack) && rig.fits(stack)) rows.add(new Row(i,stack.copy()));
+                continue;
+            }
             if (Rig.syringe(stack) && rig.needsPaste() && (rows.isEmpty() || !Rig.syringe(rows.getFirst().stack))) rows.addFirst(new Row(i,stack.copy()));
             else if (!stack.isEmpty() && !Rig.syringe(stack) && (Fan.model(stack)>0)==fans && Rig.supported(stack) && rig.fits(stack))
                 rows.add(new Row(i,stack.copy()));
         }
-        showBuild=installed || rig.canFinish() && rows.isEmpty() && !fansOnly;
+        showBuild=installed || rig.canFinish() && rows.isEmpty() && !fansOnly && !disks;
         if (showBuild) {
             rows.clear();
             for (int i=0;i<rig.size();i++) rows.add(new Row(i,rig.component(i)));
             for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i) && !rig.fan(i).isEmpty())
                 rows.add(new Row(6+i,rig.fan(i)));
+            if (!rig.ssd().isEmpty()) rows.add(new Row(12,rig.ssd()));
         }
-        category=showBuild?tr("installed"):rig.needsPaste() && !fans && !rows.isEmpty() && Rig.syringe(rows.getFirst().stack)?tr("pasteTitle"):fans?(!rig.fan(Fan.CPU).isEmpty() || !rig.mountAvailable(Fan.CPU)
+        category=disks?"SSD M.2":showBuild?tr("installed"):rig.needsPaste() && !fans && !rows.isEmpty() && Rig.syringe(rows.getFirst().stack)?tr("pasteTitle"):fans?(!rig.fan(Fan.CPU).isEmpty() || !rig.mountAvailable(Fan.CPU)
             ?tr("fans"):ui("cpuFan")):ui(switch(rig.stage()) {
                 case 0 -> "chassis";
                 case 1 -> "motherboard";
@@ -182,7 +187,7 @@ class AssemblyScreen extends Screen {
         String source=showBuild?ui("build"):tr("inventory");
         String count=(rows.size()<10?"0":"")+rows.size();
         caption(g,source.toUpperCase(Locale.ROOT)+" / "+count,7,41,89,.56f,DIM,true,false);
-        if (!rig.empty()) caption(g,showBuild || fansOnly?tr("inventory"):tr("installed"),94,41,43,.54f,
+        if (!rig.empty()) caption(g,showBuild || fansOnly || disks?tr("inventory"):tr("installed"),94,41,43,.54f,
             hit(x,y,5,32,135,20)?AMBER:DIM,false,true);
         caption(g,category,7,57,132,1.02f,INK,true,false);
         for (int i=0;i<VISIBLE && offset+i<rows.size();i++) {
@@ -200,7 +205,7 @@ class AssemblyScreen extends Screen {
             String[] name=row.stack.getHoverName().getString().split(" · ",2);
             String detail=name.length>1?name[1].replace("mm",ui("mm"))+" · ":"";
             detail+=Rig.syringe(row.stack)?ui("doses")+" "+ThermalPaste.remaining(row.stack)+"/"+ThermalPaste.CAPACITY:row.stack.getCount()+" "+ui("units");
-            if (showBuild && row.slot>=6) detail=(row.slot==6+Fan.CPU?"CPU":"F"+(row.slot-5))+" · "+detail;
+            if (showBuild && row.slot>=6) detail=(row.slot==12?"M.2":row.slot==6+Fan.CPU?"CPU":"F"+(row.slot-5))+" · "+detail;
             caption(g,title(row.stack),39,top+7,82,.73f,INK,true,false);
             caption(g,detail,39,top+19,83,.61f,DIM,false,false);
             if (active) for (int d=0;d<7;d++) {
@@ -250,6 +255,7 @@ class AssemblyScreen extends Screen {
         float dy=c==2?0:-.55f,dz=c==2?0:-.86f;
         var cpu=Fan.mount(c,Fan.CPU);
         switch (job) {
+            case M2 -> focus(6.8f,8.06f+dy,11+dz,3.6f);
             case GPU -> focus(8,6.72f+dy,10+dz,2.55f);
             case DOTS -> focus(7.34f,cpu.y(),cpu.z(),6.5f);
             case BOARD -> focus(6.15f,9.48f+dy,11.15f+dz,1.98f);
@@ -283,9 +289,14 @@ class AssemblyScreen extends Screen {
         panY=-center.y*blend/16;
     }
     private boolean driving() {
-        return job.screws() || job==Fitting.GPU && job.seated(phase);
+        return job.screws() || (job==Fitting.GPU || job==Fitting.M2) && job.seated(phase);
     }
     private Target control(int i) {
+        if (job==Fitting.M2) {
+            int x=CX-70,y=CY+16;
+            if (i==0) return new Target(x,y,i);
+            return phase==1?new Target(x+129,y-54,i):new Target(x+140,y,i);
+        }
         float u=0,v=0;
         if (job==Fitting.GPU && i<2) {
             u=-4.55f; v=i==0?.8f:-.8f;
@@ -322,6 +333,7 @@ class AssemblyScreen extends Screen {
     }
     private String instruction() {
         if (driving()) return "tighten";
+        if (job==Fitting.M2) return phase==0?"insertM2":"pressM2";
         if (job==Fitting.GPU) return phase==3?"seatGpu":"covers";
         if (job==Fitting.SOCKET) return switch(phase) {
             case 0 -> "liftLever";
@@ -422,11 +434,11 @@ class AssemblyScreen extends Screen {
         g.pose().translate(47,91).scale(3.2f,3.2f);
         g.item(part.stack,0,0);
         g.pose().popMatrix();
-        caption(g,driving()?ui("driver"):job==Fitting.GPU?"PCIe":ui(job==Fitting.SOCKET?"socket":"clips"),9,166,125,.88f,AMBER,true,false);
+        caption(g,driving()?ui("driver"):job==Fitting.GPU?"PCIe":job==Fitting.M2?"M.2":ui(job==Fitting.SOCKET?"socket":"clips"),9,166,125,.88f,AMBER,true,false);
         caption(g,ui("steps"),9,189,82,.7f,DIM,false,false);
         caption(g,done+" / "+total,90,189,45,.72f,INK,true,true);
         for(int i=0;i<total;i++) g.fill(9+127*i/total,204,7+127*(i+1)/total,209,i<done?green:LINE);
-        if (job!=Fitting.COOLER || rig.pasteMask()==0) caption(g,ui("look"),9,227,125,.65f,DIM,false,false);
+        if (job!=Fitting.M2 && (job!=Fitting.COOLER || rig.pasteMask()==0)) caption(g,ui("look"),9,227,125,.65f,DIM,false,false);
         caption(g,waiting>0?"...":ui(instruction()),157,233,322,.85f,AMBER,true,false);
         g.fill(0,250,W,251,LINE);
         caption(g,ui("reserve"),10,262,355,.72f,DIM,false,false);
@@ -446,6 +458,7 @@ class AssemblyScreen extends Screen {
             caption(g,ui("spread")+" "+covered+"%",9,227,126,.7f,INK,false,false);
         }
         g.enableScissor(LEFT,TOP,W,TOP+VH);
+        if (job==Fitting.M2) renderM2(g,hover);
         if (job==Fitting.GPU && !driving()) {
             for (int i=0;i<2;i++) {
                 var p=control(i);
@@ -465,8 +478,8 @@ class AssemblyScreen extends Screen {
                 g.fill(p.x+k,p.y+5,p.x+k+2,p.y+9,edge);
             centered(g,"PCIe  x16",p.x-70,p.y-8,140,edge);
         } else if (driving()) {
-            int screws=job==Fitting.GPU?2:4;
-            for (int i=0;i<screws;i++) {
+            int screws=job==Fitting.GPU || job==Fitting.M2?2:4;
+            for (int i=job==Fitting.M2?1:0;i<screws;i++) {
                 var p=control(i);
                 int count=job.turns(phase,i),c=count==3?green:AMBER;
                 int r=9-count;
@@ -514,7 +527,7 @@ class AssemblyScreen extends Screen {
                 centered(g,phase==1?"90°":"CPU",-18,-4,36,INK);
                 g.pose().popMatrix();
             }
-        } else {
+        } else if (job==Fitting.MEMORY) {
             var p=control(2);
             for (int i=0;i<2;i++) {
                 var end=control(i);
@@ -536,6 +549,39 @@ class AssemblyScreen extends Screen {
             }
         }
         g.disableScissor();
+    }
+    private void renderM2(GuiGraphicsExtractor g,int hover) {
+        var socket=control(0);
+        int x=socket.x,y=socket.y;
+        g.fill(x-13,y-24,x+156,y+24,0xe0121d25);
+        g.fill(x-10,y-20,x+4,y+20,0xff697680);
+        g.fill(x-6,y-17,x+4,y+17,BG);
+        outline(g,x+133,y-7,14,14,0xffdca85f);
+        g.pose().pushMatrix();
+        g.pose().translate(x,y);
+        if (phase<2) g.pose().rotate(-.3927f);
+        if (phase==0) g.pose().translate(21,0);
+        g.fill(1,-17,146,17,0xff176556);
+        g.fill(1,15,146,18,0xff0a3731);
+        for (int i=-15;i<16;i+=3) if (i!=6) g.fill(0,i,9,i+2,0xffffca65);
+        for (int k=0;k<4;k++) {
+            int l=14+k*29;
+            g.fill(l,-13,l+26,13,0xff0f151b);
+            g.fill(l+1,-12,l+25,10,0xff272e36);
+            g.fill(l+3,-10,l+6,-7,DIM);
+        }
+        g.fill(32,-10,115,10,0xff121b24);
+        g.fill(32,-10,35,10,0xff51c9bd);
+        centered(g,"M.2   /   SSD",36,-5,78,INK);
+        g.fill(135,-5,146,5,BG);
+        outline(g,134,-6,12,12,0xffffca65);
+        g.pose().popMatrix();
+        if (phase<2) {
+            var p=control(phase);
+            outline(g,p.x-13,p.y-13,26,26,hover==phase?INK:AMBER);
+            g.fill(p.x-4,p.y-1,p.x+5,p.y+1,AMBER);
+            g.fill(p.x-1,p.y-4,p.x+1,p.y+5,AMBER);
+        }
     }
     private float pixels() { return 146*viewZoom*(1-.49f*approach); }
     private float lift() { return rig.empty() && dragged==null ? .34f : (.039f+.22f*approach)*(1-blend)+panY; }
@@ -560,6 +606,7 @@ class AssemblyScreen extends Screen {
             return result;
         }
         float dy=c!=2?-.55f:0,dz=c!=2?-.86f:0;
+        if (Rig.isSsd(row.stack)) return List.of(project(6.8f,8.06f+dy,11+dz,-1));
         return List.of(switch(rig.stage()) {
             case 0 -> project(8,8,8,-1);
             case 1 -> project(6,9,10,-1);
@@ -654,6 +701,12 @@ class AssemblyScreen extends Screen {
         g.fill(LEFT,224,W,225,LINE);
         if (!rig.empty()) caption(g,fansOnly?"‹ "+tr("inventory"):tr("fans")+" ›",157,234,115,.76f,hit(x,y,LEFT,225,120,25)?AMBER:DIM,false,false);
         else centered(g,tr("controls"),LEFT,233,VW,DIM);
+        if (rig.size()>=2) {
+            g.fill(270,227,299,247,BG);
+            if (rig.ssd().isEmpty()) centered(g,"M.2",270,233,29,AMBER);
+            else g.item(rig.ssd(),276,229);
+            outline(g,270,227,29,20,disks || hit(x,y,270,227,29,20)?AMBER:LINE);
+        }
         int m=mountAt(x,y);
         for (int i=0;i<=Fan.CPU;i++) if (rig.mountAvailable(i)) {
             int l=mountLeft(i);
@@ -669,6 +722,8 @@ class AssemblyScreen extends Screen {
         if (rig.needsPaste() && waiting==0 && notice.isEmpty()) status=rows.stream().anyMatch(row->Rig.syringe(row.stack))?tr("paste"):tr("needSyringe");
         if (rig.canMountCooler() && !rig.needsPaste() && waiting==0 && notice.isEmpty()) status=ui("spread")+" "+rig.coverage()+"% · "+ui("topUp");
         if (rig.dryCooler() && waiting==0 && notice.isEmpty()) status=tr("dryCooler");
+        if (disks) status=ui(rows.isEmpty()?"needM2":"selectM2");
+        if (!rig.ssd().isEmpty() && hit(x,y,270,227,29,20)) status=tr("undo")+" · "+rig.ssd().getHoverName().getString();
         if (dragged!=null) status=tr("drop");
         if (m>=0 && !rig.fan(m).isEmpty()) status=tr("remove");
         g.fill(0,250,W,251,LINE);
@@ -676,9 +731,9 @@ class AssemblyScreen extends Screen {
         caption(g,status,20,262,270,.72f,rig.dryCooler() || rig.needsPaste()?AMBER:INK,true,false);
         g.fill(301,255,372,276,hit(x,y,301,255,71,21)?LINE:BG);
         centered(g,tr("undo"),301,261,71,rig.empty()?DIM:INK);
-        boolean enabled=rig.canFinish() || installable();
+        boolean enabled=rig.canFinish() && !disks || installable();
         g.fill(377,255,484,276,enabled?AMBER:LINE);
-        centered(g,rig.canFinish()?tr("take"):selected!=null && Rig.syringe(selected.stack)?tr("applyPaste"):ui("install"),377,261,107,enabled?BG:DIM);
+        centered(g,rig.canFinish() && !disks?tr("take"):selected!=null && Rig.syringe(selected.stack)?tr("applyPaste"):ui("install"),377,261,107,enabled?BG:DIM);
         outline(g,0,0,W,H,LINE);
         if (dragged!=null) g.item(dragged.stack,x+5,y+4);
         g.pose().popMatrix();
@@ -688,6 +743,7 @@ class AssemblyScreen extends Screen {
             rig.mountAvailable(Fan.CPU) && rig.fan(Fan.CPU).isEmpty());
     }
     private void panel(boolean build,boolean fans) {
+        disks=false;
         installed=build;
         fansOnly=fans;
         chosen=-1;
@@ -701,7 +757,7 @@ class AssemblyScreen extends Screen {
             if (e.button()==1 || hit(x,y,377,255,107,21)) { endJob(); return true; }
             if (hit(x,y,460,5,22,21)) { onClose(); return true; }
             if (job==Fitting.DOTS) { pasteClick(x,y); return true; }
-            if (e.button()==0 && !operate(x,y) && viewport(x,y)) rotate=true;
+            if (e.button()==0 && !operate(x,y) && job!=Fitting.M2 && viewport(x,y)) rotate=true;
             return true;
         }
         if (e.button()==1 && rig.canMountCooler() && waiting==0 && viewport(x,y)) {
@@ -720,7 +776,16 @@ class AssemblyScreen extends Screen {
         else if (hit(x,y,406,34,79,18)) {
             zoom=x<424?Math.max(.55f,zoom/1.14f):x>=467?Math.min(2.4f,zoom*1.14f):1;
         }
-        else if (hit(x,y,5,32,135,20) && !rig.empty()) panel(!showBuild && !fansOnly,false);
+        else if (hit(x,y,5,32,135,20) && !rig.empty()) panel(!showBuild && !fansOnly && !disks,false);
+        else if (waiting==0 && rig.size()>=2 && hit(x,y,270,227,29,20)) {
+            if (!rig.ssd().isEmpty()) send(Assembly.REMOVE_SSD,-1,ItemStack.EMPTY);
+            else {
+                boolean open=!disks;
+                panel(false,false);
+                disks=open;
+                refresh();
+            }
+        }
         else if (hit(x,y,LEFT,225,120,25) && !rig.empty()) panel(false,!fansOnly);
         else if (viewport(x,y)) rotate=true;
         else if (waiting==0) {
@@ -732,7 +797,7 @@ class AssemblyScreen extends Screen {
                     send(selected.slot,m,selected.stack);
                 else panel(false,true);
             } else if (hit(x,y,377,255,107,21)) {
-                if (rig.canFinish()) send(Assembly.FINISH,-1,ItemStack.EMPTY);
+                if (rig.canFinish() && !disks) send(Assembly.FINISH,-1,ItemStack.EMPTY);
                 else if (installable()) send(selected.slot,Fan.model(selected.stack)>0?Fan.CPU:-1,selected.stack);
             }
             else {
@@ -769,6 +834,7 @@ class AssemblyScreen extends Screen {
         if (job!=null) {
             if (job==Fitting.DOTS) return true;
             if (driving() && v!=0 && operate(sx(x),sy(y))) return true;
+            if (job==Fitting.M2) return true;
             if (viewport(sx(x),sy(y))) detailZoom=Math.clamp((float)(detailZoom*Math.pow(1.1,v)),.68f,1.12f);
             return true;
         }

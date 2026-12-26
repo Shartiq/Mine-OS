@@ -22,6 +22,9 @@ public final class FittingTest {
         assert ThermalPaste.coverage(ThermalPaste.CENTER)<ThermalPaste.coverage(257);
         assert ThermalPaste.coverage(ThermalPaste.CORNERS)==100;
         assert ThermalPaste.coverage(ThermalPaste.ALL)==100;
+        var m2=Fitting.M2;
+        assert m2.advance(0,1)==0 && m2.advance(1,0)==1 && !m2.seated(1) && m2.seated(2);
+        sequence(m2,0,1,1,1,1);
         var gpu=Fitting.GPU;
         assert gpu.advance(0,2)==0 && gpu.advance(1,2)==1 && gpu.advance(2,2)==2;
         assert gpu.advance(1,0)==1 && !gpu.seated(3) && gpu.seated(7);

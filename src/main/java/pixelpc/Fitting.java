@@ -5,9 +5,10 @@ import net.minecraft.world.item.ItemStack;
 // Transient installation shared by the 3D preview and the authoritative bench.
 // The real inventory and Rig change only when the last fastening succeeds.
 public enum Fitting {
-    BOARD, SOCKET, MEMORY, COOLER, GPU, DOTS;
+    BOARD, SOCKET, MEMORY, COOLER, GPU, M2, DOTS;
     public static Fitting of(ItemStack stack,int mount) {
         if (Fan.model(stack)>0) return mount==Fan.CPU?COOLER:null;
+        if (Rig.isSsd(stack)) return M2;
         var part=PcPart.of(stack.getItem());
         if (part==null) return null;
         return part.board()?BOARD:part.cpu()?SOCKET:part.ram()?MEMORY:part.gpu()?GPU:null;
@@ -15,18 +16,24 @@ public enum Fitting {
     public boolean screws() { return this==BOARD || this==COOLER; }
     public int total() { return this==GPU?9:screws()?12:this==SOCKET?4:5; }
     public int progress(int state) {
+        if (this==M2) return state;
         if (this==GPU) return Integer.bitCount(state&7)+turns(state,0)+turns(state,1);
         if (!screws()) return this==SOCKET?state:Integer.bitCount(state);
         int count=0;
         for (int i=0;i<4;i++) count+=turns(state,i);
         return count;
     }
-    public int turns(int state,int point) { return (state>>(2*point+(this==GPU?3:0)))&3; }
+    public int turns(int state,int point) {
+        if (this==M2) return Math.max(0,state-2);
+        return (state>>(2*point+(this==GPU?3:0)))&3; }
     public boolean seated(int state) {
+        if (this==M2) return state>=2;
         return screws() || (this==SOCKET?state>=3:(state&4)!=0);
     }
     public int advance(int state,int point) {
         if (this==DOTS || point<0 || point>3) return state;
+        // Engage contacts, press down the free end, then turn the screw three times.
+        if (this==M2) return state<5 && point==(state==0?0:1)?state+1:state;
         if (this==GPU) {
             // Bits 0,1: removed covers. Bit 2: seated. Two 2-bit screw counters follow.
             if (point==2) return state==3?7:state;
