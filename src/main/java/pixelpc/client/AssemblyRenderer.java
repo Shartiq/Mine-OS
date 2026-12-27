@@ -121,7 +121,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
             }
         }
         if (frame.cables!=0) CableMesh.draw(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(WIRE)),
-            0xf000f0,frame.chassis,frame.cables);
+            0xf000f0,frame.chassis,frame.cables,frame.fans);
         for (int i=0;i<PARTS;i++) {
             int id=model(frame.fans,i);
             if (id==0) continue;
@@ -326,7 +326,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 }
             }
             if (s.cables!=0) sink.submitCustomGeometry(pose,RenderTypes.entityCutout(WIRE),
-                (p,out)->CableMesh.draw(p,out,s.lightCoords,s.chassis,s.cables));
+                (p,out)->CableMesh.draw(p,out,s.lightCoords,s.chassis,s.cables,s.bits));
             for (int i=0;i<9;i++) if ((s.paste & (1<<i))!=0) {
                 pastePose(pose,s.chassis,i);
                 submitDecal(pose,sink,PASTE,s.lightCoords);

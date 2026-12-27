@@ -97,6 +97,15 @@ public final class ServiceWorld {
         copy.setRgb(18);
         if (!ComputerBlock.setPower(level,dest,true)) throw new AssertionError("RGB demo");
     }
+    public static void cableView(ServerPlayer player,BlockPos pos,boolean rear,boolean back) {
+        var level=player.level();
+        var bay=(DriveBay)level.getBlockEntity(pos);
+        for (int i=0;i<Cables.COUNT;i++)
+            bay.rig.connect(i,i,rear?Cables.REAR_ROUTE:Cables.FRONT_ROUTE);
+        var state=bay.getBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,back?Direction.EAST:Direction.WEST);
+        level.setBlockAndUpdate(pos,state);
+        level.sendBlockUpdated(pos,state,state,2);
+    }
     public static void switchOff(ServerPlayer player,BlockPos dest) {
         if (!ComputerBlock.setPower(player.level(),dest,false)) throw new AssertionError("RGB off");
     }

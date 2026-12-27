@@ -426,7 +426,23 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 if (n==0) click(s,416,259);
                 if (n==2) shot(mc,"auto-wire");
                 if (n<6) return;
-                if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=0) throw new AssertionError("Automatic wiring");
+                if (n==6) {
+                    if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=0) throw new AssertionError("Automatic wiring");
+                    click(s,363,107);
+                }
+                if (n==7) {
+                    if (s.rig.wired()) throw new AssertionError("Could not reroute");
+                    click(s,43,264);
+                    click(s,44,40);
+                }
+                if (n==10) {
+                    if (!s.rig.wired() || Cables.has(s.rig.cables(),Cables.REAR)) throw new AssertionError("Front automatic wiring");
+                    click(s,363,107);
+                }
+                if (n==11) { click(s,132,264); click(s,44,40); }
+                if (n<14) return;
+                if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=0) throw new AssertionError("Rear automatic wiring");
+                System.out.println("TH-18 TH-19 automatic front and rear rerouting passed");
                 click(s,409,265);
                 click(s,416,259);
             } else if (step==12) {
@@ -444,7 +460,11 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                     case 3,4,5,6,7,8,9 -> {
                         expectFault(s,new String[]{"P01","P02","P03","P04","F01","F02","P05"}[n-3]);
                         if (n==7) shot(mc,"cpu-fan-fault");
-                        wire(s,n-3,n-3);
+                        int i=n-3;
+                        if (i%2==0) {
+                            click(s,55,67+27*i);
+                            click(s,319+Math.round((10-CableMesh.z(2,i))*20),127+Math.round((9-CableMesh.y(2,i))*20));
+                        } else wire(s,i,i);
                     }
                     case 10 -> {
                         if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=45) throw new AssertionError("Loose cables "+s.rig.cables());
@@ -461,8 +481,15 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                         if (s.rig.cables()!=125) throw new AssertionError("Partial wiring lost "+s.rig.cables());
                         click(s,280,43);
                     }
-                    case 13 -> click(s,134,263);
-                    case 14,15,16,17 -> wire(s,n-14,n-14);
+                    case 13 -> {
+                        click(s,55,67);
+                        click(s,134,263);
+                    }
+                    case 14 -> {
+                        shot(mc,"guided");
+                        click(s,363,107);
+                    }
+                    case 15,16,17 -> wire(s,n-14,n-14);
                     case 18,19,20 -> click(s,120,67+(n-14)*27);
                     case 21 -> {
                         if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=0) throw new AssertionError("Ties");
@@ -566,7 +593,18 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 if (lightStep==4) shot(mc,"rgb-front");
                 if (lightStep==5) server.submit(()->ServiceWorld.switchOff(server.getPlayerList().getPlayer(id),lit)).join();
                 if (lightStep==8) shot(mc,"rgb-off");
-                if (lightStep++<9) return;
+                if (lightStep>=9 && lightStep<25) {
+                    int view=(lightStep-9)/4;
+                    boolean rear=view>=2,back=view%2==1;
+                    if ((lightStep-9)%4==0) server.submit(()->ServiceWorld.cableView(
+                        server.getPlayerList().getPlayer(id),lit,rear,back)).join();
+                    if ((lightStep-9)%4==3) {
+                        var tower=(DriveBay)mc.level.getBlockEntity(lit);
+                        if (tower.cables()!=(rear?127|127<<7:127)) throw new AssertionError("Cable route sync");
+                        shot(mc,(rear?"rear":"front")+(back?"-wall":"-window"));
+                    }
+                }
+                if (lightStep++<25) return;
             }
             if (servicePos==null) servicePos=mc.player.blockPosition().offset(0,1,2);
             var center=servicePos;

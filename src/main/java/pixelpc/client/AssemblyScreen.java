@@ -57,7 +57,7 @@ class AssemblyScreen extends Screen {
     }
     private boolean fansOnly,disks,wiring,rear;
     private int plug=-1;
-    private boolean wrongPort;
+    private boolean wrongPort,leadHeld;
     private int chosen=-1;
     private String category;
     private static String ui(String name) { return tr("workshop."+name); }
@@ -82,6 +82,7 @@ class AssemblyScreen extends Screen {
         revision=view.revision();
         rig=Rig.load(view.contents());
         plug=-1;
+        wrongPort=leadHeld=false;
         if (!rig.canFinish()) wiring=false;
         if (view.status().startsWith("order.")) {
             ticket=view.status().substring(6);
@@ -161,7 +162,7 @@ class AssemblyScreen extends Screen {
         if (autoWire && waiting==0 && ticks%3==0) {
             int i=Cables.missing(rig.required(),rig.cables());
             if (!wiring || i<0) autoWire=false;
-            else cableAction(i,i,Cables.REAR_ROUTE);
+            else cableAction(i,i,rear?Cables.REAR_ROUTE:Cables.FRONT_ROUTE);
         }
         if (desk && tested>0 && tested<70) {
             tested++;
@@ -979,7 +980,7 @@ class AssemblyScreen extends Screen {
         if (secondFirst && show==trial) visuals=(visuals&~(3<<20)) | ((visuals&(3<<20))<<2);
         var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),(wiring?320:job==Fitting.CASE_FAN?190:pixels())*s,
             wiring?-1.5707964f:viewYaw,wiring?0:viewPitch,Assembly.preview(show),show.chassis(),visuals,show.canMountCooler()?show.pasteMask():0,
-            wiring?1f/16:lift(),wiring?2f/16:panX,job==Fitting.CASE_FAN?caseSlot:-1,show.visibleCables(),
+            wiring?-1f/16:lift(),wiring?2f/16:panX,job==Fitting.CASE_FAN?caseSlot:-1,show.visibleCables(),
             panelTicks==0?-1:Math.min(1,(System.nanoTime()-panelStart)/285_000_000f));
         ((AssemblyGuiAccess)g).pixelpc$assemblyGui().addPicturesInPictureState(frame);
     }
@@ -1253,13 +1254,17 @@ class AssemblyScreen extends Screen {
     private void renderWiring(GuiGraphicsExtractor g,int x,int y) {
         int mask=rig.cables(),required=rig.required(),hover=socketAt(x,y);
         int missing=Cables.missing(required,mask);
-        caption(g,ui("cables"),9,39,84,.85f,INK,true,false);
+        if (missing>=0 && quick) {
+            g.fill(6,33,96,51,autoWire?LINE:AMBER);
+            centered(g,autoWire?ui("cancel"):ui("autoWire"),6,38,90,autoWire?INK:BG);
+        } else caption(g,ui("cables"),9,39,84,.85f,INK,true,false);
+        int guide=plug>=0?plug:missing;
         caption(g,Integer.bitCount(mask&required)+" / "+Integer.bitCount(required),97,39,40,.76f,AMBER,true,true);
         for (int i=0;i<Cables.COUNT;i++) {
             int top=55+27*i,color=CableMesh.COLOR[i];
             boolean active=Cables.has(required,i),connected=Cables.has(mask,i);
             boolean tied=Cables.has(mask,i+Cables.TIE);
-            g.fill(6,top,139,top+24,BG);
+            g.fill(6,top,139,top+24,i==plug?0xff384456:BG);
             g.fill(6,top,9,top+24,active?color:LINE);
             caption(g,CableMesh.NAME[i],15,top+4,87,.75f,active?INK:DIM,true,false);
             caption(g,!active?ui("noFans"):!connected?ui("unplugged"):
@@ -1286,14 +1291,30 @@ class AssemblyScreen extends Screen {
             }
             g.fill(px-29,py-10,px+29,py+10,0xf4151a21);
             outline(g,px-29,py-10,58,20,i==hover && plug>=0 && plug!=i?RED:plug==i?INK:color);
-            if (missing==i && plug<0 && !autoWire) {
-                outline(g,6,top,133,24,RED);
-                outline(g,px-31,py-12,62,24,RED);
+            if (guide==i) {
+                int edge=plug>=0?INK:color;
+                outline(g,6,top,133,24,edge);
+                outline(g,px-31,py-12,62,24,edge);
+                if (plug>=0) {
+                    outline(g,px-33,py-14,66,28,color);
+                    for (int k=0;k<5;k++) g.fill(px-39-k,py-k,px-38-k,py+k+1,INK);
+                }
             }
             if (connected) g.fill(px-26,py-6,px-23,py+6,color);
             caption(g,CableMesh.NAME[i],px-20,py-4,46,.73f,connected?color:INK,false,false);
+            if (plug>=0 && i!=plug && i!=hover) g.fill(px-29,py-10,px+29,py+10,0x990e141b);
         }
-        if (plug>=0) drawLead(g,plug,120,67+27*plug,x,y);
+        if (plug>=0) {
+            int sy=67+27*plug;
+            if (leadHeld) drawLead(g,plug,120,sy,x,y);
+            else {
+                int dx=portX(plug)-164,dy=portY(plug)-sy;
+                for (int k=0;k<dx;k+=8) {
+                    int v=sy+dy*k/dx;
+                    g.fill(142+k,v-1,146+k,v+1,CableMesh.COLOR[plug]);
+                }
+            }
+        }
         else if (snapSocket>=0 && snapMode!=Cables.TOGGLE_TIE) {
             float t=(System.nanoTime()-snapTime)/180_000_000f;
             if (t<1) {
@@ -1306,15 +1327,17 @@ class AssemblyScreen extends Screen {
         }
         int blocked=Cables.obstruction(mask);
         caption(g,ui("blocked")+" "+blocked+"%",156,232,133,.7f,blocked==0?0xff80d9ae:AMBER,true,false);
-        caption(g,autoWire?ui("autoWire"):wrongPort?ui("wrongPort"):missing>=0?cableHint(missing):"OK · "+ui("tieHelp"),
-            291,232,192,.64f,wrongPort || missing>=0?RED:0xff80d9ae,false,false);
+        String hint=autoWire?ui("autoWire")+" · "+ui(rear?"rearRoute":"frontRoute"):
+            wrongPort && plug>=0?ui("wrongPort")+" · "+CableMesh.NAME[plug]:
+            plug>=0?ui("clickPort")+" "+CableMesh.NAME[plug]:missing>=0?cableHint(missing):"OK · "+ui("tieHelp");
+        caption(g,hint,291,232,192,.68f,wrongPort?RED:guide>=0?CableMesh.COLOR[guide]:0xff80d9ae,true,false);
         for (int i=0;i<2;i++) {
             int l=7+96*i;
             boolean selected=rear==(i==1);
             g.fill(l,255,l+92,276,selected?AMBER:LINE);
             centered(g,ui(i==1?"rearRoute":"frontRoute"),l,261,92,selected?BG:INK);
         }
-        caption(g,hover>=0 && plug<0 && Cables.has(mask,hover)?ui("unplug"):ui("wireDrag"),202,262,166,.68f,INK,false,false);
+        caption(g,plug>=0?ui("cancelLead"):hover>=0 && Cables.has(mask,hover)?ui("unplug"):ui("wireDrag"),202,262,166,.68f,INK,false,false);
         g.fill(377,255,484,276,rig.wired()?AMBER:LINE);
         centered(g,ui("backBench"),377,261,107,rig.wired()?BG:INK);
         outline(g,0,0,W,H,LINE);
@@ -1328,7 +1351,15 @@ class AssemblyScreen extends Screen {
         }
         g.fill(x-6,y-4,x+6,y+4,INK);
     }
+    private void joinLead(int target) {
+        leadHeld=false;
+        wrongPort=target!=plug;
+        if (wrongPort) return;
+        cableAction(plug,target,rear?Cables.REAR_ROUTE:Cables.FRONT_ROUTE);
+        plug=-1;
+    }
     private void openWiring() {
+        leadHeld=false;
         snapSocket=-1;
         wiring=true;
         wrongPort=rotate=false;
@@ -1365,20 +1396,36 @@ class AssemblyScreen extends Screen {
         if (wiring) {
             if (autoWire && e.button()==1) { autoWire=false; stopEffect(); return true; }
             if (waiting>0) return true;
-            wrongPort=false;
-            autoWire=false;
-            plug=-1;
+            wrongPort=leadHeld=false;
+            if (e.button()==1 && plug>=0) { plug=-1; return true; }
             if (hit(x,y,460,5,22,21)) onClose();
-            else if (e.button()==1 || hit(x,y,377,255,107,21)) { wiring=false; stopEffect(); }
-            else if (hit(x,y,7,255,188,21)) rear=x>=103;
-            else if (hit(x,y,6,55,133,189)) {
+            else if (e.button()==1 || hit(x,y,377,255,107,21)) {
+                plug=-1;
+                wiring=autoWire=false;
+                stopEffect();
+            } else if (quick && !rig.wired() && hit(x,y,6,33,90,18)) {
+                plug=-1;
+                autoWire=!autoWire;
+            } else if (hit(x,y,7,255,188,21)) {
+                rear=x>=103;
+            } else if (hit(x,y,6,55,133,189)) {
                 int i=(y-55)/27;
                 if (!Cables.has(rig.required(),i)) return true;
-                if (x>=106 && Cables.has(rig.cables(),i)) cableAction(i,i,Cables.TOGGLE_TIE);
-                else plug=i;
+                autoWire=false;
+                if (x>=106 && Cables.has(rig.cables(),i)) {
+                    plug=-1;
+                    cableAction(i,i,Cables.TOGGLE_TIE);
+                } else {
+                    plug=i;
+                    leadHeld=true;
+                }
             } else {
+                autoWire=false;
                 int target=socketAt(x,y);
-                if (target>=0) cableAction(target,target,Cables.UNPLUG);
+                if (target<0) plug=-1;
+                else if (plug>=0) joinLead(target);
+                else if (Cables.has(rig.cables(),target)) cableAction(target,target,Cables.UNPLUG);
+                else plug=target;
             }
             return true;
         }
@@ -1453,6 +1500,7 @@ class AssemblyScreen extends Screen {
                 if (rig.canFinish() && !disks && !rig.wired()) {
                     openWiring();
                     autoWire=quick;
+                    if (quick) rear=true;
                 }
                 else if (rig.canFinish() && !disks) {
                     if (!rig.post(false).isEmpty()) { openDesk(false); tested=1; return true; }
@@ -1483,11 +1531,10 @@ class AssemblyScreen extends Screen {
         if (e.button()!=0) return false;
         rotate=false;
         if (wiring) {
-            if (plug>=0) {
+            if (leadHeld && plug>=0) {
+                leadHeld=false;
                 int target=socketAt(sx(e.x()),sy(e.y()));
-                wrongPort=target>=0 && target!=plug;
-                if (target==plug) cableAction(plug,target,rear?Cables.REAR_ROUTE:Cables.FRONT_ROUTE);
-                plug=-1;
+                if (target>=0) joinLead(target);
             }
             return true;
         }
