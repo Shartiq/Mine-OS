@@ -83,6 +83,11 @@ class AssemblyScreen extends Screen {
         rig=Rig.load(view.contents());
         plug=-1;
         if (!rig.canFinish()) wiring=false;
+        if (view.status().startsWith("order.")) {
+            ticket=view.status().substring(6);
+            tested=0;
+            desk=true;
+        } else { desk=false; ticket=""; }
         notice=switch(view.status()) { case "open","" -> ""; default -> view.status(); };
         waiting=0;
         dragged=null;
@@ -157,6 +162,11 @@ class AssemblyScreen extends Screen {
             int i=Cables.missing(rig.required(),rig.cables());
             if (!wiring || i<0) autoWire=false;
             else cableAction(i,i,Cables.REAR_ROUTE);
+        }
+        if (desk && tested>0 && tested<70) {
+            tested++;
+            if (tested>=21 && (tested-21)%5==0 && (tested-21)/5<Workshop.beeps(fault()))
+                sound(SoundEvents.NOTE_BLOCK_BIT.value(),fault().isEmpty()?1.8f:1.35f);
         }
         if (++ticks%20==0 && waiting==0) send(Assembly.SYNC,-1,ItemStack.EMPTY);
     }
@@ -330,6 +340,7 @@ class AssemblyScreen extends Screen {
         float dy=c==2?0:-.55f,dz=c==2?0:-.86f;
         var cpu=Fan.mount(c,Fan.CPU);
         switch (job) {
+            case PSU -> focus(8,8,8,1);
             case CASE_FAN -> focus(8,8,8,1);
             case M2 -> focus(6.8f,8.06f+dy,11+dz,3.6f);
             case GPU -> focus(8,6.72f+dy,10+dz,2.55f);
@@ -373,6 +384,7 @@ class AssemblyScreen extends Screen {
         return job.screws() || (job==Fitting.GPU || job==Fitting.M2) && job.seated(phase);
     }
     private Target control(int i) {
+        if (job==Fitting.PSU) return new Target(CX+(i%2==0?-89:89),CY+(i<2?-52:52),i);
         if (job==Fitting.CASE_FAN) return new Target(CX+(i%2==0?-63:63),CY+(i<2?-63:63),i);
         if (job==Fitting.M2) {
             int x=CX-70,y=CY+16;
@@ -607,6 +619,15 @@ class AssemblyScreen extends Screen {
             caption(g,ui("spread")+" "+covered+"%",9,227,126,.7f,INK,false,false);
         }
         g.enableScissor(LEFT,TOP,W,TOP+VH);
+        if (job==Fitting.PSU) {
+            g.fill(CX-107,CY-69,CX+107,CY+69,0xff20262e);
+            outline(g,CX-105,CY-67,210,134,LINE);
+            for (int i=-7;i<=7;i++) g.fill(CX-67,CY+i*7,CX+14,CY+i*7+4,BG);
+            caption(g,"ORBIT",CX+24,CY-28,52,.88f,INK,true,false);
+            caption(g,trial.watts()+" W",CX+24,CY-11,59,.98f,AMBER,true,false);
+            g.fill(CX+25,CY+10,CX+74,CY+15,AMBER);
+            g.fill(CX+25,CY+23,CX+52,CY+38,BG);
+        }
         if (job==Fitting.M2) renderM2(g,hover);
         if (job==Fitting.GPU && !driving()) {
             for (int i=0;i<2;i++) {
@@ -1004,7 +1025,16 @@ class AssemblyScreen extends Screen {
             g.pose().popMatrix();
             return;
         }
+        if (desk) {
+            renderDesk(g);
+            g.pose().popMatrix();
+            return;
+        }
         sidebar(g,focus,x,y);
+        g.fill(335,34,403,52,LINE);
+        centered(g,"PSU / POST",335,39,68,AMBER);
+        g.fill(149,34,180,52,LINE);
+        g.item(new ItemStack(Items.EMERALD),157,35);
         if (rig.canFinish()) {
             g.fill(242,34,332,52,rig.wired()?LINE:AMBER);
             centered(g,ui("cables"),242,39,90,rig.wired()?INK:BG);
@@ -1053,6 +1083,7 @@ class AssemblyScreen extends Screen {
         if (rig.dryCooler() && waiting==0 && notice.isEmpty()) status=tr("dryCooler");
         if (panelTicks>0) status=ui("closing");
         if (rig.canFinish() && !rig.wired()) status=quick?ui("quickHint"):cableHint(Cables.missing(rig.required(),rig.cables()));
+        if (rig.canFinish() && rig.wired() && !rig.post(true).isEmpty()) status=rig.post(true)+" · "+ui(rig.post(true))+" · PSU / POST";
         if (disks) status=ui(rows.isEmpty()?"needM2":"selectM2");
         if (!rig.ssd().isEmpty() && hit(x,y,270,227,29,20)) status=tr("undo")+" · "+rig.ssd().getHoverName().getString();
         if (m>=0 && m<Fan.CPU && !rig.fan(m).isEmpty())
@@ -1089,6 +1120,135 @@ class AssemblyScreen extends Screen {
             mode==Cables.UNPLUG?.9f:1.55f);
         waiting=80;
         ClientPlayNetworking.send(new Assembly.Action(pos,revision,Assembly.CABLE,mode*8+target,source));
+    }
+    private boolean desk,orders,confirmSale;
+    private int tested;
+    private String ticket="";
+    private void openDesk(boolean work) {
+        desk=true;
+        orders=work;
+        tested=0;
+        confirmSale=false;
+        ticket="";
+        rotate=false;
+        dragged=null;
+        notice="";
+    }
+    private boolean customer() { return ticket.startsWith("check") || ticket.startsWith("repair"); }
+    String fault() { return customer()?ticket.substring(ticket.length()-3):rig.post(true); }
+    private void keycap(GuiGraphicsExtractor g,int x,int y,int w,String label,boolean active) {
+        g.fill(x,y,x+w,y+21,active?AMBER:LINE);
+        centered(g,label,x,y+6,w,active?BG:INK);
+    }
+    private int supplySlot(int watts) {
+        for (int i=0;i<36;i++) if (Workshop.watts(inventory(i))==watts) return i;
+        return -1;
+    }
+    private void deskClick(int x,int y,int button) {
+        if (button==1 || hit(x,y,374,250,108,21) || hit(x,y,460,5,22,21)) {
+            desk=false;
+            notice="";
+            stopEffect();
+            return;
+        }
+        if (button!=0) return;
+        if (hit(x,y,10,38,126,21) || hit(x,y,10,64,126,21)) { openDesk(y>=64); return; }
+        if (orders) {
+            if (customer()) {
+                if (tested==0 && hit(x,y,158,223,312,21)) tested=1;
+                else if (tested>20) for (int i=0;i<Cables.COUNT;i++)
+                    if (hit(x,y,158+(i%4)*79,168+i/4*26,75,21)) send(Assembly.ORDER,10+i,ItemStack.EMPTY);
+            } else {
+                for (int i=0;i<3;i++) if (hit(x,y,158,75+i*46,312,21)) {
+                    if (i==2 && !confirmSale) { confirmSale=true; return; }
+                    send(Assembly.ORDER,i,ItemStack.EMPTY);
+                    confirmSale=false;
+                }
+            }
+            return;
+        }
+        if (hit(x,y,158,223,312,21)) { tested=1; return; }
+        if (rig.size()<2) return;
+        if (!rig.supply().isEmpty()) {
+            if (hit(x,y,10,173,126,21)) send(Assembly.REMOVE_PSU,0,ItemStack.EMPTY);
+        } else for (int i=0;i<2;i++) if (hit(x,y,10,173+i*26,126,21)) {
+            int slot=supplySlot(i==0?450:750);
+            if (slot>=0) { desk=false; send(slot,-1,inventory(slot)); }
+        }
+    }
+    private void renderDesk(GuiGraphicsExtractor g) {
+        int green=0xff79e6bc;
+        g.fill(0,30,W,H,CARD);
+        g.fill(145,30,W,249,BG);
+        keycap(g,10,38,126,"PSU / POST",!orders);
+        keycap(g,10,64,126,ui("orders"),orders);
+        keycap(g,374,250,108,ui("backBench"),false);
+        caption(g,waiting>0?"...":orders?ui("payInfo"):ui("rewire"),11,257,354,.73f,DIM,false,false);
+        if (orders) {
+            g.item(new ItemStack(Items.EMERALD),12,104);
+            caption(g,"1 / 3 / 24",36,108,98,.86f,green,true,false);
+            caption(g,ui("cooldown"),10,137,126,.7f,DIM,false,false);
+            if (!customer()) {
+                caption(g,ui("orders"),158,47,302,1.1f,INK,true,false);
+                for (int i=0;i<3;i++) {
+                    int top=75+i*46;
+                    keycap(g,158,top,312,ui(i==2 && confirmSale?"sellSure":"order"+i),i==2 && confirmSale);
+                    caption(g,ui("brief"+i),159,top+26,311,.68f,DIM,false,false);
+                }
+                if (!ticket.isEmpty()) caption(g,ui(ticket),158,224,312,.77f,ticket.startsWith("paid")?green:RED,true,false);
+                return;
+            }
+        } else {
+            caption(g,"ORBIT  /  PSU",10,101,126,.86f,INK,true,false);
+            caption(g,rig.empty()?"—":rig.watts()+" W",10,120,126,1.1f,AMBER,true,false);
+            caption(g,ui(rig.size()<2?"boardFirst":"fromBag"),10,149,126,.67f,DIM,false,false);
+            if (rig.size()>=2) {
+                if (rig.supply().isEmpty()) for (int i=0;i<2;i++) {
+                    int w=i==0?450:750;
+                    boolean ok=supplySlot(w)>=0;
+                    keycap(g,10,173+i*26,126,(ok?"+ ":"— ")+w+" W",ok);
+                } else keycap(g,10,173,126,tr("undo")+" PSU",false);
+            }
+        }
+        String code=fault();
+        boolean done=tested>20, ok=code.isEmpty();
+        int edge=done?(ok?green:RED):AMBER;
+        g.fill(158,42,470,157,0xff0c1c22);
+        outline(g,158,42,312,115,LINE);
+        g.fill(168,54,174,60,edge);
+        caption(g,"ORBIT   /   "+(orders?"SERVICE":"POST"),182,53,160,.85f,INK,true,false);
+        if (!orders && !rig.empty()) caption(g,rig.demand(0,0)+" → "+rig.demand(100,100)+" W",330,53,129,.76f,INK,false,true);
+        caption(g,tested==0?ui("standby"):!done?"POST  ...":ok?"POST  OK":code,169,77,280,1.32f,edge,true,false);
+        if (done) caption(g,ui(ok?"passed":orders?"symptom"+code:code),169,102,287,.8f,edge,true,false);
+        for (int i=0;i<5;i++) {
+            int l=169+i*58;
+            String id=new String[]{"CPU","RAM","GPU","FAN","PSU"}[i];
+            boolean bad=done && !ok && i==switch(code.charAt(0)) { case 'M' -> 1; case 'V' -> 2; case 'F' -> 3; case 'P' -> 4; default -> 0; };
+            g.fill(l,125,l+51,128,tested<4*(i+1)?LINE:bad?RED:green);
+            centered(g,id,l,134,51,DIM);
+        }
+        if (orders && done) {
+            for (int i=0;i<Cables.COUNT;i++) keycap(g,158+i%4*79,168+i/4*26,75,CableMesh.NAME[i],false);
+            caption(g,ui(ticket.startsWith("check")?"identify":"fix"),158,227,315,.8f,AMBER,true,false);
+        } else {
+            if (!orders) {
+                for (int i=0;i<=Fan.CPU;i++) {
+                    int x=181+i*53,y=183;
+                    boolean present=!rig.fan(i).isEmpty();
+                    boolean spins=tested>0 && present && Cables.has(rig.cables(),i==Fan.CPU?Cables.CPU:Cables.SYS)
+                        && Cables.has(rig.cables(),Cables.ATX) && !code.equals("P06");
+                    g.pose().pushMatrix();
+                    g.pose().translate(x,y).rotate(spins?ticks*.22f:0);
+                    for (int b=0;b<4;b++) {
+                        g.fill(1,-4,12,2,!present?LINE:spins?green:DIM);
+                        g.pose().rotate(1.5707964f);
+                    }
+                    g.pose().popMatrix();
+                    centered(g,i==Fan.CPU?"CPU":"F"+(i+1),x-20,201,40,present?INK:DIM);
+                }
+            }
+            keycap(g,158,223,312,ui(tested==0?"connectMonitor":"retest"),tested==0);
+        }
     }
     private void renderWiring(GuiGraphicsExtractor g,int x,int y) {
         int mask=rig.cables(),required=rig.required(),hover=socketAt(x,y);
@@ -1193,6 +1353,14 @@ class AssemblyScreen extends Screen {
             if (e.button()==1) { panelTicks=0; stopEffect(); }
             return true;
         }
+        if (desk) {
+            if (waiting==0) deskClick(x,y,e.button());
+            return true;
+        }
+        if (job==null && !wiring && waiting==0 && e.button()==0 && (hit(x,y,335,34,68,18) || hit(x,y,149,34,31,18))) {
+            openDesk(x<180);
+            return true;
+        }
         if (e.button()==0 && toolClick(x,y)) return true;
         if (wiring) {
             if (autoWire && e.button()==1) { autoWire=false; stopEffect(); return true; }
@@ -1287,6 +1455,7 @@ class AssemblyScreen extends Screen {
                     autoWire=quick;
                 }
                 else if (rig.canFinish() && !disks) {
+                    if (!rig.post(false).isEmpty()) { openDesk(false); tested=1; return true; }
                     panelTicks=7;
                     panelStart=System.nanoTime();
                     sound(SoundEvents.IRON_TRAPDOOR_CLOSE,1.2f);
@@ -1333,7 +1502,7 @@ class AssemblyScreen extends Screen {
         return true;
     }
     @Override public boolean mouseScrolled(double x,double y,double h,double v) {
-        if (wiring) return true;
+        if (wiring || desk) return true;
         if (job!=null) {
             if (job==Fitting.DOTS || quick) return true;
             if (driving() && v!=0 && operate(sx(x),sy(y))) return true;

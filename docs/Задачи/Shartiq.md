@@ -91,7 +91,7 @@ With six Arc fans at 100% and a 60-second full load, CPU/GPU temperatures were 7
 
 ### TH-07 · Power supplies
 
-Planned · Mount the PSU in its bay, secure it with the TH-12 screwdriver and connect it via TH-18. Match PSU wattage to component demand. Explain insufficient power at startup and under load. Keep existing builds usable.
+In review · `shartiq/th-07-workshop` · 0.92.0 · Базовые 300 Вт для новых сборок, 750 Вт для старых. Orbit 450/750 Вт в банкомате, четыре винта, повторное подключение TH-18. Проверены P06 при запуске и расчёт P07 под нагрузкой.
 
 ### TH-08 · Liquid cooling
 
@@ -99,11 +99,11 @@ Planned · Check radiator clearance and CPU compatibility in the assembler. Test
 
 ### TH-09 · POST diagnostics
 
-Planned · Show a fault code and play a distinct beep pattern for missing or incompatible hardware. Verify a repaired PC boots normally.
+In review · `shartiq/th-07-workshop` · 0.92.0 · Коды POST на столе и при включении, 1–5 сигналов по группе неисправности. Проверены ошибки семи разъёмов, ремонт и успешный POST. Несовместимую RAM по-прежнему отсекает сам стол.
 
 ### TH-10 · RGB lighting
 
-Planned · Control color, brightness and effects on compatible parts from Mine-OS. Save settings per PC and verify power-off and multiplayer sync.
+In review · `shartiq/th-07-workshop` · 0.92.0 · В диспетчере задач Mine-OS кнопки RGB, яркости и эффекта для вентиляторов. Проверены сохранение и загрузка данных блока, синхронизация с клиентом и выключение колец. Осталась проверка двумя игроками.
 
 ### TH-11 · Установка кулера без пасты
 
@@ -153,15 +153,15 @@ In review · `shartiq/th-21-diagnostics` · 0.91.0 · На столе M01 пок
 
 ### TH-22 · Звуки и анимации монтажа
 
-In review · `shartiq/th-20-th-22-th-25-tools` · Анимации винтов, заглушек, защёлок, крышки и проводов. При новом локальном эффекте или отмене предыдущий звук останавливается. Отмена и повтор проверены в Minecraft без звука. Остаётся проверка на слух.
+In review · `shartiq/th-20-th-22-th-25-tools` · Анимации винтов, заглушек, защёлок, крышки и проводов. При новом локальном эффекте или отмене предыдущий звук останавливается. В 0.92.0 проверена запись звуков сборки и POST через OpenAL без клиппинга.
 
 ### TH-23 · Распаковка комплектующих
 
-Planned · Добавить фирменные коробки, антистатические пакеты и защитные колпачки. Проверить выдачу ровно одной детали в выживании.
+In review · `shartiq/th-07-workshop` · 0.92.0 · Платы, CPU, память, GPU, вентиляторы и БП из магазина упакованы. Три ПКМ снимают коробку, пакет и защитную крышку. В выживании проверен выход одного БП.
 
 ### TH-24 · Пробный запуск на столе
 
-Planned · Подключить тестовый монитор, проверить вентиляторы, индикаторы и POST по TH-09. Исправить неисправность до выдачи ПК.
+In review · `shartiq/th-07-workshop` · 0.92.0 · PSU / POST подключает тестовый монитор. Индикаторы, вращение вентиляторов, стартовая и пиковая мощность, исправление и повторная проверка до выдачи ПК.
 
 ### TH-25 · Быстрая и ручная сборка
 
@@ -169,7 +169,7 @@ In review · `shartiq/th-20-th-22-th-25-tools` · Ручная сборка по
 
 ### TH-26 · Заказы компьютерного мастера
 
-Planned · Спроектировать заказы на сборку, диагностику и ремонт за игровую валюту. Проверить сдачу заказа и однократную выплату.
+In review · `shartiq/th-07-workshop` · 0.92.0 · Заказы за 1, 3 и 24 изумруда. Диагностика и ремонт на тестовой сборке клиента, сдача реального ПК с подтверждением. Проверены все три выплаты и повторная сдача.
 
 ### BUG-01 · Смартфоны в каталоге банкомата
 

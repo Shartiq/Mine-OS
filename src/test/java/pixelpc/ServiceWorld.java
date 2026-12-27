@@ -25,6 +25,94 @@ public final class ServiceWorld {
         return status.cpu();
     }
 
+    private static ItemStack part(String name) {
+        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("pixelpc",name)));
+    }
+    public static void workshop(ServerPlayer player,BlockPos bench,boolean sale) {
+        var bay=(DriveBay)player.level().getBlockEntity(bench);
+        var hand=InteractionHand.MAIN_HAND;
+        var original=player.getItemInHand(hand);
+        player.setItemInHand(hand,part("box_psu_750"));
+        for (String id:new String[]{"bag_psu_750","cap_psu_750","psu_750"}) {
+            var before=player.getItemInHand(hand);
+            before.getItem().use(player.level(),player,hand);
+            before.getItem().use(player.level(),player,hand);
+            var after=player.getItemInHand(hand);
+            if (!after.is(part(id).getItem()) || after.getCount()!=1) throw new AssertionError("Unpack "+id);
+        }
+        player.getInventory().setItem(20,player.getItemInHand(hand));
+        player.setItemInHand(hand,original);
+        for (int i=0;i<Cables.COUNT;i++) {
+            var rig=ServiceOrders.fixture(i);
+            if (!rig.post(false).equals(Cables.fault(i)) || !rig.finish().isEmpty()) throw new AssertionError("fault "+i);
+            rig.connect(i,i,Cables.REAR_ROUTE);
+            if (!rig.post(true).isEmpty()) throw new AssertionError("repair "+i);
+        }
+        var high=new Rig();
+        for (var id:new String[]{"tower_pro","board_pro","cpu_m3","ram_32","gpu_16"}) high.insert(part(id));
+        high.swapFan(Fan.CPU,part("fan_arc"));
+        if (!high.post(true).isEmpty()) throw new AssertionError("Old power");
+        high.startWiring();
+        for (int watts:new int[]{300,450,750}) {
+            if (watts!=300) high.insert(part("psu_"+watts));
+            for (int i=0;i<Cables.COUNT;i++) high.connect(i,i,0);
+            high=Rig.load(high.contents());
+            if (high.watts()!=watts || !high.post(true).equals(watts==300?"P06":watts==450?"P07":""))
+                throw new AssertionError("Power "+watts+" "+high.post(true));
+            if (watts==450) high.takeSupply();
+        }
+        high.swapFan(Fan.CPU,ItemStack.EMPTY);
+        high.applyPaste(ThermalPaste.CENTER,1);
+        high.swapFan(Fan.CPU,part("fan_arc"));
+        if (!sale) return;
+        bay.rig=high;
+        if (!ServiceOrders.act(player,bay,2).equals("paid24") || ServiceOrders.act(player,bay,2).equals("paid24")
+                || !bay.rig.empty()) throw new AssertionError("Sale replay");
+        int total=0;
+        for (int i=0;i<36;i++) if (player.getInventory().getItem(i).is(Items.EMERALD)) {
+            total+=player.getInventory().getItem(i).getCount();
+            player.getInventory().setItem(i,ItemStack.EMPTY);
+        }
+        if (total!=24) throw new AssertionError("Wrong payout "+total);
+        System.out.println("TH-07/09/23/26 PSU legacy, 300/450/750, cable repair, packaging and sale replay OK");
+    }
+    public static void payout(ServerPlayer player,int expected) {
+        int total=0;
+        for (int i=0;i<36;i++) if (player.getInventory().getItem(i).is(Items.EMERALD)) {
+            total+=player.getInventory().getItem(i).getCount();
+            player.getInventory().setItem(i,ItemStack.EMPTY);
+        }
+        if (total!=expected) throw new AssertionError("Repair payout "+total);
+        player.inventoryMenu.broadcastChanges();
+        System.out.println("TH-26 correct payout "+total);
+    }
+    public static void demo(ServerPlayer player,BlockPos src,BlockPos dest) {
+        var level=player.level();
+        var origin=(DriveBay)level.getBlockEntity(src);
+        level.setBlockAndUpdate(dest,origin.getBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.WEST)
+            .setValue(ComputerBlock.LIT,false));
+        var copy=(DriveBay)level.getBlockEntity(dest);
+        copy.rig=Rig.load(origin.rig.contents());
+        copy.setRgb(18);
+        if (!ComputerBlock.setPower(level,dest,true)) throw new AssertionError("RGB demo");
+    }
+    public static void switchOff(ServerPlayer player,BlockPos dest) {
+        if (!ComputerBlock.setPower(player.level(),dest,false)) throw new AssertionError("RGB off");
+    }
+    public static void lights(ServerPlayer player,BlockPos pos) {
+        var bay=(DriveBay)player.level().getBlockEntity(pos);
+        if (bay.rig.watts()!=750 || bay.rig.supply().isEmpty()) throw new AssertionError("PSU lost");
+        bay.setRgb(46);
+        bay.setRgb(72);
+        if (bay.rgb()!=46) throw new AssertionError("RGB");
+        var registries=player.level().registryAccess();
+        var copy=(DriveBay)net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos,bay.getBlockState(),
+            bay.saveWithFullMetadata(registries),registries);
+        if (copy==null || copy.rgb()!=46 || copy.rig.watts()!=750) throw new AssertionError("World save");
+        if (!ComputerBlock.setPower(player.level(),pos,true)) throw new AssertionError("Power on");
+        System.out.println("TH-10 RGB and PSU survived block entity save/load");
+    }
     public static void checkSsd(ServerPlayer player,BlockPos pos) {
         var level=player.level();
         var bay=(DriveBay)level.getBlockEntity(pos);

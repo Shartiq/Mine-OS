@@ -5,15 +5,16 @@ import net.minecraft.world.item.ItemStack;
 // Transient installation shared by the 3D preview and the authoritative bench.
 // The real inventory and Rig change only when the last fastening succeeds.
 public enum Fitting {
-    BOARD, SOCKET, MEMORY, COOLER, GPU, M2, CASE_FAN, DOTS;
+    PSU, BOARD, SOCKET, MEMORY, COOLER, GPU, M2, CASE_FAN, DOTS;
     public static Fitting of(ItemStack stack,int mount) {
+        if (Workshop.watts(stack)>0) return PSU;
         if (Fan.model(stack)>0) return mount==Fan.CPU?COOLER:CASE_FAN;
         if (Rig.isSsd(stack)) return M2;
         var part=PcPart.of(stack.getItem());
         if (part==null) return null;
         return part.board()?BOARD:part.cpu()?SOCKET:part.ram()?MEMORY:part.gpu()?GPU:null;
     }
-    public boolean screws() { return this==BOARD || this==COOLER || this==CASE_FAN; }
+    public boolean screws() { return this==PSU || this==BOARD || this==COOLER || this==CASE_FAN; }
     public int total() { return this==GPU?9:screws()?12:this==SOCKET?4:5; }
     public int progress(int state) {
         if (this==M2) return state;

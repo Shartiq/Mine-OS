@@ -360,10 +360,17 @@ public class Hardware extends HorizontalDirectionalBlock {
             if (kind==Kind.TOWER) {
                 if (!(level.getBlockEntity(pos) instanceof DriveBay bay) || !bay.rig.ready()) {
                     if (state.getValue(LIT)) level.setBlockAndUpdate(pos,state.setValue(LIT,false).setValue(VIEW,0));
-                    user.sendSystemMessage(Component.translatable("gui.pixelpc.pc.bench"),true);
+                    if (level.getBlockEntity(pos) instanceof DriveBay tray) Workshop.report(user,tray.rig.post(false),tray.rig);
+                    else user.sendSystemMessage(Component.translatable("gui.pixelpc.pc.bench"),true);
                     return InteractionResult.SUCCESS;
                 }
-                if (!ComputerBlock.setPower(level,pos,!state.getValue(LIT)) && bay.cooling.locked())
+                if (!state.getValue(LIT) && !bay.rig.post(false).isEmpty()) {
+                    Workshop.report(user,bay.rig.post(false),bay.rig);
+                    return InteractionResult.SUCCESS;
+                }
+                boolean switched=ComputerBlock.setPower(level,pos,!state.getValue(LIT));
+                if (switched && !state.getValue(LIT)) Workshop.beep(user,"");
+                if (!switched && bay.cooling.locked())
                     user.sendSystemMessage(Component.translatable("gui.pixelpc.bios.cool",bay.cooling.peak()),true);
             } else if (user.isShiftKeyDown() && user.getMainHandItem().isEmpty()
                     && (state.getValue(DOCKED)!=Grade.NONE || state.getValue(CAMERA) || state.getValue(PAD) || state.getValue(MOUSE)!=Grade.NONE)) {

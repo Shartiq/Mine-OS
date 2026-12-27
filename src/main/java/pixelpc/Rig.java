@@ -29,11 +29,38 @@ public final class Rig {
     public boolean intake(int slot) { return Fan.intake(chassis(),slot,reversed); }
     // A missing board tag denotes a legacy build with automatic wiring.
     private int wiring=-1;
+    private ItemStack supply=ItemStack.EMPTY;
+    private boolean standard;
+    public ItemStack supply() { return supply; }
+    public int watts() { return supply.isEmpty()?(standard?300:750):Workshop.watts(supply); }
+    public int demand(int cpuLoad,int gpuLoad) {
+        int processor=size()>=3?part(2).size:0;
+        int base=40+processor*30+gpu()*11+memory()/4+(ssd.isEmpty()?0:6);
+        for (var fan:fans) if (!fan.isEmpty()) base+=4;
+        return base+processor*Math.clamp(cpuLoad,0,100)/4+gpu()*Math.clamp(gpuLoad,0,100)/10;
+    }
+    public String post(boolean stress) {
+        if (size()<2) return "B01";
+        if (size()<3) return "C02";
+        if (memory()==0) return "M03";
+        if (!ready()) return "V01";
+        if (!canFinish()) return "C03";
+        int missing=Cables.missing(required(),cables());
+        if (missing>=0) return Cables.fault(missing);
+        if (demand(0,0)>watts()) return "P06";
+        return stress && demand(100,100)>watts()?"P07":"";
+    }
+    ItemStack takeSupply() {
+        var old=supply;
+        supply=ItemStack.EMPTY;
+        if (!old.isEmpty()) wiring=0;
+        return old;
+    }
     public int required() { return (fanMask()&0x7fff)==0?Cables.ALL^(1<<Cables.SYS):Cables.ALL; }
     public int cables() { return wiring<0?required()*(1+(1<<Cables.REAR)):wiring; }
     public int visibleCables() { return canFinish()?cables():0; }
     public boolean wired() { return (cables()&required())==required(); }
-    void startWiring() { wiring=0; }
+    void startWiring() { standard=true; wiring=0; }
     boolean connect(int plug,int socket,int mode) {
         if (!canFinish()) return false;
         int next=Cables.change(cables(),required(),plug,socket,mode);
@@ -87,6 +114,7 @@ public final class Rig {
     public int size() { return slots.size(); }
     public boolean fits(ItemStack item) {
         if (item.isEmpty()) return false;
+        if (Workshop.watts(item)>0) return size()>=2 && supply.isEmpty();
         if (isSsd(item)) return size()>=2 && ssd.isEmpty();
         if (syringe(item)) return needsPaste();
         if (Fan.model(item)>0) return fanCount()>0;
@@ -154,6 +182,12 @@ public final class Rig {
     }
     public String insert(ItemStack stack) {
         if (stack.isEmpty()) return hint();
+        if (Workshop.watts(stack)>0) {
+            if (!fits(stack)) return "changed";
+            supply=stack.copyWithCount(1);
+            wiring=0;
+            return "";
+        }
         if (isSsd(stack)) {
             if (size()<2 || !ssd.isEmpty()) return "changed";
             ssd=stack.copyWithCount(1);
@@ -177,6 +211,8 @@ public final class Rig {
                 if (!trial.restore(parts,5) || !trial.ready()) return "invalid";
                 slots.addAll(trial.slots);
                 wiring=trial.wiring;
+                standard=trial.standard;
+                supply=trial.supply;
                 reversed=trial.reversed;
                 paste=trial.paste;
                 ssd=trial.ssd;
@@ -199,17 +235,18 @@ public final class Rig {
         return "";
     }
     ItemStack undo() {
+        if (size()==2 && !supply.isEmpty()) return takeSupply();
         if (size()==2 && !ssd.isEmpty()) return takeSsd();
         if (slots.size()==3 && !fans[Fan.CPU].isEmpty()) return swapFan(Fan.CPU,ItemStack.EMPTY);
         if (slots.size()==1) for (int i=fanCount()-1;i>=0;i--)
             if (!fans[i].isEmpty()) return swapFan(i,ItemStack.EMPTY);
         if (ready()) unplug(Cables.GPU);
-        if (size()==2) wiring=-1;
+        if (size()==2) { wiring=-1; standard=false; }
         if (size()==3) paste=0;
         return empty()?ItemStack.EMPTY:slots.removeLast();
     }
     ItemStack finish() {
-        if (!canFinish() || !wired()) return ItemStack.EMPTY;
+        if (!post(false).isEmpty()) return ItemStack.EMPTY;
         var tower=slots.getFirst().copy();
         tower.set(DataComponents.CONTAINER,pack(1));
         var lines=new ArrayList<Component>();
@@ -221,6 +258,9 @@ public final class Rig {
         if (dryCooler()) lines.add(Component.translatable("gui.pixelpc.bios.noPaste"));
         if (!ssd.isEmpty()) lines.add(Component.literal("M.2  ").append(ssd.getHoverName()));
         ssd=ItemStack.EMPTY;
+        lines.add(Component.literal("PSU  "+watts()+" W"));
+        supply=ItemStack.EMPTY;
+        standard=false;
         tower.set(DataComponents.LORE,new ItemLore(lines));
         paste=0;
         wiring=-1;
@@ -235,7 +275,7 @@ public final class Rig {
         if (size()>=2 && wiring>=0) {
             var board=items.get(1-start).copy();
             net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,board,
-                tag->tag.putInt("pixelpc_wiring",wiring));
+                tag->{ tag.putInt("pixelpc_wiring",wiring); tag.putBoolean("pixelpc_standard",standard); });
             items.set(1-start,board);
         }
         // Only the serialized CPU copy carries this flag. Legacy installed coolers
@@ -246,7 +286,7 @@ public final class Rig {
                 tag->tag.putInt("pixelpc_dots",paste));
             items.set(2-start,cpu);
         }
-        if (fanMask()!=0 || !ssd.isEmpty()) {
+        if (fanMask()!=0 || !ssd.isEmpty() || !supply.isEmpty()) {
             while (items.size()<6-start) items.add(ItemStack.EMPTY);
             for (int i=0;i<fans.length;i++) {
                 var fan=fans[i];
@@ -257,7 +297,8 @@ public final class Rig {
                 }
                 items.add(fan);
             }
-            if (!ssd.isEmpty()) items.add(ssd);
+            if (!ssd.isEmpty() || !supply.isEmpty()) items.add(ssd);
+            if (!supply.isEmpty()) items.add(supply);
         }
         return ItemContainerContents.fromItems(items);
     }
@@ -270,13 +311,14 @@ public final class Rig {
             if (stack.isEmpty()) { if (slot<0) gap=true; continue; }
             if (stack.getCount()!=1) return false;
             if (slot<0) {
-                if (gap || isSsd(stack) || stack.has(DataComponents.CONTAINER) || !insert(stack).isEmpty()) return false;
+                if (gap || Workshop.watts(stack)>0 || isSsd(stack) || stack.has(DataComponents.CONTAINER) || !insert(stack).isEmpty()) return false;
                 if (size()==2 && stack.has(DataComponents.CUSTOM_DATA)) {
                     var data=stack.get(DataComponents.CUSTOM_DATA).copyTag();
                     if (data.contains("pixelpc_wiring")) {
+                        standard=data.getBooleanOr("pixelpc_standard",false);
                         wiring=data.getIntOr("pixelpc_wiring",0)&((1<<(3*Cables.COUNT))-1);
                         net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,slots.get(1),
-                            tag->tag.remove("pixelpc_wiring"));
+                            tag->{tag.remove("pixelpc_wiring");tag.remove("pixelpc_standard");});
                     }
                 }
                 if (size()==3 && stack.has(DataComponents.CUSTOM_DATA)) {
@@ -288,6 +330,9 @@ public final class Rig {
                     if (marked) net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,cpu,
                         data->{ data.remove("pixelpc_paste"); data.remove("pixelpc_dots"); });
                 }
+            } else if (slot==fans.length+1) {
+                if (size()<2 || Workshop.watts(stack)==0) return false;
+                supply=stack;
             } else if (slot==fans.length) {
                 if (!isSsd(stack) || !insert(stack).isEmpty()) return false;
             } else {

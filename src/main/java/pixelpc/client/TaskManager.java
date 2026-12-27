@@ -113,6 +113,13 @@ final class TaskManager {
         offset=Math.clamp(offset-(int)Math.signum(delta),0,Math.max(0,size()-PAGE));
         if (size()>0) select(Math.clamp(index(),offset,offset+PAGE-1));
     }
+    int rgb;
+    int lightClick(int x,int y) {
+        if (sensors==null || y<9 || y>=29 || x<248 || x>=378) return -1;
+        if (x<292) return rgb/6*6+(rgb+1)%6;
+        if (x<334) return rgb/24*24+(rgb+6)%24;
+        return (rgb+24)%72;
+    }
     void click(int x,int y) {
         if (x<20 || x>=404 || y<9 || y>=213 || y<29 && x>=380) { open=false; return; }
         if (y>=101 && y<181 && offset+(y-101)/16<size()) select(offset+(y-101)/16);
@@ -135,7 +142,15 @@ final class TaskManager {
         g.fill(20,9,404,29,PANEL);
         label(g,tr("tasks"),28,15,148,WHITE);
         if (sensors==null) label(g,pc.processor()+"  /  "+pc.graphics(),178,15,198,SUB);
-        else label(g,"F6  BIOS   /   "+sensors.peak()+" °C"+(session.throttled?"  !":""),178,15,198,session.throttled?0xffff746a:SUB);
+        else {
+            label(g,"F6  "+sensors.peak()+" °C",169,15,74,session.throttled?0xffff746a:SUB);
+            for (int i=0;i<3;i++) {
+                int x=248+43*i;
+                g.fill(x,11,x+41,27,0xff122139);
+                String value=i==0?"RGB":i==1?(rgb/6%4*100/3)+"%":new String[]{"FIX","PULSE","WAVE"}[rgb/24];
+                label(g,value,x+4,15,37,i==0?AssemblyRenderer.ledColor(rgb%6+18,0):WHITE);
+            }
+        }
         label(g,"×",387,15,12,WHITE);
         for (int i=0;i<3;i++) {
             int x=28+i*124;

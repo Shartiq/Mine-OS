@@ -53,6 +53,7 @@ public final class PixelPC implements ModInitializer {
             var key=ResourceKey.create(Registries.ITEM,Identifier.fromNamespaceAndPath("pixelpc",fan.name()));
             fan.item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
         }
+        Workshop.register();
         register("atm",AtmBlock::new);
         TvDisplay.register(register("television",TelevisionBlock::new));
         register("speaker",AccessoryBlock.Speaker::new);
@@ -110,6 +111,7 @@ public final class PixelPC implements ModInitializer {
                     "mouse_basic","mouse_pro","mouse","desk_mat","tower_basic","tower","tower_pro","assembly_bench"))
                 output.accept(tabItem(name));
             for (var fan:Fan.values()) output.accept(fan.item);
+            for (var item:Workshop.stock) if (item.visible()) output.accept(item);
             output.accept(paste);
             for (var model:PhoneModel.values()) output.accept(tabItem(model.id()));
             for (var part:PcPart.values()) output.accept(tabItem(part.name()));

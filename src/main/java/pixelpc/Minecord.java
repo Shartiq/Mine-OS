@@ -258,6 +258,7 @@ public final class Minecord {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { LiveTv.disconnect(handler.player); close(handler.player); broadcasts.remove(handler.player); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             LiveTv.tick();
+            if (server.getTickCount()%5==0) Workshop.pulse();
             if (identities!=null && server.getTickCount()%10==0)
                 identities.pokerTick().exceptionally(error->{
                     LOG.log(System.Logger.Level.WARNING,"Poker table update failed",error);
@@ -365,6 +366,7 @@ public final class Minecord {
             if (tower) {
                 if (coldBoot) reply(user,"postBoard",session.token.toString(),Integer.toString(bay.rig.boardTier()));
                 bay.cooling.updateWear(session.level.getGameTime());
+                reply(user,"rgb",session.token.toString(),Integer.toString(bay.rgb()));
                 reply(user,"sensors",session.token.toString(),bay.cooling.wire(bay.rig.fanMask(),0,bay.rig.dryCooler()));
                 session.level.scheduleTick(bay.getBlockPos(),bay.getBlockState().getBlock(),20);
             }
@@ -671,6 +673,12 @@ public final class Minecord {
         }
         var cooling=bay.cooling;
         int mask=bay.rig.fanMask();
+        var activeLoad=seconds>0?TowerCooling.Load.FULL:load;
+        if (bay.rig.demand(activeLoad.cpu(),activeLoad.gpu())>bay.rig.watts()) {
+            for (var player:viewers) Workshop.report(player,"P07",bay.rig);
+            ComputerBlock.setPower(level,bay.getBlockPos(),false);
+            return false;
+        }
         cooling.sample(bay.specs(),mask,seconds>0?TowerCooling.Load.FULL:load,now,bay.rig.coverage(),bay.rig.chassis(),bay.rig.reversed(),bay.rig.cables());
         bay.syncFans();
         bay.setChanged();
@@ -879,6 +887,12 @@ public final class Minecord {
                 s.sampledAt=now;
             } else {
                 String value=cmd.value();
+                if (value.matches("rgb[0-9]{1,2}")) {
+                    s.machine.setRgb(Integer.parseInt(value.substring(3)));
+                    for (var peer:sessions.entrySet()) if (peer.getValue().machine==s.machine)
+                        reply(peer.getKey(),"rgb",peer.getValue().token.toString(),Integer.toString(s.machine.rgb()));
+                    return;
+                }
                 if (value.equals("test")) s.testUntil=now+1200;
                 else if (value.equals("stop")) {
                     for (var other:sessions.values()) if (other.machine==s.machine) other.testUntil=0;

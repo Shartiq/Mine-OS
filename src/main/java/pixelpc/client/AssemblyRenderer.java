@@ -106,7 +106,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         pose.popPose();
         for (int i=0;i<9;i++) if ((frame.paste & (1<<i))!=0) {
             pastePose(pose,frame.chassis,i);
-            decal(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(PASTE)),0xf000f0);
+            decal(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(PASTE)),0xf000f0,-1);
             pose.popPose();
         }
         if (frame.panel>=0) {
@@ -160,15 +160,25 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         pose.translate((ThermalPaste.x(point)-18)*.004f,(18-ThermalPaste.y(point))*.004f,0);
         pose.scale(.036f,.036f,.036f);
     }
-    private static void decal(PoseStack.Pose pose,VertexConsumer out,int light) {
+    private static final Identifier RING=texture("led_ring");
+    private static final int[] COLORS={0x53dfff,0xae73ff,0xff537f,0xffac36,0x52ff9b,0xffffff};
+    static int ledColor(int rgb,float time) {
+        float intensity=rgb/6%4/3f;
+        if (intensity==0) return 0;
+        if (rgb/24==1) intensity*=.65f+.35f*(float)Math.sin(time*.13);
+        int color=COLORS[rgb%6];
+        if (rgb/24==2) color=net.minecraft.util.Mth.hsvToRgb((time/120+rgb%6/6f)%1,.8f,1);
+        return 0xff000000|((int)((color>>16&255)*intensity)<<16)|((int)((color>>8&255)*intensity)<<8)|(int)((color&255)*intensity);
+    }
+    private static void decal(PoseStack.Pose pose,VertexConsumer out,int light,int color) {
         for (int i=0;i<4;i++) {
             float u=i==1 || i==2?1:0,v=i<2?1:0;
-            out.addVertex(pose,u-.5f,.5f-v,0).setColor(-1).setUv(u,v)
+            out.addVertex(pose,u-.5f,.5f-v,0).setColor(color).setUv(u,v)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose,0,0,1);
         }
     }
     private static void submitDecal(PoseStack pose,SubmitNodeCollector sink,Identifier texture,int light) {
-        sink.submitCustomGeometry(pose,RenderTypes.entityCutout(texture),(p,out)->decal(p,out,light));
+        sink.submitCustomGeometry(pose,RenderTypes.entityCutout(texture),(p,out)->decal(p,out,light,-1));
     }
 
     // The first six sockets contain fans, followed by the board and two DIMMs.
@@ -237,7 +247,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
     }
     static final class Fans extends BlockEntityRenderState {
         Mesh[] installed=new Mesh[PARTS];
-        int chassis,rotation,bits,cables;
+        int chassis,rotation,bits,cables,led;
         boolean bench;
         int paste;
         int dust;
@@ -277,6 +287,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 case EAST -> -90; case WEST -> 90; case SOUTH -> 180; default -> 0;
             };
             boolean on=!out.bench && block.getValue(BlockStateProperties.LIT);
+            out.led=on?ledColor(bay.rgb(),bay.getLevel().getGameTime()%12000+dt):0;
             out.angle=on?bay.spin(false,dt):0;
             out.cpuAngle=on?bay.spin(true,dt):0;
             double distanceSq=camera.distanceToSqr(Vec3.atCenterOf(bay.getBlockPos()));
@@ -343,6 +354,17 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 pose.pushPose();
                 position(pose,s.chassis,i,s.bits);
                 submitPart(pose,sink,mesh.frame,s.lightCoords);
+                if (i<=Fan.CPU && s.led!=0) {
+                    int tint=s.led;
+                    for (int side=0;side<2;side++) {
+                        pose.pushPose();
+                        if (side==1) pose.mulPose(Axis.YP.rotationDegrees(180));
+                        pose.translate(0,0,.098f);
+                        pose.scale(.75f,.75f,1);
+                        sink.submitCustomGeometry(pose,RenderTypes.entityCutout(RING),(p,out)->decal(p,out,0xf000f0,tint));
+                        pose.popPose();
+                    }
+                }
                 if (i<=Fan.CPU && s.dust>0) {
                     for (int side=0;side<2;side++) {
                         pose.pushPose();

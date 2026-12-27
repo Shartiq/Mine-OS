@@ -1,5 +1,5 @@
 # Run after ./build.ps1. Starts Minecraft hidden, takes Steamine screenshots and exits.
-# The window is never shown (see PreviewWindowMixin), sound is off except for the low-volume BIOS sound check and a separate game folder is used.
+# The window is never shown (see PreviewWindowMixin), sound is off except for the low-volume BIOS check and optional bench WAV export and a separate game folder is used.
 #   ./src/test/preview.ps1 -Minecraft D:\path\to\.minecraft
 # Screenshots: build/preview/*.png, list and errors: build/preview/done.txt, log: build/preview/game.log
 param(
@@ -10,6 +10,7 @@ param(
     [string]$Language = 'ru_ru',
     [switch]$Assembly,
     [switch]$AssemblyWorld,
+    [switch]$BenchAudio,
     [switch]$DryCooler,
     [switch]$QuickAssembly,
     [switch]$Performance,
@@ -23,6 +24,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($Peripherals -or $Monitors -or $Bios -or $Classic) { $Performance=$true }
+$oldDrivers=$env:ALSOFT_DRIVERS
+$oldConf=$env:ALSOFT_CONF
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
     $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
@@ -71,7 +74,13 @@ try {
     Get-ChildItem (Join-Path $game 'mods') -Filter *.jar | Remove-Item
     Copy-Item $jar (Join-Path $game 'mods')
     Copy-Item .tools/api.jar (Join-Path $game 'mods/fabric-api.jar')
-    @("lang:$Language",$(if ($Bios) {"soundCategory_master:0.08"} else {"soundCategory_master:0.0"}),'inactivityFpsLimit:minimized','maxFps:60','pauseOnLostFocus:false','onboardAccessibility:false','narrator:0',
+    if ($BenchAudio) {
+        if (!$AssemblyWorld) { throw 'BenchAudio requires AssemblyWorld' }
+        $env:ALSOFT_DRIVERS='wave'
+        $env:ALSOFT_CONF=Join-Path $game 'alsoft.ini'
+        @('[wave]','file=bench.wav') | Set-Content $env:ALSOFT_CONF -Encoding ascii
+    }
+    @("lang:$Language",'soundCategory_music:0.0',$(if ($Bios -or $BenchAudio) {"soundCategory_master:0.08"} else {"soundCategory_master:0.0"}),'inactivityFpsLimit:minimized','maxFps:60','pauseOnLostFocus:false','onboardAccessibility:false','narrator:0',
       'guiScale:0','tutorialStep:none','skipMultiplayerWarning:true','joinedFirstServer:true') |
         Set-Content (Join-Path $game 'options.txt') -Encoding ascii
     Remove-Item (Join-Path $Out '*.png'),(Join-Path $Out 'done.txt') -ErrorAction SilentlyContinue
@@ -118,5 +127,9 @@ try {
     Get-Content (Join-Path $Out 'done.txt')
     Write-Output "Screenshots: $Out"
 } finally {
+    if ($BenchAudio) {
+        $env:ALSOFT_DRIVERS=$oldDrivers
+        $env:ALSOFT_CONF=$oldConf
+    }
     Pop-Location
 }

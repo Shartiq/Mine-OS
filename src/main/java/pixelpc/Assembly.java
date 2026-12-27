@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class Assembly {
     private Assembly() {}
-    public static final int UNDO=-1, FINISH=-2, REMOVE=-3, SYNC=-4, REMOVE_SSD=-5, CABLE=-6, BRUSH=-7;
+    public static final int UNDO=-1, FINISH=-2, REMOVE=-3, SYNC=-4, REMOVE_SSD=-5, CABLE=-6, BRUSH=-7, REMOVE_PSU=-8, ORDER=-9;
     public record View(BlockPos pos,UUID revision,ItemContainerContents contents,String status) implements CustomPacketPayload {
         public static final Type<View> TYPE=new Type<>(Identifier.fromNamespaceAndPath("pixelpc","assembly_view"));
         static final StreamCodec<RegistryFriendlyByteBuf,View> CODEC=StreamCodec.composite(
@@ -91,6 +91,7 @@ public final class Assembly {
         if (action.slot==SYNC) return;
         var rig=bay.rig;
         ItemStack back=ItemStack.EMPTY;
+        String result="";
         var inv=user.getInventory();
         if (action.slot>=0 && action.slot<36) {
             var held=inv.getItem(action.slot);
@@ -142,6 +143,9 @@ public final class Assembly {
             if (Rig.isSsd(held)) held.shrink(1);
             else if (!syringe) held.consume(1,user);
             inv.setChanged();
+        } else if (action.slot==ORDER) {
+            pending.remove(user);
+            result="order."+ServiceOrders.act(user,bay,action.mount);
         } else if (action.slot==BRUSH) {
             pending.remove(user);
             if (!rig.brush(action.mount)) { send(user,bay,"changed"); return; }
@@ -152,6 +156,7 @@ public final class Assembly {
             }
         } else {
             if (action.slot==UNDO) back=rig.undo();
+            else if (action.slot==REMOVE_PSU) back=rig.takeSupply();
             else if (action.slot==REMOVE_SSD) back=rig.takeSsd();
             else if (action.slot==FINISH) back=rig.finish();
             else if (action.slot==REMOVE && rig.mountAvailable(action.mount))
@@ -169,6 +174,6 @@ public final class Assembly {
         level.setBlockAndUpdate(pos,bay.visualState());
         level.sendBlockUpdated(pos,bay.getBlockState(),bay.getBlockState(),2);
         level.playSound(action.slot==CABLE || action.slot==BRUSH?user:null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,0.55F,0.8F+rig.stage()*0.09F);
-        send(user,bay,action.slot==FINISH?"done":"");
+        send(user,bay,action.slot==FINISH?"done":result);
     }
 }

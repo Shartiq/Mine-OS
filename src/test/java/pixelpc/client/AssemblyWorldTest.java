@@ -47,7 +47,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
         });
     }
-    private int fitting,elapsed;
+    private int fitting,elapsed,deskStep,orderStep,lightStep;
     private boolean cancelled;
     private void click(AssemblyScreen screen,int x,int y) {
         var e=mouse(screen,x,y);
@@ -202,7 +202,10 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             server.execute(()->{
                 var player=server.getPlayerList().getPlayer(id);
                 var level=player.level();
+                // A slime can kill a stationary survival player during the long cable checks.
+                server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL,true);
                 level.setBlockAndUpdate(bench,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("pixelpc","assembly_bench")).defaultBlockState());
+                ServiceWorld.workshop(player,bench,!QUICK);
                 if (!DRY) player.getInventory().setItem(19,AssemblyScreen.item("ssd_256"));
                 for (int i=0;i<KIT.length-(DRY && !QUICK?1:0);i++) player.getInventory().setItem(9+i,AssemblyScreen.item(KIT[i]));
                 player.inventoryMenu.broadcastChanges();
@@ -218,7 +221,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             fit(mc,screen);
             return;
         }
-        if (++ticks>900) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
+        if (++ticks>1600) throw new AssertionError("Assembly timed out at step "+step+" screen "+mc.screen);
         if (step==10 && ticks%9==4 && mc.screen instanceof AssemblyScreen s) {
             shot(mc,"mounts");
             s.mouseReleased(mouse(s,405,238));
@@ -241,6 +244,26 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(bench),Direction.UP,bench,false));
         } else if (step<=13) {
             if (!(mc.screen instanceof AssemblyScreen s)) return;
+            if (step==1 && QUICK && orderStep<12) {
+                int order=orderStep++;
+                if (order==0) click(s,162,42);
+                if (order==1) { shot(mc,"orders"); click(s,247,DRY?125:85); }
+                if (order==3) click(s,315,235);
+                if (order==7) {
+                    shot(mc,"client-post");
+                    int id=0;
+                    while (id<Cables.COUNT && !Cables.fault(id).equals(s.fault())) id++;
+                    if (id==Cables.COUNT) throw new AssertionError("No ticket "+s.fault());
+                    click(s,179+id%4*79,177+id/4*26);
+                }
+                if (order==9) {
+                    shot(mc,"reward");
+                    var host=mc.getSingleplayerServer();
+                    host.submit(()->ServiceWorld.payout(host.getPlayerList().getPlayer(mc.player.getUUID()),DRY?3:1)).join();
+                    click(s,420,261);
+                }
+                return;
+            }
             if (step==1) {
                 shot(mc,"empty");
                 click(s,230,14);
@@ -386,7 +409,18 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 s.mouseReleased(mouse(s,319,70));
                 s.mouseScrolled(s.width*2/3,s.height/2,0,1);
             } else if (step==11) {
-                shot(mc,"rotated");
+                int d=deskStep++;
+                if (d==0) { shot(mc,"rotated"); click(s,360,44); }
+                if (d==1) click(s,320,232);
+                if (d==5) {
+                    if (!s.fault().equals("P01")) throw new AssertionError("Monitor "+s.fault());
+                    shot(mc,"post-unwired");
+                    click(s,66,208);
+                }
+                if (!QUICK && d>=7 && d<=10) for (int turn=0;turn<3;turn++) click(s,319+(d%2==1?-89:89),127+(d<9?-52:52));
+                if (d==7) shot(mc,"psu");
+                if (d<12) return;
+                if (s.rig.watts()!=750) throw new AssertionError("PSU not installed "+s.rig.watts());
             } else if (step==12 && QUICK) {
                 int n=wireStep++;
                 if (n==0) click(s,416,259);
@@ -437,9 +471,16 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                         click(s,409,265);
                     }
                     case 22 -> shot(mc,"wired-tower");
-                    case 23 -> click(s,416,259);
+                    case 23 -> click(s,360,44);
+                    case 24 -> click(s,320,232);
+                    case 28 -> {
+                        if (!s.fault().isEmpty()) throw new AssertionError("POST "+s.fault());
+                        shot(mc,"post-ok");
+                    }
+                    case 29 -> click(s,420,261);
+                    case 30 -> click(s,416,259);
                 }
-                if (n<23) return;
+                if (n<30) return;
             } else {
                 if (!s.rig.empty()) throw new AssertionError("Bench still occupied");
                 s.onClose();
@@ -500,6 +541,8 @@ public final class AssemblyWorldTest implements ClientModInitializer {
             if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=(136 | 5<<15)
                     || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22 | (QUICK?0:2<<Rig.FLOW_SHIFT)))
                 throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
+            var host=mc.getSingleplayerServer();
+            host.submit(()->ServiceWorld.lights(host.getPlayerList().getPlayer(mc.player.getUUID()),site)).join();
             if (!DRY) {
                 var server=mc.getSingleplayerServer();
                 server.submit(()->ServiceWorld.checkSsd(server.getPlayerList().getPlayer(mc.player.getUUID()),site)).join();
@@ -515,6 +558,16 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         } else if (step<=29) {
             var server=mc.getSingleplayerServer();
             var id=mc.player.getUUID();
+            if (step==17) {
+                if (!(mc.level.getBlockEntity(site) instanceof DriveBay installed) || installed.rgb()!=46)
+                    throw new AssertionError("Client RGB sync");
+                var lit=mc.player.blockPosition().offset(0,1,2);
+                if (lightStep==0) server.submit(()->ServiceWorld.demo(server.getPlayerList().getPlayer(id),site,lit)).join();
+                if (lightStep==4) shot(mc,"rgb-front");
+                if (lightStep==5) server.submit(()->ServiceWorld.switchOff(server.getPlayerList().getPlayer(id),lit)).join();
+                if (lightStep==8) shot(mc,"rgb-off");
+                if (lightStep++<9) return;
+            }
             if (servicePos==null) servicePos=mc.player.blockPosition().offset(0,1,2);
             var center=servicePos;
             if (step>17) {
