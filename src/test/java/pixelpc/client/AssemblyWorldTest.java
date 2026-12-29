@@ -41,13 +41,27 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         float scale=Math.min(s.width/500f,s.height/288f);
         return new MouseButtonEvent(s.width/2f+(x-246)*scale,s.height/2f+(y-140)*scale,new MouseButtonInfo(0,0));
     }
+    // Move only the test client's virtual pointer, leaving the desktop cursor alone.
+    private static void hover(Minecraft mc,AssemblyScreen s,int x,int y) {
+        var pos=mouse(s,x,y);
+        var handler=mc.mouseHandler;
+        var window=mc.getWindow();
+        try {
+            var px=handler.getClass().getDeclaredField("xpos");
+            var py=handler.getClass().getDeclaredField("ypos");
+            px.setAccessible(true);
+            py.setAccessible(true);
+            px.setDouble(handler,pos.x()/handler.getScaledXPos(window,1));
+            py.setDouble(handler,pos.y()/handler.getScaledYPos(window,1));
+        } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+    }
     private void shot(Minecraft mc,String name) {
         Screenshot.takeScreenshot(mc.getMainRenderTarget(),img->{
             try(img) { img.writeToFile(out.resolve(name+".png")); }
             catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
         });
     }
-    private int fitting,elapsed,deskStep,orderStep,lightStep;
+    private int fitting,elapsed,deskStep,orderStep,lightStep,normalFov;
     private boolean cancelled;
     private void click(AssemblyScreen screen,int x,int y) {
         var e=mouse(screen,x,y);
@@ -465,11 +479,13 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                             click(s,55,67+27*i);
                             click(s,319+Math.round((10-CableMesh.z(2,i))*20),127+Math.round((9-CableMesh.y(2,i))*20));
                         } else wire(s,i,i);
+                        if (n==9) hover(mc,s,55,121);
                     }
                     case 10 -> {
                         if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=45) throw new AssertionError("Loose cables "+s.rig.cables());
                         expectFault(s,"");
                         shot(mc,"loose");
+                        hover(mc,s,0,0);
                         click(s,249,59);
                     }
                     case 11 -> {
@@ -490,11 +506,15 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                         click(s,363,107);
                     }
                     case 15,16,17 -> wire(s,n-14,n-14);
-                    case 18,19,20 -> click(s,120,67+(n-14)*27);
+                    case 18,19,20 -> {
+                        click(s,120,67+(n-14)*27);
+                        if (n==20) hover(mc,s,55,121);
+                    }
                     case 21 -> {
                         if (!s.rig.wired() || Cables.obstruction(s.rig.cables())!=0) throw new AssertionError("Ties");
                         expectFault(s,"");
                         shot(mc,"managed");
+                        hover(mc,s,0,0);
                         click(s,409,265);
                     }
                     case 22 -> shot(mc,"wired-tower");
@@ -593,6 +613,10 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 if (lightStep==4) shot(mc,"rgb-front");
                 if (lightStep==5) server.submit(()->ServiceWorld.switchOff(server.getPlayerList().getPlayer(id),lit)).join();
                 if (lightStep==8) shot(mc,"rgb-off");
+                if (lightStep==9) {
+                    normalFov=mc.options.fov().get();
+                    mc.options.fov().set(35);
+                }
                 if (lightStep>=9 && lightStep<25) {
                     int view=(lightStep-9)/4;
                     boolean rear=view>=2,back=view%2==1;
@@ -604,7 +628,14 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                         shot(mc,(rear?"rear":"front")+(back?"-wall":"-window"));
                     }
                 }
-                if (lightStep++<25) return;
+                if (lightStep==25) mc.options.fov().set(normalFov);
+                if (lightStep==25) server.submit(()->{
+                    var player=server.getPlayerList().getPlayer(id);
+                    ServiceWorld.demo(player,site,lit.west());
+                    ServiceWorld.demo(player,site,lit.east());
+                }).join();
+                if (lightStep==29) shot(mc,"angled");
+                if (lightStep++<30) return;
             }
             if (servicePos==null) servicePos=mc.player.blockPosition().offset(0,1,2);
             var center=servicePos;

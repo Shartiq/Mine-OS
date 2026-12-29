@@ -1258,7 +1258,9 @@ class AssemblyScreen extends Screen {
             g.fill(6,33,96,51,autoWire?LINE:AMBER);
             centered(g,autoWire?ui("cancel"):ui("autoWire"),6,38,90,autoWire?INK:BG);
         } else caption(g,ui("cables"),9,39,84,.85f,INK,true,false);
-        int guide=plug>=0?plug:missing;
+        int row=hit(x,y,6,55,133,189)?(y-55)/27:-1;
+        int trace=plug<0 && !autoWire && row>=0 && Cables.has(mask,row) && Cables.has(required,row)?row:-1;
+        int guide=plug>=0?plug:trace>=0?trace:missing;
         caption(g,Integer.bitCount(mask&required)+" / "+Integer.bitCount(required),97,39,40,.76f,AMBER,true,true);
         for (int i=0;i<Cables.COUNT;i++) {
             int top=55+27*i,color=CableMesh.COLOR[i];
@@ -1279,6 +1281,10 @@ class AssemblyScreen extends Screen {
             } else {
                 g.fill(110,top+8,126,top+16,color);
                 for (int p=0;p<3;p++) g.fill(126,top+8+3*p,132,top+10+3*p,INK);
+            }
+            if (trace>=0) {
+                if (trace==i) outline(g,6,top,133,24,color);
+                continue;
             }
             int px=portX(i),py=portY(i);
             if (snapSocket==i) {
@@ -1304,7 +1310,8 @@ class AssemblyScreen extends Screen {
             caption(g,CableMesh.NAME[i],px-20,py-4,46,.73f,connected?color:INK,false,false);
             if (plug>=0 && i!=plug && i!=hover) g.fill(px-29,py-10,px+29,py+10,0x990e141b);
         }
-        if (plug>=0) {
+        if (trace>=0) traceCable(g,trace,mask);
+        else if (plug>=0) {
             int sy=67+27*plug;
             if (leadHeld) drawLead(g,plug,120,sy,x,y);
             else {
@@ -1327,7 +1334,7 @@ class AssemblyScreen extends Screen {
         }
         int blocked=Cables.obstruction(mask);
         caption(g,ui("blocked")+" "+blocked+"%",156,232,133,.7f,blocked==0?0xff80d9ae:AMBER,true,false);
-        String hint=autoWire?ui("autoWire")+" · "+ui(rear?"rearRoute":"frontRoute"):
+        String hint=trace>=0?ui(Cables.has(mask,trace+Cables.REAR)?"hiddenSpan":"frontRoute"):autoWire?ui("autoWire")+" · "+ui(rear?"rearRoute":"frontRoute"):
             wrongPort && plug>=0?ui("wrongPort")+" · "+CableMesh.NAME[plug]:
             plug>=0?ui("clickPort")+" "+CableMesh.NAME[plug]:missing>=0?cableHint(missing):"OK · "+ui("tieHelp");
         caption(g,hint,291,232,192,.68f,wrongPort?RED:guide>=0?CableMesh.COLOR[guide]:0xff80d9ae,true,false);
@@ -1341,6 +1348,38 @@ class AssemblyScreen extends Screen {
         g.fill(377,255,484,276,rig.wired()?AMBER:LINE);
         centered(g,ui("backBench"),377,261,107,rig.wired()?BG:INK);
         outline(g,0,0,W,H,LINE);
+    }
+    // Use the same side projection and 3D path as the installed cable.
+    private void traceCable(GuiGraphicsExtractor g,int i,int mask) {
+        var run=CableMesh.route(rig.chassis(),i,Cables.has(mask,i+Cables.REAR),Cables.has(mask,i+Cables.TIE),rig.visuals());
+        int color=CableMesh.COLOR[i];
+        g.fill(LEFT,TOP,W,225,0x98070d12);
+        var pts=run.points();
+        for (int k=1;k<pts.length;k++) {
+            var a=pts[k-1];
+            var b=pts[k];
+            int ax=CX+Math.round((10-a.z)*20),ay=CY+Math.round((9-a.y)*20);
+            int bx=CX+Math.round((10-b.z)*20),by=CY+Math.round((9-b.y)*20);
+            int steps=Math.max(1,Math.max(Math.abs(bx-ax),Math.abs(by-ay)));
+            boolean hidden=k-1==run.hidden();
+            for (int n=0;n<=steps;n++) {
+                if (hidden && n%9>=5) continue;
+                int u=ax+(bx-ax)*n/steps,v=ay+(by-ay)*n/steps;
+                g.fill(u-1,v-1,u+2,v+2,hidden?INK:color);
+            }
+        }
+        for (int k=0;k<pts.length;k++) {
+            boolean end=k==0 || k==pts.length-1;
+            if (!end && (run.hidden()<0 || k!=run.hidden() && k!=run.hidden()+1)) continue;
+            int u=CX+Math.round((10-pts[k].z)*20),v=CY+Math.round((9-pts[k].y)*20);
+            int radius=end?7:3;
+            g.fill(u-radius,v-radius,u+radius+1,v+radius+1,end?color:BG);
+            outline(g,u-radius,v-radius,radius*2+1,radius*2+1,INK);
+            if (end) centered(g,k==0?"1":"2",u-6,v-4,13,BG);
+        }
+        String from=i<=Cables.SATA?"PSU":ui(i==Cables.CPU?"coolerLead":i==Cables.SYS?"caseLead":"buttonLead");
+        String to=i==Cables.GPU?"GPU":i==Cables.SATA?"SATA":ui("boardLead");
+        caption(g,"1  "+from+"   →   2  "+to+"  /  "+CableMesh.NAME[i],158,211,320,.79f,color,true,false);
     }
     private void drawLead(GuiGraphicsExtractor g,int i,int x0,int y0,int x,int y) {
         int dx=x-x0,dy=y-y0,n=Math.max(1,Math.min(500,Math.max(Math.abs(dx),Math.abs(dy))));

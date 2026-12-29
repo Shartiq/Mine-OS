@@ -174,6 +174,33 @@ def mounted(name,pair):
     emit("bench_"+name,laid_flat(pair))
 
 
+def prism_cover(doc, point, display):
+    # Match the four sloping rails of the Blockbench window. Keep the lighter
+    # in-game glass material, with one quad per side and no rectangular overlay.
+    pane=next(e for e in doc["elements"] if e["name"]=="Tempered glass")
+    glass=[]
+    for face in pane["faces"].values():
+        verts=[point([x+y for x,y in zip(pane["vertices"][key],pane["origin"])]) for key in face["vertices"]]
+        if len({v[0] for v in verts})!=1:
+            continue
+        coords=[face["uv"][key] for key in face["vertices"]]
+        limits=[(min(axis),max(axis)) for axis in zip(*coords)]
+        for uv,v in zip(coords,verts):
+            glass.extend(coord/16 for coord in v)
+            glass.extend((value-lo)/(hi-lo) for value,(lo,hi) in zip(uv,limits))
+    assert len(glass)==40
+    return {"parent":"minecraft:block/block","display":display,
+            "textures":{"particle":"pixelpc:block/metal","mesh":"pixelpc:block/glass_tower_pro"},
+            "elements":[]},glass
+
+
+def prism_item():
+    # The shell and glass use separate atlas sprites and the same display pose.
+    return {"model":{"type":"minecraft:composite","models":[
+        {"type":"minecraft:model","model":"pixelpc:block/"+name}
+        for name in ("tower_pro_empty","tower_pro_panel")]}}
+
+
 def cuboids(boxes):
     obj = {"parent":"minecraft:block/block","textures":{"particle":"pixelpc:block/metal"},"elements":[]}
     for tex,lo,hi,*limit in boxes:
@@ -717,15 +744,19 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     if name=="tower_basic":
         panel=model(name,{**doc,"elements":[e for e in doc["elements"] if e["name"]=="Vented cover"]},
                     skin,point,base[0]["display"])
+    elif name=="tower_pro":
+        panel=prism_cover(doc,point,base[0]["display"])
     else:
-        low,high = (([11.0,0.75,1.74],[11.02,13.71,14.48]) if name=="tower"
-                    else ([10.69,3.74,3.02],[10.71,14.43,15.69]))
-        panel=cuboids([("glass_"+name,low,high,("east","west"))])
+        panel=cuboids([("glass_"+name,[11.0,0.75,1.74],[11.02,13.71,14.48],("east","west"))])
     doc["elements"] = [e for e in doc["elements"] if e["name"] not in covers]
     shell = model(name,doc,skin,point,base[0]["display"])
     emit(name+"_panel",panel)
     emit(name+"_empty",shell)
-    emit(name,combine(shell,panel))
+    if name=="tower_pro":
+        emit(name,shell)
+        save(assets/"items/tower_pro.json",prism_item())
+    else:
+        emit(name,combine(shell,panel))
     prefix = {"tower":"shadow_", "tower_pro":"prism_", "tower_basic":"shadow_"}[name]
     if name=="tower_pro":
         shell = combine(shell,cuboids(prism_frame))
