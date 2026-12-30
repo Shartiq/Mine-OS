@@ -178,7 +178,11 @@ final class Viewer {
                         height=h;
                     }
                     if (video==null) continue;
-                    if (!video.decode(f.data(),HostShow.HEADER,f.time(),this::add,w,h)) needKey=true;
+                    if (!video.decode(f.data(),HostShow.HEADER,f.time(),this::add,w,h)) {
+                        needKey=true;
+                        // A complete picture that fails means a lost decoder, for example after a driver reset.
+                        if (f.key()) { video.close(); video=null; }
+                    }
                 }
             }
         } catch (InterruptedException stop) { /* Closed. */ }

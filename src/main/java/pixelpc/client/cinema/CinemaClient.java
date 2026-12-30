@@ -83,7 +83,7 @@ public final class CinemaClient {
             if (old!=null && old.projector==p) { screens.remove(p.getBlockPos()); old.close(); effects.forget(p.getBlockPos()); }
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->mc.execute(this::disconnected));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->mc.execute(()->{ if (world!=null) disconnected(); }));
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc->{ closeHost(); disconnected(); });
         ClientPlayNetworking.registerGlobalReceiver(CinemaMedia.TYPE,(m,ctx)->{
             var v=viewers.get(m.stream());
@@ -285,7 +285,12 @@ public final class CinemaClient {
                 if (host.awake()) goLive(host.pos,0);
             }
         }
-        if (mc.level==null || mc.player==null) { listen(mc,null); return; }
+        if (mc.level==null || mc.player==null) {
+            // Leaving a world clears the waiting tasks of the game, the one from DISCONNECT too.
+            if (mc.level==null && world!=null) disconnected();
+            listen(mc,null);
+            return;
+        }
         if (mc.level!=world) enter(mc.level);
         var eye=mc.gameRenderer.getMainCamera().position();
         if (offer!=null && Clock.now()>offer.until) offer=null;

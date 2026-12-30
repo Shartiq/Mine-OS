@@ -474,11 +474,10 @@ public final class CinemaServer {
     }
     static void removed(ServerLevel level,BlockPos pos) {
         for (var show:List.copyOf(shows.values())) if (show.level==level && show.pos.equals(pos)) end(show,"removed");
-        projectors.stream().filter(p->p.getLevel()==level && p.getBlockPos().equals(pos)).toList().forEach(p->{
-            for (var s:p.state().speakers) lamp(level,s.pos(),false);
-            projectors.remove(p);
-        });
+        projectors.removeIf(p->p.getLevel()==level && p.getBlockPos().equals(pos));
     }
+    // The projector is about to disappear. Its speakers go dark while they are still known.
+    static void dark(ProjectorEntity p,ServerLevel level) { for (var s:p.state().speakers) lamp(level,s.pos(),false); }
 
     // Follows changes of the building: a grown, cut or removed screen, and broken speakers.
     private static void recheck(ProjectorEntity p) {
@@ -490,10 +489,11 @@ public final class CinemaServer {
             var old=s.screen;
             ScreenArea next=null;
             boolean loaded=true;
-            search:
-            for (int v=0;v<old.height();v++) for (int u=0;u<old.width();u++) {
+            // Half loaded, a wide screen looks cut. It is measured when all of its chunks are there.
+            for (int u=0;u<old.width()+15;u+=16) loaded&=level.hasChunkAt(old.cell(Math.min(u,old.width()-1),0));
+            if (!loaded) p.recheck=true;
+            else search: for (int v=0;v<old.height();v++) for (int u=0;u<old.width();u++) {
                 var cell=old.cell(u,v);
-                if (!level.hasChunkAt(cell)) { loaded=false; break search; }
                 if (ScreenBlock.panel(level.getBlockState(cell),old.facing())) { next=ScreenBlock.area(level,cell); break search; }
             }
             if (loaded && !old.equals(next)) { s.screen=next; changed=true; }
@@ -524,6 +524,13 @@ public final class CinemaServer {
         if (old!=null && old.host!=player && !agreed) { denied(player,pos,"busy"); return; }
         for (var other:shows.values()) if (other!=old && other.host==player) { denied(player,pos,"hosting"); return; }
         if (shows.size()-(old==null?0:1)>=config.maxShows) { denied(player,pos,"limit"); return; }
+        // Two projectors in one picture disturb each other. An idle one makes room.
+        for (var other:List.copyOf(projectors)) {
+            if (other==p || other.getLevel()!=p.getLevel() || !other.on() || !p.state().screen.equals(other.state().screen)) continue;
+            if (show(other)!=null) { denied(player,pos,"busy"); return; }
+            other.power(false);
+            lamps(other);
+        }
         if (old!=null) end(old,old.host==player?"restarted":"handover");
         handovers.remove(player.getUUID());
         claim(player,p);

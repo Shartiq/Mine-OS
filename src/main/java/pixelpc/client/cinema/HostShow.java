@@ -31,7 +31,8 @@ final class HostShow implements CinemaBrowser.Events {
     private volatile Phase phase=Phase.PRIVATE;
     private volatile int stream;
     private volatile PacketSender sender;
-    private final AtomicInteger pending=new AtomicInteger();
+    // Bytes on their way, counted anew for every show: late answers belong to the old one.
+    private volatile AtomicInteger pending=new AtomicInteger();
     private volatile boolean held,shared,secret,keyWanted,watched;
     private volatile long watchedUntil;
     private volatile int fps=30,streamFps=30,kbps=2500;
@@ -108,7 +109,7 @@ final class HostShow implements CinemaBrowser.Events {
         stream=id;
         tuner.limits(maxHeight,maxFps,maxKbps);
         sender=ClientPlayNetworking.getSender();
-        pending.set(0);
+        pending=new AtomicInteger();
         keyWanted=true;
         watchedUntil=Clock.now()+3000;
         phase=Phase.LIVE;
@@ -218,8 +219,9 @@ final class HostShow implements CinemaBrowser.Events {
         var out=sender;
         if (out==null || m.stream()==0 || m.stream()!=stream) return;
         int size=m.data().length+32;
-        pending.addAndGet(size);
-        out.sendPacket(m,future->pending.addAndGet(-size));
+        var count=pending;
+        count.addAndGet(size);
+        out.sendPacket(m,future->count.addAndGet(-size));
     }
 
     private void pictures(int id) {

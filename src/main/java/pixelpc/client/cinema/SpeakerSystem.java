@@ -59,6 +59,8 @@ final class SpeakerSystem {
         private volatile float level;
         // Milliseconds of sound in reserve beyond the target. They only delay the show.
         private double surplus;
+        // End of the last sound when the queue ran dry, until it is known whether something was missing.
+        private long dry=-1;
         int underruns;
 
         Stream(int target) { this.target=target; }
@@ -94,12 +96,14 @@ final class SpeakerSystem {
                     playing=false;
                     heard=Long.MIN_VALUE;
                     level=0;
-                    underruns++;
+                    dry=expected;
                 }
             }
             // After a stall the queue may hold too much. Skip to the newest part at once.
             var newest=waiting.peekLast();
             var oldest=waiting.peekFirst();
+            // Silence is not sent, so an empty queue is a fault only when the sound goes on without a gap.
+            if (dry>=0 && oldest!=null) { if (oldest.time-dry<BLOCK_MS*2) underruns++; dry=-1; }
             if (newest!=null && newest.time-oldest.time>target+700) {
                 while (oldest!=null && newest.time-oldest.time>target) { waiting.pollFirst(); oldest=waiting.peekFirst(); }
                 expected=-1;
@@ -175,7 +179,8 @@ final class SpeakerSystem {
             // Counted is what is left to play, so sound that was skipped a moment ago is not skipped twice.
             var newest=waiting.peekLast();
             double reserve=queued.size()*(double)BLOCK_MS-(offset-latency)*1000+(newest==null?0:Math.max(0,newest.time+BLOCK_MS-expected));
-            surplus=reserve-target;
+            // A slow sound device needs its own share, there is nothing to catch up below that.
+            surplus=reserve-Math.max(target,latency*1000+ahead()*BLOCK_MS);
             float pitch=(float)(1+Math.clamp(surplus/8000,-.005,.01));
             for (var v:voices.values()) v.pitch(pitch);
         }
@@ -453,7 +458,6 @@ final class SpeakerSystem {
             enter();
             for (var s:streams) { var keep=List.copyOf(s.waiting); s.delete(); s.waiting.addAll(keep); s.queued.clear(); s.playing=false; s.heard=Long.MIN_VALUE; }
             for (var s:closing) s.delete();
-            closing.clear();
             for (int b:spare) alDeleteBuffers(b);
             spare.clear();
             if (effects) { alDeleteAuxiliaryEffectSlots(slot); alDeleteEffects(effect); }
@@ -461,6 +465,8 @@ final class SpeakerSystem {
             AL.setCurrentThread(null);
             alcDestroyContext(context);
         }
+        // Also without a device, or this thread would wait for it for ever.
+        closing.clear();
         if (device!=0) alcCloseDevice(device);
         device=context=0;
     }

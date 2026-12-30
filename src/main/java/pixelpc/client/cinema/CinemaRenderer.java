@@ -52,22 +52,29 @@ final class CinemaRenderer {
         var camera=context.levelState().cameraRenderState;
         for (var s:client.screens()) {
             var area=s.area();
-            if (area==null || !s.projector.on() && s.power<=0) continue;
+            if (area==null || !s.projector.on() && s.power<=0) { s.fade(begin); continue; }
+            if (s.state().stream==0 && covered(s)) { s.fade(begin); continue; }
             var center=area.center();
             double distance=center.distanceTo(camera.pos);
-            if (distance>client.prefs().distance+area.width()) continue;
+            if (distance>client.prefs().distance+area.width()) { s.fade(begin); continue; }
             boolean front=area.inFront(camera.pos) && camera.cullFrustum.isVisible(area.bounds());
             // A picture behind the player is not even uploaded.
             if (front && s.visible) s.see();
             if (front) {
                 s.update(client,begin);
                 if (s.power>0) picture(context,s,area,camera,distance);
-            } else if (!s.projector.on()) s.update(client,begin);
+            } else s.fade(begin);
             if (s.power>0 && s.state().beam && client.prefs().beam) beam(mc,context,s,area,camera);
             else if (s.power>0) lens(context,s,area,camera);
         }
         nanos+=System.nanoTime()-begin;
         frames++;
+    }
+
+    // Another projector runs a show on the same cloth.
+    private boolean covered(Screening s) {
+        for (var o:client.screens()) if (o!=s && o.state().stream!=0 && s.area().equals(o.area())) return true;
+        return false;
     }
 
     private static void quad(VertexConsumer v,PoseStack.Pose pose,Vector3f a,Vector3f b,Vector3f c,Vector3f d,int ca,int cb,int cc,int cd,float u0,float v0,float u1,float v1,Vector3f n) {

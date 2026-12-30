@@ -53,6 +53,10 @@ public final class ProjectorEntity extends BlockEntity {
         if (getLevel() instanceof ServerLevel level) level.sendBlockUpdated(getBlockPos(),getBlockState(),getBlockState(),2);
     }
 
+    @Override public void preRemoveSideEffects(BlockPos pos,BlockState old) {
+        super.preRemoveSideEffects(pos,old);
+        if (getLevel() instanceof ServerLevel level) CinemaServer.dark(this,level);
+    }
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         out.putString("Cinema",state.encode(false));

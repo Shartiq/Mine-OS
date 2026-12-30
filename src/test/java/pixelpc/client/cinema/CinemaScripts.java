@@ -101,6 +101,7 @@ final class CinemaScripts {
             if (error!=null) t.check(false,name+" cannot be opened: "+error);
             else client.input(CinemaWorldTest.PROJECTOR,Input.open(url));
         });
+        t.step(name+" live",20,()->{ if (!host().live()) client.goLive(CinemaWorldTest.PROJECTOR,0); });
         t.step(name+" loads",ticks,()->{});
         t.step(name+" shot",5,()->{ t.log(name+": \""+host().title+"\" "+host().url+", problem \""+host().problem+"\", media "+host().hasMedia+" playing "+host().playing+" second "+host().second); t.shot("web-"+name); });
     }
@@ -112,10 +113,11 @@ final class CinemaScripts {
             "tp @a "+(p.getX()+w/2.0)+" "+p.getY()+" "+(projector.getZ()+2)+" 180 "+(-Math.min(20,h))));
         t.step("found "+name,()->{},()->room.get()!=null && room.get().area()!=null,200);
         t.step("on "+name,70,()->{ CinemaClient.set(projector,CinemaServer.AUTO,b->{}); CinemaClient.set(projector,CinemaServer.POWER,b->b.writeBoolean(true)); });
-        t.step("open "+name,60,()->client.openPage(projector,t.page("clock"),0));
+        t.step("open "+name,40,()->{ var error=client.openPage(projector,t.page("clock"),0); if (error!=null) t.check(false,name+" screen, page refused: "+error); });
+        t.step("live "+name,60,()->client.goLive(projector,0));
         t.step("picture "+name,5,()->{
             var a=room.get().area();
-            t.check(a.width()==w && a.height()==h && room.get().notice==Screening.Notice.NONE,name+" screen shows the page on "+a.width()+"x"+a.height()+" panels, picture "+host().surface.width()+"x"+host().surface.height());
+            t.check(a.width()==w && a.height()==h && room.get().notice==Screening.Notice.NONE,name+" screen shows the page on "+a.width()+"x"+a.height()+" panels, picture "+client.host().surface.width()+"x"+client.host().surface.height());
             t.shot("web-size-"+name);
         });
         t.step("speed "+name,()->{ load(); CinemaWorldTest.measure(true); mark(); },this::seconds5,160);

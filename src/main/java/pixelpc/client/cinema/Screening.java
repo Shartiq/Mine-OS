@@ -26,14 +26,19 @@ final class Screening {
     ScreenArea area() { return state().screen; }
     ScreenTexture texture() { return texture; }
 
-    // Once per rendered frame, from the world or from the window.
-    void update(CinemaClient client,long now) {
-        if (now==frame) return;
+    // Lamp, fan and beam go on when nobody looks at the cloth. False when this frame was done.
+    boolean fade(long now) {
+        if (now==frame) return false;
         float dt=frame==0?0:Math.min(.1f,(now-frame)/1e9f);
         frame=now;
         float target=projector.on()?1:0;
         // The lamp needs a moment to warm up and dies down faster.
         power=target>power?Math.min(1,power+dt/1.3f):Math.max(target,power-dt/.45f);
+        return true;
+    }
+    // Once per rendered frame, from the world or from the window.
+    void update(CinemaClient client,long now) {
+        if (!fade(now)) return;
         if (power<=0) { notice=Notice.IDLE; return; }
         var state=state();
         var host=client.hostAt(pos);
