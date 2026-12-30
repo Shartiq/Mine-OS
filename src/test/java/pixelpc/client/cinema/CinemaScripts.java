@@ -82,15 +82,34 @@ final class CinemaScripts {
     void web() {
         build();
         t.step("power",70,()->{ CinemaPrefs.INSTANCE.muted=true; CinemaClient.set(CinemaWorldTest.PROJECTOR,CinemaServer.POWER,b->b.writeBoolean(true)); });
+        // -Case youtube or -Case size runs one part.
+        String only=System.getProperty("pixelpc.cinemaCase","");
+        if (only.equals("size")) { sizes(); return; }
+        if (only.isEmpty()) {
         visit("wikipedia","https://ru.wikipedia.org/wiki/Кинотеатр",100);
         t.step("wikipedia check",1,()->t.check(host().problem.isEmpty() && host().url.contains("wikipedia.org"),"an ordinary site opens: \""+host().title+"\""));
-        visit("youtube","https://www.youtube.com/watch?v=aqz-KE-bpKQ",240);
+        }
+        visit("youtube","https://www.youtube.com/watch?v=aqz-KE-bpKQ",140);
+        // The temporary profile is asked about cookies every time. The film waits behind that window.
+        t.step("youtube refuse cookies",160,()->script("[...document.querySelectorAll('button')].find(b=>/^(Reject all|Отклонить все|Відхилити всі)/.test((b.innerText||'').trim()))?.click()"));
+        t.step("youtube shot 2",5,()->t.shot("web-youtube-film"));
         t.step("youtube measure",()->{ load(); CinemaWorldTest.measure(true); mark(); },this::seconds5,160);
         t.step("youtube check",1,()->{ t.log("with the site: "+CinemaWorldTest.speed()+", "+load()+", "+uploads()); t.check(host().hasMedia && host().playing && host().second>2,"a YouTube film plays, second "+host().second+" of "+host().length); });
+        if (!only.isEmpty()) return;
         visit("twitch","https://www.twitch.tv/directory",120);
         visit("nowhere","https://does-not-exist.invalid/",80);
         t.step("nowhere check",1,()->t.check(!host().problem.isEmpty(),"an unreachable site is reported: "+host().problem));
         t.step("close",40,client::closeHost);
+        sizes();
+    }
+    private void script(String code) {
+        try {
+            var f=HostShow.class.getDeclaredField("browser");
+            f.setAccessible(true);
+            ((CinemaBrowser)f.get(host())).script(code);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+    private void sizes() {
         size("small",3,2,new net.minecraft.core.BlockPos(80,-60,40));
         size("large",32,18,new net.minecraft.core.BlockPos(40,-60,40));
         size("wide",20,12,new net.minecraft.core.BlockPos(100,-60,40));

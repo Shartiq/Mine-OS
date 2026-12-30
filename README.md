@@ -524,6 +524,7 @@ The host uploads one stream. The server sends a copy to every viewer, so its tra
 
 - This Chromium has no H.264 or AAC. Sites that offer only those formats, such as Twitch, do not play. Sites with VP9, AV1 and Opus, such as YouTube, do.
 - Services with DRM do not work. The mod does not try to get around that.
+- The profile is temporary, so YouTube asks about cookies each time you open it. The video waits for your answer.
 - The measured delay from the page to a viewer's screen is about half a second.
 - The first 60 to 80 ms of a sound after silence can be missing.
 
@@ -634,10 +635,11 @@ The projector cinema has its own test in hidden Minecraft clients. Build first. 
 | `server` | Three games on one computer: a world, a host with the browser and a guest who joins late. |
 | `ui` | The control panel with real clicks, and a screenshot of every page. `-Case small` uses a small window. |
 | `look` | Screenshots of the room and the equipment. |
+| `web` | Wikipedia, YouTube and an unreachable address without sound, and screens of three sizes. Needs the internet. |
 | `sync` | Timing of picture and sound from the browser. |
 | `probe` | Opening and closing browser pages under different settings. |
 
-Results are in `build/cinema/<role>`. `-Timeout` sets the limit in seconds, 300 by default. `./src/test/apps.ps1` covers the cinema rules without the game. `python tools/cinema.py` recreates the cinema textures, models and recipes.
+Results are in `build/cinema/<role>`. `-Timeout` sets the limit in seconds, 300 by default. The games are capped at 30 frames per second and run at low priority. Add `-MaxFps 260` to measure speed. `./src/test/apps.ps1` covers the cinema rules without the game. `python tools/cinema.py` recreates the cinema textures, models and recipes.
 
 [Project guide](docs/00%20%D0%A1%D1%82%D0%B0%D1%80%D1%82.md) · [Task board](docs/%D0%97%D0%B0%D0%B4%D0%B0%D1%87%D0%B8/%D0%94%D0%BE%D1%81%D0%BA%D0%B0%20%D0%B7%D0%B0%D0%B4%D0%B0%D1%87.md) · [Adding an app](docs/%D0%9A%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%B0/%D0%9A%D0%B0%D0%BA%20%D0%B4%D0%BE%D0%B1%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D0%B5.md)
 
