@@ -259,7 +259,8 @@ final class CinemaParty {
         t.step("settle",60,()->{});
         measure("late viewer",160);
         t.step("viewer shot",5,()->t.shot("party-viewer"));
-        t.step("turn",120,()->mc.player.setYRot(0));
+        // The picture stops after four seconds. The rate is known a second later, plus what was on its way.
+        t.step("turn",160,()->mc.player.setYRot(0));
         t.step("turned",20,()->{ var v=show(); t.check(v!=null && v.kbps<400,"looking away stops the picture but not the sound: "+(v==null?-1:v.kbps)+" kbit/s"); firstPicture=0; joined=System.currentTimeMillis(); mc.player.setYRot(180); });
         t.step("turn back",()->{},()->firstPicture>0,100);
         t.step("turned back",1,()->{ t.log("picture is back after "+(firstPicture-joined)+" ms"); t.mark("viewer-measured"); });

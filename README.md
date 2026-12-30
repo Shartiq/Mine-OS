@@ -525,7 +525,7 @@ The host uploads one stream. The server sends a copy to every viewer, so its tra
 - This Chromium has no H.264 or AAC. Sites that offer only those formats, such as Twitch, do not play. Sites with VP9, AV1 and Opus, such as YouTube, do.
 - Services with DRM do not work. The mod does not try to get around that.
 - The profile is temporary, so YouTube asks about cookies each time you open it. The video waits for your answer.
-- The measured delay from the page to a viewer's screen is about half a second.
+- The delay from the page to a viewer's screen was about 0.4 seconds with all games on one computer. The internet adds to that.
 - The first 60 to 80 ms of a sound after silence can be missing.
 
 ## Minecord
@@ -635,6 +635,7 @@ The projector cinema has its own test in hidden Minecraft clients. Build first. 
 | `server` | Three games on one computer: a world, a host with the browser and a guest who joins late. |
 | `ui` | The control panel with real clicks, and a screenshot of every page. `-Case small` uses a small window. |
 | `look` | Screenshots of the room and the equipment. |
+| `two` | Three games: a viewer between two cinemas of two other players, limits and rights. |
 | `web` | Wikipedia, YouTube and an unreachable address without sound, and screens of three sizes. Needs the internet. |
 | `sync` | Timing of picture and sound from the browser. |
 | `probe` | Opening and closing browser pages under different settings. |
