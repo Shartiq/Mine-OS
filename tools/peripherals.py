@@ -4,6 +4,7 @@ import copy
 import json
 import math
 import struct
+import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -173,6 +174,33 @@ def mounted(name,pair):
     emit("bench_"+name,laid_flat(pair))
 
 
+def prism_cover(doc, point, display):
+    # Match the four sloping rails of the Blockbench window. Keep the lighter
+    # in-game glass material, with one quad per side and no rectangular overlay.
+    pane=next(e for e in doc["elements"] if e["name"]=="Tempered glass")
+    glass=[]
+    for face in pane["faces"].values():
+        verts=[point([x+y for x,y in zip(pane["vertices"][key],pane["origin"])]) for key in face["vertices"]]
+        if len({v[0] for v in verts})!=1:
+            continue
+        coords=[face["uv"][key] for key in face["vertices"]]
+        limits=[(min(axis),max(axis)) for axis in zip(*coords)]
+        for uv,v in zip(coords,verts):
+            glass.extend(coord/16 for coord in v)
+            glass.extend((value-lo)/(hi-lo) for value,(lo,hi) in zip(uv,limits))
+    assert len(glass)==40
+    return {"parent":"minecraft:block/block","display":display,
+            "textures":{"particle":"pixelpc:block/metal","mesh":"pixelpc:block/glass_tower_pro"},
+            "elements":[]},glass
+
+
+def prism_item():
+    # The shell and glass use separate atlas sprites and the same display pose.
+    return {"model":{"type":"minecraft:composite","models":[
+        {"type":"minecraft:model","model":"pixelpc:block/"+name}
+        for name in ("tower_pro_empty","tower_pro_panel")]}}
+
+
 def cuboids(boxes):
     obj = {"parent":"minecraft:block/block","textures":{"particle":"pixelpc:block/metal"},"elements":[]}
     for tex,lo,hi,*limit in boxes:
@@ -183,43 +211,57 @@ def cuboids(boxes):
 
 
 def paste_syringe():
-    # Octagonal barrel along Y, with a separate plunger and dosing nozzle.
-    boxes=[]
-    def cylinder(material,y0,y1,r):
-        for x,z in ((r,r*.55),(r*.55,r),(r*.82,r*.82)):
-            boxes.append((material,[8-x,y0,8-z],[8+x,y1,8+z]))
-    cylinder("graphite",.1,1.45,.32)
-    cylinder("metal",1.45,2.12,.5)
-    cylinder("graphite",2.12,2.55,.85)
-    cylinder("aqua",2.55,2.84,1.22)
-    cylinder("carbon",2.84,3.54,1.48)
-    cylinder("ice",3.54,10.35,1.43)
-    cylinder("graphite",10.35,11.02,1.53)
-    cylinder("aqua",11.02,11.3,1.54)
-    boxes.append(("carbon",[5.47,11.3,7.14],[10.53,11.77,8.86]))
-    cylinder("metal",11.77,14.92,.69)
-    cylinder("graphite",14.92,15.45,1.62)
-    cylinder("aqua",15.45,15.61,1.43)
-    for sign in (-1,1):
-        def stripe(mat,x1,x2,y1,y2,z):
-            center=8+sign*z
-            boxes.append((mat,[x1,y1,center-.02],[x2,y2,center+.02]))
-        stripe("graphite",7.27,8.73,3.84,10.06,1.45)
-        stripe("aqua",7.36,7.59,4.12,9.8,1.49)
+    # Revolve a section through the tip, barrel, finger rest and thumb pad.
+    import zlib
+    palette = ["151f29","354757","728697","b8ccd7","e6f4fa","1599ac","45deeb","f8ffff"]
+    def chunk(kind, payload):
+        return struct.pack(">I",len(payload))+kind+payload+struct.pack(">I",zlib.crc32(kind+payload))
+    row = bytes([0])+b"".join(bytes.fromhex(c)*4 for c in palette)
+    skin = "paste_finish"
+    (assets/f"textures/item/{skin}.png").write_bytes(
+        bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",32,16,8,2,0,0,0))
+        +chunk(b"IDAT",zlib.compress(row*16))+chunk(b"IEND",b""))
+    mesh=[]
+    def vertex(a,y,r,colour):
+        mesh.extend(((8+r*math.cos(a))/16,y/16,(8+r*math.sin(a))/16,(colour+.5)/8,.5))
+    def band(y,r,h,t,colour,start=0,end=16):
+        for i in range(start,end):
+            a,b=i*math.pi/8,(i+1)*math.pi/8
+            # Keep a valid normal for the first three vertices of a cap.
+            face=[(a,y,r),(a,h,t),(b,h,t),(b,y,r)]
+            if t==0: face=face[2:]+face[:2]
+            for point in face:
+                vertex(*point,colour)
+    profile=[
+        (.35,0,0),(.35,.16,0),(1.8,.24,1),(2.15,.42,3),(2.48,.42,1),
+        (2.95,.91,0),(3.14,.96,1),(3.37,.96,6),(3.55,.94,0),
+        (4.0,.94,3),(4.06,.94,5),(4.18,.94,6),(9.34,.94,3),
+        (9.5,.94,6),(9.56,.94,5),(10.42,.94,4),(10.42,1,2),(10.86,1,0),
+        (10.94,1.48,1),(11.18,1.48,2),(11.27,1.39,3),(11.27,.43,1),
+        (14.72,.43,3),(14.72,1.12,0),(14.83,1.24,1),(15.17,1.24,0),
+        (15.27,1.14,5),(15.27,0,6)]
+    for (y,r,_),(h,t,colour) in zip(profile,profile[1:]):
+        band(y,r,h,t,colour)
+    for side in (0,8):
+        band(4.19,.951,9.33,.951,1,side+1,side+6)
+        band(4.19,.97,9.33,.97,6,side+1,side+2)
         for i in range(9):
-            stripe("ice",7.81 if i%2==0 else 8.14,8.59,4.35+i*.62,4.51+i*.62,1.49)
-    obj,mesh=cuboids(boxes)
-    obj["gui_light"]="front"
-    obj["display"]={
-        "gui":{"rotation":[12,-24,-39],"scale":[1.19]*3},
-        "firstperson_righthand":{"rotation":[0,70,24],"translation":[1,2,0],"scale":[.75]*3},
-        "thirdperson_righthand":{"rotation":[0,90,42],"translation":[0,2,1],"scale":[.68]*3},
-        "ground":{"rotation":[0,0,90],"scale":[.55]*3},
-        "fixed":{"rotation":[0,0,-39],"scale":[.92]*3}}
+            y=4.47+i*.55
+            band(y,.98,y+.18,.98,7,side+2+i%2,side+5)
+    texture="pixelpc:item/"+skin
+    obj={"parent":"minecraft:block/block","textures":{"particle":texture,"mesh":texture},
+         "gui_light":"front","elements":[],"display":{
+        "gui":{"rotation":[12,-24,-39],"scale":[.97]*3},
+        "firstperson_righthand":{"rotation":[0,70,24],"translation":[.5,3.6,0],"scale":[.38]*3},
+        "thirdperson_righthand":{"rotation":[0,90,42],"translation":[0,1,0],"scale":[.29]*3},
+        "ground":{"rotation":[0,0,90],"scale":[.27]*3},
+        "fixed":{"rotation":[0,0,-39],"scale":[.55]*3}}}
     emit("thermal_paste_syringe",(obj,mesh),"item")
 
 
 paste_syringe()
+if __name__=="__main__" and "--syringe-only" in sys.argv:
+    raise SystemExit
 
 
 def hardware_layer(name,boxes):
@@ -702,15 +744,19 @@ for name,source,title in [("tower_basic","classic_tower","Classic Tower"),
     if name=="tower_basic":
         panel=model(name,{**doc,"elements":[e for e in doc["elements"] if e["name"]=="Vented cover"]},
                     skin,point,base[0]["display"])
+    elif name=="tower_pro":
+        panel=prism_cover(doc,point,base[0]["display"])
     else:
-        low,high = (([11.0,0.75,1.74],[11.02,13.71,14.48]) if name=="tower"
-                    else ([10.69,3.74,3.02],[10.71,14.43,15.69]))
-        panel=cuboids([("glass_"+name,low,high,("east","west"))])
+        panel=cuboids([("glass_"+name,[11.0,0.75,1.74],[11.02,13.71,14.48],("east","west"))])
     doc["elements"] = [e for e in doc["elements"] if e["name"] not in covers]
     shell = model(name,doc,skin,point,base[0]["display"])
     emit(name+"_panel",panel)
     emit(name+"_empty",shell)
-    emit(name,combine(shell,panel))
+    if name=="tower_pro":
+        emit(name,shell)
+        save(assets/"items/tower_pro.json",prism_item())
+    else:
+        emit(name,combine(shell,panel))
     prefix = {"tower":"shadow_", "tower_pro":"prism_", "tower_basic":"shadow_"}[name]
     if name=="tower_pro":
         shell = combine(shell,cuboids(prism_frame))

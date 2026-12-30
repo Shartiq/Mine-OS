@@ -87,6 +87,7 @@ final class DesktopScreen extends Screen {
 
     private TowerBios bios;
     private int postBoard;
+    private int rgb;
     private int temperature=-1, nextLoad;
     private void towerCommand(String action,String value) {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
@@ -95,6 +96,10 @@ final class DesktopScreen extends Screen {
     void receive(CustomPacketPayload packet) {
         if (apps!=null && packet instanceof Control restriction && restriction.action().equals("restricted")) {
             apps.notifications.post("Mine-OS",ui("blocked_"+restriction.target()),null);
+            return;
+        }
+        if (packet instanceof Control led && led.action().equals("rgb") && login.token.toString().equals(led.target())) {
+            rgb=Integer.parseInt(led.value());
             return;
         }
         if (packet instanceof Control board && board.action().equals("postBoard")) {
@@ -378,7 +383,7 @@ final class DesktopScreen extends Screen {
         apps.render(g,covered?-1:mx,covered?-1:my);
         if (!overlay) apps.drawPreview(g,mx,my);
         if (welcome!=null) { drawWelcome(g,mx,my); return; }
-        if (apps.tasks.open) { g.nextStratum(); apps.tasks.draw(g,mx,my); return; }
+        if (apps.tasks.open) { g.nextStratum(); apps.tasks.rgb=rgb; apps.tasks.draw(g,mx,my); return; }
         tools.tray.draw(g,mx,my,!overlay,language);
         tools.draw(g,mx,my);
         if (setup!=null) { setup.draw(g,mx,my); return; }
@@ -751,7 +756,11 @@ final class DesktopScreen extends Screen {
             return true;
         }
         if (apps.tasks.open) {
-            if (event.button()==0) apps.tasks.click((int)x,(int)y);
+            if (event.button()==0) {
+                int led=apps.tasks.lightClick((int)x,(int)y);
+                if (led>=0) towerCommand("cooling","rgb"+led);
+                else apps.tasks.click((int)x,(int)y);
+            }
             return true;
         }
         if (event.button()==0 && x>=284 && x<377 && y>=BAR && y<H) {

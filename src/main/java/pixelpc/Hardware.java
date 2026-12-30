@@ -52,6 +52,9 @@ public class Hardware extends HorizontalDirectionalBlock {
     private static final Map<Direction,VoxelShape> LENS=Shapes.rotateHorizontal(
         box(6.5,MONITOR_TOP-.1,6.2,9.5,MONITOR_TOP+1,7.9));
 
+    public static boolean panelOpen(BlockState state) {
+        return state.getBlock() instanceof Tower && state.getValue(Tower.OPEN);
+    }
     static class Tower extends Hardware implements net.minecraft.world.level.block.EntityBlock {
         static final BooleanProperty OPEN=BooleanProperty.create("panel_open");
         static final IntegerProperty LAYOUT=IntegerProperty.create("layout",0,5);
@@ -65,6 +68,7 @@ public class Hardware extends HorizontalDirectionalBlock {
             if (!level.isClientSide() && item.has(net.minecraft.core.component.DataComponents.CONTAINER)
                     && level.getBlockEntity(pos) instanceof DriveBay bay && bay.rig.empty()
                     && bay.rig.insert(item).isEmpty()) {
+                if (!bay.rig.ssd().isEmpty()) bay.install(bay.rig.takeSsd());
                 bay.setChanged();
                 level.setBlockAndUpdate(pos,bay.visualState());
             }
@@ -259,15 +263,21 @@ public class Hardware extends HorizontalDirectionalBlock {
             hint(user,rig.needsPaste()?"paste":"cooler");
         } else if (!rig.fan(Fan.CPU).isEmpty()) hint(user,"removeCooler");
         else if (Rig.syringe(stack)) {
-            if (rig.insert(stack).isEmpty()) {
-                stack.consume(1,user);
+            // Outside the bench, distribute available doses across the corners.
+            int mask=0,left=ThermalPaste.remaining(stack);
+            for (int i:new int[]{0,8,2,6}) if (left>0 && (rig.pasteMask()&(1<<i))==0) {
+                mask|=1<<i;
+                left--;
+            }
+            if (rig.applyPaste(mask,ThermalPaste.remaining(stack))) {
+                ThermalPaste.spend(stack,Integer.bitCount(mask),user);
                 bay.cooling.service("repaste",level.getGameTime());
             }
             hint(user,"pasted");
         } else if (rig.canMountCooler()) {
             rig.swapFan(Fan.CPU,stack);
             stack.consume(1,user);
-            hint(user,"closePanel");
+            hint(user,rig.dryCooler()?"dryCooler":"closePanel");
         } else hint(user,"paste");
         bay.setChanged();
         level.sendBlockUpdated(pos,state,state,2);
@@ -335,7 +345,7 @@ public class Hardware extends HorizontalDirectionalBlock {
                             && bay.rig.ready() && !bay.rig.canFinish()) hint(user,bay.rig.hint());
                     else {
                         level.setBlockAndUpdate(pos,state.cycle(Tower.OPEN));
-                        level.playSound(null,pos,SoundEvents.LEVER_CLICK,SoundSource.BLOCKS,.5f,1.2f);
+                        level.playSound(null,pos,state.getValue(Tower.OPEN)?SoundEvents.IRON_TRAPDOOR_CLOSE:SoundEvents.IRON_TRAPDOOR_OPEN,SoundSource.BLOCKS,.35f,1.45f);
                         if (!state.getValue(Tower.OPEN)) hint(user,"panelOff");
                     }
                 }
@@ -350,10 +360,17 @@ public class Hardware extends HorizontalDirectionalBlock {
             if (kind==Kind.TOWER) {
                 if (!(level.getBlockEntity(pos) instanceof DriveBay bay) || !bay.rig.ready()) {
                     if (state.getValue(LIT)) level.setBlockAndUpdate(pos,state.setValue(LIT,false).setValue(VIEW,0));
-                    user.sendSystemMessage(Component.translatable("gui.pixelpc.pc.bench"),true);
+                    if (level.getBlockEntity(pos) instanceof DriveBay tray) Workshop.report(user,tray.rig.post(false),tray.rig);
+                    else user.sendSystemMessage(Component.translatable("gui.pixelpc.pc.bench"),true);
                     return InteractionResult.SUCCESS;
                 }
-                if (!ComputerBlock.setPower(level,pos,!state.getValue(LIT)) && bay.cooling.locked())
+                if (!state.getValue(LIT) && !bay.rig.post(false).isEmpty()) {
+                    Workshop.report(user,bay.rig.post(false),bay.rig);
+                    return InteractionResult.SUCCESS;
+                }
+                boolean switched=ComputerBlock.setPower(level,pos,!state.getValue(LIT));
+                if (switched && !state.getValue(LIT)) Workshop.beep(user,"");
+                if (!switched && bay.cooling.locked())
                     user.sendSystemMessage(Component.translatable("gui.pixelpc.bios.cool",bay.cooling.peak()),true);
             } else if (user.isShiftKeyDown() && user.getMainHandItem().isEmpty()
                     && (state.getValue(DOCKED)!=Grade.NONE || state.getValue(CAMERA) || state.getValue(PAD) || state.getValue(MOUSE)!=Grade.NONE)) {

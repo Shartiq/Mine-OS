@@ -134,14 +134,49 @@ public final class TowerCooling {
         if (peak()<=RESTART) locked=false;
     }
     void sample(PcSpecs pc,int fans,Load load,long now) {
+        sample(pc,fans,load,now,false);
+    }
+    void sample(PcSpecs pc,int fans,Load load,long now,boolean dry) {
+        sample(pc,fans,load,now,dry?0:100);
+    }
+    void sample(PcSpecs pc,int fans,Load load,long now,int coverage) {
+        sample(pc,fans,load,now,coverage,2,0);
+    }
+    // Matched flow moves heat across the case. Excess flow still vents through
+    // passive openings. Reversed mounts lose some efficiency to recirculation.
+    static int airflow(int fans,int chassis,int reversed) {
+        int in=0,out=0,wrong=0;
+        for (int i=0;i<Fan.count(chassis);i++) {
+            int capacity=CAPACITY[fan(fans,i)];
+            if (Fan.intake(chassis,i,reversed)) in+=capacity;
+            else out+=capacity;
+            if ((reversed&(1<<i))!=0) wrong+=capacity;
+        }
+        int total=in+out;
+        int excess=Math.max(0,Math.abs(in-out)-total/4);
+        return total-excess*3/5-wrong/5;
+    }
+    void sample(PcSpecs pc,int fans,Load load,long now,int coverage,int chassis,int reversed) {
+        sample(pc,fans,load,now,coverage,chassis,reversed,0);
+    }
+    void sample(PcSpecs pc,int fans,Load load,long now,int coverage,int chassis,int reversed,int cables) {
         if (locked || (last>=0 && now>=last && now-last<20)) return;
         last=now;
         updateWear(now);
-        int cooler=CAPACITY[fan(fans,5)], flow=0;
-        for (int i=0;i<5;i++) flow+=CAPACITY[fan(fans,i)];
+        int cooler=CAPACITY[fan(fans,Fan.CPU)], flow=airflow(fans,chassis,reversed);
         int air=(Math.min(30,flow*duty(false)/450)*efficiency(dust())+50)/100;
+        air=air*(100-Cables.obstruction(cables))/100;
         int sink=cooler==0?-20:cooler*duty(true)*efficiency(pasteWear())/10000;
-        move(0,Math.max(33,37+load.cpu*(60+pc.cpu()*10+tuning[6])/100+load.gpu/10-sink-air),5);
+        int heat=load.cpu*(60+pc.cpu()*10+tuning[6])/100+load.gpu/10;
+        int target=37+heat-sink-air;
+        if (coverage<100 && cooler>0) {
+            // Poor contact limits both the heatsink and the benefit of case airflow.
+            int dryTarget=43+heat-cooler*duty(true)/400-air/2;
+            // Thermal throttling sheds most excess heat. Severe overload can still trip.
+            if (dryTarget>THROTTLE) dryTarget=THROTTLE+(dryTarget-THROTTLE)/4;
+            target+=(Math.max(target+3,dryTarget)-target)*(100-coverage)/100;
+        }
+        move(0,Math.max(33,target),coverage==0?7:5);
         move(1,Math.max(32,34+load.gpu*(48+pc.gpu()+tuning[7])/100+load.cpu/12-air),4);
         move(2,Math.max(30,32+load.ram/4+peak()/7-air/2),2);
         move(3,pc.disk()==null?28:Math.max(29,32+load.disk/4+peak()/9-air/2),2);
@@ -176,7 +211,8 @@ public final class TowerCooling {
     }
     public record Status(int cpu,int gpu,int ram,int disk,int cpuSetting,int caseSetting,
                          int cpuDuty,int caseDuty,int fans,int seconds,int[] tuning,int dust,int pasteWear) {
-        public boolean needsService() { return dust>=SERVICE_DUE || pasteWear>=SERVICE_DUE; }
+        public boolean missingPaste() { return pasteWear<0; }
+        public boolean needsService() { return missingPaste() || dust>=SERVICE_DUE || pasteWear>=SERVICE_DUE; }
         public int peak() { return Math.max(cpu,gpu); }
         public int model(int i) { return fan(fans,i); }
         public static Status read(String wire) {
@@ -184,8 +220,9 @@ public final class TowerCooling {
             return new Status(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],Arrays.copyOfRange(a,10,18),a[18],a[19]);
         }
     }
-    String wire(int fans,int seconds) {
+    String wire(int fans,int seconds) { return wire(fans,seconds,false); }
+    String wire(int fans,int seconds,boolean dry) {
         return temp[0]+" "+temp[1]+" "+temp[2]+" "+temp[3]+" "+cpuSetting+" "+caseSetting+" "
-            +duty(true)+" "+duty(false)+" "+fans+" "+seconds+" "+settings()+" "+dust()+" "+pasteWear();
+            +duty(true)+" "+duty(false)+" "+fans+" "+seconds+" "+settings()+" "+dust()+" "+(dry?-1:pasteWear());
     }
 }

@@ -23,6 +23,15 @@ public final class DriveBay extends BlockEntity {
     public static BlockEntityType<DriveBay> type() { return type; }
     UUID revision=UUID.randomUUID();
     final TowerCooling cooling=new TowerCooling();
+    private int rgb;
+    public int rgb() { return rgb; }
+    void setRgb(int value) {
+        if (value<0 || value>=72) return;
+        rgb=value;
+        setChanged();
+        var state=getBlockState();
+        getLevel().sendBlockUpdated(getBlockPos(),state,state,2);
+    }
     private int clientFans,visuals,dustStage;
     public int dustStage() { return dustStage; }
     private int speeds=30030;
@@ -46,13 +55,19 @@ public final class DriveBay extends BlockEntity {
         var state=getBlockState();
         getLevel().sendBlockUpdated(getBlockPos(),state,state,2);
     }
+    private int clientPaste,clientCables;
+    public int cables() { return clientCables; }
+    public int pasteMask() { return clientPaste; }
     public int visuals() { return visuals; }
     public int visibleFans() { return clientFans; }
     @Override public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag=new net.minecraft.nbt.CompoundTag();
+        tag.putInt("Rgb",rgb);
         tag.putInt("FanDuty",speeds);
         tag.putInt("DustStage",cooling.dustStage());
         tag.putInt("CaseFans",rig.fanMask());
+        tag.putInt("PasteMask",rig.canMountCooler()?rig.pasteMask():0);
+        tag.putInt("Cables",rig.visibleCables());
         tag.putInt("AssemblyVisuals",rig.visuals());
         return tag;
     }
@@ -150,6 +165,7 @@ public final class DriveBay extends BlockEntity {
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
+        out.putInt("Rgb",rgb);
         if (getBlockState().getBlock() instanceof Hardware.Tower) out.putString("TowerCooling",cooling.save());
         if (portableId!=null) {
             out.putString("minebook_id",portableId.toString());
@@ -164,6 +180,7 @@ public final class DriveBay extends BlockEntity {
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        rgb=Math.clamp(in.getIntOr("Rgb",0),0,71);
         cooling.restore(in.getStringOr("TowerCooling",""));
         if (getLevel()!=null && getLevel().isClientSide()) {
             cpuPhase=spin(true,0)%360;
@@ -173,6 +190,8 @@ public final class DriveBay extends BlockEntity {
         speeds=in.getIntOr("FanDuty",30030);
         dustStage=in.getIntOr("DustStage",cooling.dustStage());
         clientFans=in.getIntOr("CaseFans",0);
+        clientPaste=in.getIntOr("PasteMask",0)&ThermalPaste.ALL;
+        clientCables=in.getIntOr("Cables",0);
         visuals=in.getIntOr("AssemblyVisuals",clientFans);
         restoreId(in.getStringOr("minebook_id",""));
         if (portableId!=null) heat.restore(in.getIntOr("Temperature",320),in.getLongOr("HeatTime",-1),in.getBooleanOr("Overheated",false),

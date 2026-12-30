@@ -45,7 +45,65 @@ public final class TowerCoolingTest {
         System.out.printf("CPU/GPU °C: fresh %d/%d, worn %d/%d, cleaned %d/%d, repasted %d/%d%n",
             clean.cpu(),clean.gpu(),worn.cpu(),worn.gpu(),cleaned.cpu(),cleaned.gpu(),restored.cpu(),restored.gpu());
     }
+    private static void dryCooler() {
+        var cooling=new TowerCooling();
+        cooling.configure(true,100);
+        cooling.configure(false,100);
+        for (int i=0;i<60;i++) cooling.sample(PC,ARC,TowerCooling.Load.IDLE,i*20,true);
+        var idle=TowerCooling.Status.read(cooling.wire(ARC,0,true));
+        assert idle.missingPaste() && idle.needsService() && idle.peak()<TowerCooling.THROTTLE;
+        String baseline=cooling.save();
+        var fresh=stress(cooling,1200);
+        cooling.restore(baseline);
+        for (int i=0;i<60;i++) cooling.sample(PC,ARC,TowerCooling.Load.FULL,1200+i*20,true);
+        var dry=TowerCooling.Status.read(cooling.wire(ARC,0,true));
+        var partial=new TowerCooling();
+        partial.restore(baseline);
+        for (int i=0;i<60;i++) partial.sample(PC,ARC,TowerCooling.Load.FULL,1200+i*20,ThermalPaste.coverage(ThermalPaste.CENTER));
+        var center=TowerCooling.Status.read(partial.wire(ARC,0));
+        assert fresh.cpu()<center.cpu() && center.cpu()<dry.cpu();
+        System.out.printf("TH-13 CPU full/center/dry %d/%d/%d%n",fresh.cpu(),center.cpu(),dry.cpu());
+        assert fresh.peak()<TowerCooling.THROTTLE && !fresh.missingPaste();
+        assert dry.cpu()>=TowerCooling.THROTTLE && !cooling.locked() && dry.gpu()==fresh.gpu();
+        assert cooling.service("repaste",2400);
+        var restored=stress(cooling,2400);
+        assert restored.cpu()==fresh.cpu() && !restored.missingPaste();
+        System.out.printf("TH-11 CPU: idle dry %d, fresh %d, dry %d, restored %d, GPU %d%n",
+            idle.cpu(),fresh.cpu(),dry.cpu(),restored.cpu(),dry.gpu());
+    }
+    private static int[] flowTest(int reversed,int cables) {
+        var c=new TowerCooling();
+        c.configure(true,100);
+        c.configure(false,100);
+        for (int i=0;i<60;i++) c.sample(PC,ARC,TowerCooling.Load.FULL,i*20,100,2,reversed,cables);
+        var s=TowerCooling.Status.read(c.wire(ARC,0));
+        return new int[]{s.cpu(),s.gpu()};
+    }
     public static void main(String[] args) {
+        var balanced=flowTest(0,0);
+        var intake=flowTest(7,0);
+        var exhaust=flowTest(24,0);
+        for (int i=0;i<2;i++) assert balanced[i]<intake[i] && balanced[i]<exhaust[i];
+        System.out.printf("TH-17 CPU/GPU balanced %d/%d intake %d/%d exhaust %d/%d%n",
+            balanced[0],balanced[1],intake[0],intake[1],exhaust[0],exhaust[1]);
+        int mask=Cables.ALL;
+        assert Cables.change(0,mask,0,1,0)==0;
+        assert Cables.change(0,mask,0,0,2)==0;
+        assert Cables.change(0,mask^32,5,5,1)==0;
+        var loose=flowTest(0,mask);
+        var rear=flowTest(0,mask|(mask<<Cables.REAR));
+        var tied=flowTest(0,mask|(mask<<Cables.TIE));
+        for (int i=0;i<2;i++) assert loose[i]>rear[i] && rear[i]==tied[i] && tied[i]==balanced[i];
+        System.out.printf("TH-19 CPU/GPU loose %d/%d rear %d/%d tied %d/%d%n",
+            loose[0],loose[1],rear[0],rear[1],tied[0],tied[1]);
+        for (int chassis=0;chassis<3;chassis++) {
+            int slots=(1<<Fan.count(chassis))-1;
+            int recommended=TowerCooling.airflow(ARC,chassis,0);
+            assert recommended>TowerCooling.airflow(ARC,chassis,Fan.intakes(chassis));
+            assert recommended>TowerCooling.airflow(ARC,chassis,slots^Fan.intakes(chassis));
+            assert TowerCooling.airflow(0,chassis,slots)==0;
+        }
+        dryCooler();
         maintenance();
         assert TowerCooling.soundSpeed(0,100,100)==0;
         assert TowerCooling.soundSpeed(5<<15,100,25)==1;

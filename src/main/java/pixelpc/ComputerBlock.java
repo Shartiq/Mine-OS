@@ -117,7 +117,7 @@ public class ComputerBlock extends HorizontalDirectionalBlock implements net.min
             state=bay.visualState();
             if (on) {
                 bay.cooling.cool(level.getGameTime());
-                if (state.getValue(Hardware.Tower.OPEN) || bay.cooling.locked() || !bay.rig.ready()) return false;
+                if (state.getValue(Hardware.Tower.OPEN) || bay.cooling.locked() || !bay.rig.post(false).isEmpty()) return false;
             }
         }
         if (!(state.getBlock() instanceof ComputerBlock || state.getBlock() instanceof Hardware.Tower)

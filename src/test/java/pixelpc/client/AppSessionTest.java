@@ -21,7 +21,24 @@ public class AppSessionTest {
         public void dispose() { disposed++; }
     }
 
+    private static int launchTicks(int cpu) {
+        var app=new Fake();
+        var session=new AppSession(java.util.List.of(app),n->{});
+        var pc=new pixelpc.PcSpecs(3,32,16,pixelpc.Medium.ssd_1024);
+        session.hardware(pc);
+        var manager=new TaskManager(session,pc,null);
+        manager.sensors(pixelpc.TowerCooling.Status.read(cpu+" 76 30 29 100 100 100 100 149796 0 30 70 100 30 70 100 0 0 0 -1"));
+        session.open(app);
+        int ticks=0;
+        while (session.loading()!=null && ticks<2000) { session.tick(); ticks++; }
+        assert app.opened==1;
+        session.dispose();
+        return ticks;
+    }
     public static void main(String[] args) throws Exception {
+        int normal=launchTicks(84), hot=launchTicks(85);
+        assert hot>=normal*2-1 && hot<=normal*2;
+        System.out.println("TH-11 app launch below/at throttle: "+normal+"/"+hot+" ticks");
         var one=new Fake();
         var two=new Fake();
         var shellTasks=new AppSession(java.util.List.of(one,two),n->{});

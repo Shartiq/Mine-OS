@@ -1,4 +1,4 @@
-# Mine-OS · Pixel PC 0.82.0
+# Mine-OS · Pixel PC 0.92.2
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
@@ -6,9 +6,69 @@ Build a PC in Minecraft, install an operating system and share a desktop with ot
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
 
-## What's new in 0.82.0
+## What's new in 0.92.2
 
-Install a CPU on the assembly bench with a thermal paste syringe in your inventory. Right-click the highlighted CPU or press **Apply paste**. One dose leaves a grey spot. Fit the cooler under **Fans**. Removing the cooler requires a fresh dose.
+Hover over a connected lead on the left of the cable editor to trace both ends. A dashed section runs behind the motherboard tray. Colored collars on the four PSU sockets match the plugs on the board, graphics card and drive bay. The removable glass on the Prism follows the sloping edges of the window.
+
+## What's new in 0.92.1
+
+Choose Front or Behind board for the next cable. Click a lead on the left and click the highlighted socket, or drag the lead onto it. To reroute an existing connection, select the route and reconnect the same lead. Click a connected socket to unplug it. The tie icon fastens the cable. Quick assembly runs missing leads behind the board.
+
+## What's new in 0.92.0
+
+- Buy parts at the ATM. Use a boxed board, processor, memory module, graphics card, fan or power supply three times to open the box, remove the antistatic bag and lift the protective cover.
+- New builds include 300 W. Older builds retain 750 W of built-in capacity. After installing the board, open **PSU / POST** to mount an Orbit 450 W (65 Ɛ) or 750 W (130 Ɛ). Fasten four screws and reconnect power. The monitor shows startup and peak watts. P06 blocks startup, while P07 warns of shutdown under load.
+- Connect the bench monitor to test the wiring and fans. One beep means success. Two point to power or the board, three to RAM, four to graphics and five to the CPU or cooling.
+- Open Task Manager in Mine-OS and click RGB, the percentage or the effect to cycle color, brightness and animation. Increase brightness from zero to enable the fan rings.
+- Open the emerald on the bench for service jobs. Diagnose or reconnect a lead on the customer's test machine. For a build order, bring a working PC with thermal paste, at least 16 GB of memory and no SSD. Confirm delivery only if you want to give up the tower and its parts. Successful jobs pay 1, 3 or 24 emeralds respectively, followed by a 30-second cooldown.
+
+## What's new in 0.91.0
+
+The bench now shows live fault codes. For a single DIMM, use slot 1 (M01). Close the marked clips (M02). If the cooler tilts (C01), tighten the highlighted screw across the cooler. In the wiring view, follow the highlighted connector until the check reads OK. These checks run during assembly, before power-on.
+
+## What's new in 0.90.0
+
+The assembly bench starts in manual mode. Use the toolbar to switch between hand, screwdriver and electric driver, clean a paste dot with the brush, open the syringe or inspect the case with the light. Cleaning does not refill the syringe. Choose the electric driver to seat a screw with one click.
+
+Quick mode follows the same fastening steps automatically after you choose a part. It leaves paste optional. Choose Auto-wire to route missing cables behind the board. Existing routes are preserved. Right-click to stop an unfinished fitting. The case panel slides into place when you take the PC.
+
+## What's new in 0.89.0
+
+After mounting the GPU and CPU cooler, open Cables. Drag each plug to its matching header. The case supplies power until TH-07. SATA runs to the drive bay, M.2 needs no cable, and SYS_FAN serves the case fan hub. Older assemblies retain their connections.
+
+Choose Front or Behind board before dragging. Click the tie beside a connected plug to secure it, or click the header to disconnect. Loose front cables obstruct the intake. The assembly preview and placed tower show the saved paths.
+
+## What's new in 0.88.0
+
+Choose a case fan and an F slot on the bench. Select intake or exhaust before tightening the four screws. Changing direction resets the screw turns. Remove and refit a mounted fan to flip it. Front and bottom default to intake, rear and top to exhaust, including on older builds. Cooling depends on fan capacity, airflow balance, placement, speed and dust.
+
+## What's new in 0.87.0
+
+After mounting the motherboard, click **M.2** at the assembly bench. Choose an SSD, insert its contacts, press down the free end and tighten the screw. Click the mounted SSD to remove it. This optional slot uses the existing drive bay when the tower is placed.
+
+The thermal paste syringe has a slimmer round barrel, a tapered tip and a smaller in-hand model.
+
+## What's new in 0.86.0
+
+At the assembly bench, select a graphics card, remove both highlighted slot covers and press the PCIe connector to seat the card. Tighten both screws with three clicks or scroll steps each. Cancel to keep the card in your inventory. Undo returns the mounted card and restores the covers.
+
+## What's new in 0.85.0
+
+Right-click the CPU at the assembly bench with a syringe in your inventory. Choose any of the nine points. Click again to undo a selection, then press **Apply paste**. Green outlines mark existing drops. Right-click the CPU again to add more before attaching the cooler.
+
+The syringe holds 16 doses. Each selected point costs one dose in survival. Four corner drops give full coverage for four builds. The preview estimates final coverage. Watch the drops spread as you tighten the cooler. Incomplete coverage increases CPU temperature under load. Without a bench, using a syringe on an exposed CPU automatically fills up to four corner points.
+
+## What's new in 0.84.0
+
+Select a part and press **Install**, or drag it onto its mount. The camera moves in for fitting. Drag the background to adjust the angle. Right-click or press **Cancel** to leave the part in your inventory. Completed parts stay on the bench.
+
+- **Board and CPU cooler** — hover over each corner screw and scroll three notches or click three times. Green heads are tight.
+- **CPU** — lift the lever on the right, click the chip to align the gold corners, click again to seat it, then close the lever.
+- **RAM** — open both clips, press the middle of the slot and lock both ends. Repeat for each module.
+
+## What's new in 0.83.0
+
+Install a CPU on the assembly bench with a thermal paste syringe in your inventory. Right-click the highlighted CPU or press **Apply paste**. Select the desired points and confirm. Fit the cooler under **Fans**. You can skip the paste and install the cooler directly. BIOS reports missing paste. The CPU runs hotter, throttles at 85 °C and shuts down at 100 °C. Removing the cooler clears the paste, so apply a fresh dose to restore normal cooling.
 
 Power off the tower and Shift + right-click its side panel with an empty hand. Use a vanilla brush to remove dust. To replace paste, right-click with an empty hand to remove the cooler, then use the syringe and the fan. Shift + right-click the same side to close. Use another face to eject a disk.
 
@@ -211,7 +271,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.82.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.92.2.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
 
@@ -284,7 +344,7 @@ For a modular workstation, place three desk sections in a row, a monitor in the 
 
 ### Hardware and operating systems
 
-Right-click the assembly bench to open the 3D view. Start with the tower, add a Mini, Plus or Pro motherboard, an M1, M2 or M3 CPU, thermal paste, a CPU fan, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Select **Take PC** to collect the finished build. Drag an assembled PC back onto the empty bench to upgrade it. Use **Undo** to recover parts in reverse order.
+Right-click the assembly bench to open the 3D view. Start with the tower, add a Mini, Plus or Pro motherboard, an M1, M2 or M3 CPU, optional thermal paste, a CPU fan, Pulse RAM and an MCI Aero, RTX Dual or RTX Trio GPU. Select **Take PC** to collect the finished build. Drag an assembled PC back onto the empty bench to upgrade it. Use **Undo** to recover parts in reverse order.
 
 - Mini accepts one 8 or 16 GB module. Plus accepts two modules up to 16 GB each. Pro accepts one or two 8, 16 or 32 GB modules.
 - The drive bay accepts one HDD (500 GB or 3 TB, plus legacy 128 and 512 GB drives) or SSD (256 GB or 1 TB). Power down before changing drives. Right-click the powered-off machine with the drive to insert it.
@@ -467,7 +527,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.82.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.92.2.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 
