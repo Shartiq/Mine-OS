@@ -191,6 +191,8 @@ public final class CinemaWorldTest implements ClientModInitializer {
                 draw();
                 audio=new AudioContext();setInterval(()=>{const now=Date.now(),t=audio.currentTime;const second=Math.ceil((now+60)/1000)*1000;if(second!==next){next=second;tone(t+(second-now)/1000)}},100);
                 </script>""";
+            case "gaps" -> "<!doctype html><title>Gaps</title><script>const a=new AudioContext();setInterval(()=>{const o=a.createOscillator(),v=a.createGain();"
+                +"o.frequency.value=440;v.gain.value=%TONE%;o.connect(v).connect(a.destination);o.start();o.stop(a.currentTime+1)},4500)</script>";
             case "still" -> "<!doctype html><title>Still page</title><body style='font:28px sans-serif;margin:40px;background:#fff;color:#123'><h1>Text that does not move</h1>"
                 +"<p>Mine-OS cinema shows ordinary pages too. The quick brown fox jumps over the lazy dog 0123456789.</p><input id=a placeholder=name style='font-size:28px'> <input type=password id=p style='font-size:28px'>"
                 +"<select id=s style='font-size:28px'><option>One<option>Two<option>Three</select><div style='height:3000px'></div>";

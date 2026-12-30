@@ -193,6 +193,10 @@ final class CinemaBrowser extends CefBrowserOsr {
         script("(()=>{let n=0;const id=setInterval(()=>{const v=window.__v&&window.__v();if(v&&v.readyState>0&&v.duration>"+second+"){v.currentTime="+second+";v.play();clearInterval(id)}if(++n>60)clearInterval(id)},500)})()");
     }
 
+    // Chromium also plays every sound itself until its audio handler is connected, which happens a
+    // moment after the sound begins. The page is muted for the computer; the handler still hears it.
+    private void quiet() { if (!closing) setAudioMuted(true); }
+
     // ---------------------------------------------------------------- handlers
 
     private void install(CefClient client,boolean surround) {
@@ -229,8 +233,8 @@ final class CinemaBrowser extends CefBrowserOsr {
             }
         });
         client.addLoadHandler(new CefLoadHandlerAdapter() {
-            @Override public void onLoadingStateChange(CefBrowser b,boolean busy,boolean back,boolean forward) { events.loading(busy,back,forward); }
-            @Override public void onLoadStart(CefBrowser b,CefFrame frame,CefRequest.TransitionType type) { frame.executeJavaScript(helper(),"",0); }
+            @Override public void onLoadingStateChange(CefBrowser b,boolean busy,boolean back,boolean forward) { quiet(); events.loading(busy,back,forward); }
+            @Override public void onLoadStart(CefBrowser b,CefFrame frame,CefRequest.TransitionType type) { quiet(); frame.executeJavaScript(helper(),"",0); }
             @Override public void onLoadEnd(CefBrowser b,CefFrame frame,int status) { frame.executeJavaScript(helper(),"",0); }
             @Override public void onLoadError(CefBrowser b,CefFrame frame,CefLoadHandler.ErrorCode code,String text,String url) {
                 // A cancelled load is a normal part of browsing.
@@ -238,9 +242,6 @@ final class CinemaBrowser extends CefBrowserOsr {
             }
         });
         client.addLifeSpanHandler(new CefLifeSpanHandlerAdapter() {
-            // The audio handler only gets a copy: without this Chromium would also play the film
-            // straight into the speakers of the computer. Works only once the native page exists.
-            @Override public void onAfterCreated(CefBrowser b) { setAudioMuted(true); }
             // New windows open in the same picture.
             @Override public boolean onBeforePopup(CefBrowser b,CefFrame frame,String url,String name) {
                 if (Address.web(url) && !Address.home(url)) loadURL(url);

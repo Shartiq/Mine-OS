@@ -21,7 +21,7 @@ final class CinemaScripts {
     HostShow host() { return client.hostAt(CinemaWorldTest.PROJECTOR); }
 
     static final String[] ROOM={
-        "gamerule advance_time false","time set midnight","gamerule spawn_mobs false","gamerule advance_weather false",
+        "gamerule advance_time false","time set midnight","difficulty peaceful","gamerule spawn_mobs false","gamerule advance_weather false",
         "fill -2 -61 -2 25 -48 31 minecraft:black_concrete","fill 0 -60 0 23 -50 29 minecraft:air",
         "fill 0 -61 0 23 -61 29 minecraft:gray_wool","fill -1 -60 0 -1 -50 29 minecraft:brown_terracotta","fill 24 -60 0 24 -50 29 minecraft:brown_terracotta",
         "fill 4 -59 0 19 -51 0 pixelpc:cinema_screen[facing=south]",
@@ -235,16 +235,26 @@ final class CinemaScripts {
         if (only.isEmpty() || only.contains("page")) page("cinema page",b->{},b->{});
         // Long enough for the level meter of cinema.ps1. The handler must take the sound away from the speakers.
         if (only.contains("leak")) {
-            BrowserProbe[] b=new BrowserProbe[1];
             int[] sound={0};
             boolean[] heard={false};
-            t.step("page sound",100,()->{ t.log("LEAK plain page"); b[0]=BrowserProbe.open(t.page("clock"),true,false,null); });
-            t.step("page sound end",20,()->{ t.log("LEAK silence between"); b[0].close(true); });
             CinemaBrowser[] c=new CinemaBrowser[1];
-            t.step("cinema sound",100,()->{ t.log("LEAK cinema page"); c[0]=CinemaBrowser.create(t.page("clock"),720,60,false,new Surface(),new Quiet() {
-                @Override public void sound(float[][] x) { sound[0]++; for (float v:x[0]) if (Math.abs(v)>CinemaWorldTest.TONE/2) heard[0]=true; }
-            }); });
-            t.step("cinema sound end",20,()->{ t.check(sound[0]>50 && heard[0],"the cinema page gives its sound to the game: "+sound[0]+" packets"); c[0].shut(); });
+            // Loud milliseconds of every beep that reach the game, 1000 are played.
+            var beeps=new ArrayList<Integer>();
+            int[] run={0,0};
+            java.util.function.Supplier<CinemaBrowser.Events> ear=()->new Quiet() {
+                @Override public void sound(float[][] x) {
+                    sound[0]++;
+                    boolean loud=false;
+                    for (float v:x[0]) if (Math.abs(v)>CinemaWorldTest.TONE/2) loud=true;
+                    if (loud) { run[0]+=x[0].length; run[1]=0; heard[0]=true; }
+                    else if (run[0]>0 && (run[1]+=x[0].length)>9600) { beeps.add(run[0]/48); run[0]=0; }
+                }
+            };
+            t.step("cinema sound",50,()->{ t.log("LEAK cinema page, start"); c[0]=CinemaBrowser.create(t.page("clock"),720,60,false,new Surface(),ear.get()); });
+            t.step("cinema muted",40,()->{ t.log("LEAK cinema page, running"); c[0].isAudioMuted().thenAccept(x->t.log("muted "+x)); });
+            t.step("beeps end",10,()->{ t.check(heard[0],"the cinema page gives its sound to the game: "+sound[0]+" packets"); beeps.clear(); run[0]=0; });
+            t.step("gaps",280,()->{ t.log("LEAK after silence"); c[0].open(t.page("gaps"),true); });
+            t.step("gaps end",20,()->{ t.log("LEAK end"); beeps.removeIf(x->x<500); t.check(!beeps.isEmpty() && beeps.stream().allMatch(x->x>900),"after a silence the whole sound arrives, ms of 1000: "+beeps); c[0].shut(); });
         }
         if (only.isEmpty() || only.contains("rate")) page("new rate at once",b->b.rate(60),b->{});
         if (only.isEmpty() || only.contains("sharp")) page("new sharpness at once",b->b.sharpness(1080),b->{});
