@@ -17,7 +17,8 @@ param(
     [string]$Case='',
     [switch]$Meter,
     [string]$Run='',
-    [int]$MaxFps=260,
+    # Low by default to keep the computer cool. Use -MaxFps 260 only to measure the speed of the game.
+    [int]$MaxFps=30,
     [int]$Width=1600,[int]$Height=900
 )
 $ErrorActionPreference='Stop'
@@ -71,7 +72,7 @@ try {
 
     # Three games share one computer: smaller heaps and windows for them.
     $heap='-Xmx2G'
-    if ($Role -eq 'server') { $heap='-Xmx1100M'; $Width=1280; $Height=720; $MaxFps=60 }
+    if ($Role -eq 'server') { $heap='-Xmx1100M'; $Width=1280; $Height=720 }
     function Start-Client([string]$name,[string]$role,[string]$server) {
         $game=Join-Path $root $name
         New-Item -ItemType Directory -Force (Join-Path $game 'mods'),(Join-Path $game 'config/rinku') | Out-Null
@@ -106,6 +107,8 @@ try {
         try { $process=Start-Process $java -ArgumentList $quoted -WorkingDirectory $game -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root "$name.log") -RedirectStandardError (Join-Path $root "$name.err") -PassThru }
         finally { $env:LOCALAPPDATA=$local }
         $null=$process.Handle
+        # The person at this computer comes first. Chromium inherits this.
+        $process.PriorityClass='BelowNormal'
         return $process
     }
     $running=@()
