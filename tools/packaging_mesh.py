@@ -5,9 +5,9 @@ import json
 import struct
 import sys
 import uuid
-from math import sin, cos, pi
+from math import sin, cos, radians
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import ImageDraw
 from packaging_art import ROOT, LINES, print_art, INK, WHITE, METAL
 
 MODELS=Path(__file__).resolve().parents[1]/'models/blockbench/packaging'
@@ -24,27 +24,58 @@ def octagon(w,h,c):
     return [(-x+c,-y),(x-c,-y),(x,-y+c),(x,y-c),(x-c,y),(-x+c,y),(-x,y-c),(-x,-y+c)]
 
 
-def circle(r,n=16):
-    return [(r*cos(i*2*pi/n),r*sin(i*2*pi/n)) for i in range(n)]
+def sample(name,kind,uid,w,h,z):
+    # Reuse the actual installed part, including its original UVs and material.
+    item=name[4:]
+    if kind=='psu':
+        item='workshop_'+item
+    model=json.loads((ROOT/f'models/item/{item}.json').read_text())
+    sprite=model['textures']['mesh']
+    skin=(ROOT/('textures/'+sprite.split(':')[1]+'.png')).read_bytes()
+    mesh=(BIN/(item+'.bin')).read_bytes()
+    count=struct.unpack_from('>I',mesh)[0]
+    assert len(mesh)==count*80+4
+    angles={'ram':(0,0,90),'cpu':(90,0,0),'fan':(0,180,0),'psu':(42,-18,0)}
+    ax,ay,az=map(radians,angles.get(kind,(0,0,0)))
+    points=[]
+    for x,y,v,u,t in struct.iter_unpack('>5f',mesh[4:]):
+        y,v=y*cos(ax)-v*sin(ax),y*sin(ax)+v*cos(ax)
+        x,v=x*cos(ay)+v*sin(ay),v*cos(ay)-x*sin(ay)
+        x,y=x*cos(az)-y*sin(az),x*sin(az)+y*cos(az)
+        points.append((x,y,v,u,t))
+    limits=[(min(axis),max(axis)) for axis in list(zip(*points))[:3]]
+    zoom=min(w*.81/(limits[0][1]-limits[0][0]),h*.56/(limits[1][1]-limits[1][0]))
+    scale=[zoom,zoom,min(zoom,1.32/(limits[2][1]-limits[2][0]))]
+    offset=[0,h*.105,z+.18+scale[2]*(limits[2][1]-limits[2][0])/2]
+    vertices,faces,lookup={},{},{}
+    for j in range(count):
+        uv={}
+        for point in points[4*j:4*j+4]:
+            xyz=tuple(round((point[k]-sum(limits[k])/2)*scale[k]+offset[k],5) for k in range(3))
+            key=lookup.setdefault(xyz,format(len(lookup),'x'))
+            vertices[key]=xyz
+            uv[key]=[round(v*512,6) for v in point[3:]]
+        if len(uv)>=3:
+            faces[str(j)]=dict(vertices=list(uv),texture=1,uv=uv)
+    part=dict(name=item,type='mesh',origin=[0,0,0],uuid=uid('sample'),vertices=vertices,faces=faces)
+    texture=dict(name=sprite.split('/')[-1]+'.png',id='1',uuid=uid('sample skin'),internal=True,
+                 mode='bitmap',width=struct.unpack_from('>I',skin,16)[0],height=struct.unpack_from('>I',skin,20)[0],
+                 uv_width=512,uv_height=512,source='data:image/png;base64,'+base64.b64encode(skin).decode())
+    return part,texture
 
 
 def design(name,kind,size,i,brand,label,ink):
     w,h,depth=size
     z=depth/2
     ink='#'+ink
-    tex=Image.new('RGB',(256,128),INK)
-    art=print_art(kind,i,brand,label,ink)
-    tex.paste(art)
-    tex.paste(art,(128,0))
+    names=json.loads((ROOT/'lang/en_us.json').read_text(encoding='utf8'))
+    title=names['item.pixelpc.'+name].split(' · ',1)[-1].replace('Board ','')
+    tex=print_art(kind,i,title,label,ink)
     d=ImageDraw.Draw(tex)
-    d.rectangle((128,15,223,70),'#101728')
-    d.polygon([(128,15),(193,15),(140,70),(128,70)],'#29374c')
-    d.polygon([(128,45),(162,15),(170,15),(128,54)],ink)
-    d.polygon([(223,35),(189,70),(223,70)],'#374661')
     palette=[INK,'#253146',METAL,WHITE,ink,'#e7b94c','#556278','#192131',
              '#060912','#d0def3','#90503c','#ffd5ac','#5179bc','#4ce4e7','#a683fc','#bfccdb']
     for j,color in enumerate(palette):
-        a,b=96+j%4*8,96+j//4*8
+        a,b=352+j%4*8,352+j//4*8
         d.rectangle((a,b,a+7,b+7),color)
     elements,groups=[],[]
 
@@ -64,14 +95,14 @@ def design(name,kind,size,i,brand,label,ink):
         def face(indices,material):
             keys=list(map(str,indices))
             if material in ('front','rear'):
-                uv={key:[(176 if material=='front' else 48)+(1 if material=='front' else -1)*verts[key][0]*95/w,
-                         48-verts[key][1]*95/h] for key in keys}
+                uv={key:[(128 if material=='front' else 384)+(1 if material=='front' else -1)*verts[key][0]*254/w,
+                         128-verts[key][1]*254/h] for key in keys}
             elif material=='spine':
-                uv=dict(zip(keys,[(97,95),(97,1),(127,1),(127,95)]))
+                uv=dict(zip(keys,[(257,510),(257,257),(318,257),(318,510)]))
             elif material=='flap':
-                uv=dict(zip(keys,[(95,97),(1,97),(1,127),(95,127)]))
+                uv=dict(zip(keys,[(255,353),(1,353),(1,414),(255,414)]))
             else:
-                u,v=100+8*(material%4),100+8*(material//4)
+                u,v=356+8*(material%4),356+8*(material//4)
                 uv={key:[u+a,v+b] for key,(a,b) in zip(keys,[(-2,2),(2,2),(2,-2),(-2,-2)])}
             faces[str(len(faces))]=dict(vertices=keys,texture=0,uv=uv)
 
@@ -93,112 +124,88 @@ def design(name,kind,size,i,brand,label,ink):
         solid(title,x,y,octagon(width,height,min(cut,width*.4,height*.4)),
               z+base,z+base+thickness,color,side,.96)
 
-    def fan(x,y,r,blade):
-        for t,ratio,color in [(0,1,2),(.05,.94,4),(.1,.86,8),(.22,.31,1),(.27,.2,4)]:
-            solid('Rotor ring',x,y,circle(r*ratio),z+.35+t,z+.4+t,color)
-        for k in range(7):
-            a=2*pi*k/7
-            points=[(r*s*cos(a+b),r*s*sin(a+b)) for s,b in
-                    [(.19,0),(.64,-.23),(.8,-.1),(.8,.38),(.64,.32),(.2,.53)]]
-            solid('Swept blade',x,y,points,z+.51,z+.56,blade,6)
-
     group('Folded sleeve')
     cut={'fan':1.25,'gpu':1.15,'board':.65,'ram':.68,'psu':.72,'cpu':1.4}[kind]
     solid('Die-cut wrap',0,0,octagon(w,h,cut),-z,z,1,wrap=True)
     raised('Left fold',-w*.48,0,.22,h-2*cut,0,.1,4)
     raised('Right fold',w*.48,0,.18,h-2*cut,0,.1,6)
-    solid('Tuck tongue',0,h/2-.11,[(-1.8,0),(-1.42,-.39),(1.42,-.39),(1.8,0)],z+.01,z+.08,6)
+    solid('Tuck tongue',0,h/2-.02,[(-1.8,0),(-1.42,-.29),(1.42,-.29),(1.8,0)],z+.01,z+.08,6)
+    for sign in (-1,1):
+        raised('Edge crimp',sign*w*.46,h*.10,.22,h*.60,.08,.12,2)
+        for q in range(3):
+            raised('Seal',sign*w*.46,h*.30-q*.38,.32,.16,.20,.055,4)
     if kind in ('ram','fan'):
         group('Hanging tab')
         for sign in (-1,1):
             raised('Bridge support',sign*1.94,h/2+.41,1.65,1.32,-depth*.68,.31,1,.32)
         raised('Euro slot',0,h/2+1.09,5.3,.7,-depth*.68,.31,4,.29)
-    group('Moulded tray')
-    y=h*.05
-    raised('Bevel',0,y,w*.88,h*.57,.01,.17,6,.6)
-    raised('Recess',0,y,w*.82,h*.52,.18,.08,8,.45)
+    group('Recessed window')
+    y=h*.105
+    raised('Steel lip',0,y,w*.935,h*.634,.01,.07,2,.67)
+    raised('Soft liner',0,y,w*.91,h*.617,.08,.08,8,.61)
+    for sign in (-1,1):
+        for side in (-1,1):
+            raised('Tray lock',sign*w*.414,y+side*h*.26,.55,.5,.16,.15,6,.1)
+            raised('Fastener',sign*w*.414,y+side*h*.26,.24,.24,.31,.05,3,.11)
+    group('Model plate')
+    raised('Seat',0,-h*.344,w*.919,h*.291,.02,.09,0,.3)
+    raised('Enamel',0,-h*.344,w*.886,h*.284,.11,.1,4,.22)
+    plate=elements[-1]
+    for face in plate['faces'].values():
+        points=face['vertices']
+        if all(int(k)>=8 for k in points):
+            face['uv']={k:[128+plate['vertices'][k][0]*253/(w*.886*.96),
+                          304-(plate['vertices'][k][1]+h*.344)*94/(h*.284*.96)] for k in points}
     group('Display sample')
-    if kind=='gpu':
-        raised('Shroud',0,y,11.95,4.84,.26,.085,2,.68)
-        raised('PCIe fingers',-1.1,y-2.55,6,.4,.27,.11,5)
-        for k in range(i+1):
-            fan((k-i/2)*4.0,y,1.88 if i==2 else 2.29,9)
-        if i==0:
-            for sign in (-1,1):
-                for k in range(4):
-                    raised('Vent',sign*(3.1+k*.68),y,.32,3.2,.35,.16,1)
-    elif kind=='fan':
-        raised('Frame',0,y,7.1,7.1,.26,.085,[1,8,11,1,3][i],.55)
-        fan(0,y,3.51,[2,6,10,14,3][i])
-    elif kind=='cpu':
-        raised('Carrier',0,y,6.7,6.7,.26,.18,4,.48)
-        for k in range(8):
-            for sign in (-1,1):
-                raised('Contact',sign*3.34,y-2.51+k*.72,.65,.3,.44,.055,5)
-        raised('Nickel cap',0,y,5.65,5.65,.44,.25,9,.55,2)
-        raised('Die',0,y,4.68,4.68,.69,.07,3,.27)
-        for k in range(i+1):
-            raised('Core stripe',(k-i/2)*1.02,y,.67,2.92,.76,.05,12)
-    elif kind=='board':
-        raised('PCB',0,y,8.65,7.04,.26,.13,1,.2)
-        raised('IO shield',-3.34,y+.64,1.34,5,.39,.3,2)
-        raised('Socket surround',-.59,y+1.18,3.91,3.75,.39,.14,3)
-        raised('Socket',-.59,y+1.18,2.98,2.83,.53,.12,6)
-        for k in range(3):
-            raised('DIMM',2+k*.77,y+1,.43,4.51,.39,.3,4)
-            raised('PCIe',-.98,y-1.19-k*.89,5.64,.46,.39,.27,9)
-        raised('Chipset',2.97,y-2.33,2.06,1.89,.39,.34,4)
-    elif kind=='psu':
-        fan(-1.7,y,2.89,6)
-        for k in range(5):
-            raised('Fan guard',-1.7,y+(k-2)*.97,5.78-abs(k-2)*.56,.19,.7,.06,9)
-        raised('IEC C14',3.02,y-.94,2.68,1.95,.26,.35,2,.4)
-        raised('Inlet',3.02,y-.94,2.13,1.43,.61,.07,8,.27)
-        raised('Switch',3.02,y+1.33,1.9,1.49,.26,.51,4)
-    else:
-        raised('DIMM board',0,y,12,3.93,.26,.12,1)
-        raised('Heat spreader',0,y+1.46,11.9,.82,.38,.2,4,.36)
-        for k in range(8):
-            raised('DRAM',-5+k*1.43,y-.12,1.03,1.75,.38,.24,2)
-        for k in range(23):
-            if k!=10:
-                raised('Gold pad',-5.4+k*.49,y-1.63,.38,.63,.38,.05,5)
+    part,skin=sample(name,kind,uid,w,h,z)
+    groups[-1]['children'].append(part['uuid'])
+    elements.append(part)
     buf=io.BytesIO()
     tex.save(buf,format='PNG')
-    size=dict(width=256,height=128)
+    size=dict(width=512,height=512)
     texture=dict(name=name+'.png',id='0',uuid=uid('atlas'),internal=True,mode='bitmap',**size,
-                 uv_width=256,uv_height=128,source='data:image/png;base64,'+base64.b64encode(buf.getvalue()).decode())
+                 uv_width=512,uv_height=512,source='data:image/png;base64,'+base64.b64encode(buf.getvalue()).decode())
     write(MODELS/(name+'.bbmodel'),dict(name=name,meta=dict(format_version='4.10',model_format='free',
-          box_uv=False),resolution=size,elements=elements,outliner=groups,textures=[texture]))
+          box_uv=False),resolution=size,elements=elements,outliner=groups,textures=[texture,skin]))
 
 
 def export(name,kind):
     doc=json.loads((MODELS/(name+'.bbmodel')).read_text(encoding='utf8'))
-    vertices=[]
+    layers=[[],[]]
     for e in doc['elements']:
         assert e['type']=='mesh' and not any(e.get('rotation',[]))
         for f in e['faces'].values():
+            vertices=layers[f['texture']]
             keys=f['vertices']
             assert len(keys) in (3,4)
             for key in keys+keys[-1:]*(4-len(keys)):
                 xyz=[(a+b+8)/16 for a,b in zip(e['vertices'][key],e['origin'])]
                 u,v=f['uv'][key]
-                vertices.extend([*xyz,u/256,v/128])
+                vertices.extend([*xyz,u/512,v/512])
     BIN.mkdir(exist_ok=True,parents=True)
-    (BIN/(name+'.bin')).write_bytes(struct.pack('>I'+str(len(vertices))+'f',len(vertices)//20,*vertices))
     (ROOT/f'textures/item/{name}.png').write_bytes(base64.b64decode(doc['textures'][0]['source'].split(',')[1]))
-    skin='pixelpc:item/'+name
-    write(ROOT/f'models/item/{name}.json',dict(parent='pixelpc:item/carton_'+kind,
-          textures=dict(mesh=skin,particle=skin)))
-    write(ROOT/f'items/{name}.json',dict(model=dict(type='minecraft:model',model=skin)))
+    item=name[4:]
+    if kind=='psu':
+        item='workshop_'+item
+    skin=json.loads((ROOT/f'models/item/{item}.json').read_text())['textures']['mesh']
+    models=[]
+    for layer,vertices in enumerate(layers):
+        key=name+('_sample' if layer else '')
+        tex=skin if layer else 'pixelpc:item/'+name
+        assert 0<len(vertices)<=8192*20
+        (BIN/(key+'.bin')).write_bytes(struct.pack('>I'+str(len(vertices))+'f',len(vertices)//20,*vertices))
+        write(ROOT/f'models/item/{key}.json',dict(parent='pixelpc:item/carton_'+kind,
+              textures=dict(mesh=tex,particle=tex)))
+        models.append(dict(type='minecraft:model',model='pixelpc:item/'+key))
+    write(ROOT/f'items/{name}.json',dict(model=dict(type='minecraft:composite',models=models)))
 
 
 if __name__=='__main__':
     for kind,(size,brand,variants) in LINES.items():
         write(ROOT/f'models/item/carton_{kind}.json',dict(parent='minecraft:block/block',elements=[],gui_light='front',
-              display=dict(gui=dict(rotation=[5,-20,0],translation=[0,-.5 if kind in ('fan','ram') else 0,0],
+              display=dict(gui=dict(rotation=[0,-14,0],translation=[0,-.5 if kind in ('fan','ram') else 0,0],
                                     scale=[.95 if kind in ('fan','psu','cpu') else 1]*3),
-                           firstperson_righthand=dict(rotation=[0,-24,0],translation=[1,1,0],scale=[.55]*3),
+                           firstperson_righthand=dict(rotation=[4,-18,0],translation=[-1,3.7,0],scale=[.34]*3),
                            thirdperson_righthand=dict(rotation=[65,-25,0],translation=[0,3,0],scale=[.43]*3))))
         for i,(sku,label,ink) in enumerate(variants):
             name=f'box_{kind}_{sku}'

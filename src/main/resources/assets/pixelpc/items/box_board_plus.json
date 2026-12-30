@@ -1,1 +1,1 @@
-{"model":{"type":"minecraft:model","model":"pixelpc:item/box_board_plus"}}
+{"model":{"type":"minecraft:composite","models":[{"type":"minecraft:model","model":"pixelpc:item/box_board_plus"},{"type":"minecraft:model","model":"pixelpc:item/box_board_plus_sample"}]}}

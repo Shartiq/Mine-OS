@@ -1,1 +1,1 @@
-{"model":{"type":"minecraft:model","model":"pixelpc:item/box_fan_arc"}}
+{"model":{"type":"minecraft:composite","models":[{"type":"minecraft:model","model":"pixelpc:item/box_fan_arc"},{"type":"minecraft:model","model":"pixelpc:item/box_fan_arc_sample"}]}}

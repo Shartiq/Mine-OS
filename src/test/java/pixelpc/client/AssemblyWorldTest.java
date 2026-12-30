@@ -252,15 +252,17 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 return;
             }
             if (mc.screen!=null || !mc.player.onGround()) return;
-            if (cartonTick>=10 && cartonTick<=40) {
+            if (cartonTick>=10 && cartonTick<=100) {
                 int frame=cartonTick++;
-                if (frame==10 || frame==25 || frame==40) {
+                String[] examples={"psu_450","psu_750","box_gpu_16","box_ram_32","box_cpu_m2","box_board_pro"};
+                if ((frame-10)%15==0) {
                     var host=mc.getSingleplayerServer();
                     var id=mc.player.getUUID();
                     host.submit(()->host.getPlayerList().getPlayer(id).setItemInHand(InteractionHand.MAIN_HAND,
-                        frame==40?net.minecraft.world.item.ItemStack.EMPTY:AssemblyScreen.item(frame==10?"psu_450":"psu_750"))).join();
+                        frame==100?net.minecraft.world.item.ItemStack.EMPTY:AssemblyScreen.item(examples[(frame-10)/15]))).join();
                 }
                 if (frame==24 || frame==39) shot(mc,frame==24?"orbit-450":"orbit-750");
+                if (frame>40 && (frame-24)%15==0) shot(mc,examples[(frame-10)/15]);
                 return;
             }
             bench=mc.player.blockPosition().relative(mc.player.getDirection(),2);

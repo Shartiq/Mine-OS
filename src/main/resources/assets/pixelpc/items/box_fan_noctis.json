@@ -1,1 +1,1 @@
-{"model":{"type":"minecraft:model","model":"pixelpc:item/box_fan_noctis"}}
+{"model":{"type":"minecraft:composite","models":[{"type":"minecraft:model","model":"pixelpc:item/box_fan_noctis"},{"type":"minecraft:model","model":"pixelpc:item/box_fan_noctis_sample"}]}}

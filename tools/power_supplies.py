@@ -3,6 +3,7 @@ import base64, io, json, struct, sys, uuid
 from math import cos, sin, pi
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+from packaging_art import stamp
 
 ROOT=Path(__file__).resolve().parents[1]
 BB=ROOT/'models/blockbench/components/power'
@@ -30,17 +31,17 @@ def atlas(watts):
     d.rectangle((0,0,511,191),'#191f2b' if pro else '#243343')
     for i in range(-200,500,14):
         d.line((i,191,i+191,0),fill='#323947',width=4)
-    d.polygon([(0,0),(378,0),(242,192),(0,192)],dark)
-    d.polygon([(0,173),(490,173),(474,184),(0,184)],accent)
+    d.polygon([(0,0),(448,0),(383,192),(0,192)],dark)
+    d.polygon([(0,177),(490,177),(474,187),(0,187)],accent)
     for j in range(3):
         x=28+j*21
         d.polygon([(x,48),(x+18,14),(x+33,14),(x+15,48)],accent)
-    text(110,14,'ORBIT',42,light,1)
-    text(21,64,str(watts),129,light,3)
-    text(260,116,'W',57,accent,2)
-    d.rounded_rectangle((351,29,470,150),11,accent)
-    text(364,44,'GX' if pro else 'BX',63,dark,2)
-    text(376,109,'ATX',30,dark,1)
+    text(110,12,'ORBIT',44,light,2)
+    stamp(d,str(watts),(21,57,283,112),light)
+    stamp(d,'W',(316,93,65,74),accent)
+    for j in range(3):
+        x=389+j*27
+        d.polygon([(x,166),(x+46,23),(x+64,23),(x+18,166)],accent)
     d.rectangle((0,192,511,383),'#2a313c')
     for j in range(18):
         for i in range(18):
@@ -48,8 +49,8 @@ def atlas(watts):
             y=211+j*9
             d.polygon([(x-6,y-2),(x,y-5),(x+6,y-2),(x+6,y+2),(x,y+5),(x-6,y+2)],'#080b10')
     d.rectangle((308,202,462,373),'#151a21')
-    text(320,207,'ORBIT',19,light,1)
-    text(389,207,str(watts)+'W',19,accent,1)
+    text(315,207,'ORBIT',19,light,1)
+    stamp(d,str(watts)+'W',(389,205,70,18),accent)
     text(325,349,'100 - 240V  AC',17)
     d.rectangle((315,228,455,231),accent)
     d.rectangle((0,384,511,447),'#1b2029')
@@ -135,7 +136,14 @@ def build(watts):
     rect('Folded steel','top',0,0,12.6,13.6,-3.9,3.9,body,body,.48)
     for y in (-3.68,3.68):
         rect('Rolled edge','side',0,y,11.65,.18,6.78,6.84,2,1)
-    decal('Nameplate','side',0,0,11.47,6.78,6.82,(2,2,509,190))
+    rect('Label bezel','side',0,0,11.51,7.02,6.8,6.88,2,1,.23)
+    decal('Nameplate','side',0,0,11.21,6.66,6.9,(2,2,509,190))
+    for sign in (-1,1):
+        for y in (-3.27,3.27):
+            slab('Rivet','side',loop(sign*5.52,y,.135,8),6.89,6.96,4,1)
+        for k in range(4):
+            rect('Exhaust rib','top',sign*(2.85+k*.50),6.09,.23,1.04,3.9,3.96,8,1,.08)
+            rect('Exhaust rib','top',sign*(2.85+k*.50),-6.09,.23,1.04,3.9,3.96,8,1,.08)
     rect('Case seam','side',0,-3.47,11.4,.08,6.8,6.86,6)
     group('Intake and rotor')
     slab('Fan aperture','top',loop(0,0,5.91,32),3.9,3.96,8)
@@ -151,8 +159,8 @@ def build(watts):
         path=[(r*cos(a)-t*sin(a),r*sin(a)+t*cos(a)) for r,t in
               [(1,-.16),(7.56,-.24),(7.56,.24),(1,.16)]]
         slab('Guard stay','top',path,4.13,4.24,2 if pro else 4)
-    for j in range(4):
-        ring(2.36+j*1.07,.19 if pro else .13,4.24,8 if pro else 28,2 if pro else 4)
+    for j in range(3):
+        ring(2.63+j*1.19,.22 if pro else .16,4.24,8 if pro else 28,2 if pro else 4)
     ring(6.04,.31,4.25,8 if pro else 32,6)
     ring(1.73,.16,4.25,20,6)
     slab('Badge','top',loop(0,0,1.51,20),4.22,4.36,0)
@@ -213,8 +221,8 @@ def export(watts):
     skin='pixelpc:item/workshop_'+name
     write(ASSETS/f'models/item/workshop_{name}.json',dict(parent='minecraft:block/block',gui_light='front',
           textures=dict(mesh=skin,particle=skin),elements=[],display=dict(
-          gui=dict(rotation=[32,-26,0],translation=[0,0,0],scale=[.86]*3),
-          firstperson_righthand=dict(rotation=[14,-18,0],translation=[-1,3.3,0],scale=[.34]*3),
+          gui=dict(rotation=[29,0,0],translation=[0,0,0],scale=[.95]*3),
+          firstperson_righthand=dict(rotation=[14,-18,0],translation=[-1,4,0],scale=[.34]*3),
           ground=dict(translation=[0,2,0],scale=[.32]*3),
           thirdperson_righthand=dict(rotation=[65,-25,0],translation=[0,3,0],scale=[.42]*3))))
 
