@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PNP",
+    "PCP",
+    "PNP"
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "N": "minecraft:note_block",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "pixelpc:cinema_tower",
+    "count": 1
+  }
+}

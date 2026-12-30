@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "pixelpc",
-  "version": "0.92.2",
+  "version": "0.93.0",
   "name": "Pixel PC",
   "description": "A modular workstation with Mine-OS, Minecord, Minetify, Mineium and Deep Dig.",
   "environment": "*",
   "entrypoints": { "main": ["pixelpc.PixelPC"], "client": ["pixelpc.client.MineOSClient"] },
-  "jars": [{"file":"META-INF/jars/jlayer.jar"}],
+  "jars": [{"file":"META-INF/jars/jlayer.jar"},{"file":"META-INF/jars/javacpp.jar"},{"file":"META-INF/jars/ffmpeg.jar"}],
   "mixins": ["pixelpc.mixins.json"],
   "suggests": {"rinku":">=3.0.4"},
   "depends": {

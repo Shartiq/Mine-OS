@@ -1,10 +1,22 @@
-# Mine-OS · Pixel PC 0.92.2
+# Mine-OS · Pixel PC 0.93.0
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
 ![Mine-OS desktop preview](docs/desktop.png)
 
-[Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
+[Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Cinema](#projector-cinema) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
+
+## What's new in 0.93.0
+
+Build a cinema and watch a web page together. One player opens the page, everyone near the screen sees and hears it.
+
+1. Hold cinema screen panels and Shift + right-click two opposite corners on a wall. The rectangle fills from your inventory, up to 64×36 blocks.
+2. Place speakers around the seats. Without speakers the sound comes from the screen.
+3. Look at the screen and place the projector on a floor, a table or a ceiling. It connects the screen in front of the lens and free speakers nearby.
+4. Right-click the projector, turn it on, type an address or a search and press **Open**. Only you see the page.
+5. Press **Show to everyone**. Close the window and take a seat. The page goes on.
+
+Opening pages needs Rinku 3.0.4. Viewers do not need it. Players who come later join at the current moment. The remote opens the panel from your seat. You can hand the show over, share the control and set your own volume. See [Projector cinema](#projector-cinema) for rights, server limits and sites that do not play.
 
 ## What's new in 0.92.2
 
@@ -271,9 +283,10 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.92.2.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.93.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
-4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server and built-in Mineium pages do not require Rinku.
+4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server, built-in Mineium pages and viewers of a projector show do not require Rinku.
+5. The first time you start a projector show or come near one, the game downloads a video module of about 32 MB. Later shows use the saved copy.
 
 ## Offline backup and recovery
 
@@ -443,6 +456,78 @@ Open **Folder** to add local music. MP3 playback uses JavaZoom JLayer 1.0.1. On 
 
 [Desktop speakers](docs/speakers.png) · [Accessories](docs/accessories.png)
 
+## Projector cinema
+
+### Build the room
+
+| Block or item | Recipe | Use |
+| --- | --- | --- |
+| Cinema Screen Panel ×12 | 5 sticks, 3 white wool, black dye | Neighboring panels on one wall join into one picture. |
+| Cinema Projector | 4 iron ingots, daylight detector, amethyst shard, redstone lamp, redstone, comparator | Stands on a floor or a table or hangs from a ceiling. |
+| Projector Remote | 3 iron ingots, redstone torch, comparator | Opens the panel from up to 64 blocks. |
+| Tower Speaker | 6 planks, 2 note blocks, copper ingot | Two blocks high, for the left and right side. |
+| Center Speaker | 6 planks, 2 note blocks, copper ingot | Below or above the screen, for voices. |
+| Surround Speaker ×2 | 4 planks, note block, copper ingot | On the side or rear walls. |
+| Subwoofer | 4 planks, 4 copper ingots, note block | Bass. |
+
+- The screen area is always a rectangle. If the panels form another shape, the projector uses the largest full rectangle in it. Pages are 16:9, so 16×9 panels leave no bars. For other proportions choose **Whole**, **Fill** or **Stretch**.
+- Hold Shift while breaking a panel to take down the whole screen.
+- Shift + right-click the projector with an empty hand to turn it. After rebuilding, press **Set up automatically** on the Screen tab.
+- Shift + right-click with the remote links a projector, a screen or a speaker. Click a connected speaker again to disconnect it. A projector takes up to 16 speakers within 64 blocks.
+- Each speaker gets a channel from its model and its place. Change the channel and level on the Sound tab. Page sound is stereo. **Surround sound from stereo** also feeds the side speakers. Walls muffle the sound and closed rooms add a light echo.
+
+### Run a show
+
+Right-click the projector, its screen or a connected speaker to open the panel.
+
+| Control | Effect |
+| --- | --- |
+| Show to everyone | Starts the show. The first time you confirm a notice about what viewers see. |
+| Stop the show | The red button at the top. Your page stays open for you. |
+| Hide picture | Viewers see a notice and hear nothing until you press **Show picture**. |
+| Picture | Brightness, quality from 480p to 1440p or Auto, fit and beam. |
+| Screen, Sound | Connected screen and speakers, cinema volume, bass and surround level. |
+| Access | Rights, guests, shared control and handover. |
+| Status | Bitrate, encoder, delay and viewers. |
+| Just for you | Your own volume and mute, picture off, beams, headphone sound, graphics card use and screen distance. Applies to this computer only. |
+
+The show goes on when you close the panel or walk away. It ends when you leave the server, turn the projector off or remove the projector or its screen. After a lost connection the page waits three minutes and the show starts again when you are back near the projector. A private page without playing media closes after five minutes.
+
+Auto picks up to 1080p for the connections and computers involved. 1440p needs `max-height=1440` on the server. Video is H.264 when the host's graphics card can encode it. Otherwise it is VP9 on the processor with up to 720p at 30 fps. Sound is Opus.
+
+### Rights and privacy
+
+- The player who places the projector owns it. **Only me**, **Guests** (up to 32) or **Everyone** decides who may change settings and start or stop shows. Only the owner changes access. Server operators may do both. These rights do not protect the blocks from being broken.
+- **Shared control** is off at the start of every show. When it is on, players with access click and type in your browser, and websites see your internet address. They cannot use Ctrl shortcuts or open devices in your home network.
+- **Hand over the show** opens the same address at the same time in another player's browser. That player needs access and Rinku and confirms the offer within 40 seconds. Your logins do not move with it.
+- Only this page is captured, never your desktop, other programs or Mineium. The page has a temporary profile. Cookies and logins are gone when the page closes. Camera, microphone, location, downloads and file uploads are refused.
+- While a password, one-time code or bank card field has the focus, viewers see a notice instead of the picture. The sound goes on. This depends on the site marking its fields correctly. Viewers see everything else you type.
+- The Minecraft server passes the encoded picture and sound to players nearby. It does not decode or store them.
+
+### Server limits
+
+The server writes `config/mine-os-cinema-server.properties` on its first start. Restart it after a change. A local world uses the same file on the player's computer.
+
+| Setting | Default | Range | Meaning |
+| --- | ---: | --- | --- |
+| `enabled` | `true` | `true`, `false` | Allows projector shows. |
+| `max-height` | 1080 | 360–2160 | Largest picture height in lines. The panel offers up to 1440. |
+| `max-fps` | 60 | 5–60 | Largest frame rate. |
+| `max-kbps` | 8000 | 300–30000 | Largest video bitrate of one show in kbit/s. |
+| `video-range` | 64 | 8–160 | Distance from the screen for the picture, in blocks. |
+| `audio-range` | 48 | 8–128 | Distance from the speakers for the sound, in blocks. |
+| `max-shows` | 8 | 0–64 | Shows at the same time on the whole server. |
+
+The host uploads one stream. The server sends a copy to every viewer, so its traffic is about the bitrate multiplied by the number of viewers. Personal settings are in `config/mine-os-cinema.properties`.
+
+### Known limits
+
+- This Chromium has no H.264 or AAC. Sites that offer only those formats, such as Twitch, do not play. Sites with VP9, AV1 and Opus, such as YouTube, do.
+- Services with DRM do not work. The mod does not try to get around that.
+- The profile is temporary, so YouTube asks about cookies each time you open it. The video waits for your answer.
+- The delay from the page to a viewer's screen was about 0.4 seconds with all games on one computer. The internet adds to that.
+- The first 60 to 80 ms of a sound after silence can be missing.
+
 ## Minecord
 
 Join the same voice channel as a friend. Hold the talk control to send audio from your system microphone for up to 30 seconds per press. Audio travels through the game server. Mute stops outgoing speech. Deafen also silences incoming call audio. Use Leave to disconnect.
@@ -527,7 +612,9 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.92.2.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.93.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources. The nested JARs of JavaCPP 1.5.13 and its FFmpeg 8.0.1 bindings by [Bytedeco](https://github.com/bytedeco/javacpp-presets/tree/1.5.13/ffmpeg) include the Apache License 2.0.
+
+The mod itself contains no native FFmpeg code. The projector cinema downloads the libraries for the player's platform once from Maven Central (about 32 MB on Windows), checks them against the SHA-256 hashes in `MediaRuntime` and unpacks them into `mine-os-media` in the game folder. These builds are licensed under the [LGPL 3.0 or later](https://www.gnu.org/licenses/lgpl-3.0.html) and were configured without the GPL and nonfree parts. The [FFmpeg 8.0.1 sources](https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz) and the Bytedeco build scripts linked above are public.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 
@@ -535,6 +622,26 @@ To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/cli
 javac -d build/tests src/main/java/pixelpc/Rooms.java src/test/java/pixelpc/RoomsTest.java
 java -ea -cp build/tests pixelpc.RoomsTest
 ```
+
+The projector cinema has its own test in hidden Minecraft clients. Build first. The given folder needs Fabric for 26.1.2 and Rinku with its downloaded Chromium.
+
+```powershell
+./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role solo
+```
+
+| Role | What it checks |
+| --- | --- |
+| `solo` | One player with picture, input and speed. This is the default. |
+| `server` | Three games on one computer: a world, a host with the browser and a guest who joins late. |
+| `ui` | The control panel with real clicks, and a screenshot of every page. `-Case small` uses a small window. |
+| `look` | Screenshots of the room and the equipment. |
+| `dedicated` | A dedicated server that restarts in the middle, a host with the browser and a guest. Needs `-AcceptEula`, which means that you agree to the [Minecraft EULA](https://aka.ms/MinecraftEULA). |
+| `two` | Three games: a viewer between two cinemas of two other players, limits and rights. |
+| `web` | Wikipedia, YouTube and an unreachable address without sound, and screens of three sizes. Needs the internet. |
+| `sync` | Timing of picture and sound from the browser. |
+| `probe` | Opening and closing browser pages under different settings. |
+
+Results are in `build/cinema/<role>`. `-Timeout` sets the limit in seconds, 300 by default. The games are capped at 30 frames per second and run at low priority. Add `-MaxFps 260` to measure speed. `./src/test/apps.ps1` covers the cinema rules without the game. `python tools/cinema.py` recreates the cinema textures, models and recipes.
 
 [Project guide](docs/00%20%D0%A1%D1%82%D0%B0%D1%80%D1%82.md) · [Task board](docs/%D0%97%D0%B0%D0%B4%D0%B0%D1%87%D0%B8/%D0%94%D0%BE%D1%81%D0%BA%D0%B0%20%D0%B7%D0%B0%D0%B4%D0%B0%D1%87.md) · [Adding an app](docs/%D0%9A%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%B0/%D0%9A%D0%B0%D0%BA%20%D0%B4%D0%BE%D0%B1%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D0%B5.md)
 
