@@ -121,6 +121,40 @@ public final class SpeakerTest {
         System.out.println("Speaker roles and fold down OK");
     }
 
+    // Sound that arrives in bursts must not make the show late for good.
+    private static void delay() {
+        for (boolean loud:new boolean[]{false,true}) {
+            var system=new SpeakerSystem(true);
+            system.output("",2);
+            system.listener(ear(0,1.5,0,0,0));
+            var stream=system.open(100);
+            stream.scene=new SpeakerSystem.Scene(List.of(speaker(1,-5,0,Channel.LEFT,0),speaker(2,5,0,Channel.RIGHT,0)),1,1,1,true,48);
+            var pcm=MemoryUtil.memAllocShort(480*2);
+            int block=0;
+            // A guest joins and gets 600 ms at once.
+            for (;block<30;block++) stream.push(block*20,new float[][]{tone(block,440),tone(block,440)});
+            long begin=0,burst=0,later=0;
+            for (int i=0;i<800;i++) {
+                if (i%2==0) { var x=loud?tone(block,440):QUIET; stream.push(block++*20,new float[][]{x,x}); }
+                // Later 240 ms arrive early.
+                if (i==200) for (int k=0;k<12;k++) { var x=loud?tone(block,440):QUIET; stream.push(block++*20,new float[][]{x,x}); }
+                system.step();
+                pcm.clear();
+                system.render(pcm);
+                long late=block*20L-stream.clock();
+                if (i==20) begin=late;
+                if (i==204) burst=late;
+                if (i==799) later=late;
+            }
+            MemoryUtil.memFree(pcm);
+            System.out.println((loud?"Loud":"Quiet")+" sound is late by "+begin+" ms after joining, "+burst+" ms after a burst, "+later+" ms six seconds later");
+            assert begin<150 : begin;
+            assert burst>250 && later<(loud?burst-40:170) : burst+" "+later;
+            assert stream.underruns==0;
+            system.shutdown();
+        }
+    }
+
     // All sources of a show must play the same sample at the same time, also over a gap.
     private static void step() {
         var system=new SpeakerSystem(true);
@@ -131,15 +165,19 @@ public final class SpeakerTest {
         var click=new float[Opus.FRAME];
         for (int i=100;i<148;i++) click[i]=.5f;
         // The blocks between 100 and 300 ms are left out like silence from the browser.
-        for (int i=0;i<30;i++) if (i<5 || i>=15) stream.push(i*20,i==20?new float[][]{click,click}:new float[][]{QUIET,QUIET});
+        java.util.function.IntConsumer send=i->{ if (i<5 || i>=15) stream.push(i*20,i==20?new float[][]{click,click}:new float[][]{QUIET,QUIET}); };
+        for (int i=0;i<4;i++) send.accept(i);
         var pcm=MemoryUtil.memAllocShort(480*2);
         int left=-1,right=-1;
+        long stamp=0;
         for (int i=0;i<55;i++) {
+            if (i%2==0) send.accept(4+i/2);
             system.step();
             pcm.clear();
+            long clock=stream.clock();
             system.render(pcm);
             for (int k=0;k<480;k++) {
-                if (left<0 && Math.abs(pcm.get(k*2))>800) left=i*480+k;
+                if (left<0 && Math.abs(pcm.get(k*2))>800) { left=i*480+k; stamp=clock+k/48; }
                 if (right<0 && Math.abs(pcm.get(k*2+1))>800) right=i*480+k;
             }
             // The gap must not stop the clock.
@@ -148,7 +186,8 @@ public final class SpeakerTest {
         MemoryUtil.memFree(pcm);
         System.out.println("Click heard after "+left/48+" ms on the left and "+right/48+" ms on the right");
         assert left>0 && Math.abs(left-right)<3 : left+" "+right;
-        assert Math.abs(left/48-402)<30 : "sound is at the wrong time "+left/48;
+        // The picture follows this clock, so it must name the very sound that is heard.
+        assert Math.abs(stamp-402)<15 : "sound of 402 ms is heard at "+stamp;
         system.shutdown();
     }
 
@@ -158,6 +197,7 @@ public final class SpeakerTest {
         quantity();
         walls();
         step();
+        delay();
         System.out.println("Cinema speakers OK");
     }
 }

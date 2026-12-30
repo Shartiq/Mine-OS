@@ -57,6 +57,8 @@ final class SpeakerSystem {
         private int length=Opus.FRAME;
         private volatile long heard=Long.MIN_VALUE,heardAt;
         private volatile float level;
+        // Milliseconds of sound in reserve beyond the target. They only delay the show.
+        private double surplus;
         int underruns;
 
         Stream(int target) { this.target=target; }
@@ -104,7 +106,10 @@ final class SpeakerSystem {
             }
             if (!playing) {
                 if (oldest==null || newest.time-oldest.time+BLOCK_MS<target) return;
+                // A burst after a pause brings more than the reserve. The older part would only add delay.
+                while (newest.time-oldest.time>target) { waiting.pollFirst(); oldest=waiting.peekFirst(); }
                 expected=-1;
+                surplus=0;
             }
             while (queued.size()<ahead() && !waiting.isEmpty()) queue(s);
             if (!playing && !queued.isEmpty()) {
@@ -121,7 +126,15 @@ final class SpeakerSystem {
             var next=waiting.peekFirst();
             float[][] sound;
             long time;
-            if (expected>=0 && next.time-expected>=BLOCK_MS && next.time-expected<3000) {
+            boolean gap=expected>=0 && next.time-expected>=BLOCK_MS && next.time-expected<3000;
+            // Silence is the place to catch up without anybody hearing it.
+            if (surplus>BLOCK_MS*2 && expected>=0 && (gap || next.time>=expected-BLOCK_MS*2 && silent(next.sound))) {
+                if (!gap) waiting.pollFirst();
+                expected=(gap?expected:next.time)+BLOCK_MS;
+                surplus-=BLOCK_MS;
+                return;
+            }
+            if (gap) {
                 // The sender leaves out silence. Fill the gap to keep the clock running.
                 sound=new float[2][length];
                 time=expected;
@@ -140,6 +153,11 @@ final class SpeakerSystem {
             queued.addLast(time);
         }
 
+        private static boolean silent(float[][] sound) {
+            for (var c:sound) for (float x:c) if (Math.abs(x)>.0008f) return false;
+            return true;
+        }
+
         private void measure(Voice first) {
             if (!playing || queued.isEmpty()) return;
             double offset,latency=0;
@@ -152,11 +170,13 @@ final class SpeakerSystem {
             long now=queued.peekFirst()+(long)((offset-latency)*1000);
             heard=now;
             heardAt=System.nanoTime();
-            // The clocks of two computers differ slightly. A change of up to half a percent in speed
+            // The clocks of two computers differ slightly. A change of up to one percent in speed
             // keeps the reserve at its target and cannot be heard.
+            // Counted is what is left to play, so sound that was skipped a moment ago is not skipped twice.
             var newest=waiting.peekLast();
-            double reserve=(newest==null?queued.peekLast():newest.time)+BLOCK_MS-now;
-            float pitch=(float)(1+Math.clamp((reserve-target)/8000,-.005,.005));
+            double reserve=queued.size()*(double)BLOCK_MS-(offset-latency)*1000+(newest==null?0:Math.max(0,newest.time+BLOCK_MS-expected));
+            surplus=reserve-target;
+            float pitch=(float)(1+Math.clamp(surplus/8000,-.005,.01));
             for (var v:voices.values()) v.pitch(pitch);
         }
 
