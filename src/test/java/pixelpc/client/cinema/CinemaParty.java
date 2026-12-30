@@ -36,8 +36,9 @@ final class CinemaParty {
     private void watchPictures() {
         Viewer.watcher=p->{
             long now=System.currentTimeMillis();
-            if (firstPicture==0) firstPicture=now;
             long code=CinemaWorldTest.timecode((x,y)->p.y.get(y*p.width+x)&255,p.width);
+            // A picture left over from before does not count as the first one.
+            if (firstPicture==0 && code>0 && now-code<2000) firstPicture=now;
             if (code>0 && now-code>=0 && now-code<20_000) delays.add(now-code);
         };
     }
@@ -50,7 +51,7 @@ final class CinemaParty {
         return String.format(Locale.ROOT,"median %d ms, 5%%..95%% %d..%d ms, %d pictures",s.get(s.size()/2),s.get(s.size()/20),s.get(s.size()*19/20),s.size());
     }
     private void measure(String name,int ticks) {
-        t.step(name+" start",()->{ delays.clear(); CinemaWorldTest.measure(true); },()->false,0);
+        t.step(name+" start",1,()->{ delays.clear(); CinemaScripts.load(); CinemaWorldTest.measure(true); });
         t.step(name,ticks,()->{});
         t.step(name+" result",1,()->{
             CinemaWorldTest.measure(false);
@@ -71,6 +72,7 @@ final class CinemaParty {
         t.step("offline leave",()->mc.disconnectFromWorld(Component.literal("test")),()->mc.level==null,200);
     }
     private void onServer(Runnable action) { mc.getSingleplayerServer().execute(action); }
+    // Only for the thread of the server, others get null from the level.
     private ProjectorEntity projector() { return (ProjectorEntity)mc.getSingleplayerServer().overworld().getBlockEntity(CinemaWorldTest.PROJECTOR); }
     private static void changed(ProjectorEntity p) {
         p.setChanged();
@@ -93,7 +95,11 @@ final class CinemaParty {
         room.build();
         publish("world");
         t.await("host-in",1200);
-        t.step("seats",60,()->t.command("gamemode creative @a","tp Host 10 -60 12 180 -8"));
+        t.step("seats",60,()->{
+            t.command("gamemode creative @a","tp Host 10 -60 12 180 -8");
+            // The person who set the room up owns the projector. It is given to the host here.
+            onServer(()->{ var p=projector(); p.state().owner=mc.getSingleplayerServer().getPlayerList().getPlayerByName("Host").getUUID(); p.state().ownerName="Host"; changed(p); });
+        });
         t.step("before",1,()->t.log("without a show: "+tick()));
         t.step("seated",1,()->t.mark("seated"));
         t.await("live",600);
@@ -112,14 +118,14 @@ final class CinemaParty {
         t.step("viewer near",1,()->{ t.command("tp Viewer 14 -60 12 180 -8"); t.mark("near"); });
         t.await("viewer-back",400);
         // Rights: the projector belongs to the host, then everyone may use it.
-        t.step("owner",10,()->onServer(()->{ var p=projector(); p.state().owner=p.state().host; p.state().access=CinemaState.Access.OWNER; changed(p); }));
+        t.step("owner",10,()->onServer(()->{ var p=projector(); p.state().access=CinemaState.Access.OWNER; changed(p); }));
         t.step("owner mark",1,()->t.mark("owner-only"));
         t.await("tried",300);
-        t.step("refused",1,()->t.check(projector().state().volume!=11,"a player without rights changes nothing, volume "+projector().state().volume));
+        t.step("refused",1,()->t.check(room.screen().state().volume!=11,"a player without rights changes nothing, volume "+room.screen().state().volume));
         t.step("everyone",10,()->onServer(()->{ projector().state().access=CinemaState.Access.EVERYONE; changed(projector()); }));
         t.step("everyone mark",1,()->t.mark("everyone"));
         t.await("shared",400);
-        t.step("volume",1,()->t.check(projector().state().volume==11,"a player with rights changes the volume, now "+projector().state().volume));
+        t.step("volume",1,()->t.check(room.screen().state().volume==11,"a player with rights changes the volume, now "+room.screen().state().volume));
         // The host leaves, the audience is told, the host returns.
         t.step("leave now",1,()->t.mark("host-leave"));
         t.await("host-left",300);

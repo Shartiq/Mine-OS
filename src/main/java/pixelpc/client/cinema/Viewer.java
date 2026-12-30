@@ -29,7 +29,7 @@ final class Viewer {
     private volatile int delay=240;
     private int underruns,refused;
     private volatile long noVideoUntil;
-    private long calmSince=Clock.now(),lastKey,seen=Clock.now(),lastPicture;
+    private long calmSince=Clock.now(),lastKey,lastPicture;
     private boolean askedVideo=true,askedAudio=true;
     private int ticks,frames,lost;
     volatile int fps,kbps,width,height;
@@ -90,14 +90,12 @@ final class Viewer {
             b.writeBoolean(key);
         }));
     }
-    // Called while the picture is on the player's screen.
-    void see() { seen=Clock.now(); }
-
+    // The flag tells whether the player had the screen in view in the last seconds.
     void tick(CinemaPrefs prefs,boolean allowed) {
         long now=Clock.now();
         // Behind the player the picture is not needed. The sound goes on without it.
         // Without the codecs nothing can be shown, so nothing is requested either.
-        boolean ready=MediaRuntime.ready(),video=ready && now>=noVideoUntil && allowed && !prefs.hidden && now-seen<4000,audio=ready && !prefs.muted && prefs.volume>0;
+        boolean ready=MediaRuntime.ready(),video=ready && now>=noVideoUntil && allowed && !prefs.hidden,audio=ready && !prefs.muted && prefs.volume>0;
         if (video!=askedVideo || audio!=askedAudio) {
             boolean back=video && !askedVideo;
             askedVideo=video;

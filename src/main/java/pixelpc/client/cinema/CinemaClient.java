@@ -302,7 +302,13 @@ public final class CinemaClient {
         }
         // Pictures cost most, so only the nearest shows get them. All of them can be heard.
         var near=viewers.values().stream().sorted(Comparator.comparingDouble(v->v.pos.distToCenterSqr(eye))).toList();
-        for (int i=0;i<near.size();i++) near.get(i).tick(prefs,i<prefs.maxShows);
+        int shown=0;
+        for (var v:near) {
+            var s=screens.get(v.pos);
+            boolean wanted=s!=null && s.seen() && shown<prefs.maxShows;
+            if (wanted) shown++;
+            v.tick(prefs,wanted);
+        }
         for (var s:screens.values()) {
             // Walls hide a screen even when it lies in the direction of view.
             if (ticks%8==0 && s.area()!=null) {

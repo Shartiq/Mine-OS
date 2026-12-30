@@ -187,7 +187,15 @@ final class CinemaScripts {
         double cores=loadAt==0?0:(cpu-loadCpu)/(double)(now-loadAt);
         loadAt=now;
         loadCpu=cpu;
-        return String.format(Locale.ROOT,"%.2f processor cores since the last line, heap %.0f MB",cores,ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed()/1e6);
+        return String.format(Locale.ROOT,"%.2f processor cores since the last line, heap %.0f MB",cores,ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed()/1e6)+card();
+    }
+    // Memory and load of the whole graphics card, where the driver has a tool for it.
+    private static String card() {
+        try {
+            var p=new ProcessBuilder("nvidia-smi","--query-gpu=memory.used,utilization.gpu,utilization.encoder,utilization.decoder","--format=csv,noheader,nounits").start();
+            var n=new String(p.getInputStream().readAllBytes()).strip().split(", *");
+            return n.length<4?"":", video memory "+n[0]+" MB, graphics card "+n[1]+"%, encoder "+n[2]+"%, decoder "+n[3]+"%";
+        } catch (java.io.IOException none) { return ""; }
     }
 
     // Difference between the flash in the picture and the beep in the sound of the browser.
