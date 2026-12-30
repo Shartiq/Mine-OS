@@ -4,7 +4,10 @@ import de.keksuccino.rinku.OSPlatform;
 import de.keksuccino.rinku.Rinku;
 import java.awt.Rectangle;
 import java.nio.ByteBuffer;
+import java.security.SecureRandom;
+import java.util.Map;
 import java.util.Vector;
+import java.util.concurrent.ConcurrentHashMap;
 import org.cef.CefBrowserSettings;
 import org.cef.CefClient;
 import org.cef.CefRequestContextSettings;
@@ -60,24 +63,31 @@ final class CinemaBrowser extends CefBrowserOsr {
         void title(String title);
         void loading(boolean busy,boolean back,boolean forward);
         void failed(String url,int code,String text);
-        // Lines that the helper script writes for us: "pw 1", "media playing time length".
+        // Lines that the helper script writes for us: "media playing time length", and "format" for
+        // a film that this build of Chromium cannot decode.
         void script(String line);
+        // A password field got or lost the focus.
+        void fields();
         void crashed();
     }
 
     private final Surface surface;
     private final Events events;
     private final CefRequestContext profile;
-    private final String token=Long.toHexString(new java.security.SecureRandom().nextLong());
+    // Every frame gets its own secret word for its reports, so that an advertisement cannot speak
+    // for the page around it. The value is the last time a password field of the frame had the focus.
+    private final Map<String,Long> tokens=new ConcurrentHashMap<>();
+    private static final SecureRandom random=new SecureRandom();
+    private volatile String typed="";
     private double scale=1;
     private int buttons,clicks=1;
     private long pressed;
     private double pressX,pressY;
-    private volatile boolean closing,localHost;
+    private volatile boolean closing;
     private volatile String current="";
 
     // Must be called on the render thread, like every creation of a Rinku browser.
-    static CinemaBrowser create(String url,int height,int fps,boolean surround,Surface surface,Events events) {
+    static CinemaBrowser create(String url,boolean own,int height,int fps,boolean surround,Surface surface,Events events) {
         if (!Rinku.isInitialized()) throw new IllegalStateException("Rinku is not ready");
         var client=Rinku.getApp().getHandle().createClient();
         // No cache path: everything stays in memory.
@@ -87,7 +97,7 @@ final class CinemaBrowser extends CefBrowserOsr {
         var browser=new CinemaBrowser(client,url,profile,settings,surface,events);
         browser.scale=height/(double)HEIGHT;
         browser.current=url;
-        browser.localHost=Address.home(url);
+        browser.typed=own?Address.host(url):"";
         browser.install(client,surround);
         browser.updateScreenInfo(browser.scale,32,8);
         browser.browser_rect_.setBounds(0,0,WIDTH,HEIGHT);
@@ -133,6 +143,8 @@ final class CinemaBrowser extends CefBrowserOsr {
         // Right and middle are swapped between the game and the browser.
         int b=button==1?2:button==2?1:0,mask=16<<b;
         if (down) {
+            // Without focus the page neither accepts keys nor reports its password fields.
+            if (!closing) setFocus(true);
             buttons|=mask;
             // Two quick presses in one place are a double click: players use it for full screen.
             long now=System.nanoTime();
@@ -160,10 +172,10 @@ final class CinemaBrowser extends CefBrowserOsr {
     }
     void type(String text) { if (!closing) for (char c:text.toCharArray()) sendKeyEvent(new CefKeyEvent(2,c,c,0)); }
     void zoom(int step) { if (!closing) setZoomLevel(step==0?0:Math.clamp(getZoomLevel()+step*.5,-4,6)); }
-    // Only an address typed on this computer may lead into the home network.
+    // Only an address typed on this computer may lead into the home network, and only to that device.
     void open(String url,boolean own) {
         if (closing || !Address.web(url) || !own && Address.home(url)) return;
-        localHost=own && Address.home(url);
+        typed=own?Address.host(url):"";
         current=url;
         loadURL(url);
     }
@@ -171,19 +183,32 @@ final class CinemaBrowser extends CefBrowserOsr {
 
     // ---------------------------------------------------------------- helper script
 
-    // Reports focus on password fields and the state of the main video. Values reach us through
+    // Reports focus on password fields (again and again while it lasts, because the field may vanish
+    // with its page) and the state of the main video. Values reach us through
     // console lines with a secret prefix, nothing is added to the visible page.
     private String helper() {
+        if (tokens.size()>2000) tokens.clear();
+        String token=Long.toHexString(random.nextLong())+Long.toHexString(random.nextLong());
+        tokens.put(token,0L);
         return """
             (()=>{if(window.__c)return;Object.defineProperty(window,'__c',{value:1});
-            const t='%s ',say=s=>console.debug(t+s);
-            const secret=e=>{const a=e&&e.composedPath&&e.composedPath()[0]||e.target;return !!(a&&a.tagName==='INPUT'&&(a.type==='password'||/one-time-code|cc-|password/.test(a.autocomplete||'')))};
-            let on=false;const set=v=>{if(v!==on){on=v;say('pw '+(v?1:0))}};
-            addEventListener('focusin',e=>set(secret(e)),true);addEventListener('focusout',()=>set(false),true);
+            const t='%s ',log=console.debug.bind(console),say=s=>log(t+s);
+            const secret=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;
+            return !!(a&&a.tagName==='INPUT'&&(a.type==='password'||/one-time-code|cc-|password/.test(a.autocomplete||'')))};
+            let on=false;const check=beat=>{const v=secret();if(v!==on||v&&beat){on=v;say('pw '+(v?1:0))}};
+            for(const n of ['focusin','focusout','pointerup','keydown'])addEventListener(n,()=>{check();queueMicrotask(check)},true);
+            addEventListener('error',e=>{const v=e.target;if(!v||!v.tagName)return;const m=v.tagName==='SOURCE'?v.parentElement:v;
+            if(m&&/^(VIDEO|AUDIO)$/.test(m.tagName)&&(m.error&&m.error.code>=3||v.tagName==='SOURCE'&&m.networkState===3))say('format')},true);
             const best=()=>[...document.querySelectorAll('video,audio')].filter(v=>v.readyState>0).sort((a,b)=>(b.videoWidth||0)*(b.paused?1:4)-(a.videoWidth||0)*(a.paused?1:4))[0];
             Object.defineProperty(window,'__v',{value:best});let last='';
-            setInterval(()=>{const v=best();const s=v?'media '+(v.paused?0:1)+' '+Math.floor(v.currentTime)+' '+(isFinite(v.duration)?Math.floor(v.duration):0):'media none';if(s!==last){last=s;if(v||window===top)say(s)}},500);
+            setInterval(()=>{check(true);const v=best();const s=v?'media '+(v.paused?0:1)+' '+Math.floor(v.currentTime)+' '+(isFinite(v.duration)?Math.floor(v.duration):0):'media none';if(s!==last){last=s;if(v||window===top)say(s)}},500);
             })()""".formatted(token);
+    }
+    // The script repeats its report while the field has the focus.
+    boolean secret() {
+        long now=Clock.now();
+        for (long seen:tokens.values()) if (now-seen<2500) return true;
+        return false;
     }
     void script(String code) { if (!closing) executeJavaScript(code,"",0); }
     void playPause() { script("(()=>{const v=window.__v&&window.__v();if(v){v.paused?v.play():v.pause()}})()"); }
@@ -224,17 +249,31 @@ final class CinemaBrowser extends CefBrowserOsr {
         });
         client.addDisplayHandler(new CefDisplayHandlerAdapter() {
             @Override public void onAddressChange(CefBrowser b,CefFrame frame,String url) {
-                if (frame.isMain()) { current=url; events.address(url); }
+                if (!frame.isMain()) return;
+                current=url;
+                // A public page after a device of the home network must not reach that device.
+                if (!Address.host(url).equals(typed)) typed="";
+                events.address(url);
             }
             @Override public void onTitleChange(CefBrowser b,String title) { events.title(title); }
             @Override public boolean onConsoleMessage(CefBrowser b,CefSettings.LogSeverity level,String text,String source,int line) {
-                if (text!=null && text.startsWith(token+" ") && text.length()<200) events.script(text.substring(token.length()+1));
+                if (text==null || text.length()>200) return true;
+                int cut=text.indexOf(' ');
+                String token=cut<0?"":text.substring(0,cut),said=text.substring(cut+1);
+                if (!tokens.containsKey(token)) return true;
+                if (said.startsWith("pw ")) { tokens.replace(token,said.equals("pw 1")?Clock.now():0L); events.fields(); }
+                else events.script(said);
                 return true;
             }
         });
         client.addLoadHandler(new CefLoadHandlerAdapter() {
             @Override public void onLoadingStateChange(CefBrowser b,boolean busy,boolean back,boolean forward) { quiet(); events.loading(busy,back,forward); }
-            @Override public void onLoadStart(CefBrowser b,CefFrame frame,CefRequest.TransitionType type) { quiet(); frame.executeJavaScript(helper(),"",0); }
+            @Override public void onLoadStart(CefBrowser b,CefFrame frame,CefRequest.TransitionType type) { 
+                quiet();
+                // The frames of the last page are gone, and their password fields with them.
+                if (frame.isMain()) { tokens.clear(); events.fields(); }
+                frame.executeJavaScript(helper(),"",0);
+            }
             @Override public void onLoadEnd(CefBrowser b,CefFrame frame,int status) { frame.executeJavaScript(helper(),"",0); }
             @Override public void onLoadError(CefBrowser b,CefFrame frame,CefLoadHandler.ErrorCode code,String text,String url) {
                 // A cancelled load is a normal part of browsing.
@@ -254,7 +293,8 @@ final class CinemaBrowser extends CefBrowserOsr {
         client.addRequestHandler(new CefRequestHandlerAdapter() {
             @Override public boolean onBeforeBrowse(CefBrowser b,CefFrame frame,CefRequest request,boolean gesture,boolean redirect) {
                 String url=request.getURL();
-                return !(url.startsWith("https:") || url.startsWith("http:") || url.startsWith("about:") || url.startsWith("blob:") || url.startsWith("data:")) || blocked(url);
+                return !(url.startsWith("https:") || url.startsWith("http:") || url.startsWith("about:") || url.startsWith("blob:") || url.startsWith("data:")) || blocked(url)
+                    || url.startsWith("http") && !Address.host(url).equals(typed) && Address.leadsHome(Address.host(url));
             }
             @Override public CefResourceRequestHandler getResourceRequestHandler(CefBrowser b,CefFrame frame,CefRequest request,boolean navigation,boolean download,String origin,BoolRef disabled) { return guard; }
             @Override public void onRenderProcessTerminated(CefBrowser b,CefRequestHandler.TerminationStatus status,int code,String text) { events.crashed(); }
@@ -287,15 +327,18 @@ final class CinemaBrowser extends CefBrowserOsr {
             @Override public void onBeforeContextMenu(CefBrowser b,CefFrame frame,CefContextMenuParams params,CefMenuModel model) { model.clear(); }
         });
     }
-    private boolean blocked(String url) { return !localHost && (url.startsWith("http") || url.startsWith("ws")) && Address.home(url); }
+    private boolean blocked(String url) {
+        return (url.startsWith("http") || url.startsWith("ws")) && !Address.host(url).equals(typed) && (Address.home(url) || Address.knownHome(Address.host(url)));
+    }
 
     void shut() {
         if (closing) return;
         closing=true;
-        close(true);
+        // Closes the page and, once it is gone, the client with its handlers.
+        getClient().dispose();
     }
     boolean closing() { return closing; }
-    // The native page is gone: now its client and profile can be released too.
+    // The native page is gone: now its profile can be released too.
     @Override public void onBeforeClose() {
         super.onBeforeClose();
         try { profile.dispose(); }

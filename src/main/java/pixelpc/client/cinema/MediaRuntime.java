@@ -118,8 +118,11 @@ final class MediaRuntime {
                 }
             }
             Files.write(temp.resolve("files.txt"),lines);
-            if (Files.isDirectory(target)) remove(target);
-            Files.move(temp,target);
+            // Another game with the same folder may have finished in the meantime.
+            if (!intact(target)) {
+                if (Files.isDirectory(target)) remove(target);
+                Files.move(temp,target);
+            }
         } finally { if (Files.isDirectory(temp)) remove(temp); }
         // The archives are not needed any more.
         for (var s:sources) Files.deleteIfExists(folder.resolve(s.file));
@@ -135,21 +138,32 @@ final class MediaRuntime {
     }
 
     private static void download(Source s,Path jar,long done,long total) throws IOException, InterruptedException {
-        var part=jar.resolveSibling(s.file+".part");
+        // Two games may share a folder, so each writes a file of its own.
+        var part=jar.resolveSibling(s.file+"."+ProcessHandle.current().pid()+".part");
         try (var http=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(15)).build()) {
             var request=HttpRequest.newBuilder(URI.create(s.url+s.file)).timeout(Duration.ofMinutes(10)).build();
             var response=http.send(request,HttpResponse.BodyHandlers.ofInputStream());
+            // A stalled transfer ends as a failure and is tried again later.
+            long[] seen={System.nanoTime()};
+            var watch=Thread.ofVirtual().start(()->{
+                try {
+                    while (System.nanoTime()-seen[0]<30_000_000_000L) Thread.sleep(1000);
+                    response.body().close();
+                } catch (InterruptedException done1) { /* Finished. */ }
+                catch (IOException ignored) { /* Closed anyway. */ }
+            });
             if (response.statusCode()!=200) throw new IOException("HTTP "+response.statusCode());
             try (var in=response.body(); var out=Files.newOutputStream(part)) {
                 var buffer=new byte[65536];
                 long read=0;
                 for (int n;(n=in.read(buffer))>0;) {
                     read+=n;
+                    seen[0]=System.nanoTime();
                     if (read>s.size) throw new IOException("Unexpected size");
                     out.write(buffer,0,n);
                     progress=(float)(done+read)/total;
                 }
-            }
+            } finally { watch.interrupt(); }
         }
         if (!hash(part).equals(s.sha256)) { Files.deleteIfExists(part); throw new IOException("Checksum mismatch"); }
         Files.move(part,jar,StandardCopyOption.REPLACE_EXISTING);

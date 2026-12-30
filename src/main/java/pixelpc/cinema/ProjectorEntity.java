@@ -67,6 +67,7 @@ public final class ProjectorEntity extends BlockEntity {
             state.host=live.host;
             state.hostName=live.hostName;
             state.paused=live.paused;
+            state.shared=live.shared;
         }
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {

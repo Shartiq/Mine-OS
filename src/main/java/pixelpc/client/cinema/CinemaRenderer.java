@@ -22,7 +22,7 @@ import pixelpc.cinema.ScreenArea;
 // Draws the picture as one rectangle over all panels, the light around it and the beam. Only the
 // game's own render types are used, so nothing depends on shader packs and nothing breaks them.
 final class CinemaRenderer {
-    private static final Identifier WHITE=Identifier.withDefaultNamespace("textures/misc/white.png");
+    private static final Identifier WHITE=Identifier.fromNamespaceAndPath("pixelpc","textures/misc/cinema_white.png");
     private static final int FULL=0xf000f0;
     // The dark frame of the outer panels covers one pixel on every side.
     static final double BORDER=1.0/16;
@@ -217,7 +217,8 @@ final class CinemaRenderer {
     private static void point(VertexConsumer v,PoseStack.Pose pose,Vector3f p,int color) { v.addVertex(pose,p.x,p.y,p.z).setColor(color); }
 
     // The beam is a few nested pyramids of faint light with drifting dust. No texture, no shader,
-    // about two hundred vertices.
+    // about three hundred vertices.
+    private static final int LAYERS=9;
     private void beam(Minecraft mc,LevelRenderContext context,Screening s,ScreenArea area,CameraRenderState camera) {
         var from=ProjectorBlock.lens(s.pos,s.projector.getBlockState());
         if (from.distanceTo(camera.pos)>72 && area.center().distanceTo(camera.pos)>72 || !area.inFront(from)) return;
@@ -239,9 +240,10 @@ final class CinemaRenderer {
         double cu=(f.u0+f.u1)/2,cv=(f.v0+f.v1)/2,hu=(f.u1-f.u0)/2,hv=(f.v1-f.v0)/2;
         var side=ScreenArea.right(area.facing());
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.lightning(),(pose,v)->{
-            for (float k:new float[]{1,.78f,.55f,.3f}) {
+            for (int layer=0;layer<LAYERS;layer++) {
+                float k=1-layer*.9f/LAYERS;
                 var c=new Vector3f[]{plane.at(cu-hu*k,cv-hv*k,0),plane.at(cu+hu*k,cv-hv*k,0),plane.at(cu+hu*k,cv+hv*k,0),plane.at(cu-hu*k,cv+hv*k,0)};
-                int near=rgb(r,g,b,.105f*strength),far=rgb(r,g,b,.012f*strength);
+                int near=rgb(r,g,b,.5f/LAYERS*strength),far=near&0xffffff;
                 float mouth=.05f*k;
                 var m=new Vector3f[4];
                 for (int i=0;i<4;i++) {

@@ -32,7 +32,7 @@ final class HostShow implements CinemaBrowser.Events {
     private volatile int stream;
     private volatile PacketSender sender;
     private final AtomicInteger pending=new AtomicInteger();
-    private volatile boolean held,secret,keyWanted,watched;
+    private volatile boolean held,shared,secret,keyWanted,watched;
     private volatile long watchedUntil;
     private volatile int fps=30,streamFps=30,kbps=2500;
     private int height;
@@ -64,14 +64,14 @@ final class HostShow implements CinemaBrowser.Events {
     boolean secret() { return secret; }
 
     // Opens the page on the render thread. Returns an error key, or null.
-    String open(String address,CinemaState settings,int resumeAt) {
+    String open(String address,boolean own,CinemaState settings,int resumeAt) {
         problem="";
-        if (browser!=null) { browser.open(address,true); return null; }
+        if (browser!=null) { browser.open(address,own); return null; }
         tuner.quality(settings.quality);
         height=tuner.plan().height();
         surround=false;
         try {
-            browser=CinemaBrowser.create(address,height,tuner.plan().fps(),surround,surface,this);
+            browser=CinemaBrowser.create(address,own,height,tuner.plan().fps(),surround,surface,this);
             url=address;
             if (resumeAt>0) browser.resumeAt(resumeAt);
         } catch (RuntimeException | LinkageError unavailable) {
@@ -94,42 +94,68 @@ final class HostShow implements CinemaBrowser.Events {
 
     // ---------------------------------------------------------------- broadcast
 
-    void starting() { phase=Phase.STARTING; }
-    void refused() { if (phase==Phase.STARTING) phase=Phase.PRIVATE; }
+    void starting() { phase=Phase.STARTING; startedAt=Clock.now(); }
+    void refused() { if (phase==Phase.STARTING) { phase=Phase.PRIVATE; held=false; } }
+    // The server never answered, for example because it runs an older version.
+    boolean unanswered() { return phase==Phase.STARTING && Clock.now()-startedAt>6000; }
+    private long startedAt;
+    boolean shared() { return shared; }
+    void share(boolean on) { shared=on; if (stream!=0) ClientPlayNetworking.send(CinemaMessage.of(CinemaMessage.SHARE,pos,b->b.writeBoolean(on))); }
     void started(int id,int maxHeight,int maxFps,int maxKbps) {
+        var oldVideo=video;
+        var oldSound=sound;
         stopThreads();
         stream=id;
         tuner.limits(maxHeight,maxFps,maxKbps);
         sender=ClientPlayNetworking.getSender();
         pending.set(0);
-        held=false;
         keyWanted=true;
         watchedUntil=Clock.now()+3000;
         phase=Phase.LIVE;
+        // A pause or a password field outlives a lost connection, and the server is told again.
+        if (held()) hold(held);
+        if (shared) share(true);
         if (resume) { resume=false; if (browser!=null) browser.playPause(); }
         sounds.clear();
-        video=Thread.ofPlatform().daemon().name("Cinema picture").priority(Thread.NORM_PRIORITY-1).start(()->pictures(id));
-        sound=Thread.ofPlatform().daemon().name("Cinema sound").start(()->sounds(id));
+        video=Thread.ofPlatform().daemon().name("Cinema picture").priority(Thread.NORM_PRIORITY-1).start(()->{ if (after(oldVideo)) pictures(id); });
+        sound=Thread.ofPlatform().daemon().name("Cinema sound").start(()->{ if (after(oldSound)) sounds(id); });
     }
+    // The encoder belongs to its thread, so the next one waits until the last one has let go.
+    private static boolean after(Thread old) {
+        try { if (old!=null) old.join(3000); return true; }
+        catch (InterruptedException stop) { return false; }
+    }
+    // Nothing leaves this computer after this call, whatever the server does.
     void ended() {
-        stopThreads();
         stream=0;
+        stopThreads();
         phase=Phase.PRIVATE;
+        held=shared=false;
         watching=viewers=0;
     }
     // The connection is gone. The page waits a few minutes for the player to come back.
     void suspend() {
-        stopThreads();
-        resume=playing;
-        if (playing && browser!=null) browser.playPause();
+        // Only a page that was on the air may go on the air again by itself.
+        wasLive=phase==Phase.LIVE || phase==Phase.STARTING || phase==Phase.SUSPENDED && wasLive;
         stream=0;
+        stopThreads();
+        if (phase!=Phase.SUSPENDED) resume=playing;
+        if (playing && browser!=null) browser.playPause();
         phase=Phase.SUSPENDED;
         suspendedAt=Clock.now();
         speakers.close(local);
         local=null;
     }
     boolean expired() { return phase==Phase.SUSPENDED && Clock.now()-suspendedAt>180_000; }
-    void awake() { if (local==null) local=speakers.open(80); }
+    // Returns true when the broadcast goes on, false when the page only stays open for its owner.
+    boolean awake() {
+        if (local==null) local=speakers.open(80);
+        if (wasLive) return true;
+        phase=Phase.PRIVATE;
+        if (resume) { resume=false; if (browser!=null) browser.playPause(); }
+        return false;
+    }
+    private boolean wasLive;
 
     private void stopThreads() {
         phase=phase==Phase.LIVE?Phase.PRIVATE:phase;
@@ -139,14 +165,11 @@ final class HostShow implements CinemaBrowser.Events {
         if (a!=null) a.interrupt();
         if (b!=null) b.interrupt();
         surface.wake();
-        // The encoder belongs to its thread; wait shortly so that a restart finds it free.
-        try { if (a!=null) a.join(400); if (b!=null) b.join(200); }
-        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
     void askKey() { keyWanted=true; watchedUntil=Clock.now()+3000; surface.wake(); }
     void hold(boolean on) {
         held=on;
-        ClientPlayNetworking.send(CinemaMessage.of(CinemaMessage.HOLD,pos,b->b.writeBoolean(held())));
+        if (stream!=0) ClientPlayNetworking.send(CinemaMessage.of(CinemaMessage.HOLD,pos,b->b.writeBoolean(held())));
         if (!held()) askKey();
     }
 
@@ -161,6 +184,8 @@ final class HostShow implements CinemaBrowser.Events {
     // Client tick. The flag tells whether this player sees the picture now.
     void tick(CinemaState settings,boolean visible,CinemaPrefs prefs) {
         if (browser==null) return;
+        // A field may vanish together with its page or frame, without a word.
+        if (secret) fields();
         tuner.quality(settings.quality);
         tuner.personal(prefs.maxHeight);
         var plan=tuner.plan();
@@ -191,7 +216,7 @@ final class HostShow implements CinemaBrowser.Events {
 
     private void send(CinemaMedia m) {
         var out=sender;
-        if (out==null || m.stream()==0) return;
+        if (out==null || m.stream()==0 || m.stream()!=stream) return;
         int size=m.data().length+32;
         pending.addAndGet(size);
         out.sendPacket(m,future->pending.addAndGet(-size));
@@ -221,7 +246,8 @@ final class HostShow implements CinemaBrowser.Events {
                 // A still page is sent twice more, which removes the blur of the last movement.
                 boolean finish=!changed && polish>0 && now-last>250_000_000L;
                 if (!changed && !key && !finish) { surface.await(known,60); continue; }
-                if (now<due) { TimeUnit.NANOSECONDS.sleep(due-now); now=System.nanoTime(); }
+                if (now<due) TimeUnit.NANOSECONDS.sleep(due-now);
+                if (held()) continue;
                 int w=surface.width()&~1,h=surface.height()&~1;
                 if (w<16 || h<16) { Thread.sleep(20); continue; }
                 int rate=streamFps;
@@ -250,6 +276,8 @@ final class HostShow implements CinemaBrowser.Events {
                 // A repeated picture belongs to the present, not to the time of its last change.
                 if (!encoder.encode(changed?time:Clock.now(),key,packets::add)) { encoder.close(); encoder=null; continue; }
                 spent+=System.nanoTime()-begin;
+                // The field got the focus while this picture was being encoded.
+                if (held()) { keyWanted=true; continue; }
                 for (var p:packets) {
                     bytes+=p.data().length;
                     transmit(id,encoder,p,number++,pace);
@@ -285,6 +313,7 @@ final class HostShow implements CinemaBrowser.Events {
         // Large frames leave in small steps, so game packets and sound pass in between.
         pace.rate(Math.max(500_000,kbps*125*3.0),96*1024);
         for (int i=0;i<parts;i++) {
+            if (stream!=id || held()) return;
             int from=i*CinemaMedia.PART,size=Math.min(CinemaMedia.PART,data.length-from);
             var part=new byte[size];
             System.arraycopy(data,from,part,0,size);
@@ -314,7 +343,7 @@ final class HostShow implements CinemaBrowser.Events {
         if (silent && ++quiet>25) return;
         if (!silent) quiet=0;
         if (out!=null) out.push(time,in);
-        if (phase==Phase.LIVE) sounds.offer(new Pcm(time,in));
+        if (phase==Phase.LIVE && !held) sounds.offer(new Pcm(time,in));
     }
     private int quiet=100;
 
@@ -375,6 +404,9 @@ final class HostShow implements CinemaBrowser.Events {
     // Actions of this player (own) or of a player who shares the control.
     void apply(ByteBuf b,boolean own) {
         if (browser==null) return;
+        // Guests act in the browser of this player: only when invited, never during a pause or
+        // next to a password, and without the shortcuts that reach the clipboard.
+        if (!own && (!shared || held() || !harmless(b))) return;
         switch (b.readUnsignedByte()) {
             case Input.MOVE -> { double x=Input.fraction(b.readShort()),y=Input.fraction(b.readShort()); pointer(x,y); browser.move(x,y); }
             case Input.PRESS,Input.RELEASE -> {
@@ -403,6 +435,15 @@ final class HostShow implements CinemaBrowser.Events {
             default -> {}
         }
     }
+    static boolean harmless(ByteBuf b) {
+        int at=b.readerIndex(),op=b.getUnsignedByte(at);
+        if (op==Input.PRESS || op==Input.RELEASE) return b.getByte(at+1)!=2;
+        if (op!=Input.KEY_DOWN && op!=Input.KEY_UP) return true;
+        int key=b.getInt(at+1),modifiers=b.getByte(at+9);
+        boolean shift=(modifiers&1)!=0,control=(modifiers&2)!=0,command=(modifiers&8)!=0;
+        // GLFW numbers: 260 is Insert, 261 is Delete, 340 and above are the modifier keys themselves.
+        return !control && !command && !(shift && (key==260 || key==261)) && key!=341 && key!=343 && key!=345 && key!=347;
+    }
     private void pointer(double x,double y) {
         if (Math.abs(x-pointerX)+Math.abs(y-pointerY)<.0005) return;
         pointerX=x;
@@ -428,18 +469,20 @@ final class HostShow implements CinemaBrowser.Events {
     @Override public void loading(boolean busy,boolean back,boolean forward) { this.busy=busy; this.back=back; this.forward=forward; }
     @Override public void failed(String url,int code,String text) { problem="page "+text; }
     @Override public void crashed() { problem="crashed"; }
+    @Override public void fields() {
+        boolean on=browser!=null && browser.secret();
+        if (on==secret) return;
+        secret=on;
+        // Hidden before the next frame leaves; the audience sees a notice instead.
+        Minecraft.getInstance().execute(()->{ if (phase==Phase.LIVE) hold(held); });
+    }
     @Override public void script(String line) {
         var words=line.split(" ");
         try {
-            if (words[0].equals("pw") && words.length==2) {
-                boolean on=words[1].equals("1");
-                if (on==secret) return;
-                secret=on;
-                // Hidden before the next frame leaves; the audience sees a notice instead.
-                Minecraft.getInstance().execute(()->{ if (phase==Phase.LIVE) hold(held); });
-            } else if (words[0].equals("media")) {
+            if (words[0].equals("format")) problem="format";
+            else if (words[0].equals("media")) {
                 hasMedia=words.length==4;
-                if (!hasMedia) { playing=false; return; }
+                if (!hasMedia) { playing=false; second=length=0; return; }
                 playing=words[1].equals("1");
                 second=Integer.parseInt(words[2]);
                 length=Integer.parseInt(words[3]);

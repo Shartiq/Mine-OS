@@ -1,6 +1,5 @@
 package pixelpc.client.cinema;
 
-import com.sun.management.OperatingSystemMXBean;
 import java.awt.Rectangle;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
@@ -49,7 +48,8 @@ final class CinemaScripts {
         t.step("roles",1,()->t.log("speakers "+screen().state().speakers.stream().map(s->s.channel().key).toList()));
         t.step("media",CinemaClient::prepare,()->MediaRuntime.ready() || MediaRuntime.state()==MediaRuntime.State.FAILED,2400);
         t.step("media ready",1,()->t.check(MediaRuntime.ready(),"FFmpeg is loaded in the game "+MediaRuntime.problem()));
-        t.step("rinku",()->{},()->de.keksuccino.rinku.Rinku.isInitialized(),2400);
+        // Players without the browser mod must be able to watch too.
+        if (CinemaClient.browserInstalled()) t.step("rinku",()->{},()->de.keksuccino.rinku.Rinku.isInitialized(),2400);
     }
 
     void look() {
@@ -65,8 +65,8 @@ final class CinemaScripts {
         t.step("beam shot",5,()->t.shot("05-beam"));
         t.step("speaker view",20,()->t.command("tp @a 6 -60 5 115 8"));
         t.step("speaker shot",5,()->t.shot("06-speakers"));
-        t.step("lens view",20,()->t.command("tp @a 12 -53 19 0 -20"));
-        t.step("lens shot",5,()->t.shot("07-lens"));
+        t.step("lens view",3,()->t.command("tp @a 12 -52 20 0 -5"));
+        t.step("lens shot",2,()->t.shot("07-lens"));
         t.step("surround view",20,()->t.command("tp @a 4 -57 16 80 -5"));
         t.step("surround shot",5,()->t.shot("08-surround"));
         // Free-standing screen and equipment in daylight.
@@ -91,8 +91,8 @@ final class CinemaScripts {
 
     void solo() {
         build();
-        t.step("settle",100,()->{});
-        t.step("before",()->CinemaWorldTest.measure(true),this::seconds10,260);
+        t.step("settle",60,()->{});
+        t.step("before",()->{ load(); CinemaWorldTest.measure(true); },this::seconds5,160);
         double[] base=new double[1];
         t.step("before done",1,()->{ base[0]=CinemaWorldTest.frameMillis(); t.log("projector off: "+CinemaWorldTest.speed()+", "+load()); });
         t.step("power",70,()->CinemaClient.set(CinemaWorldTest.PROJECTOR,CinemaServer.POWER,b->b.writeBoolean(true)));
@@ -103,14 +103,15 @@ final class CinemaScripts {
         });
         t.step("shot",5,()->t.shot("solo-live"));
         // Without other players nothing is encoded.
-        t.step("idle encoder",30,()->t.check(host().sentKbps==0,"no viewers, no video traffic: "+host().sentKbps+" kbit/s"));
-        t.step("during",()->{ CinemaWorldTest.measure(true); mark(); },this::seconds10,260);
+        t.step("idle encoder wait",40,()->{});
+        t.step("idle encoder",1,()->t.check(host().sentKbps==0,"no viewers, no video traffic: "+host().sentKbps+" kbit/s"));
+        t.step("during",()->{ load(); CinemaWorldTest.measure(true); mark(); },this::seconds5,160);
         t.step("during done",1,()->{ t.log("projector on, own browser: "+CinemaWorldTest.speed()+", "+load()); t.log(uploads());
             t.log(String.format(Locale.ROOT,"frame time added %.2f ms",CinemaWorldTest.frameMillis()-base[0])); });
         t.step("behind",120,()->t.command("tp @a 12 -60 15 0 0"));
         t.step("behind check",20,()->t.check(!screen().seen(),"screen behind the player is not drawn"));
-        t.step("behind measure",()->{ CinemaWorldTest.measure(true); mark(); },this::seconds10,260);
-        t.step("behind done",1,()->t.log("looking away: "+CinemaWorldTest.speed()+", "+uploads()));
+        t.step("behind measure",()->{ load(); CinemaWorldTest.measure(true); mark(); },this::seconds5,160);
+        t.step("behind done",1,()->t.log("looking away: "+CinemaWorldTest.speed()+", "+load()+", "+uploads()));
         t.step("closed window",1,()->t.check(host().opened() && Minecraft.getInstance().screen==null,"page runs without a window"));
         // Input reaches the page, passwords hide the picture.
         t.step("still",60,()->{ t.command("tp @a 12 -60 15 180 -8"); client.input(CinemaWorldTest.PROJECTOR,Input.open(t.page("still"))); });
@@ -121,8 +122,8 @@ final class CinemaScripts {
         t.step("still check",1,()->t.check(host().surface.version()-version[0]<4,"a still page is not repainted: "+(host().surface.version()-version[0])+" paints in 2 s"));
         t.step("click password",10,()->{
             // The second field of the page.
-            client.input(CinemaWorldTest.PROJECTOR,Input.button(true,0,.43,.27));
-            client.input(CinemaWorldTest.PROJECTOR,Input.button(false,0,.43,.27));
+            client.input(CinemaWorldTest.PROJECTOR,Input.button(true,0,.43,.335));
+            client.input(CinemaWorldTest.PROJECTOR,Input.button(false,0,.43,.335));
         });
         t.step("password",()->{},()->host().secret(),60);
         t.step("password shot",10,()->{ t.check(host().held(),"a password field hides the picture"); t.shot("solo-password"); });
@@ -133,12 +134,26 @@ final class CinemaScripts {
         });
         t.step("scrolled",30,()->t.check(!host().held(),"leaving the field shows the picture again"));
         t.step("scroll shot",5,()->t.shot("solo-scrolled"));
-        for (String film:new String[]{"film","film4"}) {
-            t.step(film,120,()->client.input(CinemaWorldTest.PROJECTOR,Input.open(t.page(film))));
-            t.step(film+" plays",()->{},()->host().hasMedia && host().playing && host().second>=2,200);
-            t.step(film+" check",5,()->{ t.log(film+": media "+host().hasMedia+", playing "+host().playing+", second "+host().second+" of "+host().length); t.shot("solo-"+film); });
-        }
+        // A login form that is sent takes its password field with it.
+        t.step("password again",60,()->{
+            client.input(CinemaWorldTest.PROJECTOR,Input.wheel(.5,.5,20,0));
+            client.input(CinemaWorldTest.PROJECTOR,Input.wheel(.5,.5,20,0));
+        });
+        t.step("password click",()->{
+            client.input(CinemaWorldTest.PROJECTOR,Input.button(true,0,.43,.335));
+            client.input(CinemaWorldTest.PROJECTOR,Input.button(false,0,.43,.335));
+        },()->host().secret(),60);
+        t.step("film",60,()->client.input(CinemaWorldTest.PROJECTOR,Input.open(t.page("film"))));
+        t.step("film plays",()->{},()->host().hasMedia && host().playing && host().second>=2,200);
+        t.step("no secret",50,()->{});
+        t.step("film check",5,()->{ t.check(!host().secret(),"a new page is shown again after a password field");
+            t.check(host().playing && host().length==12,"a VP9 film plays, second "+host().second+" of "+host().length); t.shot("solo-film"); });
+        // Chromium builds without licensed codecs cannot play H.264. The player must be told.
+        t.step("film4",100,()->client.input(CinemaWorldTest.PROJECTOR,Input.open(t.page("film4"))));
+        t.step("film4 check",1,()->t.check(host().playing || host().problem.equals("format"),"an H.264 film plays or the reason is shown: playing "+host().playing+", problem \""+host().problem+"\", page says \""+host().title+"\""));
+        t.step("film back",80,()->client.input(CinemaWorldTest.PROJECTOR,Input.open(t.page("film"))));
         t.step("pause",20,()->client.input(CinemaWorldTest.PROJECTOR,Input.simple(Input.PLAY)));
+        t.step("paused",1,()->t.check(host().hasMedia && !host().playing,"the pause button of the panel works"));
         // Home network addresses are refused for others.
         t.step("private address",20,()->host().apply(pixelpc.cinema.CinemaMessage.of((byte)0,CinemaWorldTest.PROJECTOR,Input.open("http://192.168.0.1/")).body(),false));
         t.step("private refused",1,()->t.check(!host().url.contains("192.168"),"another player cannot open the home network"));
@@ -146,11 +161,11 @@ final class CinemaScripts {
         t.step("closed",1,()->t.check(client.host()==null && screen().state().stream==0,"the show ends when the page closes"));
         t.step("off",40,()->CinemaClient.set(CinemaWorldTest.PROJECTOR,CinemaServer.POWER,b->b.writeBoolean(false)));
         t.step("off check",1,()->t.check(!screen().projector.on() && screen().power==0,"projector is off"));
-        t.step("after",()->CinemaWorldTest.measure(true),this::seconds10,260);
+        t.step("after",()->{ load(); CinemaWorldTest.measure(true); },this::seconds5,160);
         t.step("after done",1,()->t.log("projector off again: "+CinemaWorldTest.speed()+", "+load()));
     }
     private int waited;
-    private boolean seconds10() { if (++waited<200) return false; waited=0; CinemaWorldTest.measure(false); return true; }
+    private boolean seconds5() { if (++waited<110) return false; waited=0; CinemaWorldTest.measure(false); return true; }
 
     private long markNanos,markUploads,markBytes,markUpload,markRender;
     private int markFrames;
@@ -164,10 +179,15 @@ final class CinemaScripts {
         return String.format(Locale.ROOT,"uploads %.0f/s, %.0f MB/s, %.2f ms each; cinema code %.3f ms per frame",n/s,(ScreenTexture.uploadedBytes-markBytes)/s/1e6,
             n==0?0:(ScreenTexture.uploadNanos-markUpload)/1e6/n,(CinemaRenderer.nanos-markRender)/1e6/Math.max(1,CinemaRenderer.frames-markFrames));
     }
-    private static String load() {
-        var os=(OperatingSystemMXBean)ManagementFactory.getOperatingSystemMXBean();
-        var heap=ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed()/1e6;
-        return String.format(Locale.ROOT,"process CPU %.0f%% of all cores, heap %.0f MB",os.getProcessCpuLoad()*100,heap);
+    private static long loadAt,loadCpu;
+    // Processor time since the last call, with the processes of Chromium.
+    static String load() {
+        long now=System.nanoTime(),cpu=java.util.stream.Stream.concat(java.util.stream.Stream.of(ProcessHandle.current()),ProcessHandle.current().descendants())
+            .mapToLong(p->p.info().totalCpuDuration().map(java.time.Duration::toNanos).orElse(0L)).sum();
+        double cores=loadAt==0?0:(cpu-loadCpu)/(double)(now-loadAt);
+        loadAt=now;
+        loadCpu=cpu;
+        return String.format(Locale.ROOT,"%.2f processor cores since the last line, heap %.0f MB",cores,ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed()/1e6);
     }
 
     // Difference between the flash in the picture and the beep in the sound of the browser.
@@ -180,7 +200,7 @@ final class CinemaScripts {
         boolean[] dark={true},quiet={true};
         int[] count={0};
         String[] thread={""};
-        t.step("open",20,()->browser[0]=CinemaBrowser.create(t.page("clock"),720,60,false,new Surface() {
+        t.step("open",20,()->browser[0]=CinemaBrowser.create(t.page("clock"),true,720,60,false,new Surface() {
             @Override synchronized void paint(boolean popup,Rectangle[] areas,java.nio.ByteBuffer source,int w,int h) {
                 long now=System.currentTimeMillis(),p=MemoryUtil.memAddress0(source);
                 thread[0]=Thread.currentThread().getName();
@@ -203,7 +223,7 @@ final class CinemaScripts {
                 if (silent) quiet[0]=true;
             }
             public void address(String url) {} public void title(String title) {} public void loading(boolean busy,boolean back,boolean forward) {}
-            public void failed(String url,int code,String text) { t.log("load failed "+text); } public void script(String line) {} public void crashed() {}
+            public void failed(String url,int code,String text) { t.log("load failed "+text); } public void script(String line) {} public void crashed() {} @Override public void fields() {}
         }));
         t.step("collect",240,()->{});
         t.step("result",10,()->{
@@ -229,7 +249,7 @@ final class CinemaScripts {
         }
         if (only.isEmpty() || only.contains("brief")) for (int wait:new int[]{1,2,4,8,3,1}) {
             CinemaBrowser[] b=new CinemaBrowser[1];
-            t.step("brief page",wait,()->{ t.log("page for "+wait+" ticks"); b[0]=CinemaBrowser.create(t.page("clock"),720,60,false,new Surface(),new Quiet()); });
+            t.step("brief page",wait,()->{ t.log("page for "+wait+" ticks"); b[0]=CinemaBrowser.create(t.page("clock"),true,720,60,false,new Surface(),new Quiet()); });
             t.step("brief page end",30,()->b[0].shut());
         }
         if (only.isEmpty() || only.contains("page")) page("cinema page",b->{},b->{});
@@ -250,7 +270,7 @@ final class CinemaScripts {
                     else if (run[0]>0 && (run[1]+=x[0].length)>9600) { beeps.add(run[0]/48); run[0]=0; }
                 }
             };
-            t.step("cinema sound",50,()->{ t.log("LEAK cinema page, start"); c[0]=CinemaBrowser.create(t.page("clock"),720,60,false,new Surface(),ear.get()); });
+            t.step("cinema sound",50,()->{ t.log("LEAK cinema page, start"); c[0]=CinemaBrowser.create(t.page("clock"),true,720,60,false,new Surface(),ear.get()); });
             t.step("cinema muted",40,()->{ t.log("LEAK cinema page, running"); c[0].isAudioMuted().thenAccept(x->t.log("muted "+x)); });
             t.step("beeps end",10,()->{ t.check(heard[0],"the cinema page gives its sound to the game: "+sound[0]+" packets"); beeps.clear(); run[0]=0; });
             t.step("gaps",280,()->{ t.log("LEAK after silence"); c[0].open(t.page("gaps"),true); });
@@ -274,10 +294,10 @@ final class CinemaScripts {
         int[] sounds={0};
         t.step(name,40,()->{
             t.log("try "+name);
-            b[0]=CinemaBrowser.create(t.page("clock"),720,60,false,surface,new CinemaBrowser.Events() {
+            b[0]=CinemaBrowser.create(t.page("clock"),true,720,60,false,surface,new CinemaBrowser.Events() {
                 public void sound(float[][] c) { sounds[0]++; }
                 public void address(String url) {} public void title(String title) { t.log("title "+title); } public void loading(boolean busy,boolean back,boolean forward) {}
-                public void failed(String url,int code,String text) { t.log("load failed "+text); } public void script(String line) {} public void crashed() { t.log("page process gone"); }
+                public void failed(String url,int code,String text) { t.log("load failed "+text); } public void script(String line) {} public void crashed() { t.log("page process gone"); } @Override public void fields() {}
             });
             atOnce.accept(b[0]);
         });
@@ -286,8 +306,6 @@ final class CinemaScripts {
     }
     private static class Quiet implements CinemaBrowser.Events {
         public void sound(float[][] c) {} public void address(String url) {} public void title(String title) {} public void loading(boolean busy,boolean back,boolean forward) {}
-        public void failed(String url,int code,String text) {} public void script(String line) {} public void crashed() {}
+        public void failed(String url,int code,String text) {} public void script(String line) {} public void crashed() {} @Override public void fields() {}
     }
-    void runHost() {}
-    void runViewer() {}
 }

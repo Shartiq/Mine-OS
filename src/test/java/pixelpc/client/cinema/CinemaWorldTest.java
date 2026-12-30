@@ -37,6 +37,7 @@ public final class CinemaWorldTest implements ClientModInitializer {
     private String role;
     private int index=-1,ticks;
     private boolean started;
+    String world="";
     private HttpServer web;
     private int port;
     private long lastFrame;
@@ -57,8 +58,9 @@ public final class CinemaWorldTest implements ClientModInitializer {
         switch (role) {
             case "solo" -> new CinemaScripts(this).solo();
             case "sync" -> new CinemaScripts(this).sync();
-            case "host" -> new CinemaScripts(this).runHost();
-            case "viewer" -> new CinemaScripts(this).runViewer();
+            case "server" -> new CinemaParty(this,new CinemaScripts(this)).server();
+            case "host" -> new CinemaParty(this,new CinemaScripts(this)).host();
+            case "viewer" -> new CinemaParty(this,new CinemaScripts(this)).viewer();
             case "probe" -> new CinemaScripts(this).probe();
             case "ui" -> new CinemaUiScript(this,new CinemaScripts(this)).run();
             case "look" -> new CinemaScripts(this).look();
@@ -83,6 +85,13 @@ public final class CinemaWorldTest implements ClientModInitializer {
         if (!ok) failures++;
     }
     int failures;
+    // Marks on disk keep several games in step.
+    void mark(String name) {
+        log("mark "+name);
+        try { Files.createFile(out.resolve("mark-"+name)); } catch (IOException e) { throw new IllegalStateException(e); }
+    }
+    boolean marked(String name) { return Files.exists(out.resolve("mark-"+name)); }
+    void await(String name,int limit) { step("offline wait for "+name,()->{},()->marked(name),limit); }
     void shot(String name) {
         Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget(),image->{
             try (image) { image.writeToFile(out.resolve(name+".png")); }
@@ -106,11 +115,12 @@ public final class CinemaWorldTest implements ClientModInitializer {
 
     private void tick(Minecraft mc) {
         if (!started) {
-            if (role.equals("host") || role.equals("viewer")) started=mc.player!=null && mc.level!=null;
-            else if (mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
+            if (mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
                 started=true;
-                if (role.equals("probe")) return;
-                String name="Cinema-"+UUID.randomUUID();
+                CinemaPrefs.INSTANCE.consent=true;
+                if (role.equals("probe") || role.equals("host") || role.equals("viewer")) return;
+                world="Cinema-"+UUID.randomUUID();
+                String name=world;
                 var settings=new LevelSettings(name,GameType.CREATIVE,LevelSettings.DifficultySettings.DEFAULT,true,WorldDataConfiguration.DEFAULT);
                 mc.createWorldOpenFlows().createFreshLevel(name,settings,new WorldOptions(42L,false,false),WorldPresets::createFlatWorldDimensions,mc.screen);
             }
@@ -179,6 +189,7 @@ public final class CinemaWorldTest implements ClientModInitializer {
             case "clock" -> """
                 <!doctype html><title>Mine-OS cinema test</title><body style="margin:0;overflow:hidden;background:#101830">
                 <canvas id=c width=1280 height=720></canvas><script>
+                addEventListener('click',()=>document.title='Clicked');
                 const g=c.getContext('2d');let audio,next=0,n=0;
                 function tone(at){const o=audio.createOscillator(),v=audio.createGain();o.frequency.value=880;v.gain.value=%TONE%;o.connect(v).connect(audio.destination);o.start(at);o.stop(at+.12)}
                 function draw(){const now=Date.now();n++;
@@ -197,7 +208,8 @@ public final class CinemaWorldTest implements ClientModInitializer {
                 +"<p>Mine-OS cinema shows ordinary pages too. The quick brown fox jumps over the lazy dog 0123456789.</p><input id=a placeholder=name style='font-size:28px'> <input type=password id=p style='font-size:28px'>"
                 +"<select id=s style='font-size:28px'><option>One<option>Two<option>Three</select><div style='height:3000px'></div>";
             case "film" -> "<!doctype html><title>Film</title><body style='margin:0;background:#000'><video id=v src=film.webm autoplay loop style='width:100vw;height:100vh'></video><script>v.volume=%TONE%*4</script>";
-            case "film4" -> "<!doctype html><title>Film mp4</title><body style='margin:0;background:#000'><video id=v src=film.mp4 autoplay loop style='width:100vw;height:100vh'></video><script>v.volume=%TONE%*4</script>";
+            case "film4" -> "<!doctype html><title>Film mp4</title><body style='margin:0;background:#000'><video id=v src=film.mp4 autoplay loop style='width:100vw;height:100vh'></video><script>v.volume=%TONE%*4;"
+                +"document.title='avc:'+v.canPlayType('video/mp4; codecs=\"avc1.42E01E, mp4a.40.2\"')+' vp9:'+v.canPlayType('video/webm; codecs=\"vp9, opus\"')+' av1:'+v.canPlayType('video/mp4; codecs=\"av01.0.05M.08\"')</script>";
             default -> "<!doctype html><title>Empty</title>";
         };
     }

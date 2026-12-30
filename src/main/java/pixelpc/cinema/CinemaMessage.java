@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 public record CinemaMessage(byte op,BlockPos pos,byte[] data) implements CustomPacketPayload {
     public static final int LIMIT=8192;
     // Client to server.
-    public static final byte SET=1, START=2, STOP=3, WATCH=4, INPUT=5, STATS=6, PANEL=7, SCAN=8, HOLD=9, HANDOVER=10;
+    public static final byte SET=1, START=2, STOP=3, WATCH=4, INPUT=5, STATS=6, PANEL=7, SCAN=8, HOLD=9, HANDOVER=10, SHARE=11;
     // Server to client.
     public static final byte OPEN=40, STARTED=41, ENDED=42, JOIN=43, LEAVE=44, KEY=45, REMOTE=46, STATUS=47, FOUND=48,
         DENIED=49, TAKE=50, FEEDBACK=51;

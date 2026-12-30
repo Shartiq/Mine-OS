@@ -45,6 +45,8 @@ final class VideoDecoder implements AutoCloseable {
         if (codec==null) return false;
         context=avcodec_alloc_context3(codec);
         context.flags(context.flags()|AV_CODEC_FLAG_LOW_DELAY);
+        // A hostile stream must not claim a huge picture and take all memory.
+        context.max_pixels(4096L*2304);
         // Slices of one frame may be decoded in parallel, but frames are never held back.
         context.thread_type(2);
         context.thread_count(Math.clamp(Runtime.getRuntime().availableProcessors()/4,1,4));
@@ -77,7 +79,7 @@ final class VideoDecoder implements AutoCloseable {
     }
 
     // Returns false when the data could not be decoded and a key frame is needed.
-    boolean decode(byte[] data,int offset,long time,Consumer<Picture> out) {
+    boolean decode(byte[] data,int offset,long time,Consumer<Picture> out,int width,int height) {
         int size=data.length-offset;
         if (av_new_packet(packet,size)<0) return false;
         packet.data().put(data,offset,size);
@@ -95,7 +97,9 @@ final class VideoDecoder implements AutoCloseable {
                 source=copied;
             }
             clean&=(frame.flags()&AVFrame.AV_FRAME_FLAG_CORRUPT)==0;
-            var picture=copy(source);
+            // The announced size counts. Anything else is damaged or a trick.
+            var picture=source.width()==width && source.height()==height?copy(source):null;
+            clean&=picture!=null;
             if (picture!=null) {
                 picture.time=frame.pts();
                 out.accept(picture);

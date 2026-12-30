@@ -65,6 +65,7 @@ public final class CinemaClient {
     Collection<Screening> screens() { return screens.values(); }
     Screening screen(BlockPos pos) { return screens.get(pos); }
     Viewer viewer(int stream) { return viewers.get(stream); }
+    Collection<Viewer> viewers() { return viewers.values(); }
     HostShow host() { return host; }
     HostShow hostAt(BlockPos pos) { return host!=null && host.pos.equals(pos)?host:null; }
 
@@ -151,18 +152,38 @@ public final class CinemaClient {
         var screen=screens.get(pos);
         if (screen!=null) hostSettings=screen.state();
         hostIdle=Clock.now();
-        String error=host.open(url,hostSettings,second);
+        // The address of a handover comes from another player and gets no access to the home network.
+        boolean own=offer==null || !offer.url.equals(url);
+        String error=host.open(url,own,hostSettings,second);
         if (error!=null && !host.opened()) { host.close(); host=null; }
         return error;
     }
     void goLive(BlockPos pos,int takeover) {
         var h=hostAt(pos);
         if (h==null || !h.opened()) return;
+        // Nobody goes on the air without having read what others will see.
+        if (!prefs.consent) {
+            h.refused();
+            notice("consent");
+            return;
+        }
         prepare();
         h.starting();
         send(CinemaMessage.START,pos,b->b.writeInt(takeover));
     }
-    void stopLive(BlockPos pos) { send(CinemaMessage.STOP,pos,b->{}); }
+    // The capture ends on this computer first and does not wait for the server.
+    void stopLive(BlockPos pos) {
+        var h=hostAt(pos);
+        if (h!=null) h.ended();
+        send(CinemaMessage.STOP,pos,b->{});
+    }
+    // Lets players with rights click and type in the page of this player.
+    void share(BlockPos pos,boolean on) { var h=hostAt(pos); if (h!=null) h.share(on); }
+    private static void notice(String key) {
+        var mc=Minecraft.getInstance();
+        if (mc.screen instanceof ProjectorScreen s) s.notice(key);
+        else if (mc.player!=null) mc.player.sendSystemMessage(ProjectorScreen.tr(key));
+    }
 
     // An action on the page: directly for the own page, over the server when the control is shared.
     void input(BlockPos pos,Consumer<ByteBuf> action) {
@@ -186,7 +207,7 @@ public final class CinemaClient {
                 int id=b.readInt(),height=b.readUnsignedShort(),fps=b.readUnsignedByte(),kbps=b.readInt();
                 hostRange=b.readUnsignedByte();
                 var h=hostAt(m.pos());
-                if (h!=null) h.started(id,height,fps,kbps); else send(CinemaMessage.STOP,m.pos(),x->{});
+                if (h!=null && h.phase()==HostShow.Phase.STARTING) h.started(id,height,fps,kbps); else send(CinemaMessage.STOP,m.pos(),x->{});
             }
             case CinemaMessage.ENDED -> {
                 int id=b.readInt();
@@ -203,6 +224,9 @@ public final class CinemaClient {
             }
             case CinemaMessage.JOIN -> {
                 int id=b.readInt(),range=b.readUnsignedByte();
+                // The message may arrive before the first tick in a new world.
+                if (mc.level!=null) enter(mc.level);
+                if (viewers.size()>=16 && !viewers.containsKey(id)) return;
                 prepare();
                 var old=viewers.put(id,new Viewer(id,m.pos(),range,speakers));
                 if (old!=null) old.close();
@@ -230,7 +254,7 @@ public final class CinemaClient {
             }
             case CinemaMessage.FOUND -> {
                 var areas=new ArrayList<ScreenArea>();
-                for (int i=b.readUnsignedByte();i>0;i--) areas.add(new ScreenArea(BlockPos.of(b.readLong()),net.minecraft.core.Direction.NORTH,b.readUnsignedByte(),b.readUnsignedByte()));
+                for (int i=b.readUnsignedByte();i>0;i--) areas.add(new ScreenArea(BlockPos.of(b.readLong()),net.minecraft.core.Direction.from2DDataValue(b.readByte()),b.readUnsignedByte(),b.readUnsignedByte()));
                 var list=new ArrayList<BlockPos>();
                 for (int i=b.readUnsignedByte();i>0;i--) { list.add(BlockPos.of(b.readLong())); b.readByte(); }
                 if (m.pos().equals(panel)) found=new Found(areas,list);
@@ -239,12 +263,11 @@ public final class CinemaClient {
                 String key=CinemaMessage.text(b);
                 var h=hostAt(m.pos());
                 if (h!=null) h.refused();
-                if (mc.screen instanceof ProjectorScreen s) s.notice(key);
-                else if (mc.player!=null) mc.player.sendSystemMessage(ProjectorScreen.tr(key));
+                notice(key);
             }
             case CinemaMessage.TAKE -> {
                 offer=new Offer(m.pos(),b.readInt(),CinemaMessage.text(b),CinemaMessage.text(b),b.readInt(),Clock.now()+30_000);
-                if (!Address.web(offer.url)) { offer=null; return; }
+                if (!Address.web(offer.url) || Address.home(offer.url)) { offer=null; return; }
                 if (!(mc.screen instanceof ProjectorScreen)) mc.setScreen(new ProjectorScreen(m.pos()));
             }
             default -> {}
@@ -258,9 +281,8 @@ public final class CinemaClient {
         if (host!=null && host.phase()==HostShow.Phase.SUSPENDED) {
             if (host.expired()) closeHost();
             else if (mc.level!=null && mc.player!=null && screens.containsKey(host.pos) && server(mc).equals(hostServer) && ticks%20==0) {
-                // Back on the same server: the show goes on by itself.
-                host.awake();
-                goLive(host.pos,0);
+                // Back on the same server: a show that was on the air goes on by itself.
+                if (host.awake()) goLive(host.pos,0);
             }
         }
         if (mc.level==null || mc.player==null) { listen(mc,null); return; }
@@ -271,6 +293,7 @@ public final class CinemaClient {
         if (host!=null) {
             var s=screens.get(host.pos);
             if (s!=null) hostSettings=s.state();
+            if (host.unanswered()) { host.refused(); notice("noAnswer"); }
             boolean open=window && host.pos.equals(((ProjectorScreen)mc.screen).pos);
             host.tick(hostSettings,open || s!=null && s.seen(),prefs);
             // A forgotten private page is closed after a while.

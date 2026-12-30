@@ -10,7 +10,8 @@ public final class TokenBucket {
     public void rate(double rate,double burst) { this.rate=rate; this.burst=burst; level=Math.min(level,burst); }
 
     private void refill(long now) {
-        if (now>last) level=Math.min(burst,level+(now-last)*rate/1e9);
+        if (now-last<=0) return;
+        level=Math.min(burst,level+(now-last)*rate/1e9);
         last=now;
     }
     // Times are System.nanoTime().

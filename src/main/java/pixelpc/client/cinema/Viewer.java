@@ -27,7 +27,8 @@ final class Viewer {
     // Smallest difference between arrival and time stamp in the last seconds.
     private long offset=Long.MAX_VALUE,offsetNext=Long.MAX_VALUE,offsetAt;
     private volatile int delay=240;
-    private int underruns;
+    private int underruns,refused;
+    private volatile long noVideoUntil;
     private long calmSince=Clock.now(),lastKey,seen=Clock.now(),lastPicture;
     private boolean askedVideo=true,askedAudio=true;
     private int ticks,frames,lost;
@@ -95,7 +96,8 @@ final class Viewer {
     void tick(CinemaPrefs prefs,boolean allowed) {
         long now=Clock.now();
         // Behind the player the picture is not needed. The sound goes on without it.
-        boolean video=allowed && !prefs.hidden && now-seen<4000,audio=!prefs.muted && prefs.volume>0;
+        // Without the codecs nothing can be shown, so nothing is requested either.
+        boolean ready=MediaRuntime.ready(),video=ready && now>=noVideoUntil && allowed && !prefs.hidden && now-seen<4000,audio=ready && !prefs.muted && prefs.volume>0;
         if (video!=askedVideo || audio!=askedAudio) {
             boolean back=video && !askedVideo;
             askedVideo=video;
@@ -138,7 +140,7 @@ final class Viewer {
             while (running) {
                 var item=work.poll(250,TimeUnit.MILLISECONDS);
                 if (item==null || !running) continue;
-                if (!MediaRuntime.ready()) { needKey=true; continue; }
+                if (!MediaRuntime.ready()) continue;
                 if (item instanceof CinemaMedia m) {
                     ByteBuf b=Unpooled.wrappedBuffer(m.data());
                     int pairs=b.readUnsignedByte();
@@ -155,7 +157,7 @@ final class Viewer {
                         if (size<1 || size>b.readableBytes()) { complete=false; break; }
                         var pcm=audio[i].decode(m.data(),b.readerIndex(),size);
                         b.skipBytes(size);
-                        if (pcm==null) complete=false; else { out[i*2]=pcm[0]; out[i*2+1]=pcm[1]; }
+                        if (pcm==null || i>0 && pcm[0].length!=out[0].length) complete=false; else { out[i*2]=pcm[0]; out[i*2+1]=pcm[1]; }
                     }
                     if (complete) sound.push(m.time(),out);
                 } else if (item instanceof Assembler.Frame f) {
@@ -166,12 +168,19 @@ final class Viewer {
                         if (video!=null) video.close();
                         int choice=CinemaPrefs.INSTANCE.hardwareDecoder;
                         video=VideoDecoder.open(codec,choice==1 || choice==0 && h>=1000,pool);
-                        if (video==null) { decoder="none"; continue; }
+                        if (video==null) {
+                            // This computer cannot decode the picture. Try again later and later.
+                            decoder="none";
+                            noVideoUntil=Clock.now()+Math.min(120_000L,4000L<<Math.min(5,refused++));
+                            continue;
+                        }
+                        refused=0;
                         decoder=video.hardware()?"gpu":"cpu";
                         width=w;
                         height=h;
                     }
-                    if (video==null || !video.decode(f.data(),HostShow.HEADER,f.time(),this::add)) needKey=true;
+                    if (video==null) continue;
+                    if (!video.decode(f.data(),HostShow.HEADER,f.time(),this::add,w,h)) needKey=true;
                 }
             }
         } catch (InterruptedException stop) { /* Closed. */ }
@@ -201,6 +210,8 @@ final class Viewer {
         if (heard!=Long.MIN_VALUE) return heard;
         return offset==Long.MAX_VALUE?Long.MIN_VALUE:Clock.now()-offset-delay;
     }
+    // For tests: sees every picture at the moment it goes to the graphics card.
+    static java.util.function.Consumer<Picture> watcher;
     // The newest due picture, or null when the last one stays. The caller releases it.
     Picture poll() {
         long now=clock();
@@ -215,6 +226,7 @@ final class Viewer {
             frames++;
             lastPicture=Clock.now();
             latency=lastPicture-best.time;
+            if (watcher!=null) watcher.accept(best);
         }
         return best;
     }

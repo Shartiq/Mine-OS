@@ -50,7 +50,7 @@ class Image:
     def save(self, name):
         raw = b''.join(b'\0' + bytes(v for px in row for v in px) for row in self.p)
         def chunk(k, d): return struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
-        path = assets / f'textures/block/cinema/{name}.png'
+        path = assets / (f'textures/{name}.png' if '/' in name else f'textures/block/cinema/{name}.png')
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', self.n, self.n, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
 
@@ -70,6 +70,7 @@ def textures():
     shell('coal', COAL, 2).save('coal')
     shell('ink', INK, 3).save('ink')
     Image(16, STEEL).save('steel')
+    Image(4, (255, 255, 255)).save('misc/cinema_white')
     im = shell('front', COAL, 4)
     # Intake: slats with light upper edges, and the name plate.
     im.rect(4, 14, 30, 36, INK)

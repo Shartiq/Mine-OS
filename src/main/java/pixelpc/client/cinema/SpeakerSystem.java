@@ -314,16 +314,30 @@ final class SpeakerSystem {
         running=true;
         Thread.ofPlatform().daemon().name("Cinema audio").priority(Thread.MAX_PRIORITY-2).start(()->{
             long idle=System.nanoTime();
-            try {
-                while (true) {
-                    if (!streams.isEmpty() || !closing.isEmpty()) idle=System.nanoTime();
-                    // The device is released a while after the last show ends.
-                    synchronized (this) { if (streams.isEmpty() && closing.isEmpty() && System.nanoTime()-idle>5_000_000_000L) { running=false; break; } }
+            while (true) {
+                if (!streams.isEmpty() || !closing.isEmpty()) idle=System.nanoTime();
+                // The device is released a while after the last show ends. The lock keeps a new
+                // show from starting a second thread before this one has let go.
+                synchronized (this) {
+                    if (streams.isEmpty() && closing.isEmpty() && System.nanoTime()-idle>5_000_000_000L || Thread.currentThread().isInterrupted()) {
+                        shutdown();
+                        running=false;
+                        return;
+                    }
+                }
+                try {
                     step();
                     Thread.sleep(6);
+                } catch (InterruptedException stop) { Thread.currentThread().interrupt(); }
+                catch (RuntimeException broken) {
+                    // One bad show must not silence the others for good.
+                    System.getLogger("MineOS Cinema").log(System.Logger.Level.WARNING,"Cinema sound starts again",broken);
+                    failure=String.valueOf(broken.getMessage());
+                    for (var s:streams) s.flush();
+                    shutdown();
+                    retryAt=System.nanoTime()+1_000_000_000L;
                 }
-            } catch (InterruptedException stop) { running=false; }
-            finally { shutdown(); }
+            }
         });
     }
 

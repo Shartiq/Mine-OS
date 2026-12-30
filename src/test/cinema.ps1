@@ -2,19 +2,19 @@
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role solo      one player, picture, input, speed
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role look      screenshots of rooms and equipment
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role ui        screenshots of the control panel
-#   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role server    dedicated server, a host and viewers
+#   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role server    three games: a world, a host with the browser and a guest
 # Results: build/cinema/<role>/*.txt, *.png and game.log. Rinku and its Chromium are taken from the given folder.
 param(
     [Parameter(Mandatory=$true)][string]$Minecraft,
     [ValidateSet('solo','look','sync','probe','ui','server')][string]$Role='solo',
     [string]$Version='',
-    [int]$Viewers=2,
     [int]$Timeout=300,
     [string]$Media='',
     [string]$BrowserLog='LOGSEVERITY_WARNING',
     [string]$Case='',
     [switch]$Meter,
     [string]$Run='',
+    [int]$MaxFps=260,
     [int]$Width=1600,[int]$Height=900
 )
 $ErrorActionPreference='Stop'
@@ -66,13 +66,16 @@ try {
     $rinku=(Get-ChildItem (Join-Path $Minecraft 'mods') -Filter 'rinku*.jar' | Select-Object -First 1).FullName
     $natives=Join-Path $dir 'natives'
 
+    # Three games share one computer: smaller heaps and windows for them.
+    $heap='-Xmx2G'
+    if ($Role -eq 'server') { $heap='-Xmx1100M'; $Width=1280; $Height=720; $MaxFps=60 }
     function Start-Client([string]$name,[string]$role,[string]$server) {
         $game=Join-Path $root $name
         New-Item -ItemType Directory -Force (Join-Path $game 'mods'),(Join-Path $game 'config/rinku') | Out-Null
         Get-ChildItem (Join-Path $game 'mods') -Filter *.jar | Remove-Item
         Copy-Item $jar,$testJar (Join-Path $game 'mods')
         Copy-Item .tools/api.jar (Join-Path $game 'mods/fabric-api.jar')
-        if ($role -ne 'viewer') {
+        if ($role -notin 'viewer','server') {
             Copy-Item $rinku (Join-Path $game 'mods')
             # Chromium is shared through a junction instead of a copy of 430 MB.
             $link=Join-Path $game 'rinku-libraries'
@@ -85,10 +88,10 @@ try {
         $shared=[IO.Path]::GetFullPath((Join-Path (Get-Location) 'build/cinema/media'))
         New-Item -ItemType Directory -Force $shared | Out-Null
         if (!(Test-Path $mediaLink)) { New-Item -ItemType Junction -Path $mediaLink -Target $shared | Out-Null }
-        @('lang:ru_ru','soundCategory_music:0.0','soundCategory_master:0.0','inactivityFpsLimit:minimized','maxFps:260','enableVsync:false','pauseOnLostFocus:false','onboardAccessibility:false','narrator:0',
+        @('lang:ru_ru','soundCategory_music:0.0','soundCategory_master:0.0','inactivityFpsLimit:minimized',"maxFps:$MaxFps",'enableVsync:false','pauseOnLostFocus:false','onboardAccessibility:false','narrator:0',
           'guiScale:0','tutorialStep:none','skipMultiplayerWarning:true','joinedFirstServer:true','renderDistance:6','simulationDistance:5','fov:0.0') | Set-Content (Join-Path $game 'options.txt') -Encoding ascii
         $id=[Math]::Abs($name.GetHashCode()).ToString().PadLeft(12,'0').Substring(0,12)
-        $arguments=@('-Xmx2G','-Xss1M','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',"-Djava.library.path=$natives","-Dorg.lwjgl.system.SharedLibraryExtractPath=$natives",
+        $arguments=@($heap,'-Xss1M','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',"-Djava.library.path=$natives","-Dorg.lwjgl.system.SharedLibraryExtractPath=$natives",
             "-Dpixelpc.hidden=true","-Dpixelpc.cinema=$role","-Dpixelpc.cinemaOut=$root","-Dpixelpc.cinemaMedia=$Media","-Dpixelpc.cinemaCase=$Case",'-cp',(($classpath+(Join-Path $dir "$Version.jar")) -join ';'),$profile.mainClass,
             '--username',$name,'--version',$Version,'--gameDir',$game,'--assetsDir',(Join-Path $Minecraft 'assets'),'--assetIndex',$profile.assetIndex.id,
             '--uuid',"00000000000000000000$id",'--accessToken','0','--userType','legacy','--versionType','release','--width',"$Width",'--height',"$Height")
@@ -105,6 +108,14 @@ try {
     $running=@()
     try {
         if ($Role -ne 'server') { $running+=Start-Client 'Host' $Role '' }
+        else {
+            # Three games one after another, so that the computer does not choke while they load.
+            $running+=Start-Client 'Server' 'server' ''
+            Start-Sleep -Seconds 12
+            $running+=Start-Client 'Host' 'host' ''
+            Start-Sleep -Seconds 14
+            $running+=Start-Client 'Viewer' 'viewer' ''
+        }
         $watch=[Diagnostics.Stopwatch]::StartNew()
         $refresh=0; $family=@(); $peaks=@{}
         if ($Meter) { . (Join-Path $PSScriptRoot 'sound-meter.ps1') }
@@ -122,7 +133,7 @@ try {
                 continue
             }
             # Do not wait for a game that cannot start.
-            $broken=Get-ChildItem $root -Filter *.log | Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'Incompatible mods found|Game crashed!|Failed to start the minecraft server' -Quiet }
+            $broken=Get-ChildItem $root -Filter *.log | Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'Incompatible mods found|Game crashed!|Unreported exception thrown' -Quiet }
             if ($broken) { Write-Output "BROKEN $($broken.Name)"; break }
         }
         $late=$running | Where-Object { !$_.HasExited }

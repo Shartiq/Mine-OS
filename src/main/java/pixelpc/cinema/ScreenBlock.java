@@ -2,6 +2,7 @@ package pixelpc.cinema;
 
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -105,6 +106,8 @@ public final class ScreenBlock extends HorizontalDirectionalBlock {
                 for (int v=0;v<area.height();v++) for (int u=0;u<area.width();u++) {
                     var cell=area.cell(u,v);
                     if (cell.equals(pos) || !player.mayInteract(server,cell)) continue;
+                    // Mods that protect land are asked for every panel, not only for the clicked one.
+                    if (!PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(server,player,cell,server.getBlockState(cell),null)) continue;
                     if (server.removeBlock(cell,false)) taken++;
                 }
                 if (!player.hasInfiniteMaterials()) for (;taken>0;taken-=64)

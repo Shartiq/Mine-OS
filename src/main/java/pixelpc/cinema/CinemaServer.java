@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -23,7 +24,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -40,27 +47,60 @@ public final class CinemaServer {
     static final int CONGESTED=640*1024, DRAINED=96*1024;
 
     static final class Viewer {
-        final ServerPlayer player;
+        ServerPlayer player;
         final AtomicInteger pending=new AtomicInteger();
+        final TokenBucket keys=new TokenBucket(.8,3,System.nanoTime());
         boolean video,audio,wantVideo=true,wantAudio=true,needKey=true;
         int lag,fps,skips;
         long bytes;
         Viewer(ServerPlayer player) { this.player=player; }
         boolean watching() { return video && wantVideo; }
+
+        // Speed of the connection, measured while packets wait in line. Written by the network thread.
+        private long busy,drained;
+        private volatile double speed;
+        synchronized void queued(int size) {
+            if (pending.getAndAdd(size)==0) { busy=System.nanoTime(); drained=0; }
+        }
+        synchronized void sent(int size) {
+            drained+=size;
+            long time=System.nanoTime()-busy;
+            boolean empty=pending.addAndGet(-size)<=0;
+            if (time<8_000_000L || drained<48*1024 || !empty && time<200_000_000L) return;
+            double now=drained*1e9/time;
+            speed=speed==0?now:speed*.7+now*.3;
+            busy=System.nanoTime();
+            drained=0;
+        }
+        // Video shares the connection with the game. About a third of a second of it may wait.
+        int limit() { double v=speed; return v==0?CONGESTED:(int)Math.clamp(v*.3,DRAINED,CONGESTED); }
     }
     static final class Show {
         final int id;
         final ServerLevel level;
         final BlockPos pos;
-        final ServerPlayer host;
+        ServerPlayer host;
+        final String hostName;
         final Map<UUID,Viewer> viewers=new LinkedHashMap<>();
         final TokenBucket budget;
+        // Tiny packets cost the server as much as large ones, so their number is limited too.
+        final TokenBucket packets,sounds;
         final long began;
-        boolean broken,wantKey;
+        boolean broken,wantKey,paused,shared;
         long keyAsked,bytes,lastBytes,lastRate;
         int kbps,lastVideo=-1;
         Show(int id,ServerLevel level,BlockPos pos,ServerPlayer host,TokenBucket budget,long now) {
             this.id=id; this.level=level; this.pos=pos; this.host=host; this.budget=budget; began=now;
+            hostName=host.getGameProfile().name();
+            packets=new TokenBucket(500,500,now);
+            sounds=new TokenBucket(80,160,now);
+        }
+        void describe(CinemaState s) {
+            s.stream=id;
+            s.host=host.getUUID();
+            s.hostName=hostName;
+            s.paused=paused;
+            s.shared=shared;
         }
     }
 
@@ -70,9 +110,11 @@ public final class CinemaServer {
     // Open control panels receive a status line every second.
     private static final Map<UUID,BlockPos> panels=new HashMap<>();
     private static final Map<UUID,TokenBucket> limits=new HashMap<>();
-    private static final Map<UUID,Long> scans=new HashMap<>();
+    // Searching for screens and speakers looks at thousands of blocks.
+    private static final Map<UUID,TokenBucket> searches=new HashMap<>();
     // Pending handover of a projector: target player and the key of the show.
-    private static final Map<UUID,Integer> handovers=new HashMap<>();
+    private record Handover(int show,long until) {}
+    private static final Map<UUID,Handover> handovers=new HashMap<>();
     private static int ids=1;
 
     private CinemaServer() {}
@@ -84,9 +126,23 @@ public final class CinemaServer {
         ServerLifecycleEvents.SERVER_STARTING.register(server->
             config=CinemaConfig.load(FabricLoader.getInstance().getConfigDir().resolve("mine-os-cinema-server.properties")));
         ServerLifecycleEvents.SERVER_STOPPED.register(server->clear());
-        ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((entity,level)->{ if (entity instanceof ProjectorEntity p) { p.recheck=true; projectors.add(p); } });
+        ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((entity,level)->{
+            if (!(entity instanceof ProjectorEntity p)) return;
+            p.recheck=true;
+            projectors.add(p);
+            // The show went on while its chunk was unloaded.
+            for (var show:shows.values()) if (show.level==level && show.pos.equals(p.getBlockPos())) show.describe(p.state());
+        });
         ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((entity,level)->{ if (entity instanceof ProjectorEntity p) projectors.remove(p); });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->disconnect(handler.player));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->server.execute(()->disconnect(handler.player)));
+        // Death and the way back from the End replace the player object.
+        ServerPlayerEvents.AFTER_RESPAWN.register((old,player,alive)->{
+            for (var show:shows.values()) {
+                if (show.host==old) show.host=player;
+                var v=show.viewers.get(player.getUUID());
+                if (v!=null) v.player=player;
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(CinemaServer::tick);
     }
     private static void clear() {
@@ -94,7 +150,7 @@ public final class CinemaServer {
         shows.clear();
         panels.clear();
         limits.clear();
-        scans.clear();
+        searches.clear();
         handovers.clear();
     }
 
@@ -113,6 +169,17 @@ public final class CinemaServer {
         if (p.level()!=projector.getLevel() || !p.isAlive()) return false;
         var area=projector.state().screen;
         return projector.getBlockPos().closerToCenterThan(p.position(),REACH) || area!=null && area.center().closerThan(p.position(),REACH);
+    }
+    // A projector placed by a command belongs to the first person who uses it.
+    private static void claim(ServerPlayer p,ProjectorEntity projector) {
+        if (projector.state().owner!=null) return;
+        projector.state().owner=p.getUUID();
+        projector.state().ownerName=p.getGameProfile().name();
+    }
+    private static boolean search(ServerPlayer p) {
+        long now=System.nanoTime();
+        if (searches.computeIfAbsent(p.getUUID(),k->new TokenBucket(1.5,4,now)).take(1,now)) return true;
+        return false;
     }
     private static ProjectorEntity projector(ServerLevel level,BlockPos pos) {
         return level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof ProjectorEntity p?p:null;
@@ -161,24 +228,33 @@ public final class CinemaServer {
                 if (b.readBoolean()) panels.put(player.getUUID(),m.pos()); else panels.remove(player.getUUID());
                 return;
             }
+            // The person who runs a show controls it from anywhere, also dead or in another world.
+            var own=shows.values().stream().filter(x->x.host==player && x.pos.equals(m.pos())).findFirst().orElse(null);
+            if (own!=null) switch (m.op()) {
+                case CinemaMessage.STOP -> { end(own,"stopped"); return; }
+                case CinemaMessage.HOLD,CinemaMessage.SHARE -> {
+                    boolean on=b.readBoolean();
+                    if (m.op()==CinemaMessage.HOLD) own.paused=on; else own.shared=on;
+                    var p=projector(own.level,own.pos);
+                    if (p!=null) { own.describe(p.state()); p.changed(); }
+                    return;
+                }
+                default -> {}
+            }
             var projector=projector(player.level(),m.pos());
-            if (projector==null || !near(player,projector)) return;
+            if (projector==null || !near(player,projector)) {
+                if (m.op()==CinemaMessage.START || m.op()==CinemaMessage.SET) denied(player,m.pos(),"far");
+                return;
+            }
             switch (m.op()) {
                 case CinemaMessage.STOP -> {
                     var show=show(projector);
-                    if (show!=null && (show.host==player || mayRun(player,projector))) end(show,"stopped");
+                    if (show!=null && mayRun(player,projector)) end(show,"stopped");
                 }
                 case CinemaMessage.START -> start(player,projector,b.readInt());
-                case CinemaMessage.HOLD -> {
-                    var show=show(projector);
-                    if (show!=null && show.host==player) {
-                        projector.state().paused=b.readBoolean();
-                        projector.changed();
-                    }
-                }
                 case CinemaMessage.INPUT -> {
                     var show=show(projector);
-                    if (show!=null && show.host!=player && mayRun(player,projector) && m.data().length<=2300)
+                    if (show!=null && show.shared && !show.paused && show.host!=player && mayRun(player,projector) && m.data().length<=2300)
                         send(show.host,CinemaMessage.REMOTE,m.pos(),out->{
                             CinemaState.uuid(out,player.getUUID());
                             out.writeBytes(m.data());
@@ -202,6 +278,8 @@ public final class CinemaServer {
             denied(player,p.getBlockPos(),"denied");
             return;
         }
+        if ((key==AUTO || key==SCREEN) && !search(player)) { denied(player,p.getBlockPos(),"slow"); return; }
+        claim(player,p);
         var s=p.state();
         switch (key) {
             case POWER -> {
@@ -219,7 +297,11 @@ public final class CinemaServer {
             case BEAM -> s.beam=b.readBoolean();
             case MIX -> s.surroundMix=b.readBoolean();
             case SCREEN -> linkScreen(p,BlockPos.of(b.readLong()));
-            case SPEAKER -> toggleSpeaker(p,BlockPos.of(b.readLong()));
+            case SPEAKER -> {
+                var pos=BlockPos.of(b.readLong());
+                if (!pos.closerThan(p.getBlockPos(),LINK_RANGE) || !p.getLevel().hasChunkAt(pos)) return;
+                if (toggleSpeaker(p,SpeakerBlock.base(p.getLevel(),pos),player).equals("speakerTaken")) denied(player,p.getBlockPos(),"speakerTaken");
+            }
             case CHANNEL,LEVEL -> {
                 var pos=BlockPos.of(b.readLong());
                 int value=b.readUnsignedByte();
@@ -250,7 +332,7 @@ public final class CinemaServer {
         p.changed();
         return "screenLinked";
     }
-    static String toggleSpeaker(ProjectorEntity p,BlockPos pos) {
+    static String toggleSpeaker(ProjectorEntity p,BlockPos pos,ServerPlayer player) {
         var level=(ServerLevel)p.getLevel();
         var s=p.state();
         if (s.speakers.removeIf(x->x.pos().equals(pos))) {
@@ -261,7 +343,9 @@ public final class CinemaServer {
         if (s.speakers.size()>=CinemaState.MAX_SPEAKERS || !pos.closerThan(p.getBlockPos(),LINK_RANGE) || !level.hasChunkAt(pos)) return "farSpeaker";
         var block=level.getBlockState(pos);
         if (!(block.getBlock() instanceof SpeakerBlock speaker)) return "noSpeaker";
-        // One speaker follows one projector.
+        // One speaker follows one projector. Nobody takes it away from a cinema of somebody else.
+        for (var other:projectors) if (other!=p && other.getLevel()==level && other.state().speakers.stream().anyMatch(x->x.pos().equals(pos))
+            && (player==null || !mayRun(player,other))) return "speakerTaken";
         for (var other:projectors) if (other!=p && other.getLevel()==level && other.state().speakers.removeIf(x->x.pos().equals(pos))) other.changed();
         s.speakers.add(new CinemaState.Speaker(pos.immutable(),Channel.suggest(speaker.kind,s.screen,SpeakerBlock.source(pos,block)),100));
         lamp(level,pos,p.on());
@@ -287,10 +371,18 @@ public final class CinemaServer {
         for (var pos:speakers(p,level)) {
             if (p.state().speakers.size()>=CinemaState.MAX_SPEAKERS) break;
             boolean taken=projectors.stream().anyMatch(o->o.getLevel()==level && o.state().speakers.stream().anyMatch(x->x.pos().equals(pos)));
-            if (!taken) toggleSpeaker(p,pos);
+            if (!taken) toggleSpeaker(p,pos,null);
         }
     }
 
+    // The world without its unloaded chunks, which a ray would otherwise load or even generate.
+    private record Loaded(ServerLevel level) implements BlockGetter {
+        @Override public BlockEntity getBlockEntity(BlockPos pos) { return null; }
+        @Override public BlockState getBlockState(BlockPos pos) { return level.hasChunkAt(pos)?level.getBlockState(pos):Blocks.AIR.defaultBlockState(); }
+        @Override public FluidState getFluidState(BlockPos pos) { return Fluids.EMPTY.defaultFluidState(); }
+        @Override public int getHeight() { return level.getHeight(); }
+        @Override public int getMinY() { return level.getMinY(); }
+    }
     // Rays spread from the lens like the picture does. Larger and more central screens come first.
     static List<ScreenArea> screens(ProjectorEntity p,ServerLevel level) {
         var state=p.getBlockState();
@@ -299,9 +391,10 @@ public final class CinemaServer {
         var right=facing.getClockWise();
         var found=new LinkedHashMap<ScreenArea,Integer>();
         var seen=new HashSet<BlockPos>();
+        var loaded=new Loaded(level);
         for (int y=-7;y<=9;y++) for (int x=-12;x<=12;x++) {
             var dir=new Vec3(facing.getStepX()+right.getStepX()*x*.075,y*.075,facing.getStepZ()+right.getStepZ()*x*.075).normalize();
-            var hit=level.clip(new ClipContext(from,from.add(dir.scale(LINK_RANGE)),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,CollisionContext.empty()));
+            var hit=loaded.clip(new ClipContext(from,from.add(dir.scale(LINK_RANGE)),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,CollisionContext.empty()));
             if (hit.getType()!=HitResult.Type.BLOCK) continue;
             var pos=((BlockHitResult)hit).getBlockPos();
             var area=found.keySet().stream().filter(a->a.contains(pos)).findFirst().orElse(null);
@@ -346,9 +439,7 @@ public final class CinemaServer {
 
     private static void scan(ServerPlayer player,ProjectorEntity p) {
         if (!mayRun(player,p)) return;
-        long now=p.getLevel().getGameTime();
-        if (now-scans.getOrDefault(player.getUUID(),-100L)<15) return;
-        scans.put(player.getUUID(),now);
+        if (!search(player)) return;
         var level=(ServerLevel)p.getLevel();
         var screens=screens(p,level);
         var speakers=speakers(p,level);
@@ -356,6 +447,7 @@ public final class CinemaServer {
             b.writeByte(screens.size());
             for (var a:screens) {
                 b.writeLong(a.corner().asLong());
+                b.writeByte(a.facing().get2DDataValue());
                 b.writeByte(a.width());
                 b.writeByte(a.height());
             }
@@ -427,24 +519,20 @@ public final class CinemaServer {
         if (!config.enabled) { denied(player,pos,"disabled"); return; }
         if (p.state().screen==null) { denied(player,pos,"noScreen"); return; }
         var old=show(p);
-        if (old!=null) {
-            boolean agreed=takeover!=0 && takeover==old.id && Integer.valueOf(old.id).equals(handovers.get(player.getUUID()));
-            if (old.host!=player && !agreed) { denied(player,pos,"busy"); return; }
-            end(old,old.host==player?"restarted":"handover");
-        }
+        var offer=handovers.get(player.getUUID());
+        boolean agreed=old!=null && takeover==old.id && offer!=null && offer.show==old.id && System.nanoTime()<offer.until;
+        if (old!=null && old.host!=player && !agreed) { denied(player,pos,"busy"); return; }
+        for (var other:shows.values()) if (other!=old && other.host==player) { denied(player,pos,"hosting"); return; }
+        if (shows.size()-(old==null?0:1)>=config.maxShows) { denied(player,pos,"limit"); return; }
+        if (old!=null) end(old,old.host==player?"restarted":"handover");
         handovers.remove(player.getUUID());
-        for (var other:shows.values()) if (other.host==player) { denied(player,pos,"hosting"); return; }
-        if (shows.size()>=config.maxShows) { denied(player,pos,"limit"); return; }
+        claim(player,p);
         long now=System.nanoTime();
         // Audio and packet headers get their own share on top of the video limit.
         double bytes=(config.maxKbps*1.35+400)*125;
         var show=new Show(ids++,(ServerLevel)p.getLevel(),pos,player,new TokenBucket(bytes,Math.max(CinemaMedia.MAX_FRAME*1.5,bytes*1.5),now),now);
         shows.put(show.id,show);
-        var s=p.state();
-        s.stream=show.id;
-        s.host=player.getUUID();
-        s.hostName=player.getGameProfile().name();
-        s.paused=false;
+        show.describe(p.state());
         if (!p.on()) p.power(true);
         lamps(p);
         p.changed();
@@ -460,7 +548,7 @@ public final class CinemaServer {
 
     static void end(Show show,String reason) {
         shows.remove(show.id);
-        handovers.values().removeIf(id->id==show.id);
+        handovers.values().removeIf(x->x.show==show.id);
         var message=CinemaMessage.of(CinemaMessage.ENDED,show.pos,b->{ b.writeInt(show.id); CinemaMessage.text(b,reason); });
         for (var v:show.viewers.values()) send(v.player,message);
         send(show.host,message);
@@ -469,7 +557,7 @@ public final class CinemaServer {
             p.state().stream=0;
             p.state().host=null;
             p.state().hostName="";
-            p.state().paused=false;
+            p.state().paused=p.state().shared=false;
             p.changed();
         }
     }
@@ -481,7 +569,7 @@ public final class CinemaServer {
         if (next==null || next==player || !near(next,p)) { denied(player,p.getBlockPos(),"noPlayer"); return; }
         // The person who runs the show agrees by offering it; the next one needs the same rights.
         if (!mayRun(next,p)) { denied(player,p.getBlockPos(),"noRights"); return; }
-        handovers.put(target,show.id);
+        handovers.put(target,new Handover(show.id,System.nanoTime()+40_000_000_000L));
         send(next,CinemaMessage.TAKE,p.getBlockPos(),b->{
             b.writeInt(show.id);
             CinemaMessage.text(b,player.getGameProfile().name());
@@ -497,7 +585,7 @@ public final class CinemaServer {
         }
         panels.remove(player.getUUID());
         limits.remove(player.getUUID());
-        scans.remove(player.getUUID());
+        searches.remove(player.getUUID());
         handovers.remove(player.getUUID());
         ScreenItem.forget(player.getUUID());
     }
@@ -518,7 +606,10 @@ public final class CinemaServer {
         if (show==null || show.host!=player || !m.valid()) return;
         int size=m.data().length+32;
         boolean first=m.part()==0;
-        if (!show.budget.take(size,System.nanoTime())) {
+        if (m.kind()==CinemaMedia.AUDIO && !show.sounds.take(1,System.nanoTime())) return;
+        // During a pause nothing of the page is passed on, whatever the client sends.
+        if (show.paused && m.kind()!=CinemaMedia.AUDIO) { show.broken|=m.video(); return; }
+        if (!show.packets.take(1,System.nanoTime()) || !show.budget.take(size,System.nanoTime())) {
             if (m.video()) { show.broken=true; askKey(show); }
             return;
         }
@@ -532,12 +623,16 @@ public final class CinemaServer {
         }
         show.bytes+=size;
         for (var v:show.viewers.values()) {
-            if (m.kind()==CinemaMedia.AUDIO) { if (v.audio && v.wantAudio) relay(v,m,size); continue; }
+            if (m.kind()==CinemaMedia.AUDIO) {
+                // Sound may wait a little longer than pictures, but not without end.
+                if (v.audio && v.wantAudio && v.pending.get()<CONGESTED+64*1024) relay(v,m,size);
+                continue;
+            }
             if (!v.watching()) continue;
             if (m.video()) {
-                if (first && v.pending.get()>CONGESTED) { if (!v.needKey) v.skips++; v.needKey=true; }
+                if (first && v.pending.get()>v.limit()) { if (!v.needKey) v.skips++; v.needKey=true; }
                 if (v.needKey) {
-                    if (m.kind()!=CinemaMedia.KEYFRAME || !first || v.pending.get()>CONGESTED) continue;
+                    if (m.kind()!=CinemaMedia.KEYFRAME || !first || v.pending.get()>v.limit()/2) continue;
                     v.needKey=false;
                 }
             } else if (v.needKey) continue;
@@ -546,9 +641,9 @@ public final class CinemaServer {
     }
     private static void relay(Viewer v,CinemaMedia m,int size) {
         if (v.player.hasDisconnected() || !ServerPlayNetworking.canSend(v.player,CinemaMedia.TYPE)) return;
-        v.pending.addAndGet(size);
+        v.queued(size);
         v.bytes+=size;
-        ServerPlayNetworking.getSender(v.player).sendPacket(m,future->v.pending.addAndGet(-size));
+        ServerPlayNetworking.getSender(v.player).sendPacket(m,future->v.sent(size));
     }
 
     private static void watch(ServerPlayer player,ByteBuf b) {
@@ -556,7 +651,7 @@ public final class CinemaServer {
         var v=show==null?null:show.viewers.get(player.getUUID());
         if (v==null) return;
         boolean video=b.readBoolean(),audio=b.readBoolean(),key=b.readBoolean();
-        if (video && (!v.wantVideo || key)) { v.needKey=true; askKey(show); }
+        if (video && (!v.wantVideo || key) && v.keys.take(1,System.nanoTime())) { v.needKey=true; askKey(show); }
         v.wantVideo=video;
         v.wantAudio=audio;
     }
@@ -621,7 +716,7 @@ public final class CinemaServer {
             audience(show);
             boolean waiting=show.wantKey;
             // A viewer whose connection has drained gets the picture back.
-            for (var v:show.viewers.values()) waiting|=v.watching() && v.needKey && v.pending.get()<DRAINED;
+            for (var v:show.viewers.values()) waiting|=v.watching() && v.needKey && v.pending.get()<Math.min(DRAINED,v.limit()/2);
             if (waiting) askKey(show);
         }
         if (now%20!=0) return;
@@ -631,7 +726,7 @@ public final class CinemaServer {
             show.lastRate=time;
             show.lastBytes=show.bytes;
             int watching=(int)show.viewers.values().stream().filter(Viewer::watching).count();
-            int congested=(int)show.viewers.values().stream().filter(v->v.watching() && (v.needKey || v.pending.get()>CONGESTED/2)).count();
+            int congested=(int)show.viewers.values().stream().filter(v->v.watching() && (v.needKey || v.pending.get()>v.limit()/2)).count();
             int skips=show.viewers.values().stream().mapToInt(v->{ int n=v.skips; v.skips=0; return n; }).sum();
             var lags=show.viewers.values().stream().filter(Viewer::watching).mapToInt(v->v.lag).sorted().toArray();
             int lag=lags.length==0?0:lags[lags.length/2];
@@ -647,7 +742,7 @@ public final class CinemaServer {
         panels.entrySet().removeIf(e->{
             var player=server.getPlayerList().getPlayer(e.getKey());
             var p=player==null?null:projector(player.level(),e.getValue());
-            if (p==null) return true;
+            if (p==null || !near(player,p)) return true;
             var show=show(p);
             send(player,CinemaMessage.STATUS,p.getBlockPos(),b->{
                 b.writeBoolean(show!=null);
@@ -655,7 +750,7 @@ public final class CinemaServer {
                 b.writeBoolean(mayManage(player,p));
                 b.writeInt(show==null?0:show.kbps);
                 b.writeInt(show==null?0:(int)((time-show.began)/1_000_000_000L));
-                var list=show==null?List.<Viewer>of():show.viewers.values().stream().limit(24).toList();
+                var list=show==null || !mayRun(player,p)?List.<Viewer>of():show.viewers.values().stream().limit(24).toList();
                 b.writeByte(show==null?0:Math.min(255,show.viewers.size()));
                 b.writeByte(list.size());
                 for (var v:list) {

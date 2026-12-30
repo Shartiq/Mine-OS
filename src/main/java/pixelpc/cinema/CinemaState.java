@@ -50,6 +50,8 @@ public final class CinemaState {
     public UUID host;
     public String hostName="";
     public boolean paused;
+    // The person who runs the show lets others with rights use the page.
+    public boolean shared;
 
     public boolean mayRun(UUID player) {
         return player!=null && (player.equals(owner) || access==Access.EVERYONE || access==Access.GUESTS && guests.containsKey(player));
@@ -89,6 +91,7 @@ public final class CinemaState {
                 uuid(b,host);
                 text(b,hostName);
                 b.writeBoolean(paused);
+                b.writeBoolean(shared);
             }
             var out=new byte[b.readableBytes()];
             b.readBytes(out);
@@ -133,6 +136,7 @@ public final class CinemaState {
                 s.host=uuid(b);
                 s.hostName=text(b);
                 s.paused=b.readBoolean();
+                s.shared=b.readBoolean();
             }
         } catch (IllegalArgumentException | IndexOutOfBoundsException damaged) { return s; }
         return s;

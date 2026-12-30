@@ -49,7 +49,11 @@ final class Picture {
         }
         private void give(Picture p) {
             if (closed || spare.size()>=6) { p.free(); alive.decrementAndGet(); }
-            else spare.add(p);
+            else {
+                spare.add(p);
+                // Closed in this very moment by another thread.
+                if (closed) close();
+            }
         }
         void close() {
             closed=true;

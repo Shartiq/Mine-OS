@@ -69,8 +69,8 @@ public final class CinemaRemote extends Item {
         if (projector==null) projector=CinemaServer.nearest(user);
         if (projector==null) { say(user,"remoteNone",ChatFormatting.RED); return InteractionResult.SUCCESS; }
         if (!CinemaServer.mayRun(user,projector)) { say(user,"denied",ChatFormatting.RED); return InteractionResult.SUCCESS; }
-        String done=block instanceof ScreenBlock?CinemaServer.linkScreen(projector,pos):CinemaServer.toggleSpeaker(projector,SpeakerBlock.base(level,pos));
-        say(user,done,done.startsWith("far") || done.startsWith("no")?ChatFormatting.RED:ChatFormatting.GREEN);
+        String done=block instanceof ScreenBlock?CinemaServer.linkScreen(projector,pos):CinemaServer.toggleSpeaker(projector,SpeakerBlock.base(level,pos),user);
+        say(user,done,done.startsWith("far") || done.startsWith("no") || done.equals("speakerTaken")?ChatFormatting.RED:ChatFormatting.GREEN);
         return InteractionResult.SUCCESS;
     }
 

@@ -527,7 +527,9 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.92.2.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.92.2.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources. The nested JARs of JavaCPP 1.5.13 and its FFmpeg 8.0.1 bindings by [Bytedeco](https://github.com/bytedeco/javacpp-presets/tree/1.5.13/ffmpeg) include the Apache License 2.0.
+
+The mod itself contains no native FFmpeg code. The projector cinema downloads the libraries for the player's platform once from Maven Central (about 32 MB on Windows), checks them against the SHA-256 hashes in `MediaRuntime` and unpacks them into `mine-os-media` in the game folder. These builds are licensed under the [LGPL 3.0 or later](https://www.gnu.org/licenses/lgpl-3.0.html) and were configured without the GPL and nonfree parts. The [FFmpeg 8.0.1 sources](https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz) and the Bytedeco build scripts linked above are public.
 
 To add an app, put `App.java` in its own folder under `src/main/java/pixelpc/client/apps/`. Rebuild and run the app tests. To check community ownership and persistence separately, run the following commands with JDK 25 on your path.
 

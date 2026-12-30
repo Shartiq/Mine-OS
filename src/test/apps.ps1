@@ -42,6 +42,22 @@ try {
         & "$bin/java" -ea -cp "build/app-tests;$cp" "pixelpc.client.$test"
         if ($LASTEXITCODE) { throw "$test failed" }
     }
+    # Projector cinema: rules and logic without the game. The stub replaces Fabric Loader, which starts only with it.
+    & "$bin/javac" -proc:none -encoding UTF-8 -cp "$cp;$libraries" -d build/cinema-unit src/test/stubs/net/fabricmc/loader/api/FabricLoader.java src/test/java/pixelpc/cinema/CinemaRulesTest.java "$tests/cinema/CinemaLogicTest.java"
+    if ($LASTEXITCODE) { throw 'Cinema test compilation failed' }
+    foreach ($test in 'cinema.CinemaRulesTest','client.cinema.CinemaLogicTest') {
+        & "$bin/java" -ea -cp "build/cinema-unit;$cp;$libraries" "pixelpc.$test"
+        if ($LASTEXITCODE) { throw "$test failed" }
+    }
+    # CodecTest and SpeakerTest are started by hand. They need the LWJGL natives of an installed game, and CodecTest
+    # also downloads FFmpeg (32 MB) into its folder on the first run. SpeakerTest renders into memory and is silent.
+    #   $lwjgl = (Get-ChildItem D:/path/to/.minecraft/libraries/org/lwjgl -Recurse -Filter '*.jar' | Where-Object Name -match '3\.4\.1(-natives-windows)?\.jar$').FullName -join ';'
+    #   $libraries = (Get-ChildItem .tools/META-INF/libraries -Recurse -Filter '*.jar').FullName -join ';'
+    #   $cp = "dist/pixelpc-0.92.2.jar;.tools/client.jar;.tools/javacpp.jar;.tools/ffmpeg.jar;$lwjgl;$libraries"
+    #   $sources = 'src/test/java/pixelpc/client/cinema/CodecTest.java','src/test/java/pixelpc/client/cinema/SpeakerTest.java'
+    #   & "$env:JAVA_HOME/bin/javac" -proc:none -cp $cp -d build/cinema-media-tests $sources
+    #   & "$env:JAVA_HOME/bin/java" -ea --enable-native-access=ALL-UNNAMED -cp "build/cinema-media-tests;$cp" pixelpc.client.cinema.CodecTest build/cinema/media
+    #   & "$env:JAVA_HOME/bin/java" -ea --enable-native-access=ALL-UNNAMED -cp "build/cinema-media-tests;$cp" pixelpc.client.cinema.SpeakerTest
 } finally {
     Pop-Location
 }

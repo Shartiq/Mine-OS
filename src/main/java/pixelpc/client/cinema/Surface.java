@@ -40,6 +40,9 @@ class Surface {
             pixels=MemoryUtil.nmemAllocChecked((long)w*h*4);
             width=w;
             height=h;
+            // Rows of the old size mean nothing in the new picture.
+            top=Integer.MAX_VALUE;
+            bottom=-1;
             areas=new Rectangle[]{new Rectangle(0,0,w,h)};
         }
         for (var a:areas) {
@@ -93,7 +96,7 @@ class Surface {
     // Hands the changed rows to the graphics thread. Without a change nothing is uploaded.
     synchronized void upload(boolean everything,Upload out) {
         if (closed || pixels==0) return;
-        int y0=everything?0:top,y1=everything?height:bottom;
+        int y0=everything?0:top,y1=Math.min(height,everything?height:bottom);
         if (y0<y1) out.rows(pixels+(long)y0*width*4,width,height,y0,y1-y0);
         top=Integer.MAX_VALUE;
         bottom=-1;

@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -12,6 +13,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -72,7 +76,7 @@ public final class ScreenItem extends BlockItem {
         for (var pos:BlockPos.betweenClosed(a,b)) {
             var old=level.getBlockState(pos);
             if (ScreenBlock.panel(old,facing)) continue;
-            if (!old.canBeReplaced() || !level.isInWorldBounds(pos) || !user.mayInteract(level,pos) || !user.mayBuild()) { blocked++; continue; }
+            if (!old.canBeReplaced() || !level.isInWorldBounds(pos) || !user.mayInteract(level,pos) || !user.mayBuild() || !allowed(user,level,pos.immutable(),facing)) { blocked++; continue; }
             var stack=user.hasInfiniteMaterials()?held:next(user);
             if (stack==null) { missing++; continue; }
             if (!level.setBlock(pos.immutable(),state,2)) { blocked++; continue; }
@@ -96,6 +100,11 @@ public final class ScreenItem extends BlockItem {
         user.sendSystemMessage(text.withStyle(missing+blocked>0?ChatFormatting.YELLOW:ChatFormatting.GREEN),true);
     }
 
+    // Mods that protect land see a click on every place that gets a panel.
+    private static boolean allowed(ServerPlayer user,Level level,BlockPos pos,Direction facing) {
+        var hit=new BlockHitResult(pos.getCenter(),facing,pos,false);
+        return UseBlockCallback.EVENT.invoker().interact(user,level,InteractionHand.MAIN_HAND,hit)==InteractionResult.PASS;
+    }
     private ItemStack next(ServerPlayer user) {
         var inventory=user.getInventory();
         for (int i=0;i<inventory.getContainerSize();i++) if (inventory.getItem(i).is(this)) return inventory.getItem(i);
