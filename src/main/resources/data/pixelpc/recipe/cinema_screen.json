@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "WWW",
+    "SBS"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "W": "minecraft:white_wool",
+    "B": "minecraft:black_dye"
+  },
+  "result": {
+    "id": "pixelpc:cinema_screen",
+    "count": 12
+  }
+}

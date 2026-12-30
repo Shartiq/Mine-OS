@@ -30,6 +30,7 @@
     "pixelpc:monitor_pro",
     "pixelpc:tower_basic",
     "pixelpc:tower_pro",
-    "pixelpc:television"
+    "pixelpc:television",
+    "pixelpc:projector"
   ]
 }

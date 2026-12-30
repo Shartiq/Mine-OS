@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "pixelpc:cinema_tower",
+    "pixelpc:cinema_center",
+    "pixelpc:cinema_surround",
+    "pixelpc:cinema_sub"
+  ]
+}

@@ -18,6 +18,7 @@ public final class MineOSClient implements ClientModInitializer {
     public void onInitializeClient() {
         StudioMeshes.register();
         AssemblyRenderer.register();
+        pixelpc.client.cinema.CinemaClient.register();
         ClientPlayNetworking.registerGlobalReceiver(pixelpc.Assembly.View.TYPE,(packet,ctx)->{
             if ("open".equals(packet.status())) ctx.client().setScreen(new AssemblyScreen(packet));
             else if (ctx.client().screen instanceof AssemblyScreen screen) screen.receive(packet);
