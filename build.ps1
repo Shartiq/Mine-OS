@@ -92,7 +92,7 @@ $($entries -join "`n")
         return java.util.List.copyOf(apps);
     }
 }
-"@ | Set-Content -Encoding utf8 build/AppCatalog.java
+"@ | Set-Content -Encoding ascii build/AppCatalog.java
 # Only keep compiled classes for sources in this build (including removed apps).
 $classes = Join-Path $PSScriptRoot 'build/classes0310/pixelpc'
 if (Test-Path -LiteralPath $classes) {
@@ -102,7 +102,9 @@ if (Test-Path -LiteralPath $classes) {
         Remove-Item -LiteralPath $_.FullName
     }
 }
-& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/lwjgl-openal.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/javacpp.jar;.tools/ffmpeg.jar;.tools/loader.jar;.tools/mixin.jar;$cp" -d build/classes0310 build/AppCatalog.java (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
+# Windows allows 32767 characters in a command, so the compiler reads the list of files from a file.
+Get-ChildItem src/main/java -Recurse -Filter *.java | ForEach-Object { (Resolve-Path -LiteralPath $_.FullName -Relative).Replace('\','/') } | Set-Content -Encoding ascii build/sources.txt
+& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/lwjgl-openal.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/javacpp.jar;.tools/ffmpeg.jar;.tools/loader.jar;.tools/mixin.jar;$cp" -d build/classes0310 build/AppCatalog.java "@build/sources.txt"
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 & "$bin/jar" --create --file dist/pixelpc-0.93.0.jar -C build/classes0310 . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }
