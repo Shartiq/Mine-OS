@@ -53,7 +53,7 @@ try {
     # also downloads FFmpeg (32 MB) into its folder on the first run. SpeakerTest renders into memory and is silent.
     #   $lwjgl = (Get-ChildItem D:/path/to/.minecraft/libraries/org/lwjgl -Recurse -Filter '*.jar' | Where-Object Name -match '3\.4\.1(-natives-windows)?\.jar$').FullName -join ';'
     #   $libraries = (Get-ChildItem .tools/META-INF/libraries -Recurse -Filter '*.jar').FullName -join ';'
-    #   $cp = "dist/pixelpc-0.92.2.jar;.tools/client.jar;.tools/javacpp.jar;.tools/ffmpeg.jar;$lwjgl;$libraries"
+    #   $cp = "dist/pixelpc-0.93.0.jar;.tools/client.jar;.tools/javacpp.jar;.tools/ffmpeg.jar;$lwjgl;$libraries"
     #   $sources = 'src/test/java/pixelpc/client/cinema/CodecTest.java','src/test/java/pixelpc/client/cinema/SpeakerTest.java'
     #   & "$env:JAVA_HOME/bin/javac" -proc:none -cp $cp -d build/cinema-media-tests $sources
     #   & "$env:JAVA_HOME/bin/java" -ea --enable-native-access=ALL-UNNAMED -cp "build/cinema-media-tests;$cp" pixelpc.client.cinema.CodecTest build/cinema/media

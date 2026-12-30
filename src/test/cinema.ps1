@@ -3,10 +3,13 @@
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role look      screenshots of rooms and equipment
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role ui        screenshots of the control panel
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role server    three games: a world, a host with the browser and a guest
+#   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role web       real sites on the internet without sound, screen sizes
+#   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role sync      timing of picture and sound
+#   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role probe     browser pages under different settings
 # Results: build/cinema/<role>/*.txt, *.png and game.log. Rinku and its Chromium are taken from the given folder.
 param(
     [Parameter(Mandatory=$true)][string]$Minecraft,
-    [ValidateSet('solo','look','sync','probe','ui','server')][string]$Role='solo',
+    [ValidateSet('solo','look','sync','probe','ui','server','web')][string]$Role='solo',
     [string]$Version='',
     [int]$Timeout=300,
     [string]$Media='',

@@ -64,6 +64,7 @@ public final class CinemaWorldTest implements ClientModInitializer {
             case "probe" -> new CinemaScripts(this).probe();
             case "ui" -> new CinemaUiScript(this,new CinemaScripts(this)).run();
             case "look" -> new CinemaScripts(this).look();
+            case "web" -> new CinemaScripts(this).web();
             default -> throw new IllegalArgumentException(role);
         }
     }

@@ -65,7 +65,7 @@ final class CinemaScripts {
         t.step("beam shot",5,()->t.shot("05-beam"));
         t.step("speaker view",20,()->t.command("tp @a 6 -60 5 115 8"));
         t.step("speaker shot",5,()->t.shot("06-speakers"));
-        t.step("lens view",3,()->t.command("tp @a 12 -52 20 0 -5"));
+        t.step("lens view",8,()->t.command("effect give @a minecraft:slow_falling 60 0 true","tp @a 12 -52 20 0 -5"));
         t.step("lens shot",2,()->t.shot("07-lens"));
         t.step("surround view",20,()->t.command("tp @a 4 -57 16 80 -5"));
         t.step("surround shot",5,()->t.shot("08-surround"));
@@ -76,6 +76,50 @@ final class CinemaScripts {
         t.step("outside shot",5,()->t.shot("09-outside"));
         t.step("behind",20,()->t.command("tp @a 40 -60 7 -20 5"));
         t.step("behind shot",5,()->t.shot("10-behind"));
+    }
+
+    // Real sites on the internet, without sound, and screens of other sizes.
+    void web() {
+        build();
+        t.step("power",70,()->{ CinemaPrefs.INSTANCE.muted=true; CinemaClient.set(CinemaWorldTest.PROJECTOR,CinemaServer.POWER,b->b.writeBoolean(true)); });
+        visit("wikipedia","https://ru.wikipedia.org/wiki/Кинотеатр",100);
+        t.step("wikipedia check",1,()->t.check(host().problem.isEmpty() && host().url.contains("wikipedia.org"),"an ordinary site opens: \""+host().title+"\""));
+        visit("youtube","https://www.youtube.com/watch?v=aqz-KE-bpKQ",240);
+        t.step("youtube measure",()->{ load(); CinemaWorldTest.measure(true); mark(); },this::seconds5,160);
+        t.step("youtube check",1,()->{ t.log("with the site: "+CinemaWorldTest.speed()+", "+load()+", "+uploads()); t.check(host().hasMedia && host().playing && host().second>2,"a YouTube film plays, second "+host().second+" of "+host().length); });
+        visit("twitch","https://www.twitch.tv/directory",120);
+        visit("nowhere","https://does-not-exist.invalid/",80);
+        t.step("nowhere check",1,()->t.check(!host().problem.isEmpty(),"an unreachable site is reported: "+host().problem));
+        t.step("close",40,client::closeHost);
+        size("small",3,2,new net.minecraft.core.BlockPos(80,-60,40));
+        size("large",32,18,new net.minecraft.core.BlockPos(40,-60,40));
+        size("wide",20,12,new net.minecraft.core.BlockPos(100,-60,40));
+    }
+    private void visit(String name,String url,int ticks) {
+        t.step("visit "+name,20,()->{
+            var error=host()==null?client.openPage(CinemaWorldTest.PROJECTOR,url,0):null;
+            if (error!=null) t.check(false,name+" cannot be opened: "+error);
+            else client.input(CinemaWorldTest.PROJECTOR,Input.open(url));
+        });
+        t.step(name+" loads",ticks,()->{});
+        t.step(name+" shot",5,()->{ t.log(name+": \""+host().title+"\" "+host().url+", problem \""+host().problem+"\", media "+host().hasMedia+" playing "+host().playing+" second "+host().second); t.shot("web-"+name); });
+    }
+    private void size(String name,int w,int h,net.minecraft.core.BlockPos p) {
+        var projector=p.offset(w/2,0,Math.max(4,w*2/3));
+        java.util.function.Supplier<Screening> room=()->client.screens().stream().filter(s->s.pos.equals(projector)).findFirst().orElse(null);
+        t.step("build "+name,40,()->t.command("fill "+p.getX()+" "+p.getY()+" "+p.getZ()+" "+(p.getX()+w-1)+" "+(p.getY()+h-1)+" "+p.getZ()+" pixelpc:cinema_screen[facing=south]",
+            "setblock "+projector.getX()+" "+projector.getY()+" "+projector.getZ()+" pixelpc:projector[facing=north]",
+            "tp @a "+(p.getX()+w/2.0)+" "+p.getY()+" "+(projector.getZ()+2)+" 180 "+(-Math.min(20,h))));
+        t.step("found "+name,()->{},()->room.get()!=null && room.get().area()!=null,200);
+        t.step("on "+name,70,()->{ CinemaClient.set(projector,CinemaServer.AUTO,b->{}); CinemaClient.set(projector,CinemaServer.POWER,b->b.writeBoolean(true)); });
+        t.step("open "+name,60,()->client.openPage(projector,t.page("clock"),0));
+        t.step("picture "+name,5,()->{
+            var a=room.get().area();
+            t.check(a.width()==w && a.height()==h && room.get().notice==Screening.Notice.NONE,name+" screen shows the page on "+a.width()+"x"+a.height()+" panels, picture "+host().surface.width()+"x"+host().surface.height());
+            t.shot("web-size-"+name);
+        });
+        t.step("speed "+name,()->{ load(); CinemaWorldTest.measure(true); mark(); },this::seconds5,160);
+        t.step("speed done "+name,20,()->{ t.log(name+" screen: "+CinemaWorldTest.speed()+", "+load()+", "+uploads()); client.closeHost(); });
     }
 
     void open(String page) {
