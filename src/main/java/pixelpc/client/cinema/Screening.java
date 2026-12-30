@@ -7,7 +7,7 @@ import pixelpc.cinema.ScreenArea;
 
 // What one projector shows on this computer: the picture or a notice, and the power fade.
 final class Screening {
-    enum Notice { NONE, IDLE, PRIVATE, STARTING, HELD, CONNECTING, MODULE, FAILED, HIDDEN }
+    enum Notice { NONE, IDLE, PRIVATE, STARTING, HELD, CONNECTING, MODULE, FAILED, HIDDEN, FAR }
 
     ProjectorEntity projector;
     final BlockPos pos;
@@ -57,6 +57,8 @@ final class Screening {
         if (state.paused) { notice=Notice.HELD; return; }
         if (viewer==null) { notice=Notice.CONNECTING; return; }
         if (!MediaRuntime.ready()) { notice=MediaRuntime.state()==MediaRuntime.State.FAILED?Notice.FAILED:Notice.MODULE; return; }
+        // Only the nearest shows get a picture. An old one that stands still would look like a fault.
+        if (viewer.crowded) { notice=Notice.FAR; return; }
         var picture=viewer.poll();
         if (picture!=null) {
             if (texture==null) texture=new ScreenTexture();

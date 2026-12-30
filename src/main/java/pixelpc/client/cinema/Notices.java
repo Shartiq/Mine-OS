@@ -18,6 +18,7 @@ final class Notices {
             case MODULE -> List.of(tr("slate.module"),Math.round(MediaRuntime.progress()*100)+"%");
             case FAILED -> List.of(tr("slate.failed"),tr("slate.failed2"));
             case HIDDEN -> List.of(tr("slate.hidden"));
+            case FAR -> List.of(tr("slate.far"),tr("slate.far2"));
             default -> {
                 boolean left=Clock.now()-s.endedAt<60_000 && s.ended.equals("hostLeft");
                 yield left?List.of(tr("slate.left"),tr("slate.left2")):List.of(tr("slate.idle"),tr("slate.idle2"));

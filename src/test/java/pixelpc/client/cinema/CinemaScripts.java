@@ -234,11 +234,11 @@ final class CinemaScripts {
 
     private long markNanos,markUploads,markBytes,markUpload,markRender;
     private int markFrames;
-    private void mark() {
+    void mark() {
         markNanos=System.nanoTime(); markUploads=ScreenTexture.uploads; markBytes=ScreenTexture.uploadedBytes; markUpload=ScreenTexture.uploadNanos;
         markRender=CinemaRenderer.nanos; markFrames=CinemaRenderer.frames;
     }
-    private String uploads() {
+    String uploads() {
         double s=(System.nanoTime()-markNanos)/1e9;
         long n=ScreenTexture.uploads-markUploads;
         return String.format(Locale.ROOT,"uploads %.0f/s, %.0f MB/s, %.2f ms each; cinema code %.3f ms per frame",n/s,(ScreenTexture.uploadedBytes-markBytes)/s/1e6,

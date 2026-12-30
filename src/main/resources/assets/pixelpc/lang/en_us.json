@@ -217,6 +217,8 @@
   "gui.pixelpc.cinema.slate.failed": "Video is unavailable",
   "gui.pixelpc.cinema.slate.failed2": "The video module did not download. Check your internet connection",
   "gui.pixelpc.cinema.slate.hidden": "The picture is hidden in your settings",
+  "gui.pixelpc.cinema.slate.far": "Come closer",
+  "gui.pixelpc.cinema.slate.far2": "The picture is on the screens nearer to you",
   "gui.pixelpc.cinema.slate.left": "The host has left",
   "gui.pixelpc.cinema.slate.left2": "The show is over",
   "gui.pixelpc.cinema.slate.idle": "The screen is free",

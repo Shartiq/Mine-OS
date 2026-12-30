@@ -217,6 +217,8 @@
   "gui.pixelpc.cinema.slate.failed": "Відео недоступне",
   "gui.pixelpc.cinema.slate.failed2": "Відеомодуль не завантажився. Перевірте інтернет",
   "gui.pixelpc.cinema.slate.hidden": "Картинку приховано у ваших налаштуваннях",
+  "gui.pixelpc.cinema.slate.far": "Підійдіть ближче",
+  "gui.pixelpc.cinema.slate.far2": "Картинка йде на екранах поруч із вами",
   "gui.pixelpc.cinema.slate.left": "Ведучий вийшов",
   "gui.pixelpc.cinema.slate.left2": "Показ закінчився",
   "gui.pixelpc.cinema.slate.idle": "Екран вільний",

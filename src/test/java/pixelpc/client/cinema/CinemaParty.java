@@ -34,7 +34,7 @@ final class CinemaParty {
     // ---------------------------------------------------------------- helpers
 
     private void watchPictures() {
-        Viewer.watcher=p->{
+        Viewer.watcher=(v,p)->{
             long now=System.currentTimeMillis();
             long code=CinemaWorldTest.timecode((x,y)->p.y.get(y*p.width+x)&255,p.width);
             // A picture left over from before does not count as the first one.
@@ -44,7 +44,7 @@ final class CinemaParty {
     }
     private Viewer show() { var s=room.screen(); return s==null?null:client.viewer(s.state().stream); }
     private boolean watching() { return show()!=null && room.screen().notice==Screening.Notice.NONE; }
-    private static String spread(List<Long> list) {
+    static String spread(List<Long> list) {
         if (list.isEmpty()) return "none";
         var s=new ArrayList<>(list);
         Collections.sort(s);
@@ -62,7 +62,7 @@ final class CinemaParty {
                 +", sound gaps "+v.sound.underruns+", game "+CinemaWorldTest.speed()+", "+CinemaScripts.load());
         });
     }
-    private void join(String name) {
+    void join(String name) {
         t.step("offline connect "+name,()->{ firstPicture=0;
             ConnectScreen.startConnecting(new TitleScreen(),mc,ServerAddress.parseString("127.0.0.1:"+PORT),new ServerData("cinema","127.0.0.1:"+PORT,ServerData.Type.OTHER),true,null);
         },()->mc.player!=null && mc.level!=null && mc.screen==null,600);
@@ -71,15 +71,15 @@ final class CinemaParty {
     private void leave() {
         t.step("offline leave",()->mc.disconnectFromWorld(Component.literal("test")),()->mc.level==null,200);
     }
-    private void onServer(Runnable action) { mc.getSingleplayerServer().execute(action); }
+    void onServer(Runnable action) { mc.getSingleplayerServer().execute(action); }
     // Only for the thread of the server, others get null from the level.
     private ProjectorEntity projector() { return (ProjectorEntity)mc.getSingleplayerServer().overworld().getBlockEntity(CinemaWorldTest.PROJECTOR); }
-    private static void changed(ProjectorEntity p) {
+    static void changed(ProjectorEntity p) {
         p.setChanged();
         p.getLevel().sendBlockUpdated(p.getBlockPos(),p.getBlockState(),p.getBlockState(),2);
     }
-    private String tick() { return String.format(Locale.ROOT,"server tick %.2f ms",mc.getSingleplayerServer().getAverageTickTimeNanos()/1e6); }
-    private void publish(String mark) {
+    String tick() { return String.format(Locale.ROOT,"server tick %.2f ms",mc.getSingleplayerServer().getAverageTickTimeNanos()/1e6); }
+    void publish(String mark) {
         t.step("publish",20,()->onServer(()->{
             var server=mc.getSingleplayerServer();
             server.setUsesAuthentication(false);

@@ -142,7 +142,7 @@ public final class CinemaClient {
 
     // Opens the page of this player for a projector. Returns an error key, or null.
     String openPage(BlockPos pos,String url,int second) {
-        if (!browserInstalled()) return "noRinku";
+        if (!browserInstalled() && !HostShow.bare) return "noRinku";
         if (host!=null && !host.pos.equals(pos)) {
             if (host.stream()!=0) return "hosting";
             closeHost();
@@ -312,6 +312,7 @@ public final class CinemaClient {
             var s=screens.get(v.pos);
             boolean wanted=s!=null && s.seen() && shown<prefs.maxShows;
             if (wanted) shown++;
+            v.crowded=s!=null && s.seen() && !wanted;
             v.tick(prefs,wanted);
         }
         for (var s:screens.values()) {

@@ -6,10 +6,11 @@
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role web       real sites on the internet without sound, screen sizes
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role sync      timing of picture and sound
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role probe     browser pages under different settings
+#   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role two       three games: a viewer between two cinemas of two other players
 # Results: build/cinema/<role>/*.txt, *.png and game.log. Rinku and its Chromium are taken from the given folder.
 param(
     [Parameter(Mandatory=$true)][string]$Minecraft,
-    [ValidateSet('solo','look','sync','probe','ui','server','web')][string]$Role='solo',
+    [ValidateSet('solo','look','sync','probe','ui','server','web','two')][string]$Role='solo',
     [string]$Version='',
     [int]$Timeout=300,
     [string]$Media='',
@@ -73,13 +74,14 @@ try {
     # Three games share one computer: smaller heaps and windows for them.
     $heap='-Xmx2G'
     if ($Role -eq 'server') { $heap='-Xmx1100M'; $Width=1280; $Height=720 }
+    if ($Role -eq 'two') { $heap='-Xmx900M'; $Width=854; $Height=480 }
     function Start-Client([string]$name,[string]$role,[string]$server) {
         $game=Join-Path $root $name
         New-Item -ItemType Directory -Force (Join-Path $game 'mods'),(Join-Path $game 'config/rinku') | Out-Null
         Get-ChildItem (Join-Path $game 'mods') -Filter *.jar | Remove-Item
         Copy-Item $jar,$testJar (Join-Path $game 'mods')
         Copy-Item .tools/api.jar (Join-Path $game 'mods/fabric-api.jar')
-        if ($role -notin 'viewer','server') {
+        if ($role -notin 'viewer','server','two-world','two-guest') {
             Copy-Item $rinku (Join-Path $game 'mods')
             # Chromium is shared through a junction instead of a copy of 430 MB.
             $link=Join-Path $game 'rinku-libraries'
@@ -113,8 +115,15 @@ try {
     }
     $running=@()
     try {
-        if ($Role -ne 'server') { $running+=Start-Client 'Host' $Role '' }
-        else {
+        if ($Role -notin 'server','two') { $running+=Start-Client 'Host' $Role '' }
+        elseif ($Role -eq 'two') {
+            # Only the game "Host" has Chromium. The page of "Second" is painted by the test.
+            $running+=Start-Client 'Server' 'two-world' ''
+            Start-Sleep -Seconds 12
+            $running+=Start-Client 'Host' 'two-host' ''
+            Start-Sleep -Seconds 12
+            $running+=Start-Client 'Second' 'two-guest' ''
+        } else {
             # Three games one after another, so that the computer does not choke while they load.
             $running+=Start-Client 'Server' 'server' ''
             Start-Sleep -Seconds 12

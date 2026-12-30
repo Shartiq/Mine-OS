@@ -22,6 +22,9 @@ final class HostShow implements CinemaBrowser.Events {
     // Bytes waiting in this computer's upload queue. Above the limit frames are left out.
     private static final int FULL=384*1024;
 
+    // For tests: a page without Chromium. The test paints the surface and gives the sound itself.
+    static boolean bare;
+
     final BlockPos pos;
     final Surface surface=new Surface();
     final Tuner tuner=new Tuner();
@@ -57,7 +60,7 @@ final class HostShow implements CinemaBrowser.Events {
 
     // ---------------------------------------------------------------- page
 
-    boolean opened() { return browser!=null; }
+    boolean opened() { return browser!=null || bare; }
     Phase phase() { return phase; }
     int stream() { return stream; }
     boolean live() { return phase==Phase.LIVE; }
@@ -71,7 +74,8 @@ final class HostShow implements CinemaBrowser.Events {
         tuner.quality(settings.quality);
         height=tuner.plan().height();
         surround=false;
-        try {
+        if (bare) url=address;
+        else try {
             browser=CinemaBrowser.create(address,own,height,tuner.plan().fps(),surround,surface,this);
             url=address;
             if (resumeAt>0) browser.resumeAt(resumeAt);
@@ -184,7 +188,7 @@ final class HostShow implements CinemaBrowser.Events {
 
     // Client tick. The flag tells whether this player sees the picture now.
     void tick(CinemaState settings,boolean visible,CinemaPrefs prefs) {
-        if (browser==null) return;
+        if (!opened()) return;
         // A field may vanish together with its page or frame, without a word.
         if (secret) fields();
         tuner.quality(settings.quality);
@@ -192,14 +196,14 @@ final class HostShow implements CinemaBrowser.Events {
         var plan=tuner.plan();
         if (plan.height()!=height) {
             height=plan.height();
-            browser.sharpness(height);
+            if (browser!=null) browser.sharpness(height);
         }
         kbps=plan.kbps();
         streamFps=plan.fps();
         watched=Clock.now()<watchedUntil && !held();
         // An unwatched page keeps playing its sound, but there is no reason to draw it 60 times.
         int wanted=visible || phase==Phase.LIVE && watched?plan.fps():4;
-        if (wanted!=fps) { fps=wanted; browser.rate(fps); }
+        if (wanted!=fps) { fps=wanted; if (browser!=null) browser.rate(fps); }
         pointerTick();
     }
 
