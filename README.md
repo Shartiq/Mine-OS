@@ -635,6 +635,7 @@ The projector cinema has its own test in hidden Minecraft clients. Build first. 
 | `server` | Three games on one computer: a world, a host with the browser and a guest who joins late. |
 | `ui` | The control panel with real clicks, and a screenshot of every page. `-Case small` uses a small window. |
 | `look` | Screenshots of the room and the equipment. |
+| `dedicated` | A dedicated server that restarts in the middle, a host with the browser and a guest. Needs `-AcceptEula`, which means that you agree to the [Minecraft EULA](https://aka.ms/MinecraftEULA). |
 | `two` | Three games: a viewer between two cinemas of two other players, limits and rights. |
 | `web` | Wikipedia, YouTube and an unreachable address without sound, and screens of three sizes. Needs the internet. |
 | `sync` | Timing of picture and sound from the browser. |

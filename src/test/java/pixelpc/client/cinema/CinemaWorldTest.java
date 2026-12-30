@@ -30,7 +30,7 @@ import pixelpc.cinema.CinemaServer;
 // Runs a real cinema in a hidden game: builds the room, plays a local page with a time code, a
 // flash and a beep, and checks picture, sound, latency and speed. Loaded only by cinema.ps1.
 public final class CinemaWorldTest implements ClientModInitializer {
-    static final BlockPos PROJECTOR=new BlockPos(12,-51,22);
+    static final BlockPos PROJECTOR=pixelpc.cinema.CinemaRoom.PROJECTOR;
     private record Step(String name,Runnable action,BooleanSupplier done,int limit) {}
     private final List<Step> steps=new ArrayList<>();
     private Path out;

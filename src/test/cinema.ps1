@@ -7,16 +7,20 @@
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role sync      timing of picture and sound
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role probe     browser pages under different settings
 #   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role two       three games: a viewer between two cinemas of two other players
+#   ./src/test/cinema.ps1 -Minecraft D:\path\to\.minecraft -Role dedicated -AcceptEula
+#       a dedicated server, a host with the browser and a guest. The switch means that you agree to
+#       the Minecraft EULA (https://aka.ms/MinecraftEULA). Without it the server does not start.
 # Results: build/cinema/<role>/*.txt, *.png and game.log. Rinku and its Chromium are taken from the given folder.
 param(
     [Parameter(Mandatory=$true)][string]$Minecraft,
-    [ValidateSet('solo','look','sync','probe','ui','server','web','two')][string]$Role='solo',
+    [ValidateSet('solo','look','sync','probe','ui','server','web','two','dedicated')][string]$Role='solo',
     [string]$Version='',
     [int]$Timeout=300,
     [string]$Media='',
     [string]$BrowserLog='LOGSEVERITY_WARNING',
     [string]$Case='',
     [switch]$Meter,
+    [switch]$AcceptEula,
     [string]$Run='',
     # Low by default to keep the computer cool. Use -MaxFps 260 only to measure the speed of the game.
     [int]$MaxFps=30,
@@ -62,10 +66,10 @@ try {
     $classes=Join-Path $root 'test-classes'
     New-Item -ItemType Directory -Force $classes | Out-Null
     $cp="$jar;"+((Get-ChildItem .tools -Filter *.jar | Where-Object Name -notmatch 'natives|server|windows' | ForEach-Object FullName) -join ';')+';'+((Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';')
-    $sources=(Get-ChildItem src/test/java/pixelpc/client/cinema -Filter *.java | Where-Object Name -notin 'CodecTest.java','SpeakerTest.java' | ForEach-Object FullName)
+    $sources=@('src/test/java/pixelpc/cinema/CinemaRoom.java','src/test/java/pixelpc/cinema/CinemaDedicated.java')+(Get-ChildItem src/test/java/pixelpc/client/cinema -Filter *.java | Where-Object Name -notin 'CodecTest.java','SpeakerTest.java' | ForEach-Object FullName)
     & "$env:JAVA_HOME/bin/javac.exe" -nowarn -proc:none -cp $cp -d $classes $sources
     if ($LASTEXITCODE) { throw 'Cinema test compilation failed' }
-    '{"schemaVersion":1,"id":"pixelpc_cinema_test","version":"1.0.0","environment":"client","depends":{"pixelpc":"*"},"entrypoints":{"client":["pixelpc.client.cinema.CinemaWorldTest"]}}' | Set-Content (Join-Path $classes 'fabric.mod.json') -Encoding ascii
+    '{"schemaVersion":1,"id":"pixelpc_cinema_test","version":"1.0.0","environment":"*","depends":{"pixelpc":"*"},"entrypoints":{"client":["pixelpc.client.cinema.CinemaWorldTest"],"server":["pixelpc.cinema.CinemaDedicated"]}}' | Set-Content (Join-Path $classes 'fabric.mod.json') -Encoding ascii
     $testJar=Join-Path $root 'cinema-test.jar'
     & "$env:JAVA_HOME/bin/jar.exe" --create --file $testJar -C $classes .
     $rinku=(Get-ChildItem (Join-Path $Minecraft 'mods') -Filter 'rinku*.jar' | Select-Object -First 1).FullName
@@ -73,8 +77,10 @@ try {
 
     # Three games share one computer: smaller heaps and windows for them.
     $heap='-Xmx2G'
-    if ($Role -eq 'server') { $heap='-Xmx1100M'; $Width=1280; $Height=720 }
+    if ($Role -in 'server','dedicated') { $heap='-Xmx1100M'; $Width=1280; $Height=720 }
     if ($Role -eq 'two') { $heap='-Xmx900M'; $Width=854; $Height=480 }
+    # Start-Client has a parameter role, and PowerShell does not tell it from Role.
+    $dedicated=$Role -eq 'dedicated'
     function Start-Client([string]$name,[string]$role,[string]$server) {
         $game=Join-Path $root $name
         New-Item -ItemType Directory -Force (Join-Path $game 'mods'),(Join-Path $game 'config/rinku') | Out-Null
@@ -98,7 +104,7 @@ try {
           'guiScale:0','tutorialStep:none','skipMultiplayerWarning:true','joinedFirstServer:true','renderDistance:6','simulationDistance:5','fov:0.0') | Set-Content (Join-Path $game 'options.txt') -Encoding ascii
         $id=[Math]::Abs($name.GetHashCode()).ToString().PadLeft(12,'0').Substring(0,12)
         $arguments=@($heap,'-Xss1M','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',"-Djava.library.path=$natives","-Dorg.lwjgl.system.SharedLibraryExtractPath=$natives",
-            "-Dpixelpc.hidden=true","-Dpixelpc.cinema=$role","-Dpixelpc.cinemaOut=$root","-Dpixelpc.cinemaMedia=$Media","-Dpixelpc.cinemaCase=$Case",'-cp',(($classpath+(Join-Path $dir "$Version.jar")) -join ';'),$profile.mainClass,
+            "-Dpixelpc.hidden=true","-Dpixelpc.cinema=$role","-Dpixelpc.cinemaOut=$root","-Dpixelpc.cinemaMedia=$Media","-Dpixelpc.cinemaCase=$Case","-Dpixelpc.cinemaDedicated=$dedicated",'-cp',(($classpath+(Join-Path $dir "$Version.jar")) -join ';'),$profile.mainClass,
             '--username',$name,'--version',$Version,'--gameDir',$game,'--assetsDir',(Join-Path $Minecraft 'assets'),'--assetIndex',$profile.assetIndex.id,
             '--uuid',"00000000000000000000$id",'--accessToken','0','--userType','legacy','--versionType','release','--width',"$Width",'--height',"$Height")
         if ($server) { $arguments+=@('--quickPlayMultiplayer',$server) }
@@ -113,9 +119,36 @@ try {
         $process.PriorityClass='BelowNormal'
         return $process
     }
+    function Start-Server([switch]$Again) {
+        $game=Join-Path $root 'Dedicated'
+        if (!$Again) {
+            if (Test-Path $game) { Remove-Item $game -Recurse -Force }
+            New-Item -ItemType Directory -Force (Join-Path $game 'mods') | Out-Null
+            Copy-Item $jar,$testJar (Join-Path $game 'mods')
+            Copy-Item .tools/api.jar (Join-Path $game 'mods/fabric-api.jar')
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $bundle=[IO.Compression.ZipFile]::OpenRead((Resolve-Path .tools/server.jar).Path)
+            try { [IO.Compression.ZipFileExtensions]::ExtractToFile(($bundle.Entries | Where-Object FullName -match '^META-INF/versions/.+/server-.+\.jar$'),(Join-Path $game 'server.jar')) } finally { $bundle.Dispose() }
+            'eula=true' | Set-Content (Join-Path $game 'eula.txt') -Encoding ascii
+            # Only this computer can connect. An empty server would sleep and the script with it.
+            @('online-mode=false','enforce-secure-profile=false','server-ip=127.0.0.1','server-port=25799','level-type=minecraft\:flat','gamemode=creative','spawn-protection=0','allow-flight=true',
+              'view-distance=6','simulation-distance=5','pause-when-empty-seconds=-1','generate-structures=false') | Set-Content (Join-Path $game 'server.properties') -Encoding ascii
+        }
+        $loader=foreach ($lib in $profile.libraries) { if ($lib.name -match '^(org\.ow2\.asm|net\.fabricmc):') { $p=$lib.name.Split(':'); Join-Path $libraries "$($p[0].Replace('.','/'))/$($p[1])/$($p[2])/$($p[1])-$($p[2]).jar" } }
+        $serverPath=(@($loader | Where-Object { Test-Path $_ })+(Get-ChildItem .tools/META-INF/libraries -Recurse -Filter *.jar).FullName) -join ';'
+        $arguments=@('-Xmx1G','--enable-native-access=ALL-UNNAMED','--sun-misc-unsafe-memory-access=allow',"-Dfabric.gameJarPath=$(Join-Path $game 'server.jar')","-Dpixelpc.cinemaOut=$root","-Dpixelpc.cinemaAgain=$Again",
+            '-cp',$serverPath,'net.fabricmc.loader.impl.launch.knot.KnotServer','nogui') | ForEach-Object { if ($_ -match '\s') { '"'+$_+'"' } else { $_ } }
+        $name=if ($Again) { 'Dedicated2' } else { 'Dedicated' }
+        $process=Start-Process $java -ArgumentList $arguments -WorkingDirectory $game -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root "$name.log") -RedirectStandardError (Join-Path $root "$name.err") -PassThru
+        $null=$process.Handle
+        $process.PriorityClass='BelowNormal'
+        return $process
+    }
+    if ($Role -eq 'dedicated' -and !$AcceptEula) { throw 'A dedicated server needs your consent to the Minecraft EULA (https://aka.ms/MinecraftEULA). Read it and add -AcceptEula.' }
     $running=@()
+    $first=$null
     try {
-        if ($Role -notin 'server','two') { $running+=Start-Client 'Host' $Role '' }
+        if ($Role -notin 'server','two','dedicated') { $running+=Start-Client 'Host' $Role '' }
         elseif ($Role -eq 'two') {
             # Only the game "Host" has Chromium. The page of "Second" is painted by the test.
             $running+=Start-Client 'Server' 'two-world' ''
@@ -123,6 +156,15 @@ try {
             $running+=Start-Client 'Host' 'two-host' ''
             Start-Sleep -Seconds 12
             $running+=Start-Client 'Second' 'two-guest' ''
+        } elseif ($Role -eq 'dedicated') {
+            $first=Start-Server
+            $running+=$first
+            # The games start only when the server has built the cinema.
+            for ($i=0; $i -lt 90 -and !$first.HasExited -and !(Test-Path (Join-Path $root 'mark-world')); $i++) { Start-Sleep -Seconds 1 }
+            if (!(Test-Path (Join-Path $root 'mark-world'))) { Get-Content (Join-Path $root 'Dedicated.log') -Tail 25; throw 'The dedicated server did not start' }
+            $running+=Start-Client 'Host' 'host' ''
+            Start-Sleep -Seconds 14
+            $running+=Start-Client 'Viewer' 'viewer' ''
         } else {
             # Three games one after another, so that the computer does not choke while they load.
             $running+=Start-Client 'Server' 'server' ''
@@ -147,6 +189,9 @@ try {
                 if ($line) { foreach ($e in [SoundMeter]::Read().GetEnumerator()) { if ($family -contains [int]$e.Key -and $e.Value -gt $peaks[$line]) { $peaks[$line]=$e.Value } elseif (!$peaks.ContainsKey($line)) { $peaks[$line]=[single]0 } } }
                 continue
             }
+            # The server stops itself in the middle of the script and comes back as a new process.
+            if ($first -and $first.HasExited -and (Test-Path (Join-Path $root 'mark-restart'))) { $first=$null; $running+=Start-Server -Again }
+            if ($first -and $first.HasExited) { Write-Output 'BROKEN The server stopped too early'; break }
             # Do not wait for a game that cannot start.
             $broken=Get-ChildItem $root -Filter *.log | Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'Incompatible mods found|Game crashed!|Unreported exception thrown' -Quiet }
             if ($broken) { Write-Output "BROKEN $($broken.Name)"; break }

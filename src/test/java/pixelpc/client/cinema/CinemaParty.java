@@ -290,6 +290,17 @@ final class CinemaParty {
             click();
         });
         t.step("shared",1,()->t.mark("shared"));
+        // A dedicated server has no player of its own, so this guest looks at the screen after its restart.
+        if (Boolean.getBoolean("pixelpc.cinemaDedicated")) {
+            t.await("restart",3600);
+            t.step("offline kicked",()->{},()->mc.level==null,600);
+            t.await("again",2400);
+            join("after restart");
+            t.step("again",()->{},this::watching,900);
+            t.step("again check",1,()->t.check(watching() && firstPicture>0,"the guest sees the show again after the restart"));
+            measure("after restart",100);
+            t.step("again mark",1,()->t.mark("viewer-again"));
+        }
         t.await("end",3600);
     }
 }
