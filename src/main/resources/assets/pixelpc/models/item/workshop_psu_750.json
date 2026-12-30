@@ -1,6 +1,1 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "pixelpc:item/workshop_psu_750"
-  }
-}
+{"parent":"minecraft:block/block","gui_light":"front","textures":{"mesh":"pixelpc:item/workshop_psu_750","particle":"pixelpc:item/workshop_psu_750"},"elements":[],"display":{"gui":{"rotation":[32,-26,0],"translation":[0,0,0],"scale":[0.86,0.86,0.86]},"firstperson_righthand":{"rotation":[14,-18,0],"translation":[-1,3.3,0],"scale":[0.34,0.34,0.34]},"ground":{"translation":[0,2,0],"scale":[0.32,0.32,0.32]},"thirdperson_righthand":{"rotation":[65,-25,0],"translation":[0,3,0],"scale":[0.42,0.42,0.42]}}}

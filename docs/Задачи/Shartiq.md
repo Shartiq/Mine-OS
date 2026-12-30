@@ -91,7 +91,7 @@ With six Arc fans at 100% and a 60-second full load, CPU/GPU temperatures were 7
 
 ### TH-07 · Power supplies
 
-In review · `shartiq/th-07-workshop` · 0.92.0 · Базовые 300 Вт для новых сборок, 750 Вт для старых. Orbit 450/750 Вт в банкомате, четыре винта, повторное подключение TH-18. Проверены P06 при запуске и расчёт P07 под нагрузкой.
+In review · `shartiq/th-07-psu-models` · 0.92.4 · Orbit 450/750 Вт получили модели Blockbench, вид сзади при монтаже и маркировку у кабелей. Базовые 300 Вт для новых сборок, 750 Вт для старых. Проверены четыре винта, подключение TH-18, P06 и P07.
 
 ### TH-08 · Liquid cooling
 

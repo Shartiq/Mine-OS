@@ -24,6 +24,8 @@ public final class Rig {
         return previous;
     }
     public static final int FLOW_SHIFT=25;
+    // Bits 25..29 store fan direction. Bits 30..31 identify the installed PSU trim.
+    public static final int SUPPLY_SHIFT=30;
     private int reversed;
     public int reversed() { return reversed; }
     public boolean intake(int slot) { return Fan.intake(chassis(),slot,reversed); }
@@ -100,6 +102,7 @@ public final class Rig {
     public int visuals() {
         int bits=fanMask() | (reversed<<FLOW_SHIFT) | (paste!=0 && canMountCooler()?PASTE_VISIBLE:0);
         bits|=boardTier()<<18;
+        if (!supply.isEmpty()) bits|=(watts()==450?1:2)<<SUPPLY_SHIFT;
         for(int i=3;i<size() && part(i).ram();i++)
             bits|=(part(i).size==8?1:part(i).size==16?2:3)<<(20+2*(i-3));
         return bits;

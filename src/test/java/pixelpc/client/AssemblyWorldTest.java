@@ -49,6 +49,14 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 g.item(boxes.get(i),0,0);
                 g.pose().popMatrix();
             }
+            for (int i=0;i<2;i++) {
+                var psu=AssemblyScreen.item(i==0?"psu_450":"psu_750");
+                g.item(psu,407+18*i,9);
+                g.pose().pushMatrix();
+                g.pose().translate(325+63*i,196).scale(3.8f,3.8f);
+                g.item(psu,0,0);
+                g.pose().popMatrix();
+            }
             g.pose().popMatrix();
         }
     }
@@ -244,6 +252,17 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 return;
             }
             if (mc.screen!=null || !mc.player.onGround()) return;
+            if (cartonTick>=10 && cartonTick<=40) {
+                int frame=cartonTick++;
+                if (frame==10 || frame==25 || frame==40) {
+                    var host=mc.getSingleplayerServer();
+                    var id=mc.player.getUUID();
+                    host.submit(()->host.getPlayerList().getPlayer(id).setItemInHand(InteractionHand.MAIN_HAND,
+                        frame==40?net.minecraft.world.item.ItemStack.EMPTY:AssemblyScreen.item(frame==10?"psu_450":"psu_750"))).join();
+                }
+                if (frame==24 || frame==39) shot(mc,frame==24?"orbit-450":"orbit-750");
+                return;
+            }
             bench=mc.player.blockPosition().relative(mc.player.getDirection(),2);
             var server=mc.getSingleplayerServer();
             var id=mc.player.getUUID();
@@ -620,7 +639,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 Vec3.atCenterOf(site.below()).add(0,.5,0),Direction.UP,site.below(),false));
         } else if (step==16) {
             if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=(136 | 5<<15)
-                    || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22 | (QUICK?0:2<<Rig.FLOW_SHIFT)))
+                    || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22 | (QUICK?0:2<<Rig.FLOW_SHIFT) | 2<<Rig.SUPPLY_SHIFT))
                 throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
             var host=mc.getSingleplayerServer();
             host.submit(()->ServiceWorld.lights(host.getPlayerList().getPlayer(mc.player.getUUID()),site)).join();

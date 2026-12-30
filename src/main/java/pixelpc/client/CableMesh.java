@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Vector3f;
 import pixelpc.Cables;
 import pixelpc.Fan;
+import pixelpc.Rig;
 
 /** Model coordinates match the side-on cable editor. */
 final class CableMesh {
@@ -20,7 +21,7 @@ final class CableMesh {
     // Only the internal span between the two bushings is omitted in the world.
     record Run(Vector3f[] points,int hidden,Quad[] faces) {}
     private static final Run[] CACHE=new Run[3*4*(Cables.COUNT+Fan.CPU)];
-    private static final Quad[][] PANELS=new Quad[3][];
+    private static final Quad[][] PANELS=new Quad[9][];
     static Run route(int chassis,int i,boolean rear,boolean tie,int models) {
         int fan=0;
         while (fan<Fan.count(chassis)-1 && ((models>>>(3*fan))&7)==0) fan++;
@@ -30,8 +31,9 @@ final class CableMesh {
         return CACHE[key];
     }
     static void draw(PoseStack.Pose pose,VertexConsumer out,int light,int chassis,int bits,int models) {
-        if (PANELS[chassis]==null) PANELS[chassis]=panel(chassis);
-        emit(pose,out,light,PANELS[chassis]);
+        int trim=(models>>>Rig.SUPPLY_SHIFT)%3,key=3*chassis+trim;
+        if (PANELS[key]==null) PANELS[key]=panel(chassis,trim);
+        emit(pose,out,light,PANELS[key]);
         for (int i=0;i<Cables.COUNT;i++) if (Cables.has(bits,i)) {
             var run=route(chassis,i,Cables.has(bits,i+Cables.REAR),Cables.has(bits,i+Cables.TIE),models);
             emit(pose,out,light,run.faces);
@@ -55,10 +57,11 @@ final class CableMesh {
     private static float floor(int c) { return c==2?5.14f:c==1?3.21f:3.56f; }
 
     // Modular supply face, set into the right end of the lower shroud.
-    private static Quad[] panel(int c) {
+    private static Quad[] panel(int c,int trim) {
         var faces=new java.util.ArrayList<Quad>();
         float h=floor(c),dz=c==2?0:-.62f,z=5.895f+dz;
-        block(faces,7.48f,9.21f,h+.85f,z,.89f,1.69f,0xff535d68);
+        int accent=trim==1?0xff4ee7e1:trim==2?0xffffb540:0xff535d68;
+        block(faces,7.48f,9.21f,h+.85f,z,.89f,1.69f,accent);
         block(faces,9.21f,9.31f,h+.85f,z,.78f,1.59f,BOOT);
         for (int i=0;i<SOCKET.length;i++) {
             float pos=SOCKET[i]+dz;
@@ -67,12 +70,16 @@ final class CableMesh {
         }
         // Inset grille and a small PSU stencil on the exposed face.
         for (int i=0;i<5;i++) block(faces,9.31f,9.34f,h+.49f,z-1.29f+i*.22f,.22f,.054f,0xff909eaa);
-        String[] mark={"11001110101","10101000101","11001110101","10000010101","10001110111"};
+        String[] mark=switch(trim) {
+            case 1 -> new String[]{"10101110111","10101000101","11101110101","00100010101","00101110111"};
+            case 2 -> new String[]{"11101110111","00101000101","01001110101","01000010101","01001110111"};
+            default -> new String[]{"11001110101","10101000101","11001110101","10000010101","10001110111"};
+        };
         for (int row=0;row<mark.length;row++) for (int col=0;col<11;col++) {
             if (mark[row].charAt(col)=='0') continue;
             float x=9.33f,y=h+.76f-row*.112f,a=z+1.35f-col*.14f;
             faces.add(new Quad(at(x,y-.112f,a-.14f).div(16),at(x,y,a-.14f).div(16),
-                at(x,y,a).div(16),at(x,y-.112f,a).div(16),at(1,0,0),CLIP));
+                at(x,y,a).div(16),at(x,y-.112f,a).div(16),at(1,0,0),trim==0?CLIP:accent));
         }
         return faces.toArray(Quad[]::new);
     }

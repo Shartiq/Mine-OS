@@ -67,6 +67,8 @@ public final class ServiceWorld {
             if (watts!=300) high.insert(part("psu_"+watts));
             for (int i=0;i<Cables.COUNT;i++) high.connect(i,i,0);
             high=Rig.load(high.contents());
+            int trim=watts==300?0:watts==450?1:2;
+            if ((high.visuals()>>>Rig.SUPPLY_SHIFT)!=trim) throw new AssertionError("PSU trim "+watts);
             if (high.watts()!=watts || !high.post(true).equals(watts==300?"P06":watts==450?"P07":""))
                 throw new AssertionError("Power "+watts+" "+high.post(true));
             if (watts==450) high.takeSupply();
