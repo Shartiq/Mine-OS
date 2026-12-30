@@ -157,7 +157,10 @@ final class Viewer {
                         b.skipBytes(size);
                         if (pcm==null || i>0 && pcm[0].length!=out[0].length) complete=false; else { out[i*2]=pcm[0]; out[i*2+1]=pcm[1]; }
                     }
-                    if (complete) sound.push(m.time(),out);
+                    if (complete) {
+                        sound.push(m.time(),out);
+                        if (listener!=null) listener.accept(this,out);
+                    }
                 } else if (item instanceof Assembler.Frame f) {
                     if (f.data().length<=HostShow.HEADER) continue;
                     int codec=f.data()[0],w=(f.data()[1]&255)<<8|f.data()[2]&255,h=(f.data()[3]&255)<<8|f.data()[4]&255;
@@ -209,7 +212,9 @@ final class Viewer {
         return offset==Long.MAX_VALUE?Long.MIN_VALUE:Clock.now()-offset-delay;
     }
     // For tests: sees every picture at the moment it goes to the graphics card.
-    static java.util.function.Consumer<Picture> watcher;
+    static java.util.function.BiConsumer<Viewer,Picture> watcher;
+    // For tests: hears every decoded sound on its way to the speakers.
+    static java.util.function.BiConsumer<Viewer,float[][]> listener;
     // The newest due picture, or null when the last one stays. The caller releases it.
     Picture poll() {
         long now=clock();
@@ -224,7 +229,7 @@ final class Viewer {
             frames++;
             lastPicture=Clock.now();
             latency=lastPicture-best.time;
-            if (watcher!=null) watcher.accept(best);
+            if (watcher!=null) watcher.accept(this,best);
         }
         return best;
     }

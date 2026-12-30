@@ -61,6 +61,9 @@ public final class CinemaWorldTest implements ClientModInitializer {
             case "server" -> new CinemaParty(this,new CinemaScripts(this)).server();
             case "host" -> new CinemaParty(this,new CinemaScripts(this)).host();
             case "viewer" -> new CinemaParty(this,new CinemaScripts(this)).viewer();
+            case "two-world" -> new CinemaTwo(this,new CinemaScripts(this)).world();
+            case "two-host" -> new CinemaTwo(this,new CinemaScripts(this)).browser();
+            case "two-guest" -> new CinemaTwo(this,new CinemaScripts(this)).painted();
             case "probe" -> new CinemaScripts(this).probe();
             case "ui" -> new CinemaUiScript(this,new CinemaScripts(this)).run();
             case "look" -> new CinemaScripts(this).look();
@@ -118,7 +121,7 @@ public final class CinemaWorldTest implements ClientModInitializer {
             if (mc.screen instanceof TitleScreen && mc.getOverlay()==null) {
                 started=true;
                 CinemaPrefs.INSTANCE.consent=true;
-                if (role.equals("probe") || role.equals("host") || role.equals("viewer")) return;
+                if (List.of("probe","host","viewer","two-host","two-guest").contains(role)) return;
                 world="Cinema-"+UUID.randomUUID();
                 String name=world;
                 var settings=new LevelSettings(name,GameType.CREATIVE,LevelSettings.DifficultySettings.DEFAULT,true,WorldDataConfiguration.DEFAULT);
