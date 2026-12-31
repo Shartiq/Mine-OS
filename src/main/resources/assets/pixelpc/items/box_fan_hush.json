@@ -1,6 +1,1 @@
-{
-  "model": {
-    "type": "minecraft:model",
-    "model": "pixelpc:item/workshop_box"
-  }
-}
+{"model":{"type":"minecraft:composite","models":[{"type":"minecraft:model","model":"pixelpc:item/box_fan_hush"},{"type":"minecraft:model","model":"pixelpc:item/box_fan_hush_sample"}]}}

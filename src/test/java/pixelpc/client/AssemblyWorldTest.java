@@ -25,7 +25,41 @@ import pixelpc.*;
 public final class AssemblyWorldTest implements ClientModInitializer {
     private Path out;
     private BlockPos bench,site;
-    private int ticks,step,dustWait;
+    private int ticks,step,dustWait,cartonTick;
+    private static final class Cartons extends net.minecraft.client.gui.screens.Screen {
+        private final java.util.List<net.minecraft.world.item.ItemStack> boxes;
+        Cartons() {
+            super(net.minecraft.network.chat.Component.literal("TH-23"));
+            boxes=BuiltInRegistries.ITEM.keySet().stream()
+                .filter(k->k.getNamespace().equals("pixelpc") && k.getPath().startsWith("box_"))
+                .map(k->k.getPath()).sorted().map(AssemblyScreen::item).toList();
+            if (boxes.size()!=19) throw new AssertionError("Missing retail cartons");
+        }
+        @Override public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g,int x,int y,float dt) {
+            g.fill(0,0,width,height,0xff171d29);
+            g.pose().pushMatrix();
+            float scale=Math.min(width/460f,height/280f);
+            g.pose().translate(width/2f,height/2f).scale(scale,scale).translate(-230,-140);
+            for (int i=0;i<boxes.size();i++) {
+                int left=60+18*i;
+                g.fill(left,9,left+17,26,0xff999999);
+                g.item(boxes.get(i),left,9);
+                g.pose().pushMatrix();
+                g.pose().translate(10+63*(i%7),34+81*(i/7)).scale(3.8f,3.8f);
+                g.item(boxes.get(i),0,0);
+                g.pose().popMatrix();
+            }
+            for (int i=0;i<2;i++) {
+                var psu=AssemblyScreen.item(i==0?"psu_450":"psu_750");
+                g.item(psu,407+18*i,9);
+                g.pose().pushMatrix();
+                g.pose().translate(325+63*i,196).scale(3.8f,3.8f);
+                g.item(psu,0,0);
+                g.pose().popMatrix();
+            }
+            g.pose().popMatrix();
+        }
+    }
     private BlockPos servicePos;
     private boolean started,applied;
     private int pasteStep;
@@ -209,7 +243,28 @@ public final class AssemblyWorldTest implements ClientModInitializer {
         }
         if (!started || mc.player==null || mc.level==null || mc.getSingleplayerServer()==null) return;
         if (bench==null) {
+            if (cartonTick<10 && mc.player.onGround() && (mc.screen==null || mc.screen instanceof Cartons)) {
+                if (cartonTick==0) mc.setScreen(new Cartons());
+                if (++cartonTick==10) {
+                    shot(mc,"cartons");
+                    mc.setScreen(null);
+                }
+                return;
+            }
             if (mc.screen!=null || !mc.player.onGround()) return;
+            if (cartonTick>=10 && cartonTick<=100) {
+                int frame=cartonTick++;
+                String[] examples={"psu_450","psu_750","box_gpu_16","box_ram_32","box_cpu_m2","box_board_pro"};
+                if ((frame-10)%15==0) {
+                    var host=mc.getSingleplayerServer();
+                    var id=mc.player.getUUID();
+                    host.submit(()->host.getPlayerList().getPlayer(id).setItemInHand(InteractionHand.MAIN_HAND,
+                        frame==100?net.minecraft.world.item.ItemStack.EMPTY:AssemblyScreen.item(examples[(frame-10)/15]))).join();
+                }
+                if (frame==24 || frame==39) shot(mc,frame==24?"orbit-450":"orbit-750");
+                if (frame>40 && (frame-24)%15==0) shot(mc,examples[(frame-10)/15]);
+                return;
+            }
             bench=mc.player.blockPosition().relative(mc.player.getDirection(),2);
             var server=mc.getSingleplayerServer();
             var id=mc.player.getUUID();
@@ -586,7 +641,7 @@ public final class AssemblyWorldTest implements ClientModInitializer {
                 Vec3.atCenterOf(site.below()).add(0,.5,0),Direction.UP,site.below(),false));
         } else if (step==16) {
             if (!(mc.level.getBlockEntity(site) instanceof DriveBay bay) || bay.visibleFans()!=(136 | 5<<15)
-                    || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22 | (QUICK?0:2<<Rig.FLOW_SHIFT)))
+                    || bay.visuals()!=(bay.visibleFans() | 3<<18 | 2<<20 | 2<<22 | (QUICK?0:2<<Rig.FLOW_SHIFT) | 2<<Rig.SUPPLY_SHIFT))
                 throw new AssertionError("Placed PC mismatch "+mc.level.getBlockState(site));
             var host=mc.getSingleplayerServer();
             host.submit(()->ServiceWorld.lights(host.getPlayerList().getPlayer(mc.player.getUUID()),site)).join();

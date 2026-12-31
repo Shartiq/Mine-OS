@@ -33,15 +33,24 @@ public final class ServiceWorld {
         var bay=(DriveBay)player.level().getBlockEntity(bench);
         var hand=InteractionHand.MAIN_HAND;
         var original=player.getItemInHand(hand);
-        player.setItemInHand(hand,part("box_psu_750"));
-        for (String id:new String[]{"bag_psu_750","cap_psu_750","psu_750"}) {
-            var before=player.getItemInHand(hand);
-            before.getItem().use(player.level(),player,hand);
-            before.getItem().use(player.level(),player,hand);
-            var after=player.getItemInHand(hand);
-            if (!after.is(part(id).getItem()) || after.getCount()!=1) throw new AssertionError("Unpack "+id);
+        int cartons=0;
+        for (var key:net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet()) {
+            if (!key.getNamespace().equals("pixelpc") || !key.getPath().startsWith("box_")) continue;
+            String sku=key.getPath().substring(4);
+            player.setItemInHand(hand,part(key.getPath()));
+            for (String prefix:new String[]{"bag_","cap_",""}) {
+                var before=player.getItemInHand(hand);
+                before.getItem().use(player.level(),player,hand);
+                before.getItem().use(player.level(),player,hand);
+                var after=player.getItemInHand(hand);
+                if (!after.is(part(prefix+sku).getItem()) || after.getCount()!=1)
+                    throw new AssertionError("Unpack "+prefix+sku);
+            }
+            if (sku.equals("psu_750")) player.getInventory().setItem(20,player.getItemInHand(hand));
+            cartons++;
         }
-        player.getInventory().setItem(20,player.getItemInHand(hand));
+        if (cartons!=19) throw new AssertionError("Carton count "+cartons);
+        System.out.println("TH-23 all 19 cartons unpacked to the matching parts");
         player.setItemInHand(hand,original);
         for (int i=0;i<Cables.COUNT;i++) {
             var rig=ServiceOrders.fixture(i);
@@ -58,6 +67,8 @@ public final class ServiceWorld {
             if (watts!=300) high.insert(part("psu_"+watts));
             for (int i=0;i<Cables.COUNT;i++) high.connect(i,i,0);
             high=Rig.load(high.contents());
+            int trim=watts==300?0:watts==450?1:2;
+            if ((high.visuals()>>>Rig.SUPPLY_SHIFT)!=trim) throw new AssertionError("PSU trim "+watts);
             if (high.watts()!=watts || !high.post(true).equals(watts==300?"P06":watts==450?"P07":""))
                 throw new AssertionError("Power "+watts+" "+high.post(true));
             if (watts==450) high.takeSupply();

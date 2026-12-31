@@ -31,7 +31,7 @@ import pixelpc.*;
 
 final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.Frame> {
     record Frame(int x0,int y0,int x1,int y1,float scale,float yaw,float pitch,
-                 BlockState model,int chassis,int fans,int paste,float lift,float pan,int fanSlot,int cables,float panel) implements PictureInPictureRenderState {
+                 BlockState model,int chassis,int fans,int paste,float lift,float pan,int fanSlot,int cables,float panel,int psu) implements PictureInPictureRenderState {
         public ScreenRectangle scissorArea() { return null; }
         public ScreenRectangle bounds() { return new ScreenRectangle(x0,y0,x1-x0,y1-y0); }
     }
@@ -62,6 +62,13 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
         mc.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
         pose.pushPose();
         pose.scale(1,-1,-1);
+        if (frame.psu!=0) {
+            pose.mulPose(Axis.YP.rotationDegrees(-90));
+            pose.translate(-.5f,-.5f,-.5f);
+            draw(pose,mesh(frame.psu==450?12:13).frame,light(0xf000f0));
+            pose.popPose();
+            return;
+        }
         if (frame.fanSlot>=0) {
             int slot=frame.fanSlot;
             var mesh=mesh(model(frame.fans,slot));
@@ -120,7 +127,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                 pose.popPose();
             }
         }
-        if (frame.cables!=0) CableMesh.draw(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(WIRE)),
+        if (frame.cables!=0 || frame.fans>>>Rig.SUPPLY_SHIFT!=0) CableMesh.draw(pose.last(),bufferSource.getBuffer(RenderTypes.entityCutout(WIRE)),
             0xf000f0,frame.chassis,frame.cables,frame.fans);
         for (int i=0;i<PARTS;i++) {
             int id=model(frame.fans,i);
@@ -183,7 +190,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
 
     // The first six sockets contain fans, followed by the board and two DIMMs.
     private static final int PARTS=9;
-    private static final String[] ITEMS={"board_mini","board_plus","board_pro","ram_8","ram_16","ram_32"};
+    private static final String[] ITEMS={"board_mini","board_plus","board_pro","ram_8","ram_16","ram_32","psu_450","psu_750"};
     private static int model(int bits,int socket) {
         if (socket<=Fan.CPU) {
             int id=bits>>(3*socket)&7;
@@ -325,7 +332,7 @@ final class AssemblyRenderer extends PictureInPictureRenderer<AssemblyRenderer.F
                     pose.popPose();
                 }
             }
-            if (s.cables!=0) sink.submitCustomGeometry(pose,RenderTypes.entityCutout(WIRE),
+            if (s.cables!=0 || s.bits>>>Rig.SUPPLY_SHIFT!=0) sink.submitCustomGeometry(pose,RenderTypes.entityCutout(WIRE),
                 (p,out)->CableMesh.draw(p,out,s.lightCoords,s.chassis,s.cables,s.bits));
             for (int i=0;i<9;i++) if ((s.paste & (1<<i))!=0) {
                 pastePose(pose,s.chassis,i);

@@ -1,10 +1,14 @@
-# Mine-OS · Pixel PC 0.93.0
+# Mine-OS · Pixel PC 0.93.1
 
 Build a PC in Minecraft, install an operating system and share a desktop with other players. A MineID follows you between computers in the same world. Hardware, removable drives and installed software belong to the PC.
 
 ![Mine-OS desktop preview](docs/desktop.png)
 
 [Installation](#installation) · [First boot](#first-boot) · [Music](#music) · [Cinema](#projector-cinema) · [Minecord](#minecord) · [Economy](#economy) · [Dime](#dime-casino) · [Development](#development)
+
+## What's new in 0.93.1
+
+This release combines projector cinema with the updated Orbit power supplies and 19 retail packs. Install the same 0.93.1 build on the server and all clients.
 
 ## What's new in 0.93.0
 
@@ -17,6 +21,18 @@ Build a cinema and watch a web page together. One player opens the page, everyon
 5. Press **Show to everyone**. Close the window and take a seat. The page goes on.
 
 Opening pages needs Rinku 3.0.4. Viewers do not need it. Players who come later join at the current moment. The remote opens the panel from your seat. You can hand the show over, share the control and set your own volume. See [Projector cinema](#projector-cinema) for rights, server limits and sites that do not play.
+
+## What's new in 0.92.5
+
+Retail packs now display scaled component meshes and large model labels. Run `python -B tools/power_supplies.py` before regenerating packaging so both Orbit models are current.
+
+## What's new in 0.92.4
+
+Orbit 450 W and 750 W power supplies have distinct Blockbench meshes, rear mounting panels and wattage markings inside the case. Edit the meshes in `models/blockbench/components/power` and bake them with `python -B tools/power_supplies.py --export` using Pillow 13. Omitting `--export` regenerates both source models.
+
+## What's new in 0.92.3
+
+All 19 retail packs show a miniature component and its model, capacity or wattage. Edit the free meshes in `models/blockbench/packaging` and run `python -B tools/packaging_mesh.py --export` with Pillow 13 to bake the embedded textures and meshes. Running without `--export` rebuilds the Blockbench sources and overwrites manual changes.
 
 ## What's new in 0.92.2
 
@@ -283,7 +299,7 @@ Edit text with the mouse and keyboard in [Notes](#editing-notes) and [find files
 Use **Minecraft Java 26.1.2**, **Java 25** and Fabric. The build uses Fabric Loader 0.20.1 and Fabric API 0.155.4+26.1.2.
 
 1. Back up your world before upgrading. Include the entire `mineid` folder. Keep a copy of your client configuration for local notes, projects and media.
-2. Put `pixelpc-0.93.0.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
+2. Put `pixelpc-0.93.1.jar` and the matching Fabric API in the profile's `mods` folder. Move older Pixel PC JARs out of that folder or change their extension to `.disabled`. Keep only one active Pixel PC JAR.
 3. In multiplayer, install the same mod version on the server and every client.
 4. For external websites, install [Rinku 3.0.4](https://modrinth.com/mod/rinku/version/I7CTzo4b) on the client. Allow Chromium to download on first use. The dedicated server, built-in Mineium pages and viewers of a projector show do not require Rinku.
 5. The first time you start a projector show or come near one, the game downloads a video module of about 32 MB. Later shows use the saved copy.
@@ -612,7 +628,7 @@ python src/test/workstation.py
 ./src/test/apps.ps1
 ```
 
-The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.93.0.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources. The nested JARs of JavaCPP 1.5.13 and its FFmpeg 8.0.1 bindings by [Bytedeco](https://github.com/bytedeco/javacpp-presets/tree/1.5.13/ffmpeg) include the Apache License 2.0.
+The build downloads dependencies into `.tools`, discovers app packages and writes `dist/pixelpc-0.93.1.jar`. Generated assets are already in `src/main/resources`. To regenerate them, run `python tools/components.py` to recreate the board and memory sources, then `python generate.py` and `java DisplayTextures.java`. The nested JLayer JAR includes its LGPL license and sources. The nested JARs of JavaCPP 1.5.13 and its FFmpeg 8.0.1 bindings by [Bytedeco](https://github.com/bytedeco/javacpp-presets/tree/1.5.13/ffmpeg) include the Apache License 2.0.
 
 The mod itself contains no native FFmpeg code. The projector cinema downloads the libraries for the player's platform once from Maven Central (about 32 MB on Windows), checks them against the SHA-256 hashes in `MediaRuntime` and unpacks them into `mine-os-media` in the game folder. These builds are licensed under the [LGPL 3.0 or later](https://www.gnu.org/licenses/lgpl-3.0.html) and were configured without the GPL and nonfree parts. The [FFmpeg 8.0.1 sources](https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz) and the Bytedeco build scripts linked above are public.
 

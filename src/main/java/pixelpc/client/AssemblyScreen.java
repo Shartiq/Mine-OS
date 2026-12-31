@@ -620,15 +620,6 @@ class AssemblyScreen extends Screen {
             caption(g,ui("spread")+" "+covered+"%",9,227,126,.7f,INK,false,false);
         }
         g.enableScissor(LEFT,TOP,W,TOP+VH);
-        if (job==Fitting.PSU) {
-            g.fill(CX-107,CY-69,CX+107,CY+69,0xff20262e);
-            outline(g,CX-105,CY-67,210,134,LINE);
-            for (int i=-7;i<=7;i++) g.fill(CX-67,CY+i*7,CX+14,CY+i*7+4,BG);
-            caption(g,"ORBIT",CX+24,CY-28,52,.88f,INK,true,false);
-            caption(g,trial.watts()+" W",CX+24,CY-11,59,.98f,AMBER,true,false);
-            g.fill(CX+25,CY+10,CX+74,CY+15,AMBER);
-            g.fill(CX+25,CY+23,CX+52,CY+38,BG);
-        }
         if (job==Fitting.M2) renderM2(g,hover);
         if (job==Fitting.GPU && !driving()) {
             for (int i=0;i<2;i++) {
@@ -978,10 +969,11 @@ class AssemblyScreen extends Screen {
         }
         int visuals=show.visuals();
         if (secondFirst && show==trial) visuals=(visuals&~(3<<20)) | ((visuals&(3<<20))<<2);
-        var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),(wiring?320:job==Fitting.CASE_FAN?190:pixels())*s,
+        int psu=job==Fitting.PSU?trial.watts():0;
+        var frame=new AssemblyRenderer.Frame(x,y,x+Math.round(VW*s),y+Math.round(VH*s),(psu!=0?252:wiring?320:job==Fitting.CASE_FAN?190:pixels())*s,
             wiring?-1.5707964f:viewYaw,wiring?0:viewPitch,Assembly.preview(show),show.chassis(),visuals,show.canMountCooler()?show.pasteMask():0,
             wiring?-1f/16:lift(),wiring?2f/16:panX,job==Fitting.CASE_FAN?caseSlot:-1,show.visibleCables(),
-            panelTicks==0?-1:Math.min(1,(System.nanoTime()-panelStart)/285_000_000f));
+            panelTicks==0?-1:Math.min(1,(System.nanoTime()-panelStart)/285_000_000f),psu);
         ((AssemblyGuiAccess)g).pixelpc$assemblyGui().addPicturesInPictureState(frame);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float dt) {
