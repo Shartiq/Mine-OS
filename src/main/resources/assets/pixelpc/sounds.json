@@ -21,5 +21,23 @@
         "attenuation_distance": 10
       }
     ]
+  },
+  "projector_on": {
+    "sounds": [
+      "pixelpc:projector_on"
+    ]
+  },
+  "projector_off": {
+    "sounds": [
+      "pixelpc:projector_off"
+    ]
+  },
+  "projector_fan": {
+    "sounds": [
+      {
+        "name": "pixelpc:projector_fan",
+        "attenuation_distance": 12
+      }
+    ]
   }
 }

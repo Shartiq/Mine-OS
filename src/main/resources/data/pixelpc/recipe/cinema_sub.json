@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PCP",
+    "CNC",
+    "PCP"
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "N": "minecraft:note_block",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "pixelpc:cinema_sub",
+    "count": 1
+  }
+}

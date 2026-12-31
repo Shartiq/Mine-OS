@@ -54,6 +54,7 @@ public final class PixelPC implements ModInitializer {
             fan.item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key)));
         }
         Workshop.register();
+        pixelpc.cinema.Cinema.register();
         register("atm",AtmBlock::new);
         TvDisplay.register(register("television",TelevisionBlock::new));
         register("speaker",AccessoryBlock.Speaker::new);
@@ -121,6 +122,7 @@ public final class PixelPC implements ModInitializer {
                 .forEach(drive->output.accept(tabItem(drive.name())));
             for (String name:java.util.List.of("webcam","microphone_basic","microphone","microphone_pro","speaker","console","arcpad","disc","television","tv_remote","atm"))
                 output.accept(tabItem(name));
+            for (var item:pixelpc.cinema.Cinema.items()) output.accept(item);
         });
     }
 

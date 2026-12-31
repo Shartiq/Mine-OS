@@ -1,0 +1,240 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "left": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_left",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "right": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_right",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "top": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_top",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "bottom": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_bottom",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "legs": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_legs",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "left": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "right": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "top": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_top",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "bottom": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_bottom",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "legs": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_legs",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "left": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "right": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "top": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_top",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "bottom": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_bottom",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "legs": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_legs",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "left": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "right": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "top": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_top",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "bottom": "false"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_bottom",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "legs": "true"
+      },
+      "apply": {
+        "model": "pixelpc:block/cinema/screen_legs",
+        "y": 270
+      }
+    }
+  ]
+}

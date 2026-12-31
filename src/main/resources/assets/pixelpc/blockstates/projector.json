@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "facing=north,hanging=false,lit=false": {
+      "model": "pixelpc:block/cinema/projector",
+      "y": 0
+    },
+    "facing=north,hanging=false,lit=true": {
+      "model": "pixelpc:block/cinema/projector_on",
+      "y": 0
+    },
+    "facing=north,hanging=true,lit=false": {
+      "model": "pixelpc:block/cinema/projector_ceiling",
+      "y": 0
+    },
+    "facing=north,hanging=true,lit=true": {
+      "model": "pixelpc:block/cinema/projector_ceiling_on",
+      "y": 0
+    },
+    "facing=east,hanging=false,lit=false": {
+      "model": "pixelpc:block/cinema/projector",
+      "y": 90
+    },
+    "facing=east,hanging=false,lit=true": {
+      "model": "pixelpc:block/cinema/projector_on",
+      "y": 90
+    },
+    "facing=east,hanging=true,lit=false": {
+      "model": "pixelpc:block/cinema/projector_ceiling",
+      "y": 90
+    },
+    "facing=east,hanging=true,lit=true": {
+      "model": "pixelpc:block/cinema/projector_ceiling_on",
+      "y": 90
+    },
+    "facing=south,hanging=false,lit=false": {
+      "model": "pixelpc:block/cinema/projector",
+      "y": 180
+    },
+    "facing=south,hanging=false,lit=true": {
+      "model": "pixelpc:block/cinema/projector_on",
+      "y": 180
+    },
+    "facing=south,hanging=true,lit=false": {
+      "model": "pixelpc:block/cinema/projector_ceiling",
+      "y": 180
+    },
+    "facing=south,hanging=true,lit=true": {
+      "model": "pixelpc:block/cinema/projector_ceiling_on",
+      "y": 180
+    },
+    "facing=west,hanging=false,lit=false": {
+      "model": "pixelpc:block/cinema/projector",
+      "y": 270
+    },
+    "facing=west,hanging=false,lit=true": {
+      "model": "pixelpc:block/cinema/projector_on",
+      "y": 270
+    },
+    "facing=west,hanging=true,lit=false": {
+      "model": "pixelpc:block/cinema/projector_ceiling",
+      "y": 270
+    },
+    "facing=west,hanging=true,lit=true": {
+      "model": "pixelpc:block/cinema/projector_ceiling_on",
+      "y": 270
+    }
+  }
+}

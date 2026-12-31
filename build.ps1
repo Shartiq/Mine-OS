@@ -14,7 +14,7 @@ if (!(Test-Path .tools/version.json)) {
 }
 $version = Get-Content .tools/version.json -Raw | ConvertFrom-Json
 $downloads = $version.downloads
-foreach ($module in 'lwjgl','lwjgl-tinyfd') {
+foreach ($module in 'lwjgl','lwjgl-tinyfd','lwjgl-openal') {
     $artifact = ($version.libraries | Where-Object name -eq "org.lwjgl:${module}:3.4.1").downloads.artifact
     Get-Dependency $artifact.url ".tools/$module.jar"
     if ((Get-FileHash ".tools/$module.jar" -Algorithm SHA1).Hash -ne $artifact.sha1) { throw "Invalid $module" }
@@ -52,6 +52,27 @@ Copy-Item .tools/jlayer-src.jar build/jlayer/sources.zip -Force
 '{"schemaVersion":1,"id":"pixelpc_jlayer","version":"1.0.1","name":"JavaZoom JLayer","license":"LGPL-2.1-or-later","environment":"client"}' | Set-Content build/jlayer/fabric.mod.json -Encoding ascii
 & "$bin/jar" --update --file $nested -C build/jlayer .
 if ($LASTEXITCODE) { throw 'JLayer packaging failed' }
+# Java bindings of FFmpeg for the projector cinema. The game downloads the native libraries itself, see MediaRuntime.
+$apache = (Get-ChildItem .tools/META-INF/libraries -Recurse -Filter 'commons-io-*.jar').FullName
+foreach ($module in @(
+    @{ name='javacpp'; version='1.5.13'; hash='077F27D663CC928ADCE43E912A90EC06F97F92F120CA02D414735AE0FB1C743C'
+       mod='{"schemaVersion":1,"id":"pixelpc_javacpp","version":"1.5.13","name":"JavaCPP","license":"Apache-2.0"}' },
+    @{ name='ffmpeg'; version='8.0.1-1.5.13'; hash='04EEA81256800AC56B46ECC86DD4340EC5BC8341E5ECF3DF373ABE0F4D352AD0'
+       mod='{"schemaVersion":1,"id":"pixelpc_ffmpeg","version":"8.0.1","name":"JavaCPP Presets for FFmpeg","license":"Apache-2.0","depends":{"pixelpc_javacpp":"*"}}' }
+)) {
+    $name = $module.name
+    Get-Dependency "https://repo.maven.apache.org/maven2/org/bytedeco/$name/$($module.version)/$name-$($module.version).jar" ".tools/$name.jar"
+    if ((Get-FileHash ".tools/$name.jar").Hash -ne $module.hash) { throw "Invalid $name" }
+    New-Item -ItemType Directory -Force "build/$name" | Out-Null
+    $nested = "build/classes0310/META-INF/jars/$name.jar"
+    Copy-Item ".tools/$name.jar" $nested -Force
+    # The jars carry no license text. Apache Commons IO from the game libraries has the same one.
+    tar -xf $apache -C "build/$name" --strip-components 1 META-INF/LICENSE.txt
+    if ($LASTEXITCODE) { throw 'License extraction failed' }
+    $module.mod | Set-Content "build/$name/fabric.mod.json" -Encoding ascii
+    & "$bin/jar" --update --file $nested -C "build/$name" .
+    if ($LASTEXITCODE) { throw "$name packaging failed" }
+}
 $cp = (Get-ChildItem .tools/META-INF/libraries,.tools/META-INF/jars -Recurse -Filter *.jar).FullName -join ';'
 # App packages are discovered at build time. No client classes are loaded on the server.
 $appRoot = 'src/main/java/pixelpc/client/apps'
@@ -71,7 +92,7 @@ $($entries -join "`n")
         return java.util.List.copyOf(apps);
     }
 }
-"@ | Set-Content -Encoding utf8 build/AppCatalog.java
+"@ | Set-Content -Encoding ascii build/AppCatalog.java
 # Only keep compiled classes for sources in this build (including removed apps).
 $classes = Join-Path $PSScriptRoot 'build/classes0310/pixelpc'
 if (Test-Path -LiteralPath $classes) {
@@ -81,7 +102,9 @@ if (Test-Path -LiteralPath $classes) {
         Remove-Item -LiteralPath $_.FullName
     }
 }
-& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/loader.jar;.tools/mixin.jar;$cp" -d build/classes0310 build/AppCatalog.java (Get-ChildItem src/main/java -Recurse -Filter *.java).FullName
+# Windows allows 32767 characters in a command, so the compiler reads the list of files from a file.
+Get-ChildItem src/main/java -Recurse -Filter *.java | ForEach-Object { (Resolve-Path -LiteralPath $_.FullName -Relative).Replace('\','/') } | Set-Content -Encoding ascii build/sources.txt
+& "$bin/javac" -source 25 -target 25 -proc:none -cp ".tools/client.jar;.tools/lwjgl.jar;.tools/lwjgl-tinyfd.jar;.tools/lwjgl-openal.jar;.tools/rinku.jar;.tools/jlayer.jar;.tools/javacpp.jar;.tools/ffmpeg.jar;.tools/loader.jar;.tools/mixin.jar;$cp" -d build/classes0310 build/AppCatalog.java "@build/sources.txt"
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$bin/jar" --create --file dist/pixelpc-0.92.5.jar -C build/classes0310 . -C src/main/resources .
+& "$bin/jar" --create --file dist/pixelpc-0.93.1.jar -C build/classes0310 . -C src/main/resources .
 if ($LASTEXITCODE) { throw 'Packaging failed' }
